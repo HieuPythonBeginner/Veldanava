@@ -6,6 +6,27 @@
       "parentBranch": "main",
       "createdAt": "2026-06-10T06:42:53.616Z",
       "remote": "origin"
+    },
+    "wt-1783008783879-1": {
+      "branch": "tidy-damselfly",
+      "path": "/home/dr-bright-rathalus/Veldanava/.kilo/worktrees/tidy-damselfly",
+      "parentBranch": "main",
+      "createdAt": "2026-07-02T16:13:03.879Z",
+      "remote": "origin"
+    },
+    "wt-1783008809891-4": {
+      "branch": "verbose-twig",
+      "path": "/home/dr-bright-rathalus/Veldanava/.kilo/worktrees/verbose-twig",
+      "parentBranch": "main",
+      "createdAt": "2026-07-02T16:13:29.891Z",
+      "remote": "origin"
+    },
+    "wt-1783008814358-5": {
+      "branch": "busy-dish",
+      "path": "/home/dr-bright-rathalus/Veldanava/.kilo/worktrees/busy-dish",
+      "parentBranch": "main",
+      "createdAt": "2026-07-02T16:13:34.358Z",
+      "remote": "origin"
     }
   },
   "sessions": {
@@ -20,6 +41,22 @@
     "ses_14fbaf5a1ffemS8Zu3J9IVpY2n": {
       "worktreeId": "wt-1781073773616-1",
       "createdAt": "2026-06-10T06:42:55.220Z"
+    },
+    "ses_0dc64fa9cffe7Y3102lXCLwmTH": {
+      "worktreeId": "wt-1783008783879-1",
+      "createdAt": "2026-07-02T16:13:24.387Z"
+    },
+    "ses_0dc6492b0ffegrFVz1BhIVAaBX": {
+      "worktreeId": "wt-1783008805531-3",
+      "createdAt": "2026-07-02T16:13:37.263Z"
+    },
+    "ses_0dc647c51ffeHNlyTSdgqPLOoL": {
+      "worktreeId": "wt-1783008809891-4",
+      "createdAt": "2026-07-02T16:13:43.314Z"
+    },
+    "ses_0dc64716affe2X7bvj0OerCmcE": {
+      "worktreeId": "wt-1783008814358-5",
+      "createdAt": "2026-07-02T16:13:45.147Z"
     }
   },
   "tabOrder": {
@@ -28,6 +65,9 @@
     ]
   },
   "worktreeOrder": [
-    "wt-1781073773616-1"
+    "wt-1781073773616-1",
+    "wt-1783008783879-1",
+    "wt-1783008809891-4",
+    "wt-1783008814358-5"
   ]
 }
