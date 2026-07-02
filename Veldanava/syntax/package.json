@@ -1,0 +1,29 @@
+{
+  "name": "veldanava-syntax",
+  "displayName": "Veldanava Syntax Highlighting",
+  "description": "Syntax highlighting for Veldanava language",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.0.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "veldanava",
+        "aliases": ["Veldanava", "veldanava"],
+        "extensions": [".veldanava"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "veldanava",
+        "scopeName": "source.veldanava",
+        "path": "./veldanava.tmLanguage.json"
+      }
+    ]
+  }
+}
