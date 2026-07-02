@@ -1,0 +1,13 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    plus;
+    strcat;
+;
+
+genesis func main():
+    genesis let string name = "Veldanava";
+    genesis print(f"Hello, {name}!");
+    genesis print(f"Number: {123 + 456}");
+;

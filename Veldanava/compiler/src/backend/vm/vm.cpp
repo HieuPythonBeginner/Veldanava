@@ -13,8 +13,10 @@ void VirtualMachine::set_strings(const std::vector<std::string>& pool) {
     string_pool_ = pool;
 }
 
-void VirtualMachine::add_string(const std::string& str) {
+int VirtualMachine::add_string(const std::string& str) {
+    int idx = static_cast<int>(string_pool_.size());
     string_pool_.push_back(str);
+    return idx;
 }
 
 void VirtualMachine::load(const std::vector<Instruction>& bytecode) {
@@ -97,7 +99,24 @@ void VirtualMachine::run(int max_instructions) {
                 registers_[instr.arg1] = instr.arg2;
                 break;
             case Opcode::ADD:
-                registers_[instr.arg1] = registers_[instr.arg2] + registers_[instr.arg3];
+                if (registers_[instr.arg2] >= 1000 || registers_[instr.arg3] >= 1000) {
+                    std::string result;
+                    int left_val = registers_[instr.arg2];
+                    int right_val = registers_[instr.arg3];
+                    if (left_val >= 1000 && left_val - 1000 < (int)string_pool_.size()) {
+                        result += string_pool_[left_val - 1000];
+                    } else {
+                        result += std::to_string(left_val);
+                    }
+                    if (right_val >= 1000 && right_val - 1000 < (int)string_pool_.size()) {
+                        result += string_pool_[right_val - 1000];
+                    } else {
+                        result += std::to_string(right_val);
+                    }
+                    registers_[instr.arg1] = add_string(result) + 1000;
+                } else {
+                    registers_[instr.arg1] = registers_[instr.arg2] + registers_[instr.arg3];
+                }
                 break;
             case Opcode::SUB:
                 registers_[instr.arg1] = registers_[instr.arg2] - registers_[instr.arg3];
@@ -193,7 +212,24 @@ void VirtualMachine::run(int max_instructions) {
                                 registers_[ci.arg1] = ci.arg2;
                                 break;
                             case Opcode::ADD:
-                                registers_[ci.arg1] = registers_[ci.arg2] + registers_[ci.arg3];
+                                if (registers_[ci.arg2] >= 1000 || registers_[ci.arg3] >= 1000) {
+                                    std::string result;
+                                    int left_val = registers_[ci.arg2];
+                                    int right_val = registers_[ci.arg3];
+                                    if (left_val >= 1000 && left_val - 1000 < (int)string_pool_.size()) {
+                                        result += string_pool_[left_val - 1000];
+                                    } else {
+                                        result += std::to_string(left_val);
+                                    }
+                                    if (right_val >= 1000 && right_val - 1000 < (int)string_pool_.size()) {
+                                        result += string_pool_[right_val - 1000];
+                                    } else {
+                                        result += std::to_string(right_val);
+                                    }
+                                    registers_[ci.arg1] = add_string(result) + 1000;
+                                } else {
+                                    registers_[ci.arg1] = registers_[ci.arg2] + registers_[ci.arg3];
+                                }
                                 break;
                             case Opcode::SUB:
                                 registers_[ci.arg1] = registers_[ci.arg2] - registers_[ci.arg3];

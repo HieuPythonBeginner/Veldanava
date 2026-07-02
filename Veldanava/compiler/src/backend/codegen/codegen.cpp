@@ -635,8 +635,12 @@ int CodeGenerator::gen_expr(ast::Node* node) {
         }
         case ast::NodeKind::Identifier: {
             auto* id = static_cast<ast::IdentifierNode*>(node);
-            int reg = get_var_reg(id->name);
-            if (reg >= 0) return reg;
+            int var_reg = get_var_reg(id->name);
+            if (var_reg >= 0) {
+                int reg = next_reg_++;
+                instructions_.emplace_back(vm::Opcode::MOV, reg, var_reg, 0);
+                return reg;
+            }
             int r = next_reg_++;
             instructions_.emplace_back(vm::Opcode::IMM, r, 0, 0);
             return r;

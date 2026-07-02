@@ -243,6 +243,9 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                 case ast::BinaryOp::Or:
                     return "bool";
                 case ast::BinaryOp::Add:
+                    if (left == "string" || right == "string") return "string";
+                    if (is_numeric_type(left) && is_numeric_type(right)) return "i64";
+                    return "i32";
                 case ast::BinaryOp::Sub:
                 case ast::BinaryOp::Mul:
                 case ast::BinaryOp::Div:
@@ -323,6 +326,7 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
 
             if (call->name == "print" || call->name == "scribe") return "void";
             if (call->name == "range") return "i32";
+            if (call->name == "strcat") return "string";
             return "i32";
         }
         default:

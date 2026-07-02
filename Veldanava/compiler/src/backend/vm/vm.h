@@ -16,7 +16,7 @@ public:
 
     void load(const std::vector<Instruction>& bytecode);
     void set_strings(const std::vector<std::string>& pool);
-    void add_string(const std::string& str);
+    int add_string(const std::string& str);
     void run(int max_instructions = 10000);
 
     void register_function(const std::string& name, NativeFunc func, int argc);

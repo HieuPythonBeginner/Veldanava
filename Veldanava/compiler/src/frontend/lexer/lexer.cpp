@@ -91,6 +91,11 @@ public:
 
         char c = src_[pos_];
 
+        if (c == 'f' && pos_ + 1 < src_.size() && (src_[pos_ + 1] == '"' || src_[pos_ + 1] == '\'')) {
+            pos_++; col_++;
+            return scan_fstring(src_[pos_]);
+        }
+
         if (std::isdigit(c)) return scan_number();
         if (std::isalpha(c) || c == '_') return scan_identifier();
 
@@ -216,6 +221,28 @@ private:
         if (pos_ < src_.size()) { pos_++; col_++; }
         TokenType type = (quote == '\'') ? TokenType::CharLit : TokenType::StringLit;
         return Token(type, val, line_, col_);
+    }
+
+    Token scan_fstring(char quote) {
+        pos_++; col_++;
+        size_t start = pos_;
+        while (pos_ < src_.size() && src_[pos_] != quote) {
+            if (src_[pos_] == '{') {
+                pos_++; col_++;
+                while (pos_ < src_.size() && src_[pos_] != '}') {
+                    if (src_[pos_] == '\\') pos_++;
+                    pos_++; col_++;
+                }
+                if (pos_ < src_.size()) { pos_++; col_++; }
+            } else if (src_[pos_] == '\\') {
+                pos_ += 2; col_ += 2;
+            } else {
+                pos_++; col_++;
+            }
+        }
+        std::string val = src_.substr(start, pos_ - start);
+        if (pos_ < src_.size()) { pos_++; col_++; }
+        return Token(TokenType::FStringLit, val, line_, col_);
     }
 
     void skip_line_comment() {

@@ -1,0 +1,14 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    plus;
+;
+
+genesis func main():
+    genesis let string a = "Hello";
+    genesis let string b = "World";
+    genesis print(a + b);
+    genesis let string c = a + " " + b;
+    genesis print(c);
+;

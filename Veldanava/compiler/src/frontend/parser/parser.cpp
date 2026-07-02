@@ -623,6 +623,9 @@ std::unique_ptr<ast::Node> Parser::primary() {
         lit->value = prev().lexeme;
         return lit;
     }
+    if (match(lexer::TokenType::FStringLit)) {
+        return parse_fstring();
+    }
     if (match(lexer::TokenType::LParen)) {
         auto expr = expression();
         if (!match(lexer::TokenType::RParen)) throw std::runtime_error("Expected ')'");
@@ -669,6 +672,52 @@ std::unique_ptr<ast::Node> Parser::postfix(std::unique_ptr<ast::Node> expr) {
     return expr;
 }
 
+std::unique_ptr<ast::Node> Parser::parse_fstring() {
+    std::string content = prev().lexeme;
+    auto call = std::make_unique<ast::FuncCallNode>();
+    call->name = "strcat";
+
+    size_t i = 0;
+    while (i < content.size()) {
+        size_t brace = content.find('{', i);
+        if (brace == std::string::npos) {
+            auto lit = std::make_unique<ast::LiteralNode>();
+            lit->kind = ast::LiteralKind::String;
+            lit->value = content.substr(i);
+            call->args.push_back(std::move(lit));
+            break;
+        }
+
+        if (brace > i) {
+            auto lit = std::make_unique<ast::LiteralNode>();
+            lit->kind = ast::LiteralKind::String;
+            lit->value = content.substr(i, brace - i);
+            call->args.push_back(std::move(lit));
+        }
+
+        int depth = 1;
+        size_t end = brace + 1;
+        while (end < content.size() && depth > 0) {
+            if (content[end] == '{') depth++;
+            else if (content[end] == '}') depth--;
+            end++;
+        }
+        if (depth != 0) {
+            throw std::runtime_error("Unclosed '{' in format string");
+        }
+
+        std::string expr_str = content.substr(brace + 1, end - brace - 2);
+        auto tokens = lexer::tokenize(expr_str);
+        Parser sub_parser(tokens);
+        auto expr = sub_parser.expression();
+        call->args.push_back(std::move(expr));
+
+        i = end;
+    }
+
+    return call;
+}
+
 std::vector<std::unique_ptr<ast::Node>> Parser::parse_call_args() {
     std::vector<std::unique_ptr<ast::Node>> args;
     while (!check(lexer::TokenType::RParen) && !check(lexer::TokenType::Eof)) {
@@ -692,7 +741,7 @@ static std::string operator_sanction_name(ast::BinaryOp op) {
 }
 
 static bool is_builtin_function(const std::string& name) {
-    return name == "print" || name == "range" || name == "scribe";
+    return name == "print" || name == "range" || name == "scribe" || name == "strcat";
 }
 
 struct SanctionContext {

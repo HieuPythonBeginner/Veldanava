@@ -32,6 +32,7 @@ enum class NodeKind {
     GenesisDecl,
     IncorporateStmt,
     SanctionBlock,
+    FormatString,
 };
 
 enum class BinaryOp {
@@ -125,6 +126,17 @@ struct LiteralNode : Node {
     LiteralKind kind;
     std::string value;
     LiteralNode() : Node(NodeKind::Literal) {}
+};
+
+struct FormatPart {
+    bool is_expr = false;
+    std::string literal;
+    std::unique_ptr<Node> expr;
+};
+
+struct FormatStringNode : Node {
+    std::vector<FormatPart> parts;
+    FormatStringNode() : Node(NodeKind::FormatString) {}
 };
 
 struct ArrayLitNode : Node {
