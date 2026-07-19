@@ -1,0 +1,49 @@
+{
+  "name": "veldanava-star-king-dragon",
+  "displayName": "Veldanava Star King Dragon",
+  "description": "Syntax highlighting for the Veldanava programming language",
+  "version": "1.1.2",
+  "publisher": "Veldanava",
+  "license": "MIT",
+  "icon": "icon.png",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "veldanava",
+        "aliases": [
+          "Veldanava",
+          "veldanava"
+        ],
+        "extensions": [
+          ".veldanava"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "veldanava",
+        "scopeName": "source.veldanava",
+        "path": "./syntaxes/veldanava.tmLanguage.json"
+      }
+    ],
+    "themes": [
+      {
+        "label": "Veldanava Starfield",
+        "uiTheme": "vs-dark",
+        "path": "./themes/veldanava.json"
+      }
+    ],
+    "configurationDefaults": {
+      "[veldanava]": {
+        "editor.semanticHighlighting.enabled": true
+      }
+    }
+  }
+}

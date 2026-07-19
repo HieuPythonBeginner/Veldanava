@@ -1,0 +1,83 @@
+{
+  "scopeName": "source.veldanava",
+  "name": "Veldanava",
+  "patterns": [
+    {"include": "#comments" },
+    {"include": "#directives" },
+    {"include": "#keywords" },
+    {"include": "#strings" },
+    {"include": "#fstrings" },
+    {"include": "#numbers" },
+    {"include": "#operators" },
+    {"include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.double-slash", "match": "//.*$" }
+      ]
+    },
+    "directives": {
+      "patterns": [
+        { "name": "keyword.permission.pre-descent", "match": "#Pre_Descent\\b" },
+        { "name": "keyword.permission.beginning-eden", "match": "#Beginning_Eden\\b" }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        { "name": "keyword.control.genesis", "match": "\\bgenesis\\b" },
+        { "name": "entity.name.permission.primordial", "match": "\\bPrimordial_Regalia\\b" },
+        { "name": "keyword.permission.sanction", "match": "\\bSanction\\b" },
+        { "name": "keyword.permission.incorporate", "match": "\\bIncorporate\\b" },
+        { "name": "keyword.permission.primordial", "match": "\\bPrimordial_Regalia\\b" },
+        { "name": "keyword.control", "match": "\\b(if|else|elif|while|for|break|continue|return|in)\\b" },
+        { "name": "keyword.variable", "match": "\\b(let|const|var)\\b" },
+        { "name": "keyword.function", "match": "\\b(func|class|struct)\\b" },
+        { "name": "keyword.type", "match": "\\b(i32|i64|u32|u64|f32|f64|bool|string|char|void)\\b" },
+        { "name": "keyword.operator.word", "match": "\\b(and|or|not)\\b" },
+        { "name": "support.function.builtin", "match": "\\b(print|range|strcat)\\b" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        { "name": "string.quoted.double", "begin": "\"", "end": "\"", "patterns": [{ "include": "#escape" }] },
+        { "name": "string.quoted.single", "begin": "'", "end": "'", "patterns": [{ "include": "#escape" }] }
+      ]
+    },
+    "fstrings": {
+      "patterns": [
+        { "name": "string.quoted.fstring", "begin": "f[\"']", "end": "[\"']", "patterns": [{ "include": "#escape" }] }
+      ]
+    },
+    "escape": {
+      "patterns": [
+        { "name": "constant.character.escape", "match": "\\\\." }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        { "name": "constant.numeric.integer", "match": "\\b[0-9]+\\b" },
+        { "name": "constant.numeric.float", "match": "\\b[0-9]+\\.[0-9]+\\b" }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        { "name": "keyword.operator.comparison", "match": "<=|>=|==|!=" },
+        { "name": "keyword.operator.arithmetic", "match": "[+\\-*/%]" },
+        { "name": "keyword.operator.assignment", "match": "=" },
+        { "name": "keyword.operator.arrow", "match": "->" },
+        { "name": "keyword.operator.not", "match": "~" }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.separator", "match": ";" },
+        { "name": "punctuation.separator", "match": "," },
+        { "name": "punctuation.separator", "match": ":" },
+        { "name": "punctuation.definition.parameters", "match": "[()]" },
+        { "name": "punctuation.definition.array", "match": "[\\[\\]]" },
+        { "name": "punctuation.definition.braces", "match": "[{}]" }
+      ]
+    }
+  }
+}
