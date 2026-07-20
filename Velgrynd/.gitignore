@@ -1,1 +1,13 @@
-0001 Initial Velgrynd stub project.
+# Build artifacts
+build/
+build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+compile_commands.json
+*.o
+*.a
+*.out
+*.vsix
+.DS_Store

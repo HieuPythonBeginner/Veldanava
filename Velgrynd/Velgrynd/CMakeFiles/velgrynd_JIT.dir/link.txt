@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG -Wl,--dependency-file=CMakeFiles/velgrynd_JIT.dir/link.d CMakeFiles/velgrynd_JIT.dir/src/main.cpp.o CMakeFiles/velgrynd_JIT.dir/src/frontend/lexer/lexer.cpp.o CMakeFiles/velgrynd_JIT.dir/src/frontend/parser/parser.cpp.o CMakeFiles/velgrynd_JIT.dir/src/backend/jit/jit.cpp.o -o velgrynd_JIT

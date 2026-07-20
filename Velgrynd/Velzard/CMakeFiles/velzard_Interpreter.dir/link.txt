@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG -Wl,--dependency-file=CMakeFiles/velzard_Interpreter.dir/link.d CMakeFiles/velzard_Interpreter.dir/src/main.cpp.o CMakeFiles/velzard_Interpreter.dir/src/frontend/lexer/lexer.cpp.o CMakeFiles/velzard_Interpreter.dir/src/frontend/parser/parser.cpp.o CMakeFiles/velzard_Interpreter.dir/src/backend/interpreter/interpreter.cpp.o -o velzard_Interpreter

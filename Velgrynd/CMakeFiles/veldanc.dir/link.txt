@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG -Wl,--dependency-file=CMakeFiles/veldanc.dir/link.d CMakeFiles/veldanc.dir/Veldanava/compiler/src/main.cpp.o -o veldanc  -Wl,-rpath,/home/dr-bright-rathalus/Veldanava/Velgrynd/Veldanava/compiler: Veldanava/compiler/libTrue_Dragon_Core.so
