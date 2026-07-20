@@ -1,0 +1,11 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/dr-bright-rathalus/Veldanava/Velgrynd/cmake_install.cmake",
+		"/home/dr-bright-rathalus/Veldanava/Velgrynd/Veldanava/compiler/cmake_install.cmake",
+		"/home/dr-bright-rathalus/Veldanava/Velgrynd/Veldora/cmake_install.cmake",
+		"/home/dr-bright-rathalus/Veldanava/Velgrynd/Velzard/cmake_install.cmake",
+		"/home/dr-bright-rathalus/Veldanava/Velgrynd/Velgrynd/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

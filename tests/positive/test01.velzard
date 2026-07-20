@@ -1,0 +1,36 @@
+let x = 10;
+const y = 20;
+print(x + y);
+
+freeze PI = 3.14159;
+print(PI);
+
+absolute MAX = 100;
+print(MAX);
+
+still {
+    frost data = [1, 2, 3];
+    print(data[0]);
+}
+
+eternal {
+    var z = 42;
+    print(z);
+}
+
+crystal Config {
+    host = "localhost";
+    port = 8080;
+}
+print(Config.host);
+
+var cache = "preserved";
+preserve cache;
+suspend worker;
+var settings = "locked";
+fixation settings;
+
+func add(a, b) {
+    return a + b;
+}
+print(add(3, 4));

@@ -1,0 +1,43 @@
+{
+  "name": "velgrynd-language-support",
+  "displayName": "Velgrynd Language Support",
+  "description": "Syntax highlighting for the Velgrynd programming language (the scorch dragon)",
+  "version": "1.0.1",
+  "publisher": "Veldanava",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "velgrynd",
+        "aliases": [
+          "Velgrynd",
+          "velgrynd"
+        ],
+        "extensions": [
+          ".velgrynd"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "velgrynd",
+        "scopeName": "source.velgrynd",
+        "path": "./syntaxes/velgrynd.tmLanguage.json"
+      }
+    ],
+    "themes": [
+      {
+        "label": "Velgrynd — Royal Inferno",
+        "uiTheme": "vs-dark",
+        "path": "./themes/velgrynd.json"
+      }
+    ]
+  }
+}

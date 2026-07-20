@@ -46,10 +46,6 @@
       "worktreeId": "wt-1783008783879-1",
       "createdAt": "2026-07-02T16:13:24.387Z"
     },
-    "ses_0dc6492b0ffegrFVz1BhIVAaBX": {
-      "worktreeId": "wt-1783008805531-3",
-      "createdAt": "2026-07-02T16:13:37.263Z"
-    },
     "ses_0dc647c51ffeHNlyTSdgqPLOoL": {
       "worktreeId": "wt-1783008809891-4",
       "createdAt": "2026-07-02T16:13:43.314Z"
@@ -69,5 +65,6 @@
     "wt-1783008783879-1",
     "wt-1783008809891-4",
     "wt-1783008814358-5"
-  ]
+  ],
+  "sessionsCollapsed": false
 }

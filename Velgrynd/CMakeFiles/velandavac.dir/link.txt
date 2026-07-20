@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG -Wl,--dependency-file=CMakeFiles/velandavac.dir/link.d CMakeFiles/velandavac.dir/velandavac.cpp.o -o velandavac

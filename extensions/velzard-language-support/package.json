@@ -1,0 +1,43 @@
+{
+  "name": "velzard-language-support",
+  "displayName": "Velzard Language Support",
+  "description": "Syntax highlighting for the Velzard programming language (the ice dragon)",
+  "version": "1.0.1",
+  "publisher": "Veldanava",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "velzard",
+        "aliases": [
+          "Velzard",
+          "velzard"
+        ],
+        "extensions": [
+          ".velzard"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "velzard",
+        "scopeName": "source.velzard",
+        "path": "./syntaxes/velzard.tmLanguage.json"
+      }
+    ],
+    "themes": [
+      {
+        "label": "Velzard — Frozen Elegance",
+        "uiTheme": "vs-dark",
+        "path": "./themes/velzard.json"
+      }
+    ]
+  }
+}

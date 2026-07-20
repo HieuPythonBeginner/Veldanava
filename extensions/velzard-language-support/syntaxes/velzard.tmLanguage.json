@@ -1,0 +1,74 @@
+{
+  "scopeName": "source.velzard",
+  "name": "Velzard",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#dragonKeywords" },
+    { "include": "#keywords" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#operators" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.number-sign", "match": "#.*$" }
+      ]
+    },
+    "dragonKeywords": {
+      "patterns": [
+        { "name": "keyword.dragon.velzard.freeze", "match": "\\bfreeze\\b" },
+        { "name": "keyword.dragon.velzard.thaw", "match": "\\bthaw\\b" },
+        { "name": "keyword.dragon.velzard.crystal", "match": "\\bcrystal\\b" },
+        { "name": "keyword.dragon.velzard.preserve", "match": "\\bpreserve\\b" },
+        { "name": "keyword.dragon.velzard.suspend", "match": "\\bsuspend\\b" },
+        { "name": "keyword.dragon.velzard.fixation", "match": "\\bfixation\\b" },
+        { "name": "keyword.dragon.velzard.still", "match": "\\bstill\\b" },
+        { "name": "keyword.dragon.velzard.frost", "match": "\\bfrost\\b" },
+        { "name": "keyword.dragon.velzard.eternal", "match": "\\beternal\\b" },
+        { "name": "keyword.dragon.velzard.absolute", "match": "\\babsolute\\b" }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        { "name": "keyword.control.velzard", "match": "\\b(if|else|elif|while|for|break|continue|return|in)\\b" },
+        { "name": "keyword.variable.velzard", "match": "\\b(let|const|var)\\b" },
+        { "name": "keyword.function.velzard", "match": "\\b(func|class|struct)\\b" },
+        { "name": "keyword.type.velzard", "match": "\\b(i32|i64|u32|u64|f32|f64|bool|string|char|void)\\b" },
+        { "name": "keyword.operator.word.velzard", "match": "\\b(and|or|not)\\b" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        { "name": "string.quoted.double.velzard", "begin": "\"", "end": "\"", "patterns": [{ "include": "#escape" }] }
+      ]
+    },
+    "escape": {
+      "patterns": [
+        { "name": "constant.character.escape.velzard", "match": "\\\\." }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        { "name": "constant.numeric.float.velzard", "match": "\\b[0-9]+\\.[0-9]+\\b" },
+        { "name": "constant.numeric.integer.velzard", "match": "\\b[0-9]+\\b" }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        { "name": "keyword.operator.comparison.velzard", "match": "<=|>=|==|!=" },
+        { "name": "keyword.operator.arithmetic.velzard", "match": "[+\\-*/%]" },
+        { "name": "keyword.operator.assignment.velzard", "match": "=" },
+        { "name": "keyword.operator.arrow.velzard", "match": "->" }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.separator.velzard", "match": "[;,()]" },
+        { "name": "punctuation.definition.braces.velzard", "match": "[{}]" },
+        { "name": "punctuation.definition.array.velzard", "match": "[\\[\\]]" }
+      ]
+    }
+  }
+}

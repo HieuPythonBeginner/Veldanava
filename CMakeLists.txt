@@ -22,6 +22,8 @@ add_executable(velrun ${CMAKE_SOURCE_DIR}/velandavac.cpp)
 target_include_directories(velrun PRIVATE ${CMAKE_SOURCE_DIR})
 
 add_subdirectory(Veldora)
+add_subdirectory(Velzard)
+add_subdirectory(Velgrynd)
 
 install(TARGETS veldanc running_true_dragon_core velrun
     RUNTIME DESTINATION bin

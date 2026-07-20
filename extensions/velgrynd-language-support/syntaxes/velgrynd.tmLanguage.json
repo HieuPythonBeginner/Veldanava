@@ -1,0 +1,74 @@
+{
+  "scopeName": "source.velgrynd",
+  "name": "Velgrynd",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#dragonKeywords" },
+    { "include": "#keywords" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#operators" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.number-sign", "match": "#.*$" }
+      ]
+    },
+    "dragonKeywords": {
+      "patterns": [
+        { "name": "keyword.dragon.velgrynd.ignite", "match": "\\bignite\\b" },
+        { "name": "keyword.dragon.velgrynd.accelerate", "match": "\\baccelerate\\b" },
+        { "name": "keyword.dragon.velgrynd.overdrive", "match": "\\boverdrive\\b" },
+        { "name": "keyword.dragon.velgrynd.burst", "match": "\\bburst\\b" },
+        { "name": "keyword.dragon.velgrynd.parallel", "match": "\\bparallel\\b" },
+        { "name": "keyword.dragon.velgrynd.scorch", "match": "\\bscorch\\b" },
+        { "name": "keyword.dragon.velgrynd.blaze", "match": "\\bblaze\\b" },
+        { "name": "keyword.dragon.velgrynd.warp", "match": "\\bwarp\\b" },
+        { "name": "keyword.dragon.velgrynd.inferno", "match": "\\binferno\\b" },
+        { "name": "keyword.dragon.velgrynd.leap", "match": "\\bleap\\b" }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        { "name": "keyword.control.velgrynd", "match": "\\b(if|else|elif|while|for|break|continue|return|in)\\b" },
+        { "name": "keyword.variable.velgrynd", "match": "\\b(let|const|var)\\b" },
+        { "name": "keyword.function.velgrynd", "match": "\\b(func|class|struct)\\b" },
+        { "name": "keyword.type.velgrynd", "match": "\\b(i32|i64|u32|u64|f32|f64|bool|string|char|void)\\b" },
+        { "name": "keyword.operator.word.velgrynd", "match": "\\b(and|or|not)\\b" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        { "name": "string.quoted.double.velgrynd", "begin": "\"", "end": "\"", "patterns": [{ "include": "#escape" }] }
+      ]
+    },
+    "escape": {
+      "patterns": [
+        { "name": "constant.character.escape.velgrynd", "match": "\\\\." }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        { "name": "constant.numeric.float.velgrynd", "match": "\\b[0-9]+\\.[0-9]+\\b" },
+        { "name": "constant.numeric.integer.velgrynd", "match": "\\b[0-9]+\\b" }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        { "name": "keyword.operator.comparison.velgrynd", "match": "<=|>=|==|!=" },
+        { "name": "keyword.operator.arithmetic.velgrynd", "match": "[+\\-*/%]" },
+        { "name": "keyword.operator.assignment.velgrynd", "match": "=" },
+        { "name": "keyword.operator.arrow.velgrynd", "match": "->" }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.separator.velgrynd", "match": "[;,()]" },
+        { "name": "punctuation.definition.braces.velgrynd", "match": "[{}]" },
+        { "name": "punctuation.definition.array.velgrynd", "match": "[\\[\\]]" }
+      ]
+    }
+  }
+}

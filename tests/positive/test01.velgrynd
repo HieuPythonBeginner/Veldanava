@@ -1,0 +1,37 @@
+let x = 10;
+print(x);
+
+ignite;
+
+parallel {
+    work1();
+    work2();
+    work3();
+}
+
+inferno for i in range(100) {
+    process(i);
+}
+
+overdrive;
+scorch;
+burst process;
+blaze config;
+warp node1;
+leap clusterA;
+
+func process(i) {
+    return i * 2;
+}
+
+func work1() {
+    print("work1");
+}
+
+func work2() {
+    print("work2");
+}
+
+func work3() {
+    print("work3");
+}

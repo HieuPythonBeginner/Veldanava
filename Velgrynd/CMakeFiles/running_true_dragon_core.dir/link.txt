@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG -Wl,--dependency-file=CMakeFiles/running_true_dragon_core.dir/link.d CMakeFiles/running_true_dragon_core.dir/velandavac.cpp.o -o running_true_dragon_core

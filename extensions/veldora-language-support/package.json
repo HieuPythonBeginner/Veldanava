@@ -1,0 +1,43 @@
+{
+  "name": "veldora-language-support",
+  "displayName": "Veldora Language Support",
+  "description": "Syntax highlighting for the Veldora programming language (the golden dragon)",
+  "version": "1.0.1",
+  "publisher": "Veldanava",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "veldora",
+        "aliases": [
+          "Veldora",
+          "veldora"
+        ],
+        "extensions": [
+          ".veldora"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "veldora",
+        "scopeName": "source.veldora",
+        "path": "./syntaxes/veldora.tmLanguage.json"
+      }
+    ],
+    "themes": [
+      {
+        "label": "Veldora — Storm Chaos",
+        "uiTheme": "vs-dark",
+        "path": "./themes/veldora.json"
+      }
+    ]
+  }
+}

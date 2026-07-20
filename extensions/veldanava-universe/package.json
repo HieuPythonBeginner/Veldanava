@@ -1,0 +1,20 @@
+{
+  "name": "veldanava-universe",
+  "displayName": "Veldanava Universe",
+  "description": "Bundle of Veldanava, Veldora, Velgrynd and Velzard language support extensions",
+  "version": "1.0.0",
+  "publisher": "Veldanava",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Extension Packs"
+  ],
+  "extensionPack": [
+    "Veldanava.veldanava-star-king-dragon",
+    "Veldanava.veldora-language-support",
+    "Veldanava.velgrynd-language-support",
+    "Veldanava.velzard-language-support"
+  ]
+}
