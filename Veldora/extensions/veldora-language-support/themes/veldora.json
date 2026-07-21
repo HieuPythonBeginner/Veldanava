@@ -81,11 +81,5 @@
     { "scope": ["constant.numeric.integer.veldora", "constant.numeric.float.veldora"], "settings": { "foreground": "#FFB347" } },
     { "scope": ["keyword.operator.comparison.veldora", "keyword.operator.arithmetic.veldora", "keyword.operator.assignment.veldora"], "settings": { "foreground": "#79D7FF" } },
     { "scope": ["punctuation.separator.veldora", "punctuation.definition.braces.veldora"], "settings": { "foreground": "#92A4BD" } }
-  ],
-  "bracketPairs": {
-    "()": { "foreground": "#29C7FF" },
-    "[]": { "foreground": "#A970FF" },
-    "{}": { "foreground": "#FFD54F" },
-    "<>": { "foreground": "#59F3FF" }
-  }
+  ]
 }
