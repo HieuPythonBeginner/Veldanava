@@ -2,7 +2,7 @@
   "name": "velzard-language-support",
   "displayName": "Velzard Language Support",
   "description": "Syntax highlighting for the Velzard programming language (the ice dragon)",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "publisher": "Veldanava",
   "license": "MIT",
   "engines": {
@@ -34,7 +34,7 @@
     ],
     "themes": [
       {
-        "label": "Velzard — Frozen Elegance",
+        "label": "Velzard \u2014 Frozen Elegance",
         "uiTheme": "vs-dark",
         "path": "./themes/velzard.json"
       }
