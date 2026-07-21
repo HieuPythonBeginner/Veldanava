@@ -9,8 +9,8 @@ parallel {
     work3();
 }
 
-inferno for i in range(100) {
-    process(i);
+inferno for i in 3 {
+    print(i);
 }
 
 overdrive;
