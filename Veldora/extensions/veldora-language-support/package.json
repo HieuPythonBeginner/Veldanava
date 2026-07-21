@@ -2,7 +2,7 @@
   "name": "veldora-storm",
   "displayName": "Veldora \u2014 Storm Chaos",
   "description": "Syntax highlighting for the Veldora programming language (the golden dragon)",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "Veldanava",
   "license": "MIT",
   "engines": {
@@ -39,5 +39,6 @@
         "path": "./themes/veldora.json"
       }
     ]
-  }
+  },
+  "icon": "icon.png"
 }

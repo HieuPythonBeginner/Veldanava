@@ -2,7 +2,7 @@
   "name": "velgrynd-language-support",
   "displayName": "Velgrynd Language Support",
   "description": "Syntax highlighting for the Velgrynd programming language (the scorch dragon)",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "Veldanava",
   "license": "MIT",
   "engines": {
@@ -39,5 +39,6 @@
         "path": "./themes/velgrynd.json"
       }
     ]
-  }
+  },
+  "icon": "icon.png"
 }
