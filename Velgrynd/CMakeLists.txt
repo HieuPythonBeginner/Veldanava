@@ -11,7 +11,7 @@ add_executable(velgrynd_JIT
 )
 
 target_include_directories(velgrynd_JIT PRIVATE
-    ${CMAKE_SOURCE_DIR}/Velgrynd/src
-    ${CMAKE_SOURCE_DIR}/Velgrynd/src/frontend
-    ${CMAKE_SOURCE_DIR}/Velgrynd/src/backend
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/src/frontend
+    ${CMAKE_SOURCE_DIR}/src/backend
 )

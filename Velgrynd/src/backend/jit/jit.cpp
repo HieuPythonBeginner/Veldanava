@@ -6,6 +6,7 @@
 #include <sstream>
 #include <cmath>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <string>
 
@@ -40,6 +41,12 @@ static const int OP_MARK_INLINE = 25;
 static const int OP_MARK_VECTOR = 26;
 static const int OP_MARK_PARALLEL = 27;
 static const int OP_MARK_UNROLL = 28;
+static const int OP_FAST_MATH = 29;
+static const int OP_SPAWN = 30;
+static const int OP_BARRIER = 31;
+static const int OP_PREFETCH = 32;
+static const int OP_REMOTE = 33;
+static const int OP_DISTRIBUTE = 34;
 
 static void emit(std::vector<int>& code, int opcode, int arg1 = 0, int arg2 = 0, int arg3 = 0) {
     code.push_back(opcode);
@@ -79,6 +86,16 @@ public:
         optimize_ignite_ = false;
         optimize_overdrive_ = false;
         optimize_scorch_ = false;
+        burst_funcs_.clear();
+        accelerate_loops_.clear();
+        defined_funcs_.clear();
+
+        for (auto& s : program_->statements) {
+            if (s->kind == ast::NodeKind::FuncDef) {
+                auto* fd = static_cast<ast::FuncDefNode*>(s.get());
+                defined_funcs_.insert(fd->name);
+            }
+        }
 
         collect_flags(program_);
 
@@ -92,6 +109,9 @@ public:
 
         if (optimize_ignite_) {
             constant_fold_pass();
+        }
+        if (optimize_overdrive_) {
+            unroll_small_loops_pass();
         }
 
         std::cout << "[Velgrynd JIT] optimize=";
@@ -113,6 +133,72 @@ private:
 
     std::unordered_map<std::string, bool> burst_funcs_;
     std::unordered_map<std::string, bool> accelerate_loops_;
+    std::unordered_set<std::string> defined_funcs_;
+
+    void jit_error(const std::string& msg) {
+        throw std::runtime_error("[Velgrynd JIT ERROR] " + msg);
+    }
+
+    bool is_small_loop(const ast::Node* node) {
+        if (!node) return false;
+        if (node->kind == ast::NodeKind::WhileStmt) {
+            auto* w = static_cast<const ast::WhileStmtNode*>(node);
+            int count = 0;
+            for (auto& s : w->body->statements) count++;
+            return count <= 4;
+        }
+        if (node->kind == ast::NodeKind::ForStmt) {
+            auto* f = static_cast<const ast::ForStmtNode*>(node);
+            int count = 0;
+            for (auto& s : f->body->statements) count++;
+            return count <= 4;
+        }
+        if (node->kind == ast::NodeKind::InfernoForStmt) {
+            auto* f = static_cast<const ast::InfernoForStmtNode*>(node);
+            int count = 0;
+            for (auto& s : f->body->statements) count++;
+            return count <= 4;
+        }
+        return false;
+    }
+
+    void unroll_small_loops_pass() {
+        size_t instr_count = code_.size() / 4;
+        std::vector<int> unrolled;
+        for (size_t i = 0; i < instr_count; i++) {
+            int op = code_[i * 4];
+            int a1 = code_[i * 4 + 1];
+            int a2 = code_[i * 4 + 2];
+            int a3 = code_[i * 4 + 3];
+            if (op == OP_MARK_UNROLL && i + 1 < instr_count) {
+                size_t block_start = i + 1;
+                size_t block_end = block_start;
+                int depth = 1;
+                while (block_end < instr_count && depth > 0) {
+                    int cur_op = code_[block_end * 4];
+                    if (cur_op == OP_MARK_UNROLL) depth++;
+                    if (cur_op == OP_MARK_UNROLL && block_end > block_start) depth--;
+                    if (depth > 0) block_end++;
+                }
+                size_t repeat = 4;
+                for (size_t r = 0; r < repeat; r++) {
+                    for (size_t j = block_start; j < block_end; j++) {
+                        unrolled.push_back(code_[j * 4]);
+                        unrolled.push_back(code_[j * 4 + 1]);
+                        unrolled.push_back(code_[j * 4 + 2]);
+                        unrolled.push_back(code_[j * 4 + 3]);
+                    }
+                }
+                i = block_end - 1;
+            } else {
+                unrolled.push_back(op);
+                unrolled.push_back(a1);
+                unrolled.push_back(a2);
+                unrolled.push_back(a3);
+            }
+        }
+        code_ = unrolled;
+    }
 
     void collect_flags(ast::Node* node) {
         if (!node) return;
@@ -252,12 +338,26 @@ private:
             }
             case ast::NodeKind::InfernoForStmt: {
                 auto* f = static_cast<ast::InfernoForStmtNode*>(node);
-                compile_expr(f->iterable.get());
-                emit_string(code_, strings_, f->var);
-                emit(code_, OP_STORE);
-                emit(code_, OP_MARK_UNROLL);
-                compile_block(f->body.get());
-                emit(code_, OP_MARK_UNROLL);
+                if (f->iterable->kind == ast::NodeKind::ArrayLit) {
+                    auto* arr = static_cast<ast::ArrayLitNode*>(f->iterable.get());
+                    for (size_t idx = 0; idx < arr->elements.size(); idx++) {
+                        emit(code_, OP_PUSH_INT, static_cast<int>(idx));
+                        emit_string(code_, strings_, f->var);
+                        emit(code_, OP_STORE);
+                        compile_block(f->body.get());
+                    }
+                } else if (is_literal(f->iterable.get())) {
+                    auto* lit = static_cast<ast::LiteralNode*>(f->iterable.get());
+                    long long count = std::stoll(lit->value);
+                    for (long long idx = 0; idx < count; idx++) {
+                        emit(code_, OP_PUSH_INT, static_cast<int>(idx));
+                        emit_string(code_, strings_, f->var);
+                        emit(code_, OP_STORE);
+                        compile_block(f->body.get());
+                    }
+                } else {
+                    jit_error("inferno for requires literal iterable or array");
+                }
                 break;
             }
             case ast::NodeKind::ReturnStmt: {
@@ -285,24 +385,34 @@ private:
                 break;
             case ast::NodeKind::IgniteStmt:
                 emit(code_, OP_CONST_FOLD, 1);
+                emit(code_, OP_NOP);
                 break;
             case ast::NodeKind::OverdriveStmt:
-                emit(code_, OP_CONST_FOLD, 2);
+                emit(code_, OP_MARK_UNROLL);
+                emit(code_, OP_NOP);
                 break;
             case ast::NodeKind::ScorchStmt:
-                emit(code_, OP_CONST_FOLD, 4);
+                emit(code_, OP_FAST_MATH);
+                emit(code_, OP_NOP);
                 break;
             case ast::NodeKind::BurstStmt: {
                 auto* b = static_cast<ast::BurstStmtNode*>(node);
+                if (defined_funcs_.find(b->func_name) == defined_funcs_.end()) {
+                    jit_error("burst references undefined function: " + b->func_name);
+                }
+                burst_funcs_[b->func_name] = true;
                 emit(code_, OP_MARK_INLINE);
                 emit_string(code_, strings_, b->func_name);
+                emit(code_, OP_NOP);
                 break;
             }
             case ast::NodeKind::ParallelBlock: {
                 auto* p = static_cast<ast::ParallelBlockNode*>(node);
-                emit(code_, OP_MARK_PARALLEL);
-                compile_block(p->body.get());
-                emit(code_, OP_MARK_PARALLEL);
+                emit(code_, OP_SPAWN);
+                for (auto& s : p->body->statements) {
+                    compile_stmt(s.get());
+                }
+                emit(code_, OP_BARRIER);
                 break;
             }
             case ast::NodeKind::AccelerateStmt: {
@@ -314,20 +424,20 @@ private:
             }
             case ast::NodeKind::BlazeStmt: {
                 auto* b = static_cast<ast::BlazeStmtNode*>(node);
-                emit_string(code_, strings_, "blaze:" + b->resource);
-                emit(code_, OP_PRINT);
+                emit_string(code_, strings_, b->resource);
+                emit(code_, OP_PREFETCH);
                 break;
             }
             case ast::NodeKind::WarpStmt: {
                 auto* w = static_cast<ast::WarpStmtNode*>(node);
-                emit_string(code_, strings_, "warp:" + w->target);
-                emit(code_, OP_PRINT);
+                emit_string(code_, strings_, w->target);
+                emit(code_, OP_REMOTE);
                 break;
             }
             case ast::NodeKind::LeapStmt: {
                 auto* l = static_cast<ast::LeapStmtNode*>(node);
-                emit_string(code_, strings_, "leap:" + l->cluster);
-                emit(code_, OP_PRINT);
+                emit_string(code_, strings_, l->cluster);
+                emit(code_, OP_DISTRIBUTE);
                 break;
             }
             default:
@@ -437,6 +547,9 @@ private:
             }
             case ast::NodeKind::FuncCall: {
                 auto* fc = static_cast<ast::FuncCallNode*>(node);
+                if (optimize_scorch_) {
+                    emit(code_, OP_FAST_MATH);
+                }
                 for (auto& arg : fc->args) compile_expr(arg.get());
                 emit(code_, OP_CALL);
                 emit_string(code_, strings_, fc->callee);

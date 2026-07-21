@@ -1,0 +1,48 @@
+func add(a, b) {
+    return a + b;
+}
+
+func multiply(a, b) {
+    return a * b;
+}
+
+ignite;
+
+let x = 10;
+let y = 20;
+let z = x + y;
+
+overdrive;
+
+let i = 0;
+while (i < 5) {
+    i = i + 1;
+}
+
+scorch;
+
+let pi = 3.14;
+let radius = 10;
+let area = pi * radius;
+
+burst add;
+
+parallel {
+    let a = 1;
+    let b = 2;
+    let c = a + b;
+}
+
+accelerate while (i < 5) {
+    i = i + 1;
+}
+
+blaze cache_line;
+
+warp node_42;
+
+inferno for idx in 3 {
+    let val = idx * 2;
+}
+
+leap cluster_east;
