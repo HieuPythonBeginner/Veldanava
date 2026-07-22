@@ -3,9 +3,8 @@ import {
   InitializeParams,
   SemanticTokensLegend
 } from "vscode-languageserver";
-import { StreamMessageReader, StreamMessageWriter } from "vscode-jsonrpc/node";
-import { parseSource } from "./parser.js";
-import { classifyProgram } from "./semanticTokens.js";
+import { parseSource } from "./parser";
+import { classifyProgram } from "./semanticTokens";
 
 const connection = createConnection(process.stdin as any, process.stdout as any);
 
