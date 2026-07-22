@@ -1,6 +1,6 @@
 {
   "name": "veldora-storm",
-  "displayName": "Veldora \u2014 Storm Chaos",
+  "displayName": "Veldora — Storm Chaos",
   "description": "Syntax highlighting for the Veldora programming language (the golden dragon)",
   "version": "1.3.4",
   "publisher": "Veldanava",
@@ -11,6 +11,10 @@
   "categories": [
     "Programming Languages"
   ],
+  "activationEvents": [
+    "onLanguage:veldora"
+  ],
+  "main": "./out/src/extension.js",
   "contributes": {
     "languages": [
       {
@@ -34,11 +38,28 @@
     ],
     "themes": [
       {
-        "label": "Veldora \u2014 Storm Chaos",
+        "label": "Veldora — Storm Chaos",
         "uiTheme": "vs-dark",
         "path": "./themes/veldora.json"
       }
     ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1",
+    "vscode-languageserver": "^9.0.1",
+    "vscode-languageserver-protocol": "^3.17.5",
+    "vscode-languageserver-textdocument": "^1.0.11",
+    "vscode-languageserver-types": "^3.17.5"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "typescript": "^5.3.0",
+    "vscode": "^1.1.37"
   },
   "icon": "icon.png"
 }
