@@ -2,7 +2,7 @@
   "name": "velzard-language-support",
   "displayName": "Velzard Language Support",
   "description": "Syntax highlighting for the Velzard programming language (the ice dragon)",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "publisher": "Veldanava",
   "license": "MIT",
   "engines": {
