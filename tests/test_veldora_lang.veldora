@@ -1,24 +1,31 @@
-# Hello in Veldora language
-say "Hello from Veldora standalone!"
+# Veldora Language Test
+# Comments should be gray italic
 
-let x equals 10
-let y equals 20
-say x
-say y
+say "Hello from Veldora!";
 
+let x equals 10;
+let y equals 20;
+let name equals "Veldora";
+
+say x;
+say y;
+say name;
+
+# Control flow
 if x less_than y then
-    say "x < y"
+    say "x < y";
 else
-    say "x >= y"
+    say "x >= y";
 end
 
 while x greater_than 0 then
-    say x
-    let x equals x subtract 1
+    say x;
+    let x equals x subtract 1;
 end
 
+# Functions
 func double(n)
-    return n multiply 2
+    return n multiply 2;
 end
 
-say double(5)
+say double(5);
