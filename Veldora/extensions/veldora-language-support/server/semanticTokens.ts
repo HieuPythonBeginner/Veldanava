@@ -14,7 +14,7 @@ import {
   NumberExprNode,
   ExprStmtNode,
   ReturnStmtNode
-} from "./parser";
+} from "./parser.js";
 
 type SemanticTokenType = "variable" | "parameter" | "property" | "enumMember";
 type SemanticTokenModifier = "readOnly" | "static" | "declaration" | "defaultLibrary";
