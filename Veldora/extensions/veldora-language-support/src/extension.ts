@@ -1,26 +1,18 @@
 import * as vscode from "vscode";
-import * as cp from "child_process";
-import * as path from "path";
 import {
   LanguageClient,
   LanguageClientOptions,
   ServerOptions,
-  StreamInfo,
   TransportKind
 } from "vscode-languageclient/node";
 
-function spawnServer(context: vscode.ExtensionContext): ServerOptions {
-  const serverPath = context.asAbsolutePath("out/server/server.js");
-  return () => {
-    const child = cp.spawn(process.execPath, [serverPath], {
-      stdio: ["pipe", "pipe", "inherit"]
-    });
-    return Promise.resolve({ reader: child.stdout!, writer: child.stdin! } as StreamInfo);
-  };
-}
-
 export function activate(context: vscode.ExtensionContext) {
-  const serverOptions = spawnServer(context);
+  const serverPath = context.asAbsolutePath("out/server/server.js");
+
+  const serverOptions: ServerOptions = {
+    run: { command: "node", args: [serverPath], transport: TransportKind.stdio },
+    debug: { command: "node", args: [serverPath, "--inspect=6009"], transport: TransportKind.stdio }
+  };
 
   const clientOptions: LanguageClientOptions = {
     documentSelector: [{ language: "veldora", scheme: "file" }],
