@@ -418,7 +418,7 @@ class Parser {
         col: name.col,
         name: name.lexeme,
         params: [],
-        body: this.parseBlock()
+        body: { kind: NodeKind.Block, line: 0, col: 0, statements: [] }
       };
       if (this.match(TokenType.LeftParen)) {
         while (!this.check(TokenType.RightParen) && !this.check(TokenType.Eof)) {
@@ -428,6 +428,7 @@ class Parser {
         }
         this.expect(TokenType.RightParen, "Expected ')' after parameters");
       }
+      decl.body = this.parseBlock();
       this.expect(TokenType.End, "Expected 'end' to close func block");
       return decl;
     }

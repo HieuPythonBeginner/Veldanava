@@ -7,12 +7,12 @@ import { StreamMessageReader, StreamMessageWriter } from "vscode-jsonrpc/node";
 import { parseSource } from "./parser.js";
 import { classifyProgram } from "./semanticTokens.js";
 
-const connection = createConnection(new StreamMessageReader(process.stdin) as any, new StreamMessageWriter(process.stdout) as any);
+const connection = createConnection(process.stdin as any, process.stdout as any);
 
 const documents = new Map<string, string>();
 
 const legend: SemanticTokensLegend = {
-  tokenTypes: ["variable", "parameter", "property", "enumMember"],
+  tokenTypes: ["variable", "parameter", "property", "enumMember", "function"],
   tokenModifiers: ["readOnly", "static", "declaration", "defaultLibrary"]
 };
 

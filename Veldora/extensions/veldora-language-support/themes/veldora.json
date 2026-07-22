@@ -72,16 +72,19 @@
     "problemsInfo.foreground": "#29C7FF"
   },
   "tokenColors": [
-    { "scope": "comment.line.number-sign", "settings": { "foreground": "#72839F", "fontStyle": "italic" } },
-    { "scope": ["keyword.control.veldora", "keyword.variable.veldora"], "settings": { "foreground": "#29C7FF" } },
-    { "scope": "keyword.operator.word.veldora", "settings": { "foreground": "#FFD54F" } },
-    { "scope": "keyword.function.builtin.veldora", "settings": { "foreground": "#FFD54F", "fontStyle": "bold" } },
-    { "scope": "string.quoted.double.veldora", "settings": { "foreground": "#59FFBF" } },
-    { "scope": "constant.character.escape.veldora", "settings": { "foreground": "#FFB347" } },
-    { "scope": ["constant.numeric.integer.veldora", "constant.numeric.float.veldora"], "settings": { "foreground": "#FFB347" } },
-    { "scope": ["keyword.operator.comparison.veldora", "keyword.operator.arithmetic.veldora", "keyword.operator.assignment.veldora"], "settings": { "foreground": "#79D7FF" } },
-    { "scope": ["punctuation.separator.veldora", "punctuation.definition.braces.veldora"], "settings": { "foreground": "#92A4BD" } },
-    { "scope": "variable.other.veldora", "settings": { "foreground": "#EAF4FF" } }
+    { "scope": "comment.line", "settings": { "foreground": "#72839F", "fontStyle": "italic" } },
+    { "scope": ["keyword.control", "keyword.control.veldora"], "settings": { "foreground": "#29C7FF" } },
+    { "scope": ["keyword.operator", "keyword.operator.word.veldora"], "settings": { "foreground": "#FFD54F" } },
+    { "scope": ["support.function.builtin", "keyword.function.builtin.veldora"], "settings": { "foreground": "#FFD54F", "fontStyle": "bold" } },
+    { "scope": ["string.quoted.double", "string.quoted.double.veldora"], "settings": { "foreground": "#59FFBF" } },
+    { "scope": ["constant.character.escape", "constant.character.escape.veldora"], "settings": { "foreground": "#FFB347" } },
+    { "scope": ["constant.numeric.integer", "constant.numeric.float", "constant.numeric.integer.veldora", "constant.numeric.float.veldora"], "settings": { "foreground": "#FFB347" } },
+    { "scope": ["keyword.operator.comparison", "keyword.operator.arithmetic", "keyword.operator.assignment", "keyword.operator.comparison.veldora", "keyword.operator.arithmetic.veldora", "keyword.operator.assignment.veldora"], "settings": { "foreground": "#79D7FF" } },
+    { "scope": ["punctuation.separator", "punctuation.definition.braces", "punctuation.separator.veldora", "punctuation.definition.braces.veldora"], "settings": { "foreground": "#92A4BD" } },
+    { "scope": ["variable.other.readwrite", "variable.other.veldora"], "settings": { "foreground": "#EAF4FF" } },
+    { "scope": ["variable.parameter"], "settings": { "foreground": "#FFD54F" } },
+    { "scope": ["variable.other.property"], "settings": { "foreground": "#59F3FF" } },
+    { "scope": ["entity.name.function"], "settings": { "foreground": "#FFD54F", "fontStyle": "bold" } }
   ],
   "semanticTokenColors": {
     "variable": "#B7F0FF",

@@ -16,7 +16,7 @@ import {
   ReturnStmtNode
 } from "./parser.js";
 
-type SemanticTokenType = "variable" | "parameter" | "property" | "enumMember";
+type SemanticTokenType = "variable" | "parameter" | "property" | "enumMember" | "function";
 type SemanticTokenModifier = "readOnly" | "static" | "declaration" | "defaultLibrary";
 
 export interface ClassifiedToken {
@@ -83,6 +83,13 @@ export function classifyProgram(ast: { statements: any[]; }): ClassifiedToken[] 
       }
       case NodeKind.FuncDecl: {
         const fn = node as FuncDeclNode;
+        tokens.push({
+          line: fn.line,
+          col: fn.col,
+          length: fn.name.length,
+          type: "function",
+          modifiers: []
+        });
         scope.functions.push(fn.name);
         const fnScope = addScope(scope);
         fnScope.parameters.push(...fn.params);
