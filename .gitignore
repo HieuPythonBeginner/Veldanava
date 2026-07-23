@@ -8,5 +8,3 @@ build-*/
 *.vsix
 node_modules/
 out/
-package-lock.json
-.kilo/plans/
