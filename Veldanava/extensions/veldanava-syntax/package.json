@@ -1,17 +1,21 @@
 {
   "name": "veldanava-star-king-dragon",
   "displayName": "Veldanava Star King Dragon",
-  "description": "Syntax highlighting for the Veldanava programming language",
-  "version": "1.2.1",
+  "description": "Syntax highlighting, theme and LSP features for the Veldanava programming language",
+  "version": "1.8.0",
   "publisher": "Veldanava",
-  "license": "MIT",
   "icon": "icon.png",
+  "license": "MIT",
   "engines": {
     "vscode": "^1.90.0"
   },
   "categories": [
     "Programming Languages"
   ],
+  "activationEvents": [
+    "onLanguage:veldanava"
+  ],
+  "main": "./out/src/extension.js",
   "contributes": {
     "languages": [
       {
@@ -45,5 +49,23 @@
         "editor.semanticHighlighting.enabled": true
       }
     }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1",
+    "vscode-languageserver": "^9.0.1",
+    "vscode-languageserver-protocol": "^3.17.5",
+    "vscode-languageserver-textdocument": "^1.0.11",
+    "vscode-languageserver-types": "^3.17.5",
+    "vscode-jsonrpc": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "typescript": "^5.3.0",
+    "vscode": "^1.1.37"
   }
 }

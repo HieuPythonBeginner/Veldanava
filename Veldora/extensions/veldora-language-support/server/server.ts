@@ -1,17 +1,28 @@
 import {
   createConnection,
   InitializeParams,
-  SemanticTokensLegend
+  SemanticTokensLegend,
+  CompletionItem,
+  CompletionItemKind,
+  Hover,
+  MarkupKind,
+  Diagnostic,
+  DiagnosticSeverity
 } from "vscode-languageserver";
-import { parseSource } from "./parser";
-import { classifyProgram } from "./semanticTokens";
+import { TextDocument } from "vscode-languageserver-textdocument";
+import { parseSource } from "./parser.js";
+import { classifyProgram } from "./semanticTokens.js";
+import { getHover } from "./hover.js";
+import { findDefinition } from "./definition.js";
+import { getDiagnostics, getBuiltins, getTypeKeywords } from "./diagnostics.js";
+import { getCompletions } from "./completion.js";
 
 const connection = createConnection(process.stdin as any, process.stdout as any);
 
-const documents = new Map<string, string>();
+const documents = new Map<string, TextDocument>();
 
 const legend: SemanticTokensLegend = {
-  tokenTypes: ["variable", "parameter", "property", "enumMember", "function"],
+  tokenTypes: ["variable", "parameter", "property", "enumMember", "function", "type", "keyword", "operator", "string", "number", "comment"],
   tokenModifiers: ["readOnly", "static", "declaration", "defaultLibrary"]
 };
 
@@ -27,6 +38,15 @@ connection.onInitialize((_params: InitializeParams) => {
       semanticTokensProvider: {
         full: true,
         legend
+      },
+      hoverProvider: true,
+      definitionProvider: true,
+      diagnosticProvider: {
+        interFileDependencies: false,
+        workspaceDiagnostics: false
+      },
+      completionProvider: {
+        triggerCharacters: [".", "("]
       }
     }
   };
@@ -34,19 +54,26 @@ connection.onInitialize((_params: InitializeParams) => {
 
 connection.onNotification("textDocument/didOpen", (params: any) => {
   if (params.textDocument) {
-    documents.set(params.textDocument.uri, params.textDocument.text ?? "");
+    documents.set(params.textDocument.uri, TextDocument.create(params.textDocument.uri, "veldora", params.textDocument.version, params.textDocument.text ?? ""));
   }
 });
 
 connection.onNotification("textDocument/didChange", (params: any) => {
   if (params.textDocument && params.contentChanges && params.contentChanges.length > 0) {
-    documents.set(params.textDocument.uri, params.contentChanges[params.contentChanges.length - 1].text);
+    const doc = documents.get(params.textDocument.uri);
+    if (doc) {
+      const change = params.contentChanges[params.contentChanges.length - 1];
+      documents.set(params.textDocument.uri, TextDocument.update(doc, [change], params.textDocument.version));
+    }
   }
 });
 
+connection.onNotification("textDocument/didClose", (params: any) => {
+  documents.delete(params.textDocument.uri);
+});
+
 connection.onRequest("textDocument/semanticTokens/full", async (params: any) => {
-  const text = documents.get(params.textDocument.uri);
-  if (!text) return null;
+  const text = documents.get(params.textDocument.uri)?.getText() ?? "";
   try {
     const ast = parseSource(text);
     const classified = classifyProgram(ast);
@@ -56,6 +83,85 @@ connection.onRequest("textDocument/semanticTokens/full", async (params: any) => 
     connection.console.error(`Semantic tokens error: ${(e as Error).message}`);
     return null;
   }
+});
+
+connection.onRequest("textDocument/hover", async (params: any) => {
+  const text = documents.get(params.textDocument.uri)?.getText() ?? "";
+  const pos = params.position;
+  try {
+    const ast = parseSource(text);
+    const hoverText = getHover(ast, pos.line + 1, pos.character);
+    if (hoverText) {
+      return {
+        contents: {
+          kind: MarkupKind.Markdown,
+          value: hoverText
+        }
+      };
+    }
+  } catch (e) {
+    connection.console.error(`Hover error: ${(e as Error).message}`);
+  }
+  return null;
+});
+
+connection.onRequest("textDocument/definition", async (params: any) => {
+  const text = documents.get(params.textDocument.uri)?.getText() ?? "";
+  const pos = params.position;
+  try {
+    const ast = parseSource(text);
+    const def = findDefinition(ast, pos.line + 1, pos.character);
+    if (def) {
+      return {
+        uri: params.textDocument.uri,
+        range: {
+          start: { line: def.line, character: def.col },
+          end: { line: def.line, character: def.col + 10 }
+        }
+      };
+    }
+  } catch (e) {
+    connection.console.error(`Definition error: ${(e as Error).message}`);
+  }
+  return null;
+});
+
+connection.onRequest("textDocument/completion", async (params: any) => {
+  const text = documents.get(params.textDocument.uri)?.getText() ?? "";
+  const pos = params.position;
+  try {
+    const ast = parseSource(text);
+    const items = getCompletions(ast, pos.line + 1, pos.character);
+    const allItems = [...items, ...getBuiltins()];
+    const unique = Array.from(new Set(allItems));
+    return {
+      items: unique.map(name => {
+        let kind: CompletionItemKind = CompletionItemKind.Variable;
+        if (["func", "say", "let", "if", "else", "while", "end"].includes(name)) kind = CompletionItemKind.Keyword;
+        else if (["print", "range"].includes(name)) kind = CompletionItemKind.Function;
+        return { label: name, kind };
+      })
+    };
+  } catch (e) {
+    connection.console.error(`Completion error: ${(e as Error).message}`);
+  }
+  return { items: [] };
+});
+
+connection.onRequest("textDocument/diagnostic", async (params: any) => {
+  const text = documents.get(params.textDocument.uri)?.getText() ?? "";
+  const diags = getDiagnostics(text);
+  return {
+    items: diags.map(d => ({
+      range: {
+        start: { line: d.line - 1, character: d.col - 1 },
+        end: { line: d.line - 1, character: d.col }
+      },
+      severity: d.severity === 1 ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
+      message: d.message,
+      source: "veldora"
+    }))
+  };
 });
 
 connection.listen();

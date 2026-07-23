@@ -6,3 +6,7 @@ build-*/
 *.cache
 .DS_Store
 *.vsix
+node_modules/
+out/
+package-lock.json
+.kilo/plans/

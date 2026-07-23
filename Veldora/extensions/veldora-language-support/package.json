@@ -1,9 +1,10 @@
 {
   "name": "veldora-storm",
   "displayName": "Veldora — Storm Chaos",
-  "description": "Syntax highlighting for the Veldora programming language (the golden dragon)",
-  "version": "1.7.0",
+  "description": "Syntax highlighting, theme and LSP features for the Veldora programming language (the golden dragon)",
+  "version": "1.8.0",
   "publisher": "Veldanava",
+  "icon": "icon.png",
   "license": "MIT",
   "engines": {
     "vscode": "^1.90.0"
@@ -42,7 +43,12 @@
         "uiTheme": "vs-dark",
         "path": "./themes/veldora.json"
       }
-    ]
+    ],
+    "configurationDefaults": {
+      "[veldora]": {
+        "editor.semanticHighlighting.enabled": true
+      }
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",

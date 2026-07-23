@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "outDir": "out",
+    "rootDir": ".",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "sourceMap": true,
+    "baseUrl": ".",
+    "paths": {
+      "vscode-languageclient": ["node_modules/vscode-languageclient/lib/node/main.d.ts"],
+      "vscode-languageserver": ["node_modules/vscode-languageserver/lib/node/main.d.ts"],
+      "vscode-languageserver-protocol": ["node_modules/vscode-languageserver-protocol/lib/node/main.d.ts"],
+      "vscode-languageserver-textdocument": ["node_modules/vscode-languageserver-textdocument/lib/common/main.d.ts"]
+    }
+  },
+  "include": [
+    "server/**/*",
+    "src/**/*"
+  ],
+  "exclude": [
+    "node_modules",
+    "out"
+  ]
+}
