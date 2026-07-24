@@ -4,6 +4,8 @@ namespace vm {
 
 enum class Opcode {
     NOP, MOV, ADD, SUB, MUL, DIV, MOD,
+    BITAND, BITOR, BITXOR, BITNOT,
+    SHL, SHR,
     CMP, JMP, JEQ, JNE, JLT, JGT, JLE, JGE,
     CALL, RET, HLT,
     LOAD, STORE,

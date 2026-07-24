@@ -335,13 +335,52 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             for (int pos : break_patches_) patch(pos, loop_exit);
             for (int pos : continue_patches_) patch(pos, body_start);
 
-            pop_scope();
+             pop_scope();
 
-            break_patches_ = saved_break;
-            continue_patches_ = saved_continue;
-            break;
-        }
-        case ast::NodeKind::BreakStmt: {
+             break_patches_ = saved_break;
+             continue_patches_ = saved_continue;
+             break;
+         }
+         case ast::NodeKind::SwitchStmt: {
+             auto* sw = static_cast<ast::SwitchStmtNode*>(node);
+             int cond_reg = gen_expr(sw->condition.get());
+
+             std::vector<int> case_jumps;
+             std::vector<int> case_exits;
+
+             for (auto& sw_case : sw->cases) {
+                 int case_jump = emit_jmp(vm::Opcode::JMP, 0);
+                 case_jumps.push_back(case_jump);
+                 case_exits.push_back(emit_jmp(vm::Opcode::JMP, 0));
+             }
+
+             int after_all = current_pos();
+
+             for (size_t i = 0; i < sw->cases.size(); ++i) {
+                 auto& sw_case = sw->cases[i];
+                 patch(case_jumps[i], current_pos());
+
+                 if (!sw_case.is_default) {
+                     int pattern_reg = gen_expr(sw_case.pattern.get());
+                     emit(vm::Opcode::CMP, cond_reg, pattern_reg, 0);
+                     patch(case_exits[i], emit_jmp(vm::Opcode::JNE, 0));
+                 } else {
+                     patch(case_exits[i], current_pos());
+                 }
+
+                 push_scope();
+                 gen_stmt(sw_case.body.get());
+                 pop_scope();
+
+                 if (i + 1 < sw->cases.size()) {
+                     emit_jmp(vm::Opcode::JMP, after_all);
+                 }
+             }
+
+             patch(after_all, current_pos());
+             break;
+         }
+         case ast::NodeKind::BreakStmt: {
             break_patches_.push_back(current_pos());
             emit_jmp(vm::Opcode::JMP, 0);
             break;
@@ -539,6 +578,141 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 case ast::BinaryOp::Mod:
                     instructions_.emplace_back(vm::Opcode::MOD, result_reg, left_reg, right_reg);
                     break;
+                case ast::BinaryOp::BitAnd:
+                    instructions_.emplace_back(vm::Opcode::BITAND, result_reg, left_reg, right_reg);
+                    break;
+                case ast::BinaryOp::BitOr:
+                    instructions_.emplace_back(vm::Opcode::BITOR, result_reg, left_reg, right_reg);
+                    break;
+                case ast::BinaryOp::BitXor:
+                    instructions_.emplace_back(vm::Opcode::BITXOR, result_reg, left_reg, right_reg);
+                    break;
+                case ast::BinaryOp::Shl:
+                    instructions_.emplace_back(vm::Opcode::SHL, result_reg, left_reg, right_reg);
+                    break;
+                case ast::BinaryOp::Shr:
+                    instructions_.emplace_back(vm::Opcode::SHR, result_reg, left_reg, right_reg);
+                    break;
+                case ast::BinaryOp::AddAssign: {
+                    if (bin->left->kind == ast::NodeKind::Identifier) {
+                        auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
+                        int var_reg = get_var_reg(left->name);
+                        int right_reg = gen_expr(bin->right.get());
+                        instructions_.emplace_back(vm::Opcode::ADD, var_reg, var_reg, right_reg);
+                        return var_reg;
+                    }
+                    int left_reg = gen_expr(bin->left.get());
+                    int right_reg = gen_expr(bin->right.get());
+                    instructions_.emplace_back(vm::Opcode::ADD, left_reg, left_reg, right_reg);
+                    if (bin->left->kind == ast::NodeKind::MemberExpr) {
+                        auto* member = static_cast<ast::MemberExprNode*>(bin->left.get());
+                        int obj_reg = gen_expr(member->object.get());
+                        instructions_.emplace_back(vm::Opcode::SETFIELD, obj_reg, member->field_index, left_reg);
+                    } else if (bin->left->kind == ast::NodeKind::UnaryExpr) {
+                        auto* unary = static_cast<ast::UnaryExprNode*>(bin->left.get());
+                        if (unary->op == ast::UnaryOp::Deref) {
+                            int ptr_reg = gen_expr(unary->operand.get());
+                            instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, left_reg, 0);
+                        }
+                    }
+                    return left_reg;
+                }
+                case ast::BinaryOp::SubAssign: {
+                    if (bin->left->kind == ast::NodeKind::Identifier) {
+                        auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
+                        int var_reg = get_var_reg(left->name);
+                        int right_reg = gen_expr(bin->right.get());
+                        instructions_.emplace_back(vm::Opcode::SUB, var_reg, var_reg, right_reg);
+                        return var_reg;
+                    }
+                    int left_reg = gen_expr(bin->left.get());
+                    int right_reg = gen_expr(bin->right.get());
+                    instructions_.emplace_back(vm::Opcode::SUB, left_reg, left_reg, right_reg);
+                    if (bin->left->kind == ast::NodeKind::MemberExpr) {
+                        auto* member = static_cast<ast::MemberExprNode*>(bin->left.get());
+                        int obj_reg = gen_expr(member->object.get());
+                        instructions_.emplace_back(vm::Opcode::SETFIELD, obj_reg, member->field_index, left_reg);
+                    } else if (bin->left->kind == ast::NodeKind::UnaryExpr) {
+                        auto* unary = static_cast<ast::UnaryExprNode*>(bin->left.get());
+                        if (unary->op == ast::UnaryOp::Deref) {
+                            int ptr_reg = gen_expr(unary->operand.get());
+                            instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, left_reg, 0);
+                        }
+                    }
+                    return left_reg;
+                }
+                case ast::BinaryOp::MulAssign: {
+                    if (bin->left->kind == ast::NodeKind::Identifier) {
+                        auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
+                        int var_reg = get_var_reg(left->name);
+                        int right_reg = gen_expr(bin->right.get());
+                        instructions_.emplace_back(vm::Opcode::MUL, var_reg, var_reg, right_reg);
+                        return var_reg;
+                    }
+                    int left_reg = gen_expr(bin->left.get());
+                    int right_reg = gen_expr(bin->right.get());
+                    instructions_.emplace_back(vm::Opcode::MUL, left_reg, left_reg, right_reg);
+                    if (bin->left->kind == ast::NodeKind::MemberExpr) {
+                        auto* member = static_cast<ast::MemberExprNode*>(bin->left.get());
+                        int obj_reg = gen_expr(member->object.get());
+                        instructions_.emplace_back(vm::Opcode::SETFIELD, obj_reg, member->field_index, left_reg);
+                    } else if (bin->left->kind == ast::NodeKind::UnaryExpr) {
+                        auto* unary = static_cast<ast::UnaryExprNode*>(bin->left.get());
+                        if (unary->op == ast::UnaryOp::Deref) {
+                            int ptr_reg = gen_expr(unary->operand.get());
+                            instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, left_reg, 0);
+                        }
+                    }
+                    return left_reg;
+                }
+                case ast::BinaryOp::DivAssign: {
+                    if (bin->left->kind == ast::NodeKind::Identifier) {
+                        auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
+                        int var_reg = get_var_reg(left->name);
+                        int right_reg = gen_expr(bin->right.get());
+                        instructions_.emplace_back(vm::Opcode::DIV, var_reg, var_reg, right_reg);
+                        return var_reg;
+                    }
+                    int left_reg = gen_expr(bin->left.get());
+                    int right_reg = gen_expr(bin->right.get());
+                    instructions_.emplace_back(vm::Opcode::DIV, left_reg, left_reg, right_reg);
+                    if (bin->left->kind == ast::NodeKind::MemberExpr) {
+                        auto* member = static_cast<ast::MemberExprNode*>(bin->left.get());
+                        int obj_reg = gen_expr(member->object.get());
+                        instructions_.emplace_back(vm::Opcode::SETFIELD, obj_reg, member->field_index, left_reg);
+                    } else if (bin->left->kind == ast::NodeKind::UnaryExpr) {
+                        auto* unary = static_cast<ast::UnaryExprNode*>(bin->left.get());
+                        if (unary->op == ast::UnaryOp::Deref) {
+                            int ptr_reg = gen_expr(unary->operand.get());
+                            instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, left_reg, 0);
+                        }
+                    }
+                    return left_reg;
+                }
+                case ast::BinaryOp::ModAssign: {
+                    if (bin->left->kind == ast::NodeKind::Identifier) {
+                        auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
+                        int var_reg = get_var_reg(left->name);
+                        int right_reg = gen_expr(bin->right.get());
+                        instructions_.emplace_back(vm::Opcode::MOD, var_reg, var_reg, right_reg);
+                        return var_reg;
+                    }
+                    int left_reg = gen_expr(bin->left.get());
+                    int right_reg = gen_expr(bin->right.get());
+                    instructions_.emplace_back(vm::Opcode::MOD, left_reg, left_reg, right_reg);
+                    if (bin->left->kind == ast::NodeKind::MemberExpr) {
+                        auto* member = static_cast<ast::MemberExprNode*>(bin->left.get());
+                        int obj_reg = gen_expr(member->object.get());
+                        instructions_.emplace_back(vm::Opcode::SETFIELD, obj_reg, member->field_index, left_reg);
+                    } else if (bin->left->kind == ast::NodeKind::UnaryExpr) {
+                        auto* unary = static_cast<ast::UnaryExprNode*>(bin->left.get());
+                        if (unary->op == ast::UnaryOp::Deref) {
+                            int ptr_reg = gen_expr(unary->operand.get());
+                            instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, left_reg, 0);
+                        }
+                    }
+                    return left_reg;
+                }
                 case ast::BinaryOp::And: {
                     int zero_reg = next_reg_++;
                     emit(vm::Opcode::IMM, zero_reg, 0, 0);
@@ -592,12 +766,63 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 instructions_.emplace_back(vm::Opcode::LOAD, ptr_reg, result_reg, 0);
                 return result_reg;
             }
+            if (unary->op == ast::UnaryOp::Inc) {
+                int result_reg = gen_expr(unary->operand.get());
+                int one_reg = next_reg_++;
+                emit(vm::Opcode::IMM, one_reg, 1, 0);
+                emit(vm::Opcode::ADD, result_reg, result_reg, one_reg);
+                if (unary->operand->kind == ast::NodeKind::Identifier) {
+                    auto* id = static_cast<ast::IdentifierNode*>(unary->operand.get());
+                    int var_reg = get_var_reg(id->name);
+                    instructions_.emplace_back(vm::Opcode::MOV, var_reg, result_reg, 0);
+                } else if (unary->operand->kind == ast::NodeKind::MemberExpr) {
+                    auto* member = static_cast<ast::MemberExprNode*>(unary->operand.get());
+                    int obj_reg = gen_expr(member->object.get());
+                    instructions_.emplace_back(vm::Opcode::SETFIELD, obj_reg, member->field_index, result_reg);
+                } else if (unary->operand->kind == ast::NodeKind::UnaryExpr) {
+                    auto* inner = static_cast<ast::UnaryExprNode*>(unary->operand.get());
+                    if (inner->op == ast::UnaryOp::Deref) {
+                        int ptr_reg = gen_expr(inner->operand.get());
+                        instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, result_reg, 0);
+                    }
+                }
+                return result_reg;
+            }
+            if (unary->op == ast::UnaryOp::Dec) {
+                int result_reg = gen_expr(unary->operand.get());
+                int one_reg = next_reg_++;
+                emit(vm::Opcode::IMM, one_reg, 1, 0);
+                emit(vm::Opcode::SUB, result_reg, result_reg, one_reg);
+                if (unary->operand->kind == ast::NodeKind::Identifier) {
+                    auto* id = static_cast<ast::IdentifierNode*>(unary->operand.get());
+                    int var_reg = get_var_reg(id->name);
+                    instructions_.emplace_back(vm::Opcode::MOV, var_reg, result_reg, 0);
+                } else if (unary->operand->kind == ast::NodeKind::MemberExpr) {
+                    auto* member = static_cast<ast::MemberExprNode*>(unary->operand.get());
+                    int obj_reg = gen_expr(member->object.get());
+                    instructions_.emplace_back(vm::Opcode::SETFIELD, obj_reg, member->field_index, result_reg);
+                } else if (unary->operand->kind == ast::NodeKind::UnaryExpr) {
+                    auto* inner = static_cast<ast::UnaryExprNode*>(unary->operand.get());
+                    if (inner->op == ast::UnaryOp::Deref) {
+                        int ptr_reg = gen_expr(inner->operand.get());
+                        instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, result_reg, 0);
+                    }
+                }
+                return result_reg;
+            }
             int operand_reg = gen_expr(unary->operand.get());
             int result_reg = next_reg_++;
             if (unary->op == ast::UnaryOp::Neg) {
                 int zero_reg = next_reg_++;
                 emit(vm::Opcode::IMM, zero_reg, 0, 0);
                 emit(vm::Opcode::SUB, result_reg, zero_reg, operand_reg);
+            } else if (unary->op == ast::UnaryOp::BitNot) {
+                int zero_reg = next_reg_++;
+                emit(vm::Opcode::IMM, zero_reg, 0, 0);
+                emit(vm::Opcode::SUB, result_reg, zero_reg, operand_reg);
+                int one_reg = next_reg_++;
+                emit(vm::Opcode::IMM, one_reg, 1, 0);
+                emit(vm::Opcode::SUB, result_reg, result_reg, one_reg);
             } else {
                 int zero_reg = next_reg_++;
                 emit(vm::Opcode::IMM, zero_reg, 0, 0);

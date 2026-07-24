@@ -69,7 +69,7 @@ static bool is_primitive_type_token(const lexer::Token& tok) {
 static bool is_type_name_token(const lexer::Token& tok) {
     return is_primitive_type_token(tok) || tok.type == lexer::TokenType::Ident ||
            tok.type == lexer::TokenType::Ptr || tok.type == lexer::TokenType::Ref ||
-           tok.type == lexer::TokenType::And || tok.type == lexer::TokenType::Mul;
+           tok.type == lexer::TokenType::BitAnd || tok.type == lexer::TokenType::Mul;
 }
 
 static bool is_sanction_keyword(const lexer::Token& tok) {
@@ -152,7 +152,7 @@ std::string Parser::parse_type_name() {
         prefix = "ptr ";
     } else if (match(lexer::TokenType::Ref)) {
         prefix = "ref ";
-    } else if (match(lexer::TokenType::And)) {
+    } else if (match(lexer::TokenType::BitAnd)) {
         prefix = "ptr ";
     } else if (match(lexer::TokenType::Mul)) {
         prefix = "ptr ";
@@ -419,6 +419,10 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         forstmt->body = genesis_block_body();
         return forstmt;
     }
+    if (match(lexer::TokenType::Switch)) {
+        require_basic_features("switch");
+        return parse_switch();
+    }
     if (match(lexer::TokenType::Return)) {
         auto ret = std::make_unique<ast::ReturnStmtNode>();
         ret->value = expression();
@@ -486,25 +490,132 @@ std::unique_ptr<ast::Node> Parser::genesis_block_body() {
 std::unique_ptr<ast::Node> Parser::expression() { return assignment(); }
 
 std::unique_ptr<ast::Node> Parser::assignment() {
-    auto left = equality();
-    if (left && is_lvalue(left.get()) && match(lexer::TokenType::Assign)) {
-        auto bin = std::make_unique<ast::BinaryExprNode>();
-        bin->op = ast::BinaryOp::Assign;
-        bin->left = std::move(left);
-        bin->right = assignment();
-        return bin;
+    auto left = or_expr();
+    if (left && is_lvalue(left.get())) {
+        if (match(lexer::TokenType::Assign)) {
+            auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->op = ast::BinaryOp::Assign;
+            bin->left = std::move(left);
+            bin->right = assignment();
+            return bin;
+        }
+        if (match(lexer::TokenType::AddAssign)) {
+            auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->op = ast::BinaryOp::AddAssign;
+            bin->left = std::move(left);
+            bin->right = assignment();
+            return bin;
+        }
+        if (match(lexer::TokenType::SubAssign)) {
+            auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->op = ast::BinaryOp::SubAssign;
+            bin->left = std::move(left);
+            bin->right = assignment();
+            return bin;
+        }
+        if (match(lexer::TokenType::MulAssign)) {
+            auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->op = ast::BinaryOp::MulAssign;
+            bin->left = std::move(left);
+            bin->right = assignment();
+            return bin;
+        }
+        if (match(lexer::TokenType::DivAssign)) {
+            auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->op = ast::BinaryOp::DivAssign;
+            bin->left = std::move(left);
+            bin->right = assignment();
+            return bin;
+        }
+        if (match(lexer::TokenType::ModAssign)) {
+            auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->op = ast::BinaryOp::ModAssign;
+            bin->left = std::move(left);
+            bin->right = assignment();
+            return bin;
+        }
     }
     return left;
 }
 
-std::unique_ptr<ast::Node> Parser::equality() {
-    auto left = comparison();
-    while (match(lexer::TokenType::And) || match(lexer::TokenType::Or)) {
+std::unique_ptr<ast::Node> Parser::or_expr() {
+    auto left = and_expr();
+    while (match(lexer::TokenType::OrKw)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
-        bin->op = prev().type == lexer::TokenType::And ? ast::BinaryOp::And : ast::BinaryOp::Or;
+        bin->op = ast::BinaryOp::Or;
         bin->left = std::move(left);
-        bin->right = comparison();
+        bin->right = and_expr();
         left = std::move(bin);
+    }
+    return left;
+}
+
+std::unique_ptr<ast::Node> Parser::and_expr() {
+    auto left = bitwise_or_expr();
+    while (match(lexer::TokenType::AndKw)) {
+        auto bin = std::make_unique<ast::BinaryExprNode>();
+        bin->op = ast::BinaryOp::And;
+        bin->left = std::move(left);
+        bin->right = bitwise_or_expr();
+        left = std::move(bin);
+    }
+    return left;
+}
+
+std::unique_ptr<ast::Node> Parser::bitwise_or_expr() {
+    auto left = bitwise_xor_expr();
+    while (match(lexer::TokenType::BitOr)) {
+        auto bin = std::make_unique<ast::BinaryExprNode>();
+        bin->op = ast::BinaryOp::BitOr;
+        bin->left = std::move(left);
+        bin->right = bitwise_xor_expr();
+        left = std::move(bin);
+    }
+    return left;
+}
+
+std::unique_ptr<ast::Node> Parser::bitwise_xor_expr() {
+    auto left = bitwise_and_expr();
+    while (match(lexer::TokenType::BitXor)) {
+        auto bin = std::make_unique<ast::BinaryExprNode>();
+        bin->op = ast::BinaryOp::BitXor;
+        bin->left = std::move(left);
+        bin->right = bitwise_and_expr();
+        left = std::move(bin);
+    }
+    return left;
+}
+
+std::unique_ptr<ast::Node> Parser::bitwise_and_expr() {
+    auto left = shift_expr();
+    while (match(lexer::TokenType::BitAnd)) {
+        auto bin = std::make_unique<ast::BinaryExprNode>();
+        bin->op = ast::BinaryOp::BitAnd;
+        bin->left = std::move(left);
+        bin->right = shift_expr();
+        left = std::move(bin);
+    }
+    return left;
+}
+
+std::unique_ptr<ast::Node> Parser::shift_expr() {
+    auto left = comparison();
+    while (true) {
+        if (match(lexer::TokenType::Shl)) {
+            auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->op = ast::BinaryOp::Shl;
+            bin->left = std::move(left);
+            bin->right = comparison();
+            left = std::move(bin);
+        } else if (match(lexer::TokenType::Shr)) {
+            auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->op = ast::BinaryOp::Shr;
+            bin->left = std::move(left);
+            bin->right = comparison();
+            left = std::move(bin);
+        } else {
+            break;
+        }
     }
     return left;
 }
@@ -561,13 +672,19 @@ std::unique_ptr<ast::Node> Parser::unary() {
         un->operand = unary();
         return un;
     }
-    if (match(lexer::TokenType::Not)) {
+    if (match(lexer::TokenType::NotKw)) {
         auto un = std::make_unique<ast::UnaryExprNode>();
         un->op = ast::UnaryOp::Not;
         un->operand = unary();
         return un;
     }
-    if (match(lexer::TokenType::And)) {
+    if (match(lexer::TokenType::BitNot)) {
+        auto un = std::make_unique<ast::UnaryExprNode>();
+        un->op = ast::UnaryOp::BitNot;
+        un->operand = unary();
+        return un;
+    }
+    if (match(lexer::TokenType::BitAnd)) {
         auto un = std::make_unique<ast::UnaryExprNode>();
         un->op = ast::UnaryOp::AddressOf;
         un->operand = unary();
@@ -579,7 +696,19 @@ std::unique_ptr<ast::Node> Parser::unary() {
         un->operand = unary();
         return un;
     }
-    return primary();
+    if (match(lexer::TokenType::Inc)) {
+        auto un = std::make_unique<ast::UnaryExprNode>();
+        un->op = ast::UnaryOp::Inc;
+        un->operand = unary();
+        return un;
+    }
+    if (match(lexer::TokenType::Dec)) {
+        auto un = std::make_unique<ast::UnaryExprNode>();
+        un->op = ast::UnaryOp::Dec;
+        un->operand = unary();
+        return un;
+    }
+    return postfix(primary());
 }
 
 std::unique_ptr<ast::Node> Parser::primary() {
@@ -669,6 +798,18 @@ std::unique_ptr<ast::Node> Parser::postfix(std::unique_ptr<ast::Node> expr) {
         if (!match(lexer::TokenType::RBracket)) throw std::runtime_error("Expected ']'");
         expr = std::move(index);
     }
+    if (match(lexer::TokenType::Inc)) {
+        auto un = std::make_unique<ast::UnaryExprNode>();
+        un->op = ast::UnaryOp::Inc;
+        un->operand = std::move(expr);
+        return un;
+    }
+    if (match(lexer::TokenType::Dec)) {
+        auto un = std::make_unique<ast::UnaryExprNode>();
+        un->op = ast::UnaryOp::Dec;
+        un->operand = std::move(expr);
+        return un;
+    }
     return expr;
 }
 
@@ -736,12 +877,23 @@ static std::string operator_sanction_name(ast::BinaryOp op) {
         case ast::BinaryOp::Mul: return "multi";
         case ast::BinaryOp::Div: return "div";
         case ast::BinaryOp::Mod: return "mod";
+        case ast::BinaryOp::BitAnd: return "band";
+        case ast::BinaryOp::BitOr: return "bor";
+        case ast::BinaryOp::BitXor: return "bxor";
+        case ast::BinaryOp::Shl: return "shl";
+        case ast::BinaryOp::Shr: return "shr";
+        case ast::BinaryOp::AddAssign: return "plus";
+        case ast::BinaryOp::SubAssign: return "minus";
+        case ast::BinaryOp::MulAssign: return "multi";
+        case ast::BinaryOp::DivAssign: return "div";
+        case ast::BinaryOp::ModAssign: return "mod";
         default: return "";
     }
 }
 
 static bool is_builtin_function(const std::string& name) {
-    return name == "print" || name == "range" || name == "scribe" || name == "strcat";
+    return name == "print" || name == "range" || name == "scribe" || name == "strcat" ||
+           name == "malloc" || name == "free";
 }
 
 struct SanctionContext {
@@ -784,11 +936,20 @@ static void collect_sanctions(ast::Node* node, SanctionContext& ctx) {
             collect_sanctions(static_cast<ast::WhileStmtNode*>(node)->condition.get(), ctx);
             collect_sanctions(static_cast<ast::WhileStmtNode*>(node)->body.get(), ctx);
             break;
-        case ast::NodeKind::ForStmt:
-            collect_sanctions(static_cast<ast::ForStmtNode*>(node)->bound.get(), ctx);
-            collect_sanctions(static_cast<ast::ForStmtNode*>(node)->body.get(), ctx);
-            break;
-        case ast::NodeKind::GenesisDecl:
+         case ast::NodeKind::ForStmt:
+             collect_sanctions(static_cast<ast::ForStmtNode*>(node)->bound.get(), ctx);
+             collect_sanctions(static_cast<ast::ForStmtNode*>(node)->body.get(), ctx);
+             break;
+         case ast::NodeKind::SwitchStmt: {
+             auto* sw = static_cast<ast::SwitchStmtNode*>(node);
+             collect_sanctions(sw->condition.get(), ctx);
+             for (auto& sw_case : sw->cases) {
+                 if (sw_case.pattern) collect_sanctions(sw_case.pattern.get(), ctx);
+                 collect_sanctions(sw_case.body.get(), ctx);
+             }
+             break;
+         }
+         case ast::NodeKind::GenesisDecl:
             collect_sanctions(static_cast<ast::GenesisDeclNode*>(node)->body.get(), ctx);
             break;
         default:
@@ -871,6 +1032,15 @@ static void validate_statement(ast::Node* node, const SanctionContext& ctx) {
             validate_statement(stmt->body.get(), ctx);
             break;
         }
+        case ast::NodeKind::SwitchStmt: {
+            auto* sw = static_cast<ast::SwitchStmtNode*>(node);
+            validate_expression(sw->condition.get(), ctx);
+            for (auto& sw_case : sw->cases) {
+                if (sw_case.pattern) validate_expression(sw_case.pattern.get(), ctx);
+                validate_statement(sw_case.body.get(), ctx);
+            }
+            break;
+        }
         case ast::NodeKind::FuncCall:
         case ast::NodeKind::Identifier:
         case ast::NodeKind::MemberExpr:
@@ -897,6 +1067,62 @@ void validate_sanctions(ast::ProgramNode* program) {
     SanctionContext ctx;
     collect_sanctions(program, ctx);
     validate_statement(program, ctx);
+}
+
+std::unique_ptr<ast::Node> Parser::parse_switch() {
+    check_permission("switch");
+    auto sw = std::make_unique<ast::SwitchStmtNode>();
+    sw->condition = expression();
+    if (!match(lexer::TokenType::Colon)) throw std::runtime_error("Expected ':' after switch condition");
+    if (!check(lexer::TokenType::Indent)) throw std::runtime_error("Expected indent after ':'");
+    advance();
+
+    while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof)) {
+        if (match(lexer::TokenType::Default)) {
+            if (!match(lexer::TokenType::Colon)) throw std::runtime_error("Expected ':' after default");
+            if (!check(lexer::TokenType::Indent)) throw std::runtime_error("Expected indent after ':'");
+            advance();
+            auto sw_case = std::make_unique<ast::SwitchStmtNode::CaseClause>();
+            sw_case->is_default = true;
+            auto block = std::make_unique<ast::BlockNode>();
+            while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof) && !check(lexer::TokenType::Case) && !check(lexer::TokenType::Default)) {
+                if (!match(lexer::TokenType::Genesis)) {
+                    throw std::runtime_error("Expected 'genesis' prefix in switch case body");
+                }
+                auto stmt = genesis_statement();
+                if (stmt) block->statements.push_back(std::move(stmt));
+            }
+            sw_case->body = std::move(block);
+            sw->cases.push_back(std::move(*sw_case));
+            continue;
+        }
+        if (match(lexer::TokenType::Case)) {
+            auto pattern = expression();
+            if (!match(lexer::TokenType::Colon)) throw std::runtime_error("Expected ':' after case pattern");
+            if (!check(lexer::TokenType::Indent)) throw std::runtime_error("Expected indent after ':'");
+            advance();
+            auto sw_case = std::make_unique<ast::SwitchStmtNode::CaseClause>();
+            sw_case->pattern = std::move(pattern);
+            auto block = std::make_unique<ast::BlockNode>();
+            while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof) && !check(lexer::TokenType::Case) && !check(lexer::TokenType::Default)) {
+                if (!match(lexer::TokenType::Genesis)) {
+                    throw std::runtime_error("Expected 'genesis' prefix in switch case body");
+                }
+                auto stmt = genesis_statement();
+                if (stmt) block->statements.push_back(std::move(stmt));
+            }
+            sw_case->body = std::move(block);
+            sw->cases.push_back(std::move(*sw_case));
+            continue;
+        }
+        throw std::runtime_error("Expected 'case' or 'default' in switch block");
+    }
+
+    while (check(lexer::TokenType::Dedent)) {
+        match(lexer::TokenType::Dedent);
+    }
+    if (!match(lexer::TokenType::Semi)) throw std::runtime_error("Expected ';' after switch block");
+    return sw;
 }
 
 std::unique_ptr<ast::ProgramNode> parse_source(const std::string& src) {

@@ -131,20 +131,36 @@ int main(int argc, char** argv) {
                 return 0;
             }, 1);
             
-            vm.register_function("strcat", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
-                std::string result;
-                for (int i = 0; i < argc; i++) {
-                    int val = argv[i];
-                    if (val >= 1000 && val - 1000 < (int)v->get_string_pool().size()) {
-                        result += v->get_string_pool()[val - 1000];
-                    } else {
-                        result += std::to_string(val);
-                    }
-                }
-                return v->add_string(result) + 1000;
-            }, -1);
-            
-            vm.load(bytecode);
+             vm.register_function("strcat", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+                 std::string result;
+                 for (int i = 0; i < argc; i++) {
+                     int val = argv[i];
+                     if (val >= 1000 && val - 1000 < (int)v->get_string_pool().size()) {
+                         result += v->get_string_pool()[val - 1000];
+                     } else {
+                         result += std::to_string(val);
+                     }
+                 }
+                 return v->add_string(result) + 1000;
+             }, -1);
+             
+             vm.register_function("malloc", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+                 if (argc < 1) return 0;
+                 int size = argv[0];
+                 if (size <= 0) return 0;
+                 std::vector<int> block(size, 0);
+                 int id = v->add_memory_block(block);
+                 return id;
+             }, 1);
+             
+             vm.register_function("free", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+                 if (argc < 1) return 0;
+                 int id = argv[0];
+                 v->free_memory_block(id);
+                 return 0;
+             }, 1);
+             
+             vm.load(bytecode);
             vm.run(100);
             cout << "[OK] Executed " << argv[1] << "\n";
             return 0;

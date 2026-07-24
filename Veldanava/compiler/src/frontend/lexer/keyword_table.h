@@ -40,9 +40,13 @@ inline std::unordered_map<std::string, TokenType> get_keywords() {
         {"string", TokenType::String},
         {"char", TokenType::Char},
         {"void", TokenType::Void},
-        {"and", TokenType::And},
-        {"or", TokenType::Or},
-        {"not", TokenType::Not},
+        {"and", TokenType::AndKw},
+        {"or", TokenType::OrKw},
+        {"not", TokenType::NotKw},
+        {"switch", TokenType::Switch},
+        {"match", TokenType::Match},
+        {"default", TokenType::Default},
+        {"case", TokenType::Case},
     };
 }
 

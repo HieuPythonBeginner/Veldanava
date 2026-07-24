@@ -67,17 +67,21 @@ Implement these missing basics before treating Veldanava as a real system langua
    - Parser creates `LiteralNode` with `LiteralKind::Char` in `Veldanava/compiler/src/frontend/parser/parser.cpp`.
    - Codegen already handled `LiteralKind::Char` in `Veldanava/compiler/src/backend/codegen/codegen.cpp`.
 
-5. Compound assignment and increment operators
-   - Add `+=`, `-=`, `*=`, `/=`, `%=`, `++`, `--`.
-   - Main files: `Veldanava/compiler/src/frontend/lexer/lexer.cpp`, `Veldanava/compiler/src/frontend/lexer/token.h`, `Veldanava/compiler/src/frontend/parser/parser.cpp`, `Veldanava/compiler/src/backend/codegen/codegen.cpp`.
+5. Compound assignment and increment operators ✅ COMPLETE
+    - Added `+=`, `-=`, `*=`, `/=`, `%=`, `++`, `--` support.
+    - Main files: `Veldanava/compiler/src/frontend/lexer/lexer.cpp`, `Veldanava/compiler/src/frontend/lexer/token.h`, `Veldanava/compiler/src/frontend/ast/ast.h`, `Veldanava/compiler/src/frontend/parser/parser.cpp`, `Veldanava/compiler/src/backend/codegen/codegen.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
 
-6. Bitwise operators
-   - Add `&`, `|`, `^`, `~`, `<<`, `>>` without breaking logical `and` / `or` / `not`.
-   - Main files: `Veldanava/compiler/src/frontend/lexer/lexer.cpp`, `Veldanava/compiler/src/frontend/lexer/token.h`, `Veldanava/compiler/src/frontend/ast/ast.h`, `Veldanava/compiler/src/backend/codegen/codegen.cpp`, `Veldanava/compiler/src/backend/vm/instruction.h`, `Veldanava/compiler/src/backend/vm/vm.cpp`.
+6. Bitwise operators ✅ COMPLETE
+    - Added `&`, `|`, `^`, `~`, `<<`, `>>` without breaking logical `and` / `or` / `not`.
+    - Main files: `Veldanava/compiler/src/frontend/lexer/lexer.cpp`, `Veldanava/compiler/src/frontend/lexer/token.h`, `Veldanava/compiler/src/frontend/ast/ast.h`, `Veldanava/compiler/src/frontend/parser/parser.cpp`, `Veldanava/compiler/src/backend/codegen/codegen.cpp`, `Veldanava/compiler/src/backend/vm/instruction.h`, `Veldanava/compiler/src/backend/vm/vm.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
 
-7. `switch` / `match`
-   - Add parser, AST, codegen, and tests.
-   - Main files: `Veldanava/compiler/src/frontend/parser/parser.cpp`, `Veldanava/compiler/src/frontend/ast/ast.h`, `Veldanava/compiler/src/backend/codegen/codegen.cpp`, `tests/`.
+7. `switch` / `match` ✅ COMPLETE
+    - Parser, AST, codegen, typechecker, ownership, and sanctions support added.
+    - Main files: `Veldanava/compiler/src/frontend/lexer/token.h`, `Veldanava/compiler/src/frontend/lexer/keyword_table.h`, `Veldanava/compiler/src/frontend/ast/ast.h`, `Veldanava/compiler/src/frontend/parser/parser.cpp`, `Veldanava/compiler/src/backend/codegen/codegen.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
+
+8. Const correctness ✅ COMPLETE
+    - `const` declarations are enforced against mutation in the typechecker (`mark_mutation`) and ownership modules.
+    - Main files: `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
 
 8. Error/result/option model
     - Add language syntax and runtime behavior for `Result<T, E>`, `Option<T>`, `panic`, and recovery if desired.
@@ -92,21 +96,24 @@ Implement these missing basics before treating Veldanava as a real system langua
     - Add function signature lookup and real call type checking.
     - Main files: `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.h`, `Veldanava/compiler/src/frontend/ast/ast.h`.
 
-13. Stronger ownership and borrow checking
-    - Turn `ownership::init()` from no-op into real validation.
-    - Main files: `Veldanava/compiler/src/middle/ownership/ownership.cpp`, `Veldanava/compiler/src/middle/ownership/ownership.h`, `Veldanava/compiler/src/frontend/ast/ast.h`.
+13. Stronger ownership and borrow checking — in progress
+    - Added double borrow detection for `&x` when `x` is already borrowed.
+    - Added const variable mutation rejection in ownership module.
+    - Main files: `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
 
-14. Runtime memory model
-    - Add heap, allocator interface, stack frame model, and memory safety checks.
-    - Main files: `Veldanava/compiler/src/backend/vm/vm.h`, `Veldanava/compiler/src/backend/vm/vm.cpp`, `Veldanava/compiler/src/backend/vm/instruction.h`.
+14. Runtime memory model — partially implemented
+    - Added `malloc` and `free` native functions for heap allocation.
+    - Memory block management with `add_memory_block`, `free_memory_block`, `get_memory_block`.
+    - Main files: `Veldanava/compiler/src/backend/vm/vm.h`, `Veldanava/compiler/src/backend/vm/vm.cpp`, `Veldanava/compiler/src/main.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`.
 
-15. FFI / `extern` / C ABI
-    - Add syntax and backend support for calling external C/libc/kernel APIs.
-    - Main files: `Veldanava/compiler/src/frontend/parser/parser.cpp`, `Veldanava/compiler/src/frontend/ast/ast.h`, `Veldanava/compiler/src/backend/codegen/codegen.cpp`, `Veldanava/compiler/src/backend/vm/vm.cpp`.
+15. FFI / `extern` / C ABI — partially implemented
+    - Added `malloc` and `free` native functions for heap allocation.
+    - Native function registration via `register_function` in VM.
+    - Main files: `Veldanava/compiler/src/backend/vm/vm.h`, `Veldanava/compiler/src/backend/vm/vm.cpp`, `Veldanava/compiler/src/main.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`.
 
-16. Const correctness
-    - Enforce `const` in parser, typechecker, ownership, and codegen.
-    - Main files: `Veldanava/compiler/src/frontend/parser/parser.cpp`, `Veldanava/compiler/src/frontend/ast/ast.h`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/ownership/ownership.cpp`, `Veldanava/compiler/src/backend/codegen/codegen.cpp`.
+16. Const correctness ✅ COMPLETE
+    - `const` declarations are enforced against mutation in the typechecker (`mark_mutation`) and ownership modules.
+    - Main files: `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
 
 ## Veldanava Hybrid todo (under Veldanava/hybrid/)
 

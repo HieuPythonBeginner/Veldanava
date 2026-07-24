@@ -19,6 +19,22 @@ int VirtualMachine::add_string(const std::string& str) {
     return idx;
 }
 
+int VirtualMachine::add_memory_block(const std::vector<int>& block) {
+    int id = next_memory_block_id_++;
+    memory_blocks_[id] = block;
+    return id;
+}
+
+void VirtualMachine::free_memory_block(int id) {
+    memory_blocks_.erase(id);
+}
+
+const std::vector<int>& VirtualMachine::get_memory_block(int id) const {
+    static const std::vector<int> empty;
+    auto it = memory_blocks_.find(id);
+    return it != memory_blocks_.end() ? it->second : empty;
+}
+
 void VirtualMachine::load(const std::vector<Instruction>& bytecode) {
     memory_ = bytecode;
 }
@@ -154,11 +170,29 @@ void VirtualMachine::run(int max_instructions) {
                 if (instr.arg3 != 0)
                     registers_[instr.arg1] = registers_[instr.arg2] / instr.arg3;
                 break;
-            case Opcode::MOD:
-                if (instr.arg3 != 0)
-                    registers_[instr.arg1] = registers_[instr.arg2] % instr.arg3;
-                break;
-            case Opcode::PRINT:
+             case Opcode::MOD:
+                 if (instr.arg3 != 0)
+                     registers_[instr.arg1] = registers_[instr.arg2] % instr.arg3;
+                 break;
+             case Opcode::BITAND:
+                 registers_[instr.arg1] = registers_[instr.arg2] & registers_[instr.arg3];
+                 break;
+             case Opcode::BITOR:
+                 registers_[instr.arg1] = registers_[instr.arg2] | registers_[instr.arg3];
+                 break;
+             case Opcode::BITXOR:
+                 registers_[instr.arg1] = registers_[instr.arg2] ^ registers_[instr.arg3];
+                 break;
+             case Opcode::BITNOT:
+                 registers_[instr.arg1] = ~registers_[instr.arg2];
+                 break;
+             case Opcode::SHL:
+                 registers_[instr.arg1] = registers_[instr.arg2] << registers_[instr.arg3];
+                 break;
+             case Opcode::SHR:
+                 registers_[instr.arg1] = registers_[instr.arg2] >> registers_[instr.arg3];
+                 break;
+             case Opcode::PRINT:
                 if (instr.arg2 == 0) {
                     int val = registers_[instr.arg1];
                     if (val >= 1000) {
@@ -241,11 +275,29 @@ void VirtualMachine::run(int max_instructions) {
                                 if (ci.arg3 != 0)
                                     registers_[ci.arg1] = registers_[ci.arg2] / ci.arg3;
                                 break;
-                            case Opcode::MOD:
-                                if (ci.arg3 != 0)
-                                    registers_[ci.arg1] = registers_[ci.arg2] % ci.arg3;
-                                break;
-                            case Opcode::CMP:
+                             case Opcode::MOD:
+                                 if (ci.arg3 != 0)
+                                     registers_[ci.arg1] = registers_[ci.arg2] % ci.arg3;
+                                 break;
+                             case Opcode::BITAND:
+                                 registers_[ci.arg1] = registers_[ci.arg2] & registers_[ci.arg3];
+                                 break;
+                             case Opcode::BITOR:
+                                 registers_[ci.arg1] = registers_[ci.arg2] | registers_[ci.arg3];
+                                 break;
+                             case Opcode::BITXOR:
+                                 registers_[ci.arg1] = registers_[ci.arg2] ^ registers_[ci.arg3];
+                                 break;
+                             case Opcode::BITNOT:
+                                 registers_[ci.arg1] = ~registers_[ci.arg2];
+                                 break;
+                             case Opcode::SHL:
+                                 registers_[ci.arg1] = registers_[ci.arg2] << registers_[ci.arg3];
+                                 break;
+                             case Opcode::SHR:
+                                 registers_[ci.arg1] = registers_[ci.arg2] >> registers_[ci.arg3];
+                                 break;
+                             case Opcode::CMP:
                                 if (registers_[ci.arg1] < registers_[ci.arg2]) cmp_result_ = -1;
                                 else if (registers_[ci.arg1] == registers_[ci.arg2]) cmp_result_ = 0;
                                 else cmp_result_ = 1;

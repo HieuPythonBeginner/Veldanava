@@ -232,29 +232,42 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
             if (bin->op == ast::BinaryOp::Assign) return infer_type(bin->right.get(), ctx);
             std::string left = infer_type(bin->left.get(), ctx);
             std::string right = infer_type(bin->right.get(), ctx);
-            switch (bin->op) {
-                case ast::BinaryOp::Lt:
-                case ast::BinaryOp::Gt:
-                case ast::BinaryOp::Le:
-                case ast::BinaryOp::Ge:
-                case ast::BinaryOp::Eq:
-                case ast::BinaryOp::Ne:
-                case ast::BinaryOp::And:
-                case ast::BinaryOp::Or:
-                    return "bool";
-                case ast::BinaryOp::Add:
-                    if (left == "string" || right == "string") return "string";
-                    if (is_numeric_type(left) && is_numeric_type(right)) return "i64";
-                    return "i32";
-                case ast::BinaryOp::Sub:
-                case ast::BinaryOp::Mul:
-                case ast::BinaryOp::Div:
-                case ast::BinaryOp::Mod:
-                    if (is_numeric_type(left) && is_numeric_type(right)) return "i64";
-                    return "i32";
-                default:
-                    break;
-            }
+             switch (bin->op) {
+                 case ast::BinaryOp::Lt:
+                 case ast::BinaryOp::Gt:
+                 case ast::BinaryOp::Le:
+                 case ast::BinaryOp::Ge:
+                 case ast::BinaryOp::Eq:
+                 case ast::BinaryOp::Ne:
+                 case ast::BinaryOp::And:
+                 case ast::BinaryOp::Or:
+                     return "bool";
+                 case ast::BinaryOp::Add:
+                     if (left == "string" || right == "string") return "string";
+                     if (is_numeric_type(left) && is_numeric_type(right)) return "i64";
+                     return "i32";
+                 case ast::BinaryOp::Sub:
+                 case ast::BinaryOp::Mul:
+                 case ast::BinaryOp::Div:
+                 case ast::BinaryOp::Mod:
+                     if (is_numeric_type(left) && is_numeric_type(right)) return "i64";
+                     return "i32";
+                 case ast::BinaryOp::BitAnd:
+                 case ast::BinaryOp::BitOr:
+                 case ast::BinaryOp::BitXor:
+                 case ast::BinaryOp::Shl:
+                 case ast::BinaryOp::Shr:
+                     if (is_numeric_type(left) && is_numeric_type(right)) return "i64";
+                     return "i32";
+                 case ast::BinaryOp::AddAssign:
+                 case ast::BinaryOp::SubAssign:
+                 case ast::BinaryOp::MulAssign:
+                 case ast::BinaryOp::DivAssign:
+                 case ast::BinaryOp::ModAssign:
+                     return infer_type(bin->right.get(), ctx);
+                 default:
+                     break;
+             }
             break;
         }
         case ast::NodeKind::FuncCall: {
@@ -324,10 +337,12 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                 return fn.return_type;
             }
 
-            if (call->name == "print" || call->name == "scribe") return "void";
-            if (call->name == "range") return "i32";
-            if (call->name == "strcat") return "string";
-            return "i32";
+             if (call->name == "print" || call->name == "scribe") return "void";
+             if (call->name == "range") return "i32";
+             if (call->name == "strcat") return "string";
+             if (call->name == "malloc") return "ptr i32";
+             if (call->name == "free") return "void";
+             return "i32";
         }
         default:
             break;
@@ -396,14 +411,19 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
             ctx.mutable_vars[decl->name] = decl->is_mutable;
             break;
         }
-        case ast::NodeKind::BinaryExpr: {
-            auto* bin = static_cast<ast::BinaryExprNode*>(node);
-            validate_expression(bin, ctx);
-            if (bin->op == ast::BinaryOp::Assign) {
-                mark_mutation(bin->left.get(), ctx);
-            }
-            break;
-        }
+         case ast::NodeKind::BinaryExpr: {
+             auto* bin = static_cast<ast::BinaryExprNode*>(node);
+             validate_expression(bin, ctx);
+             if (bin->op == ast::BinaryOp::Assign ||
+                 bin->op == ast::BinaryOp::AddAssign ||
+                 bin->op == ast::BinaryOp::SubAssign ||
+                 bin->op == ast::BinaryOp::MulAssign ||
+                 bin->op == ast::BinaryOp::DivAssign ||
+                 bin->op == ast::BinaryOp::ModAssign) {
+                 mark_mutation(bin->left.get(), ctx);
+             }
+             break;
+         }
         case ast::NodeKind::Block: {
             auto* block = static_cast<ast::BlockNode*>(node);
             for (auto& stmt : block->statements) {
@@ -434,13 +454,24 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
             validate_statement(stmt->body.get(), ctx);
             break;
         }
-        case ast::NodeKind::ForStmt: {
-            auto* stmt = static_cast<ast::ForStmtNode*>(node);
-            validate_expression(stmt->bound.get(), ctx);
-            validate_statement(stmt->body.get(), ctx);
-            break;
-        }
-        case ast::NodeKind::FuncDef:
+         case ast::NodeKind::ForStmt: {
+             auto* stmt = static_cast<ast::ForStmtNode*>(node);
+             validate_expression(stmt->bound.get(), ctx);
+             validate_statement(stmt->body.get(), ctx);
+             break;
+         }
+         case ast::NodeKind::SwitchStmt: {
+             auto* sw = static_cast<ast::SwitchStmtNode*>(node);
+             validate_expression(sw->condition.get(), ctx);
+             for (auto& sw_case : sw->cases) {
+                 if (sw_case.pattern) {
+                     validate_expression(sw_case.pattern.get(), ctx);
+                 }
+                 validate_statement(sw_case.body.get(), ctx);
+             }
+             break;
+         }
+         case ast::NodeKind::FuncDef:
         case ast::NodeKind::GenesisDecl: {
             auto* decl = static_cast<ast::GenesisDeclNode*>(node);
             if (decl->kind == "class" || decl->kind == "struct") {

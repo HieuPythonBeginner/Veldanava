@@ -8,7 +8,11 @@ enum class TokenType {
     IntLit, FloatLit, BoolLit, StringLit, CharLit, Ident, FStringLit,
     Add, Sub, Mul, Div, Mod,
     Assign, Eq, Ne, Lt, Gt, Le, Ge,
-    And, Or, Not,
+    AndKw, OrKw, NotKw,
+    BitAnd, BitOr, BitXor, BitNot,
+    Shl, Shr,
+    AddAssign, SubAssign, MulAssign, DivAssign, ModAssign,
+    Inc, Dec,
     RArrow,
     LParen, RParen, LBrace, RBrace, LBracket, RBracket,
     Comma, Semi, Colon, Dot,
@@ -18,8 +22,8 @@ enum class TokenType {
     Genesis, Incorporate, Sanction, Primordial_Regalia,
     Pre_Descent, Beginning_Eden,
     I32, I64, U32, U64, F32, F64, Bool, Void, String, Char,
-    AndKw, OrKw, NotKw,
     Indent, Dedent,
+    Switch, Match, Default, Case,
 };
 
 struct Token {

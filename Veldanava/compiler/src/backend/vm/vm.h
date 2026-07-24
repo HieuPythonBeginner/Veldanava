@@ -41,6 +41,10 @@ public:
     int get_last_instruction_count() const { return last_instruction_count_; }
     void set_last_instruction_count(int v) { last_instruction_count_ = v; }
 
+    int add_memory_block(const std::vector<int>& block);
+    void free_memory_block(int id);
+    const std::vector<int>& get_memory_block(int id) const;
+
 private:
     std::vector<Instruction> memory_;
     std::vector<std::string> string_pool_;
@@ -64,6 +68,8 @@ private:
     int next_array_id_;
     std::unordered_map<std::string, int> function_call_counts_;
     int last_instruction_count_ = 0;
+    std::unordered_map<int, std::vector<int>> memory_blocks_;
+    int next_memory_block_id_ = 1;
 };
 
 }

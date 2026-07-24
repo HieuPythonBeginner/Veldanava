@@ -100,17 +100,51 @@ public:
         if (std::isalpha(c) || c == '_') return scan_identifier();
 
         switch (c) {
-            case '+': col_++; pos_++; return Token(TokenType::Add, "+");
-            case '*': col_++; pos_++; return Token(TokenType::Mul, "*");
-            case '/': col_++; pos_++; return Token(TokenType::Div, "/");
-            case '%': col_++; pos_++; return Token(TokenType::Mod, "%");
+            case '+':
+                if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '+') {
+                    col_ += 2; pos_ += 2; return Token(TokenType::Inc, "++");
+                }
+                if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '=') {
+                    col_ += 2; pos_ += 2; return Token(TokenType::AddAssign, "+=");
+                }
+                col_++; pos_++; return Token(TokenType::Add, "+");
+            case '*':
+                if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '=') {
+                    col_ += 2; pos_ += 2; return Token(TokenType::MulAssign, "*=");
+                }
+                col_++; pos_++; return Token(TokenType::Mul, "*");
+            case '/':
+                if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '=') {
+                    col_ += 2; pos_ += 2; return Token(TokenType::DivAssign, "/=");
+                }
+                col_++; pos_++; return Token(TokenType::Div, "/");
+            case '%':
+                if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '=') {
+                    col_ += 2; pos_ += 2; return Token(TokenType::ModAssign, "%=");
+                }
+                col_++; pos_++; return Token(TokenType::Mod, "%");
             case '=': return scan_eq();
             case '!': return scan_ne();
-            case '<': return scan_lt();
-            case '>': return scan_gt();
-            case '&': col_++; pos_++; return Token(TokenType::And, "&");
-            case '|': col_++; pos_++; return Token(TokenType::Or, "|");
-            case '~': col_++; pos_++; return Token(TokenType::Not, "~");
+            case '<':
+                if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '<') {
+                    col_ += 2; pos_ += 2; return Token(TokenType::Shl, "<<");
+                }
+                if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '=') {
+                    col_ += 2; pos_ += 2; return Token(TokenType::Le, "<=");
+                }
+                col_++; pos_++; return Token(TokenType::Lt, "<");
+            case '>':
+                if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '>') {
+                    col_ += 2; pos_ += 2; return Token(TokenType::Shr, ">>");
+                }
+                if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '=') {
+                    col_ += 2; pos_ += 2; return Token(TokenType::Ge, ">=");
+                }
+                col_++; pos_++; return Token(TokenType::Gt, ">");
+            case '&': col_++; pos_++; return Token(TokenType::BitAnd, "&");
+            case '|': col_++; pos_++; return Token(TokenType::BitOr, "|");
+            case '^': col_++; pos_++; return Token(TokenType::BitXor, "^");
+            case '~': col_++; pos_++; return Token(TokenType::BitNot, "~");
             case '(': col_++; pos_++; return Token(TokenType::LParen, "(");
             case ')': col_++; pos_++; return Token(TokenType::RParen, ")");
             case '{': col_++; pos_++; return Token(TokenType::LBrace, "{");
@@ -121,7 +155,17 @@ public:
             case ';': col_++; pos_++; return Token(TokenType::Semi, ";");
             case ':': col_++; pos_++; return Token(TokenType::Colon, ":");
             case '.': col_++; pos_++; return Token(TokenType::Dot, ".");
-            case '-': return scan_arrow();
+            case '-':
+                if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '-') {
+                    col_ += 2; pos_ += 2; return Token(TokenType::Dec, "--");
+                }
+                if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '=') {
+                    col_ += 2; pos_ += 2; return Token(TokenType::SubAssign, "-=");
+                }
+                if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '>') {
+                    col_ += 2; pos_ += 2; return Token(TokenType::RArrow, "->");
+                }
+                col_++; pos_++; return Token(TokenType::Sub, "-");
             case '"': return scan_string('"');
             case '\'': return scan_string('\'');
             default:

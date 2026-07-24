@@ -33,17 +33,23 @@ enum class NodeKind {
     IncorporateStmt,
     SanctionBlock,
     FormatString,
+    SwitchStmt,
 };
 
 enum class BinaryOp {
     Add, Sub, Mul, Div, Mod,
+    AddAssign, SubAssign, MulAssign, DivAssign, ModAssign,
     Lt, Gt, Le, Ge, Eq, Ne,
+    Shl, Shr,
+    BitAnd, BitOr, BitXor,
     And, Or,
     Assign,
 };
 
 enum class UnaryOp {
-    Neg, Not, AddressOf, Deref,
+    Neg, Not, BitNot,
+    AddressOf, Deref,
+    Inc, Dec,
 };
 
 enum class LiteralKind {
@@ -206,6 +212,17 @@ struct ContinueStmtNode : Node {
 struct ExprStmtNode : Node {
     std::unique_ptr<Node> expression;
     ExprStmtNode() : Node(NodeKind::ExprStmt) {}
+};
+
+struct SwitchStmtNode : Node {
+    std::unique_ptr<Node> condition;
+    struct CaseClause {
+        std::unique_ptr<Node> pattern;
+        std::unique_ptr<Node> body;
+        bool is_default = false;
+    };
+    std::vector<CaseClause> cases;
+    SwitchStmtNode() : Node(NodeKind::SwitchStmt) {}
 };
 
 struct GenesisDeclNode : Node {

@@ -33,7 +33,12 @@ private:
 
     std::unique_ptr<ast::Node> expression();
     std::unique_ptr<ast::Node> assignment();
-    std::unique_ptr<ast::Node> equality();
+    std::unique_ptr<ast::Node> or_expr();
+    std::unique_ptr<ast::Node> and_expr();
+    std::unique_ptr<ast::Node> bitwise_or_expr();
+    std::unique_ptr<ast::Node> bitwise_xor_expr();
+    std::unique_ptr<ast::Node> bitwise_and_expr();
+    std::unique_ptr<ast::Node> shift_expr();
     std::unique_ptr<ast::Node> comparison();
     std::unique_ptr<ast::Node> term();
     std::unique_ptr<ast::Node> factor();
@@ -50,6 +55,7 @@ private:
 
     std::unique_ptr<ast::Node> parse_incorporate();
     std::unique_ptr<ast::Node> parse_sanction();
+    std::unique_ptr<ast::Node> parse_switch();
     std::unique_ptr<ast::Node> parse_fstring();
 };
 
