@@ -2,7 +2,7 @@
   "name": "veldanava-universe",
   "displayName": "Veldanava Universe",
   "description": "Bundle of Veldanava, Veldora, Velgrynd and Velzard language support extensions",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "Veldanava",
   "license": "MIT",
   "engines": {

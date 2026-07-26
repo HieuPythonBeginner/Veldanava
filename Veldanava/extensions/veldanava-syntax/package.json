@@ -2,7 +2,7 @@
   "name": "veldanava-star-king-dragon",
   "displayName": "Veldanava Star King Dragon",
   "description": "Syntax highlighting, theme and LSP features for the Veldanava programming language",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "Veldanava",
   "icon": "icon.png",
   "license": "MIT",

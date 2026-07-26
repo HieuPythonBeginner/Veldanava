@@ -2,7 +2,7 @@
   "name": "velzard-language-support",
   "displayName": "Velzard Language Support",
   "description": "Syntax highlighting, theme and LSP features for the Velzard programming language (the ice dragon)",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "Veldanava",
   "icon": "icon.png",
   "license": "MIT",
