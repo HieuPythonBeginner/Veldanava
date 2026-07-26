@@ -2,7 +2,7 @@
   "name": "velgrynd-language-support",
   "displayName": "Velgrynd Language Support",
   "description": "Syntax highlighting, theme and LSP features for the Velgrynd programming language (the scorch dragon)",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "Veldanava",
   "icon": "icon.png",
   "license": "MIT",
