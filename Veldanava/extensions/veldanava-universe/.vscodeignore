@@ -1,0 +1,8 @@
+.vscode/**
+.vscode-test/**
+*.vsix
+.gitignore
+.git/**
+*.log
+.DS_Store
+Thumbs.db

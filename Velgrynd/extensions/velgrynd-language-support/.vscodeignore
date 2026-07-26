@@ -1,0 +1,14 @@
+.vscode/**
+.vscode-test/**
+node_modules/**
+src/**
+server/**
+out/test/**
+*.ts
+*.map
+*.vsix
+.gitignore
+.git/**
+*.log
+.DS_Store
+Thumbs.db
