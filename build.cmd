@@ -70,12 +70,35 @@ exit /b 0
 
 :args_done
 
-REM Warn if source path has spaces (common MinGW failure mode).
-echo %SCRIPT_DIR% | findstr / " " >nul 2>&1
+REM Auto-pick the best available generator. Order of preference:
+REM   1. Ninja (if installed) - fast, handles paths with spaces well
+REM   2. MinGW Makefiles (if g++ is in PATH)
+REM   3. NMake Makefiles (fallback, requires cl.exe in PATH)
+if "%GENERATOR%"=="" (
+    where ninja >nul 2>&1
+    if not errorlevel 1 (
+        set "GENERATOR=Ninja"
+        echo [*] Detected Ninja, using it
+    ) else (
+        where g++ >nul 2>&1
+        if not errorlevel 1 (
+            set "GENERATOR=MinGW Makefiles"
+            echo [*] Detected g++, using MinGW Makefiles
+        ) else (
+            set "GENERATOR=NMake Makefiles"
+            echo [*] Falling back to NMake Makefiles
+        )
+    )
+)
+
+REM Warn if source path has spaces and we're not using Ninja.
+echo "%SCRIPT_DIR%" | findstr " " >nul
 if not errorlevel 1 (
-    if "%GENERATOR%"=="" set "GENERATOR=Ninja"
-    echo [!] Source path contains spaces: %SCRIPT_DIR%
-    echo [!] Auto-selecting generator: %GENERATOR%
+    if /I not "%GENERATOR%"=="Ninja" (
+        echo [!] Source path contains spaces: %SCRIPT_DIR%
+        echo [!] Generator %GENERATOR% may fail. Install Ninja for reliability:
+        echo [!]     winget install Ninja-build.Ninja
+    )
 )
 
 if "%CLEAN%"=="1" (
