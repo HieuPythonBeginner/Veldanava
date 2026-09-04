@@ -2,11 +2,12 @@
 #include <iostream>
 #include <unordered_set>
 #include <cmath>
+#include <string>
 
 namespace vm {
 
 VirtualMachine::VirtualMachine() : pc_(0), sp_(0), cmp_result_(0), next_instance_id_(1), next_array_id_(0) {
-    for (int i = 0; i < 16; i++) registers_[i] = 0;
+    for (int i = 0; i < 32; i++) registers_[i] = 0;
 }
 
 void VirtualMachine::set_strings(const std::vector<std::string>& pool) {
@@ -33,6 +34,29 @@ const std::vector<int>& VirtualMachine::get_memory_block(int id) const {
     static const std::vector<int> empty;
     auto it = memory_blocks_.find(id);
     return it != memory_blocks_.end() ? it->second : empty;
+}
+
+void VirtualMachine::mark_dragonoid(int reg_idx, const std::string& name) {
+    if (reg_idx >= 0 && reg_idx < 32) {
+        dragonoid_registers_[name] = reg_idx;
+        dragonoid_reg_to_value_[reg_idx] = registers_[reg_idx];
+        dragonoid_reg_set_.insert(reg_idx);
+    }
+}
+
+void VirtualMachine::initialize_heaven() {
+    for (int i = 0; i < 32; i++) {
+        if (dragonoid_reg_set_.find(i) == dragonoid_reg_set_.end()) {
+            registers_[i] = 0;
+        }
+    }
+    arrays_.clear();
+    object_classes_.clear();
+    object_fields_.clear();
+    memory_blocks_.clear();
+    variables_.clear();
+    sp_ = 0;
+    cmp_result_ = 0;
 }
 
 void VirtualMachine::load(const std::vector<Instruction>& bytecode) {
@@ -207,7 +231,7 @@ void VirtualMachine::run(int max_instructions) {
                     std::cout << "\n";
                 }
                 break;
-            case Opcode::CALL: {
+             case Opcode::CALL: {
                 int return_reg = instr.arg1;
                 int target = instr.arg2;
                 int argc = instr.arg3;
@@ -221,13 +245,13 @@ void VirtualMachine::run(int max_instructions) {
                         auto func = get_function(func_name, func_argc);
                         if (func) {
                             std::vector<int> args(argc);
-                            for (int i = 0; i < argc && i < 16; i++) {
+                            for (int i = 0; i < argc && i < 32; i++) {
                                 args[i] = registers_[i + 1];
                             }
-                            result = func(this, argc, args.data());
-                        }
-                    }
-                } else {
+                             result = func(this, argc, args.data());
+                         }
+                     }
+                 } else {
                     int saved_pc = pc_;
                     pc_ = target;
                     bool returned = false;
@@ -378,7 +402,7 @@ void VirtualMachine::run(int max_instructions) {
                                     for (int i = 0; i < field_count; i++) {
                                         object_fields_[instance_id][i] = 0;
                                     }
-                                    if (dest_reg >= 0 && dest_reg < 16) {
+                                    if (dest_reg >= 0 && dest_reg < 32) {
                                         registers_[dest_reg] = instance_id;
                                     }
                                 }
@@ -403,7 +427,7 @@ void VirtualMachine::run(int max_instructions) {
                                         value = field_it->second;
                                     }
                                 }
-                                if (dest_reg >= 0 && dest_reg < 16) {
+                                if (dest_reg >= 0 && dest_reg < 32) {
                                     registers_[dest_reg] = value;
                                 }
                                 break;
@@ -464,7 +488,7 @@ void VirtualMachine::run(int max_instructions) {
                     pc_ = saved_pc;
                 }
 
-                if (return_reg >= 0 && return_reg < 16) {
+                if (return_reg >= 0 && return_reg < 32) {
                     registers_[return_reg] = result;
                 }
                 break;
@@ -486,6 +510,20 @@ void VirtualMachine::run(int max_instructions) {
             case Opcode::HLT:
                 pc_ = memory_.size();
                 break;
+            case Opcode::MARK_DRAGONOID: {
+                int reg = instr.arg1;
+                if (reg >= 0 && reg < 32) {
+                    dragonoid_reg_to_value_[reg] = registers_[reg];
+                    dragonoid_reg_set_.insert(reg);
+                }
+                break;
+            }
+            case Opcode::INIT_HEAVEN: {
+                initialize_heaven();
+                std::cout << "[Initialize_Heaven] Runtime reset complete (dragonoid values preserved)\n";
+                pc_ = memory_.size();
+                break;
+            }
             case Opcode::LOAD:
                 registers_[instr.arg2] = registers_[registers_[instr.arg1]];
                 break;
@@ -497,7 +535,7 @@ void VirtualMachine::run(int max_instructions) {
                 int size = instr.arg2;
                 std::vector<int> elems(size, 0);
                 arrays_[array_id] = elems;
-                if (instr.arg1 >= 0 && instr.arg1 < 16) {
+                if (instr.arg1 >= 0 && instr.arg1 < 32) {
                     registers_[instr.arg1] = array_id;
                 }
                 break;
@@ -511,7 +549,7 @@ void VirtualMachine::run(int max_instructions) {
                 if (it != arrays_.end() && index >= 0 && index < (int)it->second.size()) {
                     value = it->second[index];
                 }
-                if (dest_reg >= 0 && dest_reg < 16) {
+                if (dest_reg >= 0 && dest_reg < 32) {
                     registers_[dest_reg] = value;
                 }
                 break;
@@ -534,7 +572,7 @@ void VirtualMachine::run(int max_instructions) {
                 if (it != arrays_.end()) {
                     len = (int)it->second.size();
                 }
-                if (dest_reg >= 0 && dest_reg < 16) {
+                if (dest_reg >= 0 && dest_reg < 32) {
                     registers_[dest_reg] = len;
                 }
                 break;
@@ -551,7 +589,7 @@ void VirtualMachine::run(int max_instructions) {
                     for (int i = 0; i < field_count; i++) {
                         object_fields_[instance_id][i] = 0;
                     }
-                    if (dest_reg >= 0 && dest_reg < 16) {
+                    if (dest_reg >= 0 && dest_reg < 32) {
                         registers_[dest_reg] = instance_id;
                     }
                 }
@@ -576,7 +614,7 @@ void VirtualMachine::run(int max_instructions) {
                         value = field_it->second;
                     }
                 }
-                if (dest_reg >= 0 && dest_reg < 16) {
+                if (dest_reg >= 0 && dest_reg < 32) {
                     registers_[dest_reg] = value;
                 }
                 break;
@@ -657,7 +695,7 @@ void VirtualMachine::run(int max_instructions) {
 }
 
 void VirtualMachine::print_registers() const {
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i < 32; i++) {
         std::cout << "R" << i << " = " << registers_[i] << "\n";
     }
 }

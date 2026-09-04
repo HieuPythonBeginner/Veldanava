@@ -1,0 +1,26 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+@star_king
+
+genesis:
+    if;
+    let;
+    func;
+    Initialize_Heaven;
+;
+
+Sanction:
+    plus;
+    minus;
+    print();
+;
+
+func main():
+    @my_var_annotation let i32 x = 1;
+    @another_var let i32 y = 2;
+    @dragonoid let i32 z = 99;
+    print(x);
+    print(y);
+    print(z);
+;

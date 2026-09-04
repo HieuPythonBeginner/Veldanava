@@ -37,7 +37,7 @@ private:
     std::vector<Instruction> memory_;
     std::vector<std::string> string_pool_;
     std::unordered_map<std::string, int> variables_;
-    int registers_[16];
+    int registers_[32];
     int pc_;
     int sp_;
     int cmp_result_;

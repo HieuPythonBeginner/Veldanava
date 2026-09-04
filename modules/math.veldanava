@@ -1,32 +1,75 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
 
-genesis func sqrt(i32 x) -> i32:
-    genesis return x;
-;
+namespace math:
+    export func abs(x: i32) -> i32:
+        if x < 0:
+            return 0 - x;
+        ;
+        return x;
+    ;
 
-genesis func sin(i32 x) -> i32:
-    genesis return x;
-;
+    export func min(x: i32, y: i32) -> i32:
+        if x < y:
+            return x;
+        ;
+        return y;
+    ;
 
-genesis func cos(i32 x) -> i32:
-    genesis return x;
-;
+    export func max(x: i32, y: i32) -> i32:
+        if x > y:
+            return x;
+        ;
+        return y;
+    ;
 
-genesis func tan(i32 x) -> i32:
-    genesis return x;
-;
+    export func floor(x: i32) -> i32:
+        return x;
+    ;
 
-genesis func abs(i32 x) -> i32:
-    genesis return x;
-;
+    export func ceil(x: i32) -> i32:
+        return x;
+    ;
 
-genesis func floor(i32 x) -> i32:
-    genesis return x;
-;
+    export func sqrt(x: i32) -> i32:
+        if x <= 0:
+            return 0;
+        ;
+        let i32 result = 1;
+        let i32 prev = 0;
+        while result != prev:
+            prev = result;
+            result = (result + x / result) / 2;
+        ;
+        return result;
+    ;
 
-genesis func ceil(i32 x) -> i32:
-    genesis return x;
-;
+    export func pow(x: i32, y: i32) -> i32:
+        if y < 0:
+            return 0;
+        ;
+        let i32 result = 1;
+        let i32 base = x;
+        let i32 exp = y;
+        while exp > 0:
+            if exp - (exp / 2) * 2 == 1:
+                result = result * base;
+            ;
+            base = base * base;
+            exp = exp / 2;
+        ;
+        return result;
+    ;
 
-genesis func pow(i32 x, i32 y) -> i32:
-    genesis return x;
+    export func sin(x: i32) -> i32:
+        return 0;
+    ;
+
+    export func cos(x: i32) -> i32:
+        return 0;
+    ;
+
+    export func tan(x: i32) -> i32:
+        return 0;
+    ;
 ;

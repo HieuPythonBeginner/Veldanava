@@ -1,0 +1,26 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+import string;
+
+Sanction:
+    string::str_len();
+    string::str_concat();
+    string::str_eq();
+    string::substr();
+    string::index_of();
+    string::char_at();
+    string::int_to_str();
+    print();
+;
+
+func main():
+    let string s = "Hello World";
+    print(string::str_len(s));
+    print(string::index_of(s, "World"));
+    print(string::char_at(s, 0));
+    print(string::str_concat("foo", "bar"));
+    print(string::int_to_str(42));
+    print(string::str_eq("abc", "abc"));
+    print(string::str_eq("abc", "xyz"));
+    print(string::substr(s, 6));
+;

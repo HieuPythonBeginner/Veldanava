@@ -2,6 +2,7 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <unordered_set>
 
 namespace ast {
 
@@ -32,8 +33,13 @@ enum class NodeKind {
     GenesisDecl,
     IncorporateStmt,
     SanctionBlock,
+    GenesisKeywordBlock,
     FormatString,
     SwitchStmt,
+    InitializeHeavenStmt,
+    NamespaceDecl,
+    ImportStmt,
+    ExportDecl,
 };
 
 enum class BinaryOp {
@@ -76,6 +82,10 @@ struct Node {
 
 struct ProgramNode : Node {
     std::vector<std::unique_ptr<Node>> statements;
+    bool is_sovereign = false;
+    std::vector<std::string> dragonoid_names;
+    std::unordered_set<std::string> genesis_keywords;
+    std::vector<std::string> file_annotations;
     ProgramNode() : Node(NodeKind::Program) {}
 };
 
@@ -89,6 +99,8 @@ struct VarDeclNode : Node {
     std::string type;
     std::unique_ptr<Node> initializer;
     bool is_mutable = false;
+    bool is_dragonoid = false;
+    std::vector<std::string> annotations;
     VarDeclNode() : Node(NodeKind::VarDecl) {}
 };
 
@@ -189,6 +201,7 @@ struct FuncDefNode : Node {
     std::vector<std::pair<std::string, std::string>> params;
     std::string return_type;
     std::unique_ptr<Node> body;
+    bool is_exported = false;
     FuncDefNode() : Node(NodeKind::FuncDef) {}
 };
 
@@ -198,6 +211,7 @@ struct FuncCallNode : Node {
     std::unique_ptr<Node> receiver;
     int field_index = -1;
     std::string receiver_type;
+    std::string qualified_name;
     FuncCallNode() : Node(NodeKind::FuncCall) {}
 };
 
@@ -234,8 +248,19 @@ struct GenesisDeclNode : Node {
     GenesisDeclNode() : Node(NodeKind::GenesisDecl) {}
 };
 
+enum class IncorporateMode {
+    Whole,
+    Selective,
+};
+
+struct IncorporateItem {
+    std::string module;
+    std::vector<std::string> symbols;
+    IncorporateMode mode = IncorporateMode::Whole;
+};
+
 struct IncorporateNode : Node {
-    std::vector<std::string> modules;
+    std::vector<IncorporateItem> items;
     IncorporateNode() : Node(NodeKind::IncorporateStmt) {}
 };
 
@@ -244,6 +269,34 @@ struct SanctionBlockNode : Node {
     std::vector<std::string> funcs;
     std::vector<std::string> oop;
     SanctionBlockNode() : Node(NodeKind::SanctionBlock) {}
+};
+
+struct GenesisKeywordBlockNode : Node {
+    std::vector<std::string> keywords;
+    GenesisKeywordBlockNode() : Node(NodeKind::GenesisKeywordBlock) {}
+};
+
+struct InitializeHeavenStmtNode : Node {
+    InitializeHeavenStmtNode() : Node(NodeKind::InitializeHeavenStmt) {}
+};
+
+struct NamespaceDeclNode : Node {
+    std::string name;
+    std::vector<std::unique_ptr<Node>> body;
+    NamespaceDeclNode() : Node(NodeKind::NamespaceDecl) {}
+};
+
+struct ImportStmtNode : Node {
+    std::string module_name;
+    std::string alias;
+    std::vector<std::string> symbols;
+    bool import_all = true;
+    ImportStmtNode() : Node(NodeKind::ImportStmt) {}
+};
+
+struct ExportDeclNode : Node {
+    std::unique_ptr<Node> declaration;
+    ExportDeclNode() : Node(NodeKind::ExportDecl) {}
 };
 
 }

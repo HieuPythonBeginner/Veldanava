@@ -111,15 +111,21 @@ Current parser collects `SanctionBlockNode`; semantic validation enforces sancti
 
 ## Incorporate
 
-`Incorporate` is parsed as a God Mode statement:
+`Incorporate` declares which modules a file uses. It is a top-level directive (no `genesis` prefix required), enabled by `#Pre_Descent Primordial_Regalia`. Two forms are supported:
 
 ```veldanava
-Primordial_Regalia;
-
-genesis Incorporate "math", io;
+Incorporate math;                            // whole module
+Incorporate math only abs, max, min;         // selective: only listed symbols
 ```
 
-Current backend tracks incorporated modules and rejects known module functions unless their module is incorporated.
+Call sites use the qualified `module::name` form:
+
+```veldanava
+genesis print(math::sqrt(16));
+genesis print(math::abs(-7));
+```
+
+Symbols not listed in `only` are not callable — calling them produces a type error.
 
 ## Built-in functions
 
@@ -128,8 +134,7 @@ Current backend tracks incorporated modules and rejects known module functions u
 
 ## Known limitations
 
-- `sanction` enforces arithmetic operators and non-built-in calls; real backend policy can still be expanded.
-- `Incorporate` has minimal module tracking; known math functions require `genesis Incorporate "math";`.
+- `Sanction` enforces arithmetic operators and non-built-in calls; real backend policy can still be expanded.
+- `Incorporate` tracks whole modules or selective symbol lists; re-export and nested selective imports are not yet supported.
 - `ownership::init()` is currently a no-op.
-- Class/struct syntax is partially parsed but not fully modeled in codegen.
 - Legacy tests have been migrated to current syntax.

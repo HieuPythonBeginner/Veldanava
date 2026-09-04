@@ -11,7 +11,11 @@ add_executable(velgrynd_JIT
 )
 
 target_include_directories(velgrynd_JIT PRIVATE
-    ${CMAKE_SOURCE_DIR}/src
-    ${CMAKE_SOURCE_DIR}/src/frontend
-    ${CMAKE_SOURCE_DIR}/src/backend
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/frontend
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/ast
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/lexer
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/parser
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/backend
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/backend/jit
 )

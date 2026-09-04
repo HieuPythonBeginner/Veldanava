@@ -1,5 +1,7 @@
 #include "parser.h"
 #include "../lexer/lexer.h"
+#include "../../diagnostic.h"
+#include "permission_lists.h"
 #include <stdexcept>
 #include <iostream>
 #include <unordered_set>
@@ -34,7 +36,7 @@ bool Parser::check(lexer::TokenType type) const {
 
 void Parser::check_permission(const std::string& feature) {
     if (!has_god_mode_) {
-        throw std::runtime_error("Permission denied: '" + feature + "' requires god mode (#Pre_Descent Primordial_Regalia)");
+        throw std::runtime_error("parser error");
     }
 }
 
@@ -48,13 +50,23 @@ bool Parser::basic_features_enabled() const {
 
 void Parser::require_god_mode(const std::string& feature) {
     if (!god_mode_enabled()) {
-        throw std::runtime_error("Permission denied: '" + feature + "' requires god mode (#Pre_Descent Primordial_Regalia)");
+        throw std::runtime_error("parser error");
     }
 }
 
 void Parser::require_basic_features(const std::string& feature) {
     if (!basic_features_enabled()) {
-        throw std::runtime_error("#Beginning_Eden is required to enable '" + feature + "'");
+        throw std::runtime_error("basic features required");
+    }
+}
+
+bool Parser::keyword_uses_allowed() const {
+    return has_god_mode_;
+}
+
+void Parser::consume_genesis_if_present() {
+    if (check(lexer::TokenType::Genesis)) {
+        advance();
     }
 }
 
@@ -94,7 +106,7 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
             continue;
         }
         if (check(lexer::TokenType::Error)) {
-            throw std::runtime_error("Unexpected token: " + peek().lexeme);
+            throw std::runtime_error("parser error");
         }
         if (match(lexer::TokenType::Pre_Descent)) {
             if (match(lexer::TokenType::Primordial_Regalia)) {
@@ -104,10 +116,51 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
         }
         if (match(lexer::TokenType::Beginning_Eden)) {
             if (!has_god_mode_) {
-                throw std::runtime_error("Permission denied: '#Beginning_Eden' requires god mode (#Pre_Descent Primordial_Regalia)");
+                throw std::runtime_error("parser error");
             }
             has_beginning_eden_ = true;
             has_basic_features_ = true;
+            continue;
+        }
+
+        if (match(lexer::TokenType::Annotation)) {
+            std::string ann = prev().lexeme;
+            for (auto& a : program->file_annotations) {
+                if (a == ann) {
+                    throw std::runtime_error("error");;
+                }
+            }
+            program->file_annotations.push_back(ann);
+            if (ann == "@star_king") {
+                if (!has_god_mode_) {
+                    throw std::runtime_error("parser error");
+                }
+                is_sovereign_ = true;
+                program->is_sovereign = true;
+            }
+            continue;
+        }
+
+        if (match(lexer::TokenType::Genesis) || match(lexer::TokenType::GenesisBlock)) {
+            if (match(lexer::TokenType::Colon)) {
+                auto block = parse_genesis_keyword_block();
+                if (block) {
+                    auto* kw_block = static_cast<ast::GenesisKeywordBlockNode*>(block.get());
+                    for (const auto& kw : kw_block->keywords) {
+                        genesis_keywords_.insert(kw);
+                        program->genesis_keywords.insert(kw);
+                    }
+                }
+                continue;
+            }
+            if (match(lexer::TokenType::Semi)) {
+                is_sovereign_ = true;
+                program->is_sovereign = true;
+                continue;
+            }
+            check_permission("genesis");
+            auto stmt = genesis_statement();
+            if (stmt) program->statements.push_back(std::move(stmt));
             continue;
         }
 
@@ -117,12 +170,19 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
                 if (san) program->statements.push_back(std::move(san));
                 continue;
             }
-            if (match(lexer::TokenType::Ident)) {
-                auto san = parse_sanction();
-                if (san) program->statements.push_back(std::move(san));
-                continue;
-            }
-            throw std::runtime_error("Internal error: failed to consume Sanction keyword");
+            throw std::runtime_error("error");;
+        }
+
+        if (match(lexer::TokenType::Import)) {
+            auto imp = parse_import();
+            if (imp) program->statements.push_back(std::move(imp));
+            continue;
+        }
+
+        if (match(lexer::TokenType::Namespace)) {
+            auto ns = parse_namespace();
+            if (ns) program->statements.push_back(std::move(ns));
+            continue;
         }
 
         if (match(lexer::TokenType::Incorporate)) {
@@ -131,14 +191,10 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
             continue;
         }
 
-        if (!check(lexer::TokenType::Genesis)) {
-            throw std::runtime_error(
-                "Permission denied: top-level declarations require 'genesis' prefix"
-            );
+        if (!has_god_mode_) {
+            throw std::runtime_error("error");;
         }
-        match(lexer::TokenType::Genesis);
-
-        check_permission("genesis");
+        check_permission("top-level");
         auto stmt = genesis_statement();
         if (stmt) program->statements.push_back(std::move(stmt));
     }
@@ -159,40 +215,44 @@ std::string Parser::parse_type_name() {
     }
 
     if (!is_type_name_token(peek())) {
-        throw std::runtime_error("Expected type name");
+        throw std::runtime_error("error");;
     }
     return prefix + advance().lexeme;
 }
 
 std::unique_ptr<ast::Node> Parser::genesis_declaration() {
+    bool exported = match(lexer::TokenType::Export);
     if (match(lexer::TokenType::Func)) {
-        auto func = std::make_unique<ast::GenesisDeclNode>();
-        func->kind = "func";
-        if (!check(lexer::TokenType::Ident)) throw std::runtime_error("Expected function name after genesis func");
+        auto func = std::make_unique<ast::FuncDefNode>();
+        func->is_exported = exported;
+        if (!check(lexer::TokenType::Ident)) {
+            std::cerr << "genesis_declaration fail: expected Ident after func, got " << (int)peek().type << "\n";
+            throw std::runtime_error("genesis_declaration(func): expected ident");
+        }
         func->name = advance().lexeme;
         if (check(lexer::TokenType::LParen)) {
             advance();
             while (!check(lexer::TokenType::RParen) && !check(lexer::TokenType::Eof)) {
-                if (!check(lexer::TokenType::Ident)) throw std::runtime_error("Expected param name");
+                if (!check(lexer::TokenType::Ident)) throw std::runtime_error("error");;
                 std::string name = advance().lexeme;
-                if (!match(lexer::TokenType::Colon)) throw std::runtime_error("Expected ':'");
+                if (!match(lexer::TokenType::Colon)) throw std::runtime_error("error");;
                 func->params.push_back({name, parse_type_name()});
                 if (match(lexer::TokenType::Comma)) continue;
                 break;
             }
-            if (!match(lexer::TokenType::RParen)) throw std::runtime_error("Expected ')'");
+            if (!match(lexer::TokenType::RParen)) throw std::runtime_error("parser error");
         }
         if (match(lexer::TokenType::RArrow)) {
             func->return_type = parse_type_name();
         }
         if (match(lexer::TokenType::Colon)) {
             if (!check(lexer::TokenType::Indent)) {
-                throw std::runtime_error("Expected indent after ':'");
+                throw std::runtime_error("error");;
             }
             advance();
             func->body = genesis_block_body();
         } else {
-            throw std::runtime_error("Expected ':' after genesis func parameters");
+            throw std::runtime_error("error");;
         }
         return func;
     }
@@ -200,16 +260,16 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
     if (match(lexer::TokenType::Class)) {
         auto cls = std::make_unique<ast::GenesisDeclNode>();
         cls->kind = "class";
-        if (!check(lexer::TokenType::Ident)) throw std::runtime_error("Expected class name after genesis class");
+        if (!check(lexer::TokenType::Ident)) throw std::runtime_error("error");;
         cls->name = advance().lexeme;
         if (match(lexer::TokenType::Colon)) {
             if (!check(lexer::TokenType::Indent)) {
-                throw std::runtime_error("Expected indent after ':'");
+                throw std::runtime_error("error");;
             }
             advance();
             cls->body = genesis_block_body();
         } else {
-            throw std::runtime_error("Expected ':' after genesis class");
+            throw std::runtime_error("error");;
         }
         return cls;
     }
@@ -217,16 +277,16 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
     if (match(lexer::TokenType::Struct)) {
         auto st = std::make_unique<ast::GenesisDeclNode>();
         st->kind = "struct";
-        if (!check(lexer::TokenType::Ident)) throw std::runtime_error("Expected struct name after genesis struct");
+        if (!check(lexer::TokenType::Ident)) throw std::runtime_error("error");;
         st->name = advance().lexeme;
         if (match(lexer::TokenType::Colon)) {
             if (!check(lexer::TokenType::Indent)) {
-                throw std::runtime_error("Expected indent after ':'");
+                throw std::runtime_error("error");;
             }
             advance();
             st->body = genesis_block_body();
         } else {
-            throw std::runtime_error("Expected ':' after genesis struct");
+            throw std::runtime_error("error");;
         }
         return st;
     }
@@ -234,7 +294,7 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
     if (match(lexer::TokenType::Var)) {
         auto var = std::make_unique<ast::GenesisDeclNode>();
         var->kind = "var";
-        if (!check(lexer::TokenType::Ident)) throw std::runtime_error("Expected variable name after genesis var");
+        if (!check(lexer::TokenType::Ident)) throw std::runtime_error("error");;
         var->name = advance().lexeme;
         if (is_type_name_token(peek())) {
             var->return_type = parse_type_name();
@@ -242,7 +302,7 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
         if (match(lexer::TokenType::Assign)) {
             var->body = expression();
         }
-        if (!match(lexer::TokenType::Semi)) throw std::runtime_error("Expected ';' after genesis var");
+        if (!match(lexer::TokenType::Semi)) throw std::runtime_error("error");;
         return var;
     }
 
@@ -250,23 +310,100 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
         return parse_incorporate();
     }
 
-    throw std::runtime_error("Expected func, class, struct, var, or Incorporate after genesis");
+    throw std::runtime_error("error");;
 }
 
 std::unique_ptr<ast::Node> Parser::parse_incorporate() {
-    check_permission("Incorporate");
     auto inc = std::make_unique<ast::IncorporateNode>();
-    do {
-        if (check(lexer::TokenType::StringLit)) {
-            inc->modules.push_back(advance().lexeme);
-        } else if (check(lexer::TokenType::Ident)) {
-            inc->modules.push_back(advance().lexeme);
-        } else {
-            throw std::runtime_error("Expected module name (identifier or string) after Incorporate");
+    ast::IncorporateItem item;
+
+    if (check(lexer::TokenType::Ident)) {
+        item.module = advance().lexeme;
+    } else if (is_type_name_token(peek())) {
+        item.module = advance().lexeme;
+    } else {
+        throw std::runtime_error("parse_incorporate: expected module identifier");
+    }
+
+    if (match(lexer::TokenType::Only)) {
+        item.mode = ast::IncorporateMode::Selective;
+        if (!check(lexer::TokenType::Ident) && !is_type_name_token(peek())) {
+            throw std::runtime_error("parse_incorporate: expected symbol after 'only'");
         }
-    } while (match(lexer::TokenType::Comma));
-    if (!match(lexer::TokenType::Semi)) throw std::runtime_error("Expected ';' after Incorporate");
+        item.symbols.push_back(advance().lexeme);
+        while (match(lexer::TokenType::Comma)) {
+            if (!check(lexer::TokenType::Ident) && !is_type_name_token(peek())) {
+                throw std::runtime_error("parse_incorporate: expected symbol after ','");
+            }
+            item.symbols.push_back(advance().lexeme);
+        }
+    } else {
+        item.mode = ast::IncorporateMode::Whole;
+    }
+
+    inc->items.push_back(std::move(item));
+
+    if (!match(lexer::TokenType::Semi)) {
+        throw std::runtime_error("parse_incorporate: expected ';'");
+    }
     return inc;
+}
+
+std::unique_ptr<ast::Node> Parser::parse_import() {
+    check_permission("import");
+    auto imp = std::make_unique<ast::ImportStmtNode>();
+    if (!is_type_name_token(peek())) {
+        throw std::runtime_error("parser error");
+    }
+    imp->module_name = advance().lexeme;
+    if (match(lexer::TokenType::As)) {
+        if (!check(lexer::TokenType::Ident)) throw std::runtime_error("parser error");
+        imp->alias = advance().lexeme;
+    }
+    if (match(lexer::TokenType::LBrace)) {
+        imp->import_all = false;
+        while (!check(lexer::TokenType::RBrace) && !check(lexer::TokenType::Eof)) {
+            if (!check(lexer::TokenType::Ident)) throw std::runtime_error("parser error");
+            imp->symbols.push_back(advance().lexeme);
+            if (match(lexer::TokenType::Comma)) continue;
+            break;
+        }
+        if (!match(lexer::TokenType::RBrace)) throw std::runtime_error("parser error");
+    }
+    if (!match(lexer::TokenType::Semi)) {
+        throw std::runtime_error("error");;
+    }
+    return imp;
+}
+
+std::unique_ptr<ast::Node> Parser::parse_namespace() {
+    check_permission("namespace");
+    if (!check(lexer::TokenType::Ident) && !is_type_name_token(peek())) throw std::runtime_error("parse_namespace: expected ident");
+    auto ns = std::make_unique<ast::NamespaceDeclNode>();
+    ns->name = advance().lexeme;
+    if (!match(lexer::TokenType::Colon)) throw std::runtime_error("parse_namespace: expected colon");
+    if (!check(lexer::TokenType::Indent)) throw std::runtime_error("parse_namespace: expected indent");
+    advance();
+    int body_items = 0;
+    while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof)) {
+        if (match(lexer::TokenType::Semi)) {
+            continue;
+        }
+        body_items++;
+        std::cerr << "parse_namespace body item " << body_items << ": token=" << (int)peek().type << " (" << peek().lexeme << ")\n";
+        auto decl = genesis_declaration();
+        ns->body.push_back(std::move(decl));
+    }
+    std::cerr << "parse_namespace body done, items=" << body_items << "\n";
+    while (check(lexer::TokenType::Dedent)) {
+        match(lexer::TokenType::Dedent);
+    }
+    if (!match(lexer::TokenType::Semi)) {
+        std::cerr << "parse_namespace fail at final semi: got " << (int)peek().type << " (" << peek().lexeme << ")\n";
+        throw std::runtime_error("parse_namespace: expected semi");
+    }
+    std::cerr << "parse_namespace success: " << ns->name << "\n";
+    return ns;
 }
 
 std::unique_ptr<ast::Node> Parser::parse_sanction() {
@@ -276,14 +413,14 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
     if (!match(lexer::TokenType::Colon)) {
         if (match(lexer::TokenType::Sanction)) {
             if (!match(lexer::TokenType::Colon)) {
-                throw std::runtime_error("Expected ':' after Sanction keyword");
+                throw std::runtime_error("error");;
             }
         } else {
-            throw std::runtime_error("Expected ':' after sanction keyword");
+            throw std::runtime_error("error");;
         }
     }
 
-    if (!check(lexer::TokenType::Indent)) throw std::runtime_error("Expected indent after ':'");
+    if (!check(lexer::TokenType::Indent)) throw std::runtime_error("error");;
     advance();
 
     std::vector<std::string> operator_names;
@@ -293,7 +430,7 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
         const auto& existing_names = is_call ? func_names : operator_names;
         for (const auto& existing : existing_names) {
             if (existing == name) {
-                throw std::runtime_error("Duplicate Sanction entry: '" + name + "'");
+                throw std::runtime_error("error");;
             }
         }
         if (is_call) {
@@ -305,17 +442,27 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
 
     auto parse_flat_entries = [&]() {
         while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Semi) && !check(lexer::TokenType::Eof)) {
-            if (!check(lexer::TokenType::Ident)) {
-                throw std::runtime_error("Expected Sanction entry (operator or call)");
+            std::string name;
+            if (check(lexer::TokenType::Ident)) {
+                name = advance().lexeme;
+            } else if (is_type_name_token(peek())) {
+                name = advance().lexeme;
+            } else if (auto kw = peek().lexeme; !kw.empty() && get_language_keywords().count(kw)) {
+                name = kw;
+                advance();
+            } else {
+                throw std::runtime_error("expected identifier in Sanction block");
             }
-            if (pos_ + 1 < tokens_.size() && tokens_[pos_ + 1].type == lexer::TokenType::Colon) {
-                throw std::runtime_error("Sanction block does not support operators/funcs/oop sections; use flat entries only");
+            if (match(lexer::TokenType::DoubleColon)) {
+                if (!check(lexer::TokenType::Ident)) throw std::runtime_error("error");;
+                name += "::" + advance().lexeme;
             }
-
-            std::string name = advance().lexeme;
+            if (get_language_keywords().count(name)) {
+                throw std::runtime_error("'" + name + "' is a language keyword, not a builtin operator. Use Genesis: " + name + "; instead");
+            }
             if (match(lexer::TokenType::LParen)) {
                 if (!match(lexer::TokenType::RParen)) {
-                    throw std::runtime_error("Expected ')' in Sanction entry");
+                    throw std::runtime_error("parser error");
                 }
                 add_unique_sanction_entry(name, true);
                 san->funcs.push_back(name);
@@ -324,7 +471,7 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
                 san->operators.push_back(name);
             }
             if (!match(lexer::TokenType::Semi)) {
-                throw std::runtime_error("Expected ';' after Sanction entry");
+                throw std::runtime_error("error");;
             }
         }
     };
@@ -332,11 +479,101 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
     parse_flat_entries();
 
     while (match(lexer::TokenType::Dedent)) {}
-    if (!match(lexer::TokenType::Semi)) throw std::runtime_error("Expected ';' after Sanction block");
+    if (!match(lexer::TokenType::Semi)) throw std::runtime_error("error");;
     return san;
 }
 
 std::unique_ptr<ast::Node> Parser::genesis_statement() {
+    std::vector<std::string> pending_annotations;
+    while (match(lexer::TokenType::Annotation)) {
+        pending_annotations.push_back(prev().lexeme);
+    }
+
+    if (!pending_annotations.empty() && (check(lexer::TokenType::Let) || check(lexer::TokenType::Const))) {
+        bool is_dragonoid = false;
+        for (const auto& ann : pending_annotations) {
+            if (ann == "@star_king") {
+                if (!has_god_mode_) {
+                    throw std::runtime_error("parser error");
+                }
+                is_sovereign_ = true;
+            } else if (ann == "@dragonoid") {
+                if (!has_basic_features_) {
+                    throw std::runtime_error("error");;
+                }
+                is_dragonoid = true;
+            }
+        }
+        advance();
+        lexer::TokenType keyword = prev().type;
+        auto decl = std::make_unique<ast::VarDeclNode>();
+        decl->is_mutable = keyword == lexer::TokenType::Let;
+        decl->is_dragonoid = is_dragonoid;
+        decl->annotations = pending_annotations;
+        if (is_type_name_token(peek())) {
+            decl->type = parse_type_name();
+            if (!check(lexer::TokenType::Ident)) throw std::runtime_error("error");;
+            decl->name = advance().lexeme;
+        } else {
+            throw std::runtime_error("error");;
+        }
+        if (match(lexer::TokenType::Assign)) {
+            decl->initializer = expression();
+        }
+        if (!match(lexer::TokenType::Semi)) throw std::runtime_error("error");;
+        return decl;
+    }
+
+    if (!pending_annotations.empty()) {
+        for (const auto& ann : pending_annotations) {
+            if (ann == "@star_king") {
+                if (!has_god_mode_) {
+                    throw std::runtime_error("parser error");
+                }
+                is_sovereign_ = true;
+            } else if (ann == "@dragonoid") {
+                if (!has_basic_features_) {
+                    throw std::runtime_error("error");;
+                }
+            } else {
+                if (!match(lexer::TokenType::Semi)) {
+                    throw std::runtime_error("error");;
+                }
+                return std::make_unique<ast::ExprStmtNode>();
+            }
+        }
+        if (!match(lexer::TokenType::Semi)) {
+            throw std::runtime_error("error");;
+        }
+        return std::make_unique<ast::ExprStmtNode>();
+    }
+
+    if (match(lexer::TokenType::Initialize_Heaven)) {
+        if (!is_sovereign_) {
+            throw std::runtime_error("error");;
+        }
+        if (!has_basic_features_) {
+            throw std::runtime_error("error");;
+        }
+        if (!match(lexer::TokenType::Semi)) {
+            throw std::runtime_error("error");;
+        }
+        return std::make_unique<ast::InitializeHeavenStmtNode>();
+    }
+
+    if (match(lexer::TokenType::Initialize_Heaven)) {
+        if (!is_sovereign_) {
+            throw std::runtime_error("error");;
+        }
+        if (!has_basic_features_) {
+            throw std::runtime_error("error");;
+        }
+        if (!match(lexer::TokenType::Semi)) {
+            throw std::runtime_error("error");;
+        }
+        return std::make_unique<ast::InitializeHeavenStmtNode>();
+    }
+
     if (match(lexer::TokenType::Sanction)) {
         return parse_sanction();
     }
@@ -347,15 +584,15 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         decl->is_mutable = keyword == lexer::TokenType::Let;
         if (is_type_name_token(peek())) {
             decl->type = parse_type_name();
-            if (!check(lexer::TokenType::Ident)) throw std::runtime_error("Expected identifier after type");
+            if (!check(lexer::TokenType::Ident)) throw std::runtime_error("error");;
             decl->name = advance().lexeme;
         } else {
-            throw std::runtime_error("Expected type after let/const");
+            throw std::runtime_error("error");;
         }
         if (match(lexer::TokenType::Assign)) {
             decl->initializer = expression();
         }
-        if (!match(lexer::TokenType::Semi)) throw std::runtime_error("Expected ';'");
+        if (!match(lexer::TokenType::Semi)) throw std::runtime_error("error");;
         return decl;
     }
 
@@ -363,27 +600,27 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         require_basic_features("if");
         auto ifstmt = std::make_unique<ast::IfStmtNode>();
         if (check(lexer::TokenType::LParen)) {
-            throw std::runtime_error("This language requires: if <cond>: (no parentheses) - got 'if ('");
+            throw std::runtime_error("parser error");
         }
         ifstmt->condition = expression();
-        if (!match(lexer::TokenType::Colon)) throw std::runtime_error("Expected ': '");
-        if (!check(lexer::TokenType::Indent)) throw std::runtime_error("Expected indent after ':'");
+        if (!match(lexer::TokenType::Colon)) throw std::runtime_error("error");;
+        if (!check(lexer::TokenType::Indent)) throw std::runtime_error("error");;
         advance();
         ifstmt->then_block = genesis_block_body();
 
         while (check(lexer::TokenType::Elif)) {
             advance();
             auto elif_cond = expression();
-            if (!match(lexer::TokenType::Colon)) throw std::runtime_error("Expected ':' after elif condition");
-            if (!check(lexer::TokenType::Indent)) throw std::runtime_error("Expected indent after ':'");
+            if (!match(lexer::TokenType::Colon)) throw std::runtime_error("error");;
+            if (!check(lexer::TokenType::Indent)) throw std::runtime_error("error");;
             advance();
             auto elif_body = genesis_block_body();
             ifstmt->elif_chain.push_back({std::move(elif_cond), std::move(elif_body)});
         }
 
         if (match(lexer::TokenType::Else)) {
-            if (!match(lexer::TokenType::Colon)) throw std::runtime_error("Expected ':'");
-            if (!check(lexer::TokenType::Indent)) throw std::runtime_error("Expected indent after ':'");
+            if (!match(lexer::TokenType::Colon)) throw std::runtime_error("error");;
+            if (!check(lexer::TokenType::Indent)) throw std::runtime_error("error");;
             advance();
             ifstmt->else_block = genesis_block_body();
         }
@@ -394,11 +631,11 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         require_basic_features("while");
         auto whilestmt = std::make_unique<ast::WhileStmtNode>();
         if (check(lexer::TokenType::LParen)) {
-            throw std::runtime_error("This language requires: while <cond>: (no parentheses) - got 'while ('");
+            throw std::runtime_error("parser error");
         }
         whilestmt->condition = expression();
-        if (!match(lexer::TokenType::Colon)) throw std::runtime_error("Expected ':'");
-        if (!check(lexer::TokenType::Indent)) throw std::runtime_error("Expected indent after ':'");
+        if (!match(lexer::TokenType::Colon)) throw std::runtime_error("error");;
+        if (!check(lexer::TokenType::Indent)) throw std::runtime_error("error");;
         advance();
         whilestmt->body = genesis_block_body();
         return whilestmt;
@@ -408,13 +645,13 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         require_basic_features("for");
 
         auto forstmt = std::make_unique<ast::ForStmtNode>();
-        if (!check(lexer::TokenType::Ident)) throw std::runtime_error("Expected iterator");
+        if (!check(lexer::TokenType::Ident)) throw std::runtime_error("error");;
         forstmt->iterator = advance().lexeme;
         if (match(lexer::TokenType::In)) {
             forstmt->bound = expression();
         }
-        if (!match(lexer::TokenType::Colon)) throw std::runtime_error("Expected ':'");
-        if (!check(lexer::TokenType::Indent)) throw std::runtime_error("Expected indent after ':'");
+        if (!match(lexer::TokenType::Colon)) throw std::runtime_error("error");;
+        if (!check(lexer::TokenType::Indent)) throw std::runtime_error("error");;
         advance();
         forstmt->body = genesis_block_body();
         return forstmt;
@@ -426,15 +663,15 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
     if (match(lexer::TokenType::Return)) {
         auto ret = std::make_unique<ast::ReturnStmtNode>();
         ret->value = expression();
-        if (!match(lexer::TokenType::Semi)) throw std::runtime_error("Expected ';'");
+        if (!match(lexer::TokenType::Semi)) throw std::runtime_error("error");;
         return ret;
     }
     if (match(lexer::TokenType::Break)) {
-        if (!match(lexer::TokenType::Semi)) throw std::runtime_error("Expected ';'");
+        if (!match(lexer::TokenType::Semi)) throw std::runtime_error("error");;
         return std::make_unique<ast::BreakStmtNode>();
     }
     if (match(lexer::TokenType::Continue)) {
-        if (!match(lexer::TokenType::Semi)) throw std::runtime_error("Expected ';'");
+        if (!match(lexer::TokenType::Semi)) throw std::runtime_error("error");;
         return std::make_unique<ast::ContinueStmtNode>();
     }
     if (check(lexer::TokenType::Func)) {
@@ -453,7 +690,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         return parse_incorporate();
     }
     auto expr = assignment();
-    if (!match(lexer::TokenType::Semi)) throw std::runtime_error("Expected ';' after expression");
+    if (!match(lexer::TokenType::Semi)) throw std::runtime_error("error");;
     auto stmt = std::make_unique<ast::ExprStmtNode>();
     stmt->expression = std::move(expr);
     return stmt;
@@ -468,9 +705,13 @@ std::unique_ptr<ast::Node> Parser::genesis_block_body() {
             continue;
         }
 
-        if (!match(lexer::TokenType::Genesis)) {
-            throw std::runtime_error("Expected 'genesis' prefix for all statements in genesis scope");
+        if (check(lexer::TokenType::Genesis)) {
+            advance();
+            auto stmt = genesis_statement();
+            if (stmt) block->statements.push_back(std::move(stmt));
+            continue;
         }
+
         auto stmt = genesis_statement();
         if (stmt) block->statements.push_back(std::move(stmt));
     }
@@ -482,8 +723,43 @@ std::unique_ptr<ast::Node> Parser::genesis_block_body() {
         match(lexer::TokenType::Semi);
     } else if (check(lexer::TokenType::Elif) || check(lexer::TokenType::Else)) {
     } else if (!check(lexer::TokenType::Eof)) {
-        throw std::runtime_error("Expected ';' after block body");
+        throw std::runtime_error("error");;
     }
+    return block;
+}
+
+std::unique_ptr<ast::Node> Parser::parse_genesis_keyword_block() {
+    check_permission("genesis: block");
+    auto block = std::make_unique<ast::GenesisKeywordBlockNode>();
+
+    if (!check(lexer::TokenType::Indent)) throw std::runtime_error("error");;
+    advance();
+
+    while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Semi) && !check(lexer::TokenType::Eof)) {
+        std::string name;
+        if (check(lexer::TokenType::Ident)) {
+            name = advance().lexeme;
+        } else {
+            name = peek().lexeme;
+            if (name.empty()) {
+                throw std::runtime_error("error");;
+            }
+            advance();
+        }
+        block->keywords.push_back(name);
+        if (get_builtin_operators().count(name)) {
+            throw std::runtime_error("'" + name + "()' is a builtin operator, not a language keyword. Use Sanction: " + name + "(); instead");
+        }
+        if (!get_language_keywords().count(name)) {
+            throw std::runtime_error("'" + name + "' is not a recognized language keyword");
+        }
+        if (!match(lexer::TokenType::Semi)) {
+            throw std::runtime_error("error");;
+        }
+    }
+
+    while (match(lexer::TokenType::Dedent)) {}
+    if (!match(lexer::TokenType::Semi)) throw std::runtime_error("error");;
     return block;
 }
 
@@ -737,7 +1013,7 @@ std::unique_ptr<ast::Node> Parser::primary() {
             if (match(lexer::TokenType::Comma)) continue;
             break;
         }
-        if (!match(lexer::TokenType::RBracket)) throw std::runtime_error("Expected ']'");
+        if (!match(lexer::TokenType::RBracket)) throw std::runtime_error("error");;
         return arr;
     }
     if (match(lexer::TokenType::CharLit)) {
@@ -757,10 +1033,10 @@ std::unique_ptr<ast::Node> Parser::primary() {
     }
     if (match(lexer::TokenType::LParen)) {
         auto expr = expression();
-        if (!match(lexer::TokenType::RParen)) throw std::runtime_error("Expected ')'");
+        if (!match(lexer::TokenType::RParen)) throw std::runtime_error("parser error");
         return expr;
     }
-    if (check(lexer::TokenType::Ident)) {
+    if (is_type_name_token(peek())) {
         auto id = std::make_unique<ast::IdentifierNode>();
         id->name = advance().lexeme;
         if (match(lexer::TokenType::LParen)) {
@@ -771,12 +1047,13 @@ std::unique_ptr<ast::Node> Parser::primary() {
         }
         return postfix(std::move(id));
     }
-    throw std::runtime_error("Unexpected token: " + peek().lexeme);
+    throw std::runtime_error("parser error");
 }
 
 std::unique_ptr<ast::Node> Parser::postfix(std::unique_ptr<ast::Node> expr) {
-    while (match(lexer::TokenType::Dot)) {
-        if (!check(lexer::TokenType::Ident)) throw std::runtime_error("Expected field or method name after '.'");
+    while (match(lexer::TokenType::Dot) || match(lexer::TokenType::DoubleColon)) {
+        bool is_qualified = prev().type == lexer::TokenType::DoubleColon;
+        if (!is_type_name_token(peek())) throw std::runtime_error("error");;
         std::string name = advance().lexeme;
         if (match(lexer::TokenType::LParen)) {
             auto call = std::make_unique<ast::FuncCallNode>();
@@ -790,12 +1067,18 @@ std::unique_ptr<ast::Node> Parser::postfix(std::unique_ptr<ast::Node> expr) {
             member->field = name;
             expr = std::move(member);
         }
+        if (is_qualified && expr->kind == ast::NodeKind::FuncCall) {
+            auto* call = static_cast<ast::FuncCallNode*>(expr.get());
+            call->qualified_name = call->receiver->kind == ast::NodeKind::Identifier
+                ? static_cast<ast::IdentifierNode*>(call->receiver.get())->name + "::" + call->name
+                : call->name;
+        }
     }
     while (match(lexer::TokenType::LBracket)) {
         auto index = std::make_unique<ast::IndexExprNode>();
         index->object = std::move(expr);
         index->index = expression();
-        if (!match(lexer::TokenType::RBracket)) throw std::runtime_error("Expected ']'");
+        if (!match(lexer::TokenType::RBracket)) throw std::runtime_error("error");;
         expr = std::move(index);
     }
     if (match(lexer::TokenType::Inc)) {
@@ -844,7 +1127,7 @@ std::unique_ptr<ast::Node> Parser::parse_fstring() {
             end++;
         }
         if (depth != 0) {
-            throw std::runtime_error("Unclosed '{' in format string");
+            throw std::runtime_error("error");;
         }
 
         std::string expr_str = content.substr(brace + 1, end - brace - 2);
@@ -866,7 +1149,7 @@ std::vector<std::unique_ptr<ast::Node>> Parser::parse_call_args() {
         if (match(lexer::TokenType::Comma)) continue;
         break;
     }
-    if (!match(lexer::TokenType::RParen)) throw std::runtime_error("Expected ')'");
+    if (!match(lexer::TokenType::RParen)) throw std::runtime_error("parser error");
     return args;
 }
 
@@ -966,7 +1249,7 @@ static void validate_expression(ast::Node* node, const SanctionContext& ctx) {
             validate_expression(expr->right.get(), ctx);
             std::string sanction = operator_sanction_name(expr->op);
             if (!sanction.empty() && ctx.operators.find(sanction) == ctx.operators.end()) {
-                throw std::runtime_error("Sanction denied: operator '" + sanction + "' requires '" + sanction + ";' in Sanction block");
+                throw std::runtime_error("error");;
             }
             break;
         }
@@ -979,8 +1262,12 @@ static void validate_expression(ast::Node* node, const SanctionContext& ctx) {
         case ast::NodeKind::FuncCall: {
             auto* call = static_cast<ast::FuncCallNode*>(node);
             validate_expression(call->receiver.get(), ctx);
-            if (!is_builtin_function(call->name) && ctx.funcs.find(call->name) == ctx.funcs.end()) {
-                throw std::runtime_error("Sanction denied: call '" + call->name + "()' requires '" + call->name + "();' in Sanction block");
+            std::string effective_name = call->name;
+            if (!call->qualified_name.empty()) {
+                effective_name = call->qualified_name;
+            }
+            if (!is_builtin_function(call->name) && ctx.funcs.find(effective_name) == ctx.funcs.end()) {
+                throw std::runtime_error("error in Sanction block");
             }
             for (auto& arg : call->args) validate_expression(arg.get(), ctx);
             break;
@@ -1058,6 +1345,8 @@ static void validate_statement(ast::Node* node, const SanctionContext& ctx) {
         case ast::NodeKind::GenesisDecl:
             validate_statement(static_cast<ast::GenesisDeclNode*>(node)->body.get(), ctx);
             break;
+        case ast::NodeKind::InitializeHeavenStmt:
+            break;
         default:
             break;
     }
@@ -1073,21 +1362,21 @@ std::unique_ptr<ast::Node> Parser::parse_switch() {
     check_permission("switch");
     auto sw = std::make_unique<ast::SwitchStmtNode>();
     sw->condition = expression();
-    if (!match(lexer::TokenType::Colon)) throw std::runtime_error("Expected ':' after switch condition");
-    if (!check(lexer::TokenType::Indent)) throw std::runtime_error("Expected indent after ':'");
+    if (!match(lexer::TokenType::Colon)) throw std::runtime_error("error");;
+    if (!check(lexer::TokenType::Indent)) throw std::runtime_error("error");;
     advance();
 
     while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof)) {
         if (match(lexer::TokenType::Default)) {
-            if (!match(lexer::TokenType::Colon)) throw std::runtime_error("Expected ':' after default");
-            if (!check(lexer::TokenType::Indent)) throw std::runtime_error("Expected indent after ':'");
+            if (!match(lexer::TokenType::Colon)) throw std::runtime_error("error");;
+            if (!check(lexer::TokenType::Indent)) throw std::runtime_error("error");;
             advance();
             auto sw_case = std::make_unique<ast::SwitchStmtNode::CaseClause>();
             sw_case->is_default = true;
             auto block = std::make_unique<ast::BlockNode>();
             while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof) && !check(lexer::TokenType::Case) && !check(lexer::TokenType::Default)) {
                 if (!match(lexer::TokenType::Genesis)) {
-                    throw std::runtime_error("Expected 'genesis' prefix in switch case body");
+                    throw std::runtime_error("error");;
                 }
                 auto stmt = genesis_statement();
                 if (stmt) block->statements.push_back(std::move(stmt));
@@ -1098,15 +1387,15 @@ std::unique_ptr<ast::Node> Parser::parse_switch() {
         }
         if (match(lexer::TokenType::Case)) {
             auto pattern = expression();
-            if (!match(lexer::TokenType::Colon)) throw std::runtime_error("Expected ':' after case pattern");
-            if (!check(lexer::TokenType::Indent)) throw std::runtime_error("Expected indent after ':'");
+            if (!match(lexer::TokenType::Colon)) throw std::runtime_error("error");;
+            if (!check(lexer::TokenType::Indent)) throw std::runtime_error("error");;
             advance();
             auto sw_case = std::make_unique<ast::SwitchStmtNode::CaseClause>();
             sw_case->pattern = std::move(pattern);
             auto block = std::make_unique<ast::BlockNode>();
             while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof) && !check(lexer::TokenType::Case) && !check(lexer::TokenType::Default)) {
                 if (!match(lexer::TokenType::Genesis)) {
-                    throw std::runtime_error("Expected 'genesis' prefix in switch case body");
+                    throw std::runtime_error("error");;
                 }
                 auto stmt = genesis_statement();
                 if (stmt) block->statements.push_back(std::move(stmt));
@@ -1115,13 +1404,13 @@ std::unique_ptr<ast::Node> Parser::parse_switch() {
             sw->cases.push_back(std::move(*sw_case));
             continue;
         }
-        throw std::runtime_error("Expected 'case' or 'default' in switch block");
+        throw std::runtime_error("error");;
     }
 
     while (check(lexer::TokenType::Dedent)) {
         match(lexer::TokenType::Dedent);
     }
-    if (!match(lexer::TokenType::Semi)) throw std::runtime_error("Expected ';' after switch block");
+    if (!match(lexer::TokenType::Semi)) throw std::runtime_error("error");;
     return sw;
 }
 

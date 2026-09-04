@@ -1,0 +1,16 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+namespace io:
+    export func read_line() -> string:
+        return 0;
+    ;
+
+    export func write_file(path: string, content: string) -> i32:
+        return 0;
+    ;
+
+    export func read_file(path: string) -> string:
+        return 0;
+    ;
+;

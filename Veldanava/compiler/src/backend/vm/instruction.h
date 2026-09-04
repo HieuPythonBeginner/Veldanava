@@ -16,6 +16,8 @@ enum class Opcode {
     ARR_NEW, ARR_GET, ARR_SET, ARR_LEN,
     SANCTION_CHECK,
     SQRT, ABS, FLOOR, CEIL, POW, SIN, COS, TAN,
+    INIT_HEAVEN,
+    MARK_DRAGONOID,
 };
 
 struct Instruction {

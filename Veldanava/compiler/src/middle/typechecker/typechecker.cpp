@@ -1,12 +1,75 @@
 #include "typechecker.h"
 #include "ast/ast.h"
+#include "../frontend/module/module_loader.h"
 #include <unordered_map>
 #include <unordered_set>
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <iostream>
 
 namespace typechecker {
+
+static std::unordered_map<std::string, NativeFunctionInfo> g_native_registry;
+
+void register_native_function(const std::string& name, const std::string& return_type, int min_args, bool variadic, bool accepts_any, const std::vector<std::string>& param_types) {
+    g_native_registry[name] = {return_type, min_args, variadic, accepts_any, param_types};
+}
+
+static void push_scope(TypeContext& ctx) {
+    ctx.variable_scopes.emplace_back();
+    ctx.mutable_scopes.emplace_back();
+    ctx.borrow_scopes.emplace_back();
+}
+
+static void pop_scope(TypeContext& ctx) {
+    if (ctx.variable_scopes.size() > 1) {
+        ctx.variable_scopes.pop_back();
+        ctx.mutable_scopes.pop_back();
+        ctx.borrow_scopes.pop_back();
+    }
+}
+
+static std::string lookup_variable(const TypeContext& ctx, const std::string& name) {
+    for (auto it = ctx.variable_scopes.rbegin(); it != ctx.variable_scopes.rend(); ++it) {
+        auto var_it = it->find(name);
+        if (var_it != it->end()) return var_it->second;
+    }
+    return {};
+}
+
+static void declare_variable(TypeContext& ctx, const std::string& name, const std::string& type, bool is_mutable) {
+    if (ctx.variable_scopes.empty()) {
+        ctx.variable_scopes.emplace_back();
+        ctx.mutable_scopes.emplace_back();
+        ctx.borrow_scopes.emplace_back();
+    }
+    ctx.variable_scopes.back()[name] = type;
+    ctx.mutable_scopes.back()[name] = is_mutable;
+}
+
+static bool get_mutable(const TypeContext& ctx, const std::string& name) {
+    for (auto it = ctx.mutable_scopes.rbegin(); it != ctx.mutable_scopes.rend(); ++it) {
+        auto m_it = it->find(name);
+        if (m_it != it->end()) return m_it->second;
+    }
+    return true;
+}
+
+static int get_borrow_count(const TypeContext& ctx, const std::string& name) {
+    for (auto it = ctx.borrow_scopes.rbegin(); it != ctx.borrow_scopes.rend(); ++it) {
+        auto b_it = it->find(name);
+        if (b_it != it->end()) return b_it->second;
+    }
+    return 0;
+}
+
+static void set_borrow_count(TypeContext& ctx, const std::string& name, int count) {
+    if (ctx.borrow_scopes.empty()) {
+        ctx.borrow_scopes.emplace_back();
+    }
+    ctx.borrow_scopes.back()[name] = count;
+}
 
 static bool starts_with(const std::string& value, const std::string& prefix) {
     return value.size() >= prefix.size() && value.compare(0, prefix.size(), prefix) == 0;
@@ -60,6 +123,11 @@ static bool is_compatible(const std::string& expected, const std::string& actual
     if (expected.empty() || actual == "void") return true;
     if (is_numeric_type(expected) && is_numeric_type(actual)) return true;
     if (is_reference_type(expected) && is_pointer_type(actual) && pointee_type(expected) == pointee_type(actual)) return true;
+    // Encoded string: i32 value holding a string-pool index can be assigned to a string variable.
+    // The string module functions (str_concat, substr, read_line, etc.) return i32 with the
+    // high bit set (>= 1000) indicating it's a string reference. Let users write
+    // `let string s = read_line()` instead of forcing `let i32 s = read_line()`.
+    if (expected == "string" && actual == "i32") return true;
     return false;
 }
 
@@ -97,13 +165,46 @@ static void collect_declarations(ast::ProgramNode* program, TypeContext& ctx) {
                 FunctionInfo info;
                 info.params = decl->params;
                 info.return_type = decl->return_type.empty() ? "i32" : decl->return_type;
-                ctx.functions[decl->name] = info;
+                info.line = decl->line;
+                info.col = decl->col;
+                ctx.functions[decl->name].push_back(info);
             } else if (decl->kind == "class" || decl->kind == "struct") {
                 ctx.class_names.insert(decl->name);
                 collect_class_body(ctx, decl->name, decl->body.get());
             }
+        } else if (stmt->kind == ast::NodeKind::FuncDef) {
+            auto* func = static_cast<ast::FuncDefNode*>(stmt.get());
+            FunctionInfo info;
+            info.params = func->params;
+            info.return_type = func->return_type.empty() ? "i32" : func->return_type;
+            info.line = func->line;
+            info.col = func->col;
+            ctx.functions[func->name].push_back(info);
+        } else if (stmt->kind == ast::NodeKind::NamespaceDecl) {
+            auto* ns = static_cast<ast::NamespaceDeclNode*>(stmt.get());
+            for (auto& child : ns->body) {
+                if (child->kind == ast::NodeKind::FuncDef) {
+                    auto* func = static_cast<ast::FuncDefNode*>(child.get());
+                    FunctionInfo info;
+                    info.params = func->params;
+                    info.return_type = func->return_type.empty() ? "i32" : func->return_type;
+                    info.line = func->line;
+                    info.col = func->col;
+                    ctx.functions[ns->name + "::" + func->name].push_back(info);
+                    if (func->is_exported) {
+                        ctx.functions[func->name].push_back(info);
+                    }
+                }
+            }
         }
     }
+}
+
+static std::string format_error(const std::string& msg, ast::Node* node) {
+    if (node && node->line > 0 && node->col > 0) {
+        return "line " + std::to_string(node->line) + ":" + std::to_string(node->col) + " " + msg;
+    }
+    return msg;
 }
 
 static std::string infer_type(ast::Node* node, TypeContext& ctx);
@@ -118,6 +219,47 @@ static bool is_lvalue(ast::Node* node) {
            node->kind == ast::NodeKind::MemberExpr;
 }
 
+static const FunctionInfo* resolve_overload(TypeContext& ctx, const std::string& name, const std::vector<std::unique_ptr<ast::Node>>& args) {
+    auto func_it = ctx.functions.find(name);
+    if (func_it == ctx.functions.end()) return nullptr;
+    const std::vector<FunctionInfo>& overloads = func_it->second;
+    const FunctionInfo* best = nullptr;
+    int best_score = -1;
+    for (const auto& fn : overloads) {
+        if (static_cast<int>(fn.params.size()) != static_cast<int>(args.size())) continue;
+        int score = 0;
+        bool ok = true;
+        for (size_t i = 0; i < args.size() && i < fn.params.size(); i++) {
+            std::string actual = infer_type(args[i].get(), ctx);
+            std::string expected = fn.params[i].second;
+            if (expected == actual) score += 2;
+            else if (is_compatible(expected, actual)) score += 1;
+            else { ok = false; break; }
+        }
+        if (ok && score > best_score) {
+            best_score = score;
+            best = &fn;
+        }
+    }
+    return best;
+}
+
+static std::string operator_sanction_name(ast::BinaryOp op) {
+    switch (op) {
+        case ast::BinaryOp::Add: return "plus";
+        case ast::BinaryOp::Sub: return "minus";
+        case ast::BinaryOp::Mul: return "multi";
+        case ast::BinaryOp::Div: return "div";
+        case ast::BinaryOp::Mod: return "mod";
+        case ast::BinaryOp::BitAnd: return "bit_and";
+        case ast::BinaryOp::BitOr: return "bit_or";
+        case ast::BinaryOp::BitXor: return "bit_xor";
+        case ast::BinaryOp::Shl: return "shl";
+        case ast::BinaryOp::Shr: return "shr";
+        default: return "";
+    }
+}
+
 static void validate_expression(ast::Node* node, TypeContext& ctx) {
     if (!node) return;
     switch (node->kind) {
@@ -125,12 +267,16 @@ static void validate_expression(ast::Node* node, TypeContext& ctx) {
             auto* bin = static_cast<ast::BinaryExprNode*>(node);
             validate_expression(bin->left.get(), ctx);
             validate_expression(bin->right.get(), ctx);
-            if (bin->op == ast::BinaryOp::Assign) {
-                std::string left_type = infer_type(bin->left.get(), ctx);
-                std::string right_type = infer_type(bin->right.get(), ctx);
-                if (!is_compatible(left_type, right_type)) {
-                    ctx.errors.push_back("Type mismatch: cannot assign " + right_type + " to " + left_type);
-                }
+            std::string sanction = operator_sanction_name(bin->op);
+            if (!sanction.empty() && ctx.operators.find(sanction) == ctx.operators.end()) {
+                ctx.errors.push_back(format_error("Operator not sanctioned: " + sanction, bin));
+            }
+             if (bin->op == ast::BinaryOp::Assign) {
+                 std::string left_type = infer_type(bin->left.get(), ctx);
+                 std::string right_type = infer_type(bin->right.get(), ctx);
+                 if (!is_compatible(left_type, right_type)) {
+                     ctx.errors.push_back(format_error("Type mismatch: cannot assign " + right_type + " to " + left_type, bin));
+                 }
             } else {
                 (void)infer_type(bin, ctx);
             }
@@ -138,16 +284,16 @@ static void validate_expression(ast::Node* node, TypeContext& ctx) {
         }
         case ast::NodeKind::UnaryExpr: {
             auto* unary = static_cast<ast::UnaryExprNode*>(node);
-            validate_expression(unary->operand.get(), ctx);
-            if (unary->op == ast::UnaryOp::AddressOf && !is_lvalue(unary->operand.get())) {
-                ctx.errors.push_back("Address-of requires an lvalue");
-            }
-            if (unary->op == ast::UnaryOp::Deref) {
-                std::string operand_type = infer_type(unary->operand.get(), ctx);
-                if (!is_pointer_type(operand_type) && !is_reference_type(operand_type)) {
-                    ctx.errors.push_back("Deref requires pointer or reference, got " + operand_type);
-                }
-            }
+             validate_expression(unary->operand.get(), ctx);
+             if (unary->op == ast::UnaryOp::AddressOf && !is_lvalue(unary->operand.get())) {
+                 ctx.errors.push_back(format_error("Address-of requires an lvalue", unary));
+             }
+             if (unary->op == ast::UnaryOp::Deref) {
+                 std::string operand_type = infer_type(unary->operand.get(), ctx);
+                 if (!is_pointer_type(operand_type) && !is_reference_type(operand_type)) {
+                     ctx.errors.push_back(format_error("Deref requires pointer or reference, got " + operand_type, unary));
+                 }
+             }
             break;
         }
         case ast::NodeKind::MemberExpr: {
@@ -185,18 +331,35 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
         }
         case ast::NodeKind::Identifier: {
             auto* id = static_cast<ast::IdentifierNode*>(node);
-            auto it = ctx.variables.find(id->name);
-            return it == ctx.variables.end() ? "void" : it->second;
+            std::string type = lookup_variable(ctx, id->name);
+            if (type.empty()) {
+                if (ctx.imports.count(id->name)) {
+                    return "module<" + id->name + ">";
+                }
+                ctx.errors.push_back(format_error("Unknown identifier '" + id->name + "'", id));
+                return "void";
+            }
+            return type;
         }
         case ast::NodeKind::MemberExpr: {
             auto* member = static_cast<ast::MemberExprNode*>(node);
+            if (member->object && member->object->kind == ast::NodeKind::Identifier) {
+                auto* id = static_cast<ast::IdentifierNode*>(member->object.get());
+                std::string qn = id->name + "::" + member->field;
+                auto fit = ctx.functions.find(qn);
+                if (fit != ctx.functions.end() && !fit->second.empty()) {
+                    member->field_type = fit->second.front().return_type;
+                    member->field_index = -2;
+                    return member->field_type;
+                }
+            }
             std::string object_type = infer_type(member->object.get(), ctx);
             std::string base = base_type(object_type);
-            auto field_it = ctx.class_fields.find(base + "." + member->field);
-            if (field_it == ctx.class_fields.end()) {
-                ctx.errors.push_back("Unknown field '" + member->field + "' on type " + base);
-                return "void";
-            }
+             auto field_it = ctx.class_fields.find(base + "." + member->field);
+             if (field_it == ctx.class_fields.end()) {
+                 ctx.errors.push_back(format_error("Unknown field '" + member->field + "' on type " + base, member));
+                 return "void";
+             }
             member->field_type = field_it->second;
             int index = 0;
             auto order_it = ctx.class_field_order.find(base);
@@ -211,6 +374,40 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
             }
             return member->field_type;
         }
+        case ast::NodeKind::ArrayLit: {
+            auto* arr = static_cast<ast::ArrayLitNode*>(node);
+            if (!arr->elements.empty()) {
+                std::string elem_type = infer_type(arr->elements[0].get(), ctx);
+                arr->element_type = elem_type;
+                for (size_t i = 1; i < arr->elements.size(); i++) {
+                    std::string other = infer_type(arr->elements[i].get(), ctx);
+                    if (!is_compatible(elem_type, other)) {
+                        ctx.errors.push_back(format_error("Array element type mismatch: expected " + elem_type + ", got " + other, arr));
+                    }
+                }
+                return "array[" + elem_type + "]";
+            }
+            return "array[i32]";
+        }
+        case ast::NodeKind::IndexExpr: {
+            auto* idx = static_cast<ast::IndexExprNode*>(node);
+            std::string object_type = infer_type(idx->object.get(), ctx);
+            std::string base = base_type(object_type);
+            if (!starts_with(base, "array[")) {
+                ctx.errors.push_back(format_error("Index expression requires array type, got " + object_type, idx));
+                return "void";
+            }
+            std::string elem_type = base.substr(6, base.size() - 7);
+            std::string index_type = infer_type(idx->index.get(), ctx);
+            if (!is_compatible("i32", index_type)) {
+                ctx.errors.push_back(format_error("Array index must be i32, got " + index_type, idx));
+            }
+            idx->result_type = elem_type;
+            return elem_type;
+        }
+        case ast::NodeKind::FormatString: {
+            return "string";
+        }
         case ast::NodeKind::UnaryExpr: {
             auto* unary = static_cast<ast::UnaryExprNode*>(node);
             if (unary->op == ast::UnaryOp::AddressOf) {
@@ -224,6 +421,23 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                 }
                 ctx.errors.push_back("Deref requires pointer or reference, got " + operand_type);
                 return "void";
+            }
+            if (unary->op == ast::UnaryOp::Neg ||
+                unary->op == ast::UnaryOp::BitNot ||
+                unary->op == ast::UnaryOp::Inc ||
+                unary->op == ast::UnaryOp::Dec) {
+                std::string operand_type = infer_type(unary->operand.get(), ctx);
+                if (!is_numeric_type(operand_type)) {
+                    ctx.errors.push_back("Unary operator requires numeric type, got " + operand_type);
+                }
+                return operand_type;
+            }
+            if (unary->op == ast::UnaryOp::Not) {
+                std::string operand_type = infer_type(unary->operand.get(), ctx);
+                if (operand_type != "bool") {
+                    ctx.errors.push_back("Logical not requires bool, got " + operand_type);
+                }
+                return "bool";
             }
             break;
         }
@@ -272,78 +486,122 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
         }
         case ast::NodeKind::FuncCall: {
             auto* call = static_cast<ast::FuncCallNode*>(node);
-            if (call->receiver) {
-                std::string receiver_type = infer_type(call->receiver.get(), ctx);
-                std::string base = base_type(receiver_type);
-                call->receiver_type = receiver_type;
-                auto class_it = ctx.class_methods.find(base);
-                if (class_it == ctx.class_methods.end()) {
-                    ctx.errors.push_back("Method call on non-class type " + base);
-                    return "void";
-                }
-                auto method_it = class_it->second.find(call->name);
-                if (method_it == class_it->second.end()) {
-                    ctx.errors.push_back("Unknown method '" + call->name + "' on type " + base);
-                    return "void";
-                }
-                const FunctionInfo& method = method_it->second;
-                int expected_args = static_cast<int>(method.params.size()) - 1;
-                if (expected_args < 0 || static_cast<int>(call->args.size()) != expected_args) {
-                    ctx.errors.push_back("Method '" + call->name + "' expects " + std::to_string(expected_args) + " argument(s), got " + std::to_string(call->args.size()));
-                    return method.return_type;
-                }
-                if (!method.params.empty() && !is_compatible(method.params[0].second, receiver_type)) {
-                    ctx.errors.push_back("Method receiver type mismatch: expected " + method.params[0].second + ", got " + receiver_type);
-                }
-                for (size_t i = 0; i < call->args.size(); i++) {
-                    std::string arg_type = infer_type(call->args[i].get(), ctx);
-                    std::string expected = i + 1 < method.params.size() ? method.params[i + 1].second : "void";
-                    if (!is_compatible(expected, arg_type)) {
-                        ctx.errors.push_back("Method argument type mismatch: expected " + expected + ", got " + arg_type);
-                    }
-                }
-                return method.return_type;
-            }
-
-            if (ctx.class_names.find(call->name) != ctx.class_names.end()) {
+             if (call->receiver) {
+                 if (call->receiver->kind == ast::NodeKind::Identifier) {
+                     auto* recv_id = static_cast<ast::IdentifierNode*>(call->receiver.get());
+                     std::string qn = recv_id->name + "::" + call->name;
+                     auto fit = ctx.functions.find(qn);
+                     if (fit != ctx.functions.end() && !fit->second.empty()) {
+                         const FunctionInfo& fn = fit->second.front();
+                         if (static_cast<int>(call->args.size()) != static_cast<int>(fn.params.size())) {
+                             ctx.errors.push_back(format_error("Function '" + qn + "' expects " + std::to_string(fn.params.size()) + " argument(s), got " + std::to_string(call->args.size()), call));
+                         } else {
+                             for (size_t i = 0; i < call->args.size(); i++) {
+                                 std::string arg_type = infer_type(call->args[i].get(), ctx);
+                                 std::string expected = fn.params[i].second;
+                                 if (!is_compatible(expected, arg_type)) {
+                                     ctx.errors.push_back(format_error("Function '" + qn + "' argument " + std::to_string(i + 1) + " expects " + expected + ", got " + arg_type, call));
+                                 }
+                             }
+                         }
+                         return fn.return_type;
+                     }
+                 }
+                 std::string receiver_type = infer_type(call->receiver.get(), ctx);
+                 std::string base = base_type(receiver_type);
+                 call->receiver_type = receiver_type;
+                  auto class_it = ctx.class_methods.find(base);
+                  if (class_it == ctx.class_methods.end()) {
+                      ctx.errors.push_back(format_error("Method call on non-class type " + base, call));
+                      return "void";
+                  }
+                  auto method_it = class_it->second.find(call->name);
+                  if (method_it == class_it->second.end()) {
+                      ctx.errors.push_back(format_error("Unknown method '" + call->name + "' on type " + base, call));
+                      return "void";
+                  }
+                  const FunctionInfo& method = method_it->second;
+                  int expected_args = static_cast<int>(method.params.size()) - 1;
+                  if (expected_args < 0 || static_cast<int>(call->args.size()) != expected_args) {
+                      ctx.errors.push_back(format_error("Method '" + call->name + "' expects " + std::to_string(expected_args) + " argument(s), got " + std::to_string(call->args.size()), call));
+                      return method.return_type;
+                  }
+                  if (!method.params.empty() && !is_compatible(method.params[0].second, receiver_type)) {
+                      ctx.errors.push_back(format_error("Method receiver type mismatch: expected " + method.params[0].second + ", got " + receiver_type, call));
+                  }
+                  for (size_t i = 0; i < call->args.size(); i++) {
+                      std::string arg_type = infer_type(call->args[i].get(), ctx);
+                      std::string expected = i + 1 < method.params.size() ? method.params[i + 1].second : "void";
+                      if (!is_compatible(expected, arg_type)) {
+                          ctx.errors.push_back(format_error("Method argument type mismatch: expected " + expected + ", got " + arg_type, call));
+                      }
+                  }
+                  return method.return_type;
+              }
+              
+             if (ctx.class_names.find(call->name) != ctx.class_names.end()) {
                 auto order_it = ctx.class_field_order.find(call->name);
                 size_t field_count = order_it == ctx.class_field_order.end() ? 0 : order_it->second.size();
-                if (call->args.size() > field_count) {
-                    ctx.errors.push_back("Constructor '" + call->name + "' expects at most " + std::to_string(field_count) + " argument(s), got " + std::to_string(call->args.size()));
-                }
-                for (size_t i = 0; i < call->args.size() && i < field_count; i++) {
-                    std::string expected = order_it->second[i].second;
-                    std::string actual = infer_type(call->args[i].get(), ctx);
-                    if (!is_compatible(expected, actual)) {
-                        ctx.errors.push_back("Constructor argument type mismatch: expected " + expected + ", got " + actual);
-                    }
-                }
+                 if (call->args.size() > field_count) {
+                     ctx.errors.push_back(format_error("Constructor '" + call->name + "' expects at most " + std::to_string(field_count) + " argument(s), got " + std::to_string(call->args.size()), call));
+                 }
+                 for (size_t i = 0; i < call->args.size() && i < field_count; i++) {
+                     std::string expected = order_it->second[i].second;
+                     std::string actual = infer_type(call->args[i].get(), ctx);
+                     if (!is_compatible(expected, actual)) {
+                         ctx.errors.push_back(format_error("Constructor argument type mismatch: expected " + expected + ", got " + actual, call));
+                     }
+                 }
                 return call->name;
             }
 
-            auto func_it = ctx.functions.find(call->name);
-            if (func_it != ctx.functions.end()) {
-                const FunctionInfo& fn = func_it->second;
-                if (fn.params.size() != call->args.size()) {
-                    ctx.errors.push_back("Function '" + call->name + "' expects " + std::to_string(fn.params.size()) + " argument(s), got " + std::to_string(call->args.size()));
-                }
-                for (size_t i = 0; i < call->args.size() && i < fn.params.size(); i++) {
-                    std::string expected = fn.params[i].second;
-                    std::string actual = infer_type(call->args[i].get(), ctx);
-                    if (!is_compatible(expected, actual)) {
-                        ctx.errors.push_back("Function argument type mismatch: expected " + expected + ", got " + actual);
-                    }
-                }
-                return fn.return_type;
-            }
+               auto func_it = ctx.functions.find(call->name);
+               std::string resolved_name = call->name;
+               if (func_it == ctx.functions.end()) {
+                   auto import_it = ctx.imports.find(call->name);
+                   if (import_it != ctx.imports.end()) {
+                       resolved_name = import_it->second;
+                   }
+               }
+               if (ctx.functions.find(resolved_name) != ctx.functions.end()) {
+                   const FunctionInfo* fn = resolve_overload(ctx, resolved_name, call->args);
+                   if (!fn) {
+                       ctx.errors.push_back(format_error("Function '" + call->name + "' has no matching overload for " + std::to_string(call->args.size()) + " argument(s)", call));
+                       return "i32";
+                   }
+                   for (size_t i = 0; i < call->args.size() && i < fn->params.size(); i++) {
+                       std::string expected = fn->params[i].second;
+                       std::string actual = infer_type(call->args[i].get(), ctx);
+                       if (!is_compatible(expected, actual)) {
+                           ctx.errors.push_back(format_error("Function argument type mismatch: expected " + expected + ", got " + actual, call));
+                       }
+                   }
+                   return fn->return_type;
+               }
 
-             if (call->name == "print" || call->name == "scribe") return "void";
-             if (call->name == "range") return "i32";
-             if (call->name == "strcat") return "string";
-             if (call->name == "malloc") return "ptr i32";
-             if (call->name == "free") return "void";
-             return "i32";
+             auto native_it = ctx.native_functions.find(call->name);
+             if (native_it != ctx.native_functions.end()) {
+                 const NativeFunctionInfo& nf = native_it->second;
+                  if (!nf.variadic && static_cast<int>(call->args.size()) != nf.min_args) {
+                      ctx.errors.push_back(format_error("Native function '" + call->name + "' expects " + std::to_string(nf.min_args) + " argument(s), got " + std::to_string(call->args.size()), call));
+                  } else if (nf.variadic && static_cast<int>(call->args.size()) < nf.min_args) {
+                      ctx.errors.push_back(format_error("Native function '" + call->name + "' expects at least " + std::to_string(nf.min_args) + " argument(s), got " + std::to_string(call->args.size()), call));
+                  }
+                  if (!nf.accepts_any && !nf.param_types.empty()) {
+                      for (size_t i = 0; i < call->args.size() && i < nf.param_types.size(); i++) {
+                          std::string actual = infer_type(call->args[i].get(), ctx);
+                          std::string expected = nf.param_types[i];
+                          if (!is_compatible(expected, actual)) {
+                              ctx.errors.push_back(format_error("Native function '" + call->name + "' argument " + std::to_string(i + 1) + " expects " + expected + ", got " + actual, call));
+}
+            }
         }
+                  return nf.return_type;
+              }
+              
+              ctx.errors.push_back(format_error("Unknown function '" + call->name + "'", call));
+              return "void";
+         }
         default:
             break;
     }
@@ -354,28 +612,25 @@ static void mark_mutation(ast::Node* node, TypeContext& ctx) {
     if (!node) return;
     if (node->kind == ast::NodeKind::Identifier) {
         auto* id = static_cast<ast::IdentifierNode*>(node);
-        auto mutable_it = ctx.mutable_vars.find(id->name);
-        if (mutable_it != ctx.mutable_vars.end() && !mutable_it->second) {
-            ctx.errors.push_back("Cannot assign to const variable '" + id->name + "'");
+        if (!get_mutable(ctx, id->name)) {
+            ctx.errors.push_back(format_error("Cannot assign to const variable '" + id->name + "'", id));
         }
-        auto borrow_it = ctx.borrow_count.find(id->name);
-        if (borrow_it != ctx.borrow_count.end() && borrow_it->second > 0) {
-            ctx.errors.push_back("Cannot assign to borrowed variable '" + id->name + "'");
+        if (get_borrow_count(ctx, id->name) > 0) {
+            ctx.errors.push_back(format_error("Cannot assign to borrowed variable '" + id->name + "'", id));
         }
     } else if (node->kind == ast::NodeKind::UnaryExpr) {
         auto* unary = static_cast<ast::UnaryExprNode*>(node);
         if (unary->op != ast::UnaryOp::Deref) return;
         std::string ptr_type = infer_type(unary->operand.get(), ctx);
         if (is_reference_type(ptr_type)) {
-            ctx.errors.push_back("Cannot assign through immutable reference");
+            ctx.errors.push_back(format_error("Cannot assign through immutable reference", unary));
         }
     } else if (node->kind == ast::NodeKind::MemberExpr) {
         auto* member = static_cast<ast::MemberExprNode*>(node);
         if (member->object && member->object->kind == ast::NodeKind::Identifier) {
             auto* id = static_cast<ast::IdentifierNode*>(member->object.get());
-            auto borrow_it = ctx.borrow_count.find(id->name);
-            if (borrow_it != ctx.borrow_count.end() && borrow_it->second > 0) {
-                ctx.errors.push_back("Cannot mutate borrowed object '" + id->name + "'");
+            if (get_borrow_count(ctx, id->name) > 0) {
+                ctx.errors.push_back(format_error("Cannot mutate borrowed object '" + id->name + "'", member));
             }
         }
     }
@@ -386,29 +641,27 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
     switch (node->kind) {
         case ast::NodeKind::VarDecl: {
             auto* decl = static_cast<ast::VarDeclNode*>(node);
-            if (decl->initializer) {
-                validate_expression(decl->initializer.get(), ctx);
-            }
             std::string declared_type = decl->type;
             if (!declared_type.empty()) {
-                ctx.variables[decl->name] = declared_type;
-                ctx.mutable_vars[decl->name] = decl->is_mutable;
+                if (!is_known_type(ctx, declared_type)) {
+                    ctx.errors.push_back(format_error("Unknown type: " + declared_type, decl));
+                }
             }
+            std::string inferred_type = "void";
             if (decl->initializer) {
                 validate_expression(decl->initializer.get(), ctx);
+                inferred_type = infer_type(decl->initializer.get(), ctx);
             }
-            std::string inferred_type = decl->initializer ? infer_type(decl->initializer.get(), ctx) : "void";
             if (declared_type.empty()) {
                 declared_type = inferred_type;
             }
             if (!declared_type.empty() && !is_known_type(ctx, declared_type)) {
-                ctx.errors.push_back("Unknown type: " + declared_type);
+                ctx.errors.push_back(format_error("Unknown type: " + declared_type, decl));
             }
             if (decl->initializer && !is_compatible(declared_type, inferred_type)) {
-                ctx.errors.push_back("Type mismatch: cannot assign " + inferred_type + " to " + declared_type);
+                ctx.errors.push_back(format_error("Type mismatch: cannot assign " + inferred_type + " to " + declared_type, decl));
             }
-            ctx.variables[decl->name] = declared_type;
-            ctx.mutable_vars[decl->name] = decl->is_mutable;
+            declare_variable(ctx, decl->name, declared_type, decl->is_mutable);
             break;
         }
          case ast::NodeKind::BinaryExpr: {
@@ -426,9 +679,11 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
          }
         case ast::NodeKind::Block: {
             auto* block = static_cast<ast::BlockNode*>(node);
+            push_scope(ctx);
             for (auto& stmt : block->statements) {
                 validate_statement(stmt.get(), ctx);
             }
+            pop_scope(ctx);
             break;
         }
         case ast::NodeKind::IfStmt: {
@@ -439,7 +694,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
                 validate_expression(cond.get(), ctx);
                 std::string elif_type = infer_type(cond.get(), ctx);
                 if (elif_type != "bool") {
-                    ctx.errors.push_back("Elif condition must be bool, got " + elif_type);
+                    ctx.errors.push_back(format_error("Elif condition must be bool, got " + elif_type, cond.get()));
                 }
                 validate_statement(body.get(), ctx);
             }
@@ -457,79 +712,92 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
          case ast::NodeKind::ForStmt: {
              auto* stmt = static_cast<ast::ForStmtNode*>(node);
              validate_expression(stmt->bound.get(), ctx);
+             push_scope(ctx);
+             declare_variable(ctx, stmt->iterator, "i32", true);
              validate_statement(stmt->body.get(), ctx);
+             pop_scope(ctx);
              break;
          }
-         case ast::NodeKind::SwitchStmt: {
-             auto* sw = static_cast<ast::SwitchStmtNode*>(node);
-             validate_expression(sw->condition.get(), ctx);
-             for (auto& sw_case : sw->cases) {
-                 if (sw_case.pattern) {
-                     validate_expression(sw_case.pattern.get(), ctx);
-                 }
-                 validate_statement(sw_case.body.get(), ctx);
-             }
-             break;
-         }
-         case ast::NodeKind::FuncDef:
-        case ast::NodeKind::GenesisDecl: {
-            auto* decl = static_cast<ast::GenesisDeclNode*>(node);
-            if (decl->kind == "class" || decl->kind == "struct") {
-                if (decl->body && decl->body->kind == ast::NodeKind::Block) {
-                    auto* block = static_cast<ast::BlockNode*>(decl->body.get());
-                    for (auto& stmt : block->statements) {
-                        if (stmt->kind == ast::NodeKind::FuncDef ||
-                            (stmt->kind == ast::NodeKind::GenesisDecl && static_cast<ast::GenesisDeclNode*>(stmt.get())->kind == "func")) {
-                            auto saved_vars = ctx.variables;
-                            auto saved_mutable = ctx.mutable_vars;
-                            std::string method_return = "i32";
-                            std::vector<std::pair<std::string, std::string>> params;
-                            ast::Node* body = nullptr;
-                            if (stmt->kind == ast::NodeKind::FuncDef) {
-                                auto* func = static_cast<ast::FuncDefNode*>(stmt.get());
-                                method_return = func->return_type.empty() ? "i32" : func->return_type;
-                                params = func->params;
-                                body = func->body.get();
-                            } else {
-                                auto* func = static_cast<ast::GenesisDeclNode*>(stmt.get());
-                                method_return = func->return_type.empty() ? "i32" : func->return_type;
-                                params = func->params;
-                                body = func->body.get();
-                            }
-                            ctx.current_function_return_type = method_return;
-                            for (const auto& [name, type] : params) {
-                                ctx.variables[name] = type;
-                                ctx.mutable_vars[name] = true;
-                            }
-                            if (body) validate_statement(body, ctx);
-                            ctx.variables = saved_vars;
-                            ctx.mutable_vars = saved_mutable;
-                            ctx.current_function_return_type.clear();
-                        }
-                    }
-                }
-                break;
-            }
-            if (decl->kind == "func") {
-                auto saved_vars = ctx.variables;
-                auto saved_mutable = ctx.mutable_vars;
-                ctx.current_function_return_type = decl->return_type.empty() ? "i32" : decl->return_type;
-                for (const auto& [name, type] : decl->params) {
-                    if (!is_known_type(ctx, type)) {
-                        ctx.errors.push_back("Unknown parameter type: " + type);
-                    }
-                    ctx.variables[name] = type;
-                    ctx.mutable_vars[name] = true;
-                }
-                if (decl->body) {
-                    validate_statement(decl->body.get(), ctx);
-                }
-                ctx.variables = saved_vars;
-                ctx.mutable_vars = saved_mutable;
-                ctx.current_function_return_type.clear();
-            }
-            break;
-        }
+          case ast::NodeKind::SwitchStmt: {
+              auto* sw = static_cast<ast::SwitchStmtNode*>(node);
+              validate_expression(sw->condition.get(), ctx);
+              for (auto& sw_case : sw->cases) {
+                  if (sw_case.pattern) {
+                      validate_expression(sw_case.pattern.get(), ctx);
+                  }
+                  validate_statement(sw_case.body.get(), ctx);
+              }
+              break;
+          }
+           case ast::NodeKind::FuncDef: {
+               auto* func = static_cast<ast::FuncDefNode*>(node);
+               push_scope(ctx);
+               ctx.current_function_return_type = func->return_type.empty() ? "i32" : func->return_type;
+               for (const auto& [name, type] : func->params) {
+                   if (!is_known_type(ctx, type)) {
+                       ctx.errors.push_back(format_error("Unknown parameter type: " + type, func));
+                   }
+                   declare_variable(ctx, name, type, true);
+               }
+               if (func->body) {
+                   validate_statement(func->body.get(), ctx);
+               }
+               pop_scope(ctx);
+               ctx.current_function_return_type.clear();
+               break;
+           }
+           case ast::NodeKind::GenesisDecl: {
+               auto* decl = static_cast<ast::GenesisDeclNode*>(node);
+               if (decl->kind == "class" || decl->kind == "struct") {
+                   if (decl->body && decl->body->kind == ast::NodeKind::Block) {
+                       auto* block = static_cast<ast::BlockNode*>(decl->body.get());
+                       for (auto& stmt : block->statements) {
+                           if (stmt->kind == ast::NodeKind::FuncDef ||
+                               (stmt->kind == ast::NodeKind::GenesisDecl && static_cast<ast::GenesisDeclNode*>(stmt.get())->kind == "func")) {
+                                push_scope(ctx);
+                                std::string method_return = "i32";
+                                std::vector<std::pair<std::string, std::string>> params;
+                                ast::Node* body = nullptr;
+                                if (stmt->kind == ast::NodeKind::FuncDef) {
+                                    auto* func = static_cast<ast::FuncDefNode*>(stmt.get());
+                                    method_return = func->return_type.empty() ? "i32" : func->return_type;
+                                    params = func->params;
+                                    body = func->body.get();
+                                } else {
+                                    auto* func = static_cast<ast::GenesisDeclNode*>(stmt.get());
+                                    method_return = func->return_type.empty() ? "i32" : func->return_type;
+                                    params = func->params;
+                                    body = func->body.get();
+                                }
+                                ctx.current_function_return_type = method_return;
+                                for (const auto& [name, type] : params) {
+                                    declare_variable(ctx, name, type, true);
+                                }
+                                if (body) validate_statement(body, ctx);
+                                pop_scope(ctx);
+                                ctx.current_function_return_type.clear();
+                           }
+                       }
+                   }
+                   break;
+               }
+               if (decl->kind == "func") {
+                   push_scope(ctx);
+                   ctx.current_function_return_type = decl->return_type.empty() ? "i32" : decl->return_type;
+                   for (const auto& [name, type] : decl->params) {
+                       if (!is_known_type(ctx, type)) {
+                           ctx.errors.push_back(format_error("Unknown parameter type: " + type, decl));
+                       }
+                       declare_variable(ctx, name, type, true);
+                   }
+                   if (decl->body) {
+                       validate_statement(decl->body.get(), ctx);
+                   }
+                   pop_scope(ctx);
+                   ctx.current_function_return_type.clear();
+               }
+               break;
+           }
         case ast::NodeKind::ReturnStmt: {
             auto* ret = static_cast<ast::ReturnStmtNode*>(node);
             if (ret->value) {
@@ -538,7 +806,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
             if (!ctx.current_function_return_type.empty() && ctx.current_function_return_type != "void") {
                 std::string ret_type = ret->value ? infer_type(ret->value.get(), ctx) : "void";
                 if (!is_compatible(ctx.current_function_return_type, ret_type)) {
-                    ctx.errors.push_back("Return type mismatch: expected " + ctx.current_function_return_type + ", got " + ret_type);
+                    ctx.errors.push_back(format_error("Return type mismatch: expected " + ctx.current_function_return_type + ", got " + ret_type, ret));
                 }
             }
             break;
@@ -546,6 +814,38 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
         case ast::NodeKind::ExprStmt:
             validate_statement(static_cast<ast::ExprStmtNode*>(node)->expression.get(), ctx);
             break;
+        case ast::NodeKind::BreakStmt:
+        case ast::NodeKind::ContinueStmt:
+        case ast::NodeKind::InitializeHeavenStmt:
+            break;
+        case ast::NodeKind::SanctionBlock: {
+            auto* san = static_cast<ast::SanctionBlockNode*>(node);
+            for (const auto& op : san->operators) {
+                ctx.operators.insert(op);
+            }
+            break;
+        }
+        case ast::NodeKind::IncorporateStmt:
+        case ast::NodeKind::ImportStmt:
+        case ast::NodeKind::GenesisKeywordBlock:
+            break;
+        case ast::NodeKind::FormatString: {
+            auto* fmt = static_cast<ast::FormatStringNode*>(node);
+            for (auto& part : fmt->parts) {
+                if (part.is_expr && part.expr) {
+                    validate_expression(part.expr.get(), ctx);
+                }
+            }
+            break;
+        }
+        case ast::NodeKind::ConstDecl: {
+            auto* decl = static_cast<ast::VarDeclNode*>(node);
+            if (decl->initializer) {
+                validate_expression(decl->initializer.get(), ctx);
+            }
+            declare_variable(ctx, decl->name, decl->type.empty() ? "i32" : decl->type, false);
+            break;
+        }
         case ast::NodeKind::FuncCall:
         case ast::NodeKind::Identifier:
         case ast::NodeKind::MemberExpr:
@@ -559,10 +859,66 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
 
 std::vector<std::string> type_check(ast::ProgramNode* program) {
     TypeContext ctx;
+    ctx.native_functions = g_native_registry;
+    push_scope(ctx);
     collect_declarations(program, ctx);
+    for (auto& stmt : program->statements) {
+        if (stmt->kind == ast::NodeKind::ImportStmt) {
+            auto* imp = static_cast<ast::ImportStmtNode*>(stmt.get());
+            ctx.imports[imp->module_name] = imp->alias.empty() ? imp->module_name : imp->alias;
+            for (const auto& sym : imp->symbols) {
+                ctx.imports[sym] = imp->module_name + "::" + sym;
+            }
+            if (module::ModuleLoader::instance().load_module(imp->module_name)) {
+                for (const auto& func : module::ModuleLoader::instance().get_functions(imp->module_name)) {
+                    FunctionInfo info;
+                    info.params.clear();
+                    for (const auto& pt : func.param_types) {
+                        info.params.push_back({pt, pt});
+                    }
+                    info.return_type = func.return_type;
+                    ctx.functions[func.qualified_name].push_back(info);
+                }
+            }
+        } else if (stmt->kind == ast::NodeKind::IncorporateStmt) {
+            auto* inc = static_cast<ast::IncorporateNode*>(stmt.get());
+            for (const auto& item : inc->items) {
+                ctx.imports[item.module] = item.module;
+                if (!module::ModuleLoader::instance().load_module(item.module)) continue;
+                const auto& all_funcs = module::ModuleLoader::instance().get_functions(item.module);
+                if (item.mode == ast::IncorporateMode::Whole) {
+                    for (const auto& func : all_funcs) {
+                        FunctionInfo info;
+                        info.params.clear();
+                        for (const auto& pt : func.param_types) {
+                            info.params.push_back({pt, pt});
+                        }
+                        info.return_type = func.return_type;
+                        ctx.functions[func.qualified_name].push_back(info);
+                    }
+                } else {
+                    for (const auto& sym : item.symbols) {
+                        for (const auto& func : all_funcs) {
+                            if (func.name == sym) {
+                                FunctionInfo info;
+                                info.params.clear();
+                                for (const auto& pt : func.param_types) {
+                                    info.params.push_back({pt, pt});
+                                }
+                                info.return_type = func.return_type;
+                                ctx.functions[func.qualified_name].push_back(info);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     for (auto& stmt : program->statements) {
         validate_statement(stmt.get(), ctx);
     }
+    pop_scope(ctx);
     return ctx.errors;
 }
 

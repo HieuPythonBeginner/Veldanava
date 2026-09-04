@@ -4,6 +4,7 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include <unordered_set>
 
 namespace parser {
 
@@ -18,6 +19,8 @@ private:
     bool has_beginning_eden_ = false;
     bool has_god_mode_ = false;
     bool has_basic_features_ = false;
+    bool is_sovereign_ = false;
+    std::unordered_set<std::string> genesis_keywords_;
 
     lexer::Token peek() const;
     lexer::Token prev() const;
@@ -52,9 +55,15 @@ private:
     bool basic_features_enabled() const;
     void require_god_mode(const std::string& feature);
     void require_basic_features(const std::string& feature);
+    bool keyword_uses_allowed() const;
+    void consume_genesis_if_present();
 
     std::unique_ptr<ast::Node> parse_incorporate();
+    std::unique_ptr<ast::Node> parse_import();
+    std::unique_ptr<ast::Node> parse_namespace();
+    std::unique_ptr<ast::Node> parse_export();
     std::unique_ptr<ast::Node> parse_sanction();
+    std::unique_ptr<ast::Node> parse_genesis_keyword_block();
     std::unique_ptr<ast::Node> parse_switch();
     std::unique_ptr<ast::Node> parse_fstring();
 };

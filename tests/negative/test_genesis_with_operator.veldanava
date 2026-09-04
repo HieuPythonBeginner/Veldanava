@@ -1,0 +1,10 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    print;
+;
+
+func main():
+    print(1);
+;

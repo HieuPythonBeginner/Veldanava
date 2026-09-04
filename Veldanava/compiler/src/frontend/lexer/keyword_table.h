@@ -24,7 +24,7 @@ inline std::unordered_map<std::string, TokenType> get_keywords() {
         {"ptr", TokenType::Ptr},
         {"ref", TokenType::Ref},
         {"genesis", TokenType::Genesis},
-        {"Genesis", TokenType::Genesis},
+        {"Genesis", TokenType::GenesisBlock},
         {"Incorporate", TokenType::Incorporate},
         {"Sanction", TokenType::Sanction},
         {"Primordial_Regalia", TokenType::Primordial_Regalia},
@@ -47,6 +47,12 @@ inline std::unordered_map<std::string, TokenType> get_keywords() {
         {"match", TokenType::Match},
         {"default", TokenType::Default},
         {"case", TokenType::Case},
+        {"Initialize_Heaven", TokenType::Initialize_Heaven},
+        {"namespace", TokenType::Namespace},
+        {"export", TokenType::Export},
+        {"import", TokenType::Import},
+        {"as", TokenType::As},
+        {"only", TokenType::Only},
     };
 }
 

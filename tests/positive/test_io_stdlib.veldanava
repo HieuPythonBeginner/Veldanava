@@ -1,0 +1,18 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+Incorporate io;
+Incorporate string;
+
+Sanction:
+    io::write_file();
+    io::read_file();
+    string::str_eq();
+    print();
+;
+
+genesis func main():
+    genesis let i32 ok = io::write_file("test_io.tmp", "Hello Veldanava");
+    genesis print(ok);
+    genesis let string content = io::read_file("test_io.tmp");
+    genesis print(string::str_eq(content, "Hello Veldanava"));
+;

@@ -1,0 +1,18 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+Incorporate math only abs, max, min;
+Incorporate io only read_line;
+
+Sanction:
+    math::abs();
+    math::max();
+    math::min();
+    io::read_line();
+    print();
+;
+
+genesis func main():
+    genesis print(math::abs(-5));
+    genesis print(math::max(3, 7));
+    genesis print(math::min(3, 7));
+;

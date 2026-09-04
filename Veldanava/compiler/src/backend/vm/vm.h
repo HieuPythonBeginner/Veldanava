@@ -45,11 +45,14 @@ public:
     void free_memory_block(int id);
     const std::vector<int>& get_memory_block(int id) const;
 
+    void mark_dragonoid(int reg_idx, const std::string& name);
+    void initialize_heaven();
+
 private:
     std::vector<Instruction> memory_;
     std::vector<std::string> string_pool_;
     std::unordered_map<std::string, int> variables_;
-    int registers_[16];
+    int registers_[32];
     int pc_;
     int sp_;
     int cmp_result_;
@@ -70,6 +73,10 @@ private:
     int last_instruction_count_ = 0;
     std::unordered_map<int, std::vector<int>> memory_blocks_;
     int next_memory_block_id_ = 1;
+    std::unordered_map<std::string, int> dragonoid_registers_;
+    std::unordered_map<int, int> dragonoid_reg_to_value_;
+    std::unordered_set<int> dragonoid_reg_set_;
+    bool skip_dragonoid_init_ = false;
 };
 
 }

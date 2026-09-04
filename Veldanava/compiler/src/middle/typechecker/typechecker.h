@@ -11,20 +11,35 @@ namespace typechecker {
 struct FunctionInfo {
     std::vector<std::pair<std::string, std::string>> params;
     std::string return_type = "i32";
+    int line = 0;
+    int col = 0;
+};
+
+struct NativeFunctionInfo {
+    std::string return_type;
+    int min_args;
+    bool variadic;
+    bool accepts_any;
+    std::vector<std::string> param_types;
 };
 
 struct TypeContext {
-    std::unordered_map<std::string, std::string> variables;
-    std::unordered_map<std::string, bool> mutable_vars;
-    std::unordered_map<std::string, int> borrow_count;
+    std::vector<std::unordered_map<std::string, std::string>> variable_scopes;
+    std::vector<std::unordered_map<std::string, bool>> mutable_scopes;
+    std::vector<std::unordered_map<std::string, int>> borrow_scopes;
     std::unordered_map<std::string, std::string> class_fields;
     std::unordered_map<std::string, std::vector<std::pair<std::string, std::string>>> class_field_order;
     std::unordered_map<std::string, std::unordered_map<std::string, FunctionInfo>> class_methods;
     std::unordered_set<std::string> class_names;
-    std::unordered_map<std::string, FunctionInfo> functions;
+    std::unordered_map<std::string, std::vector<FunctionInfo>> functions;
+    std::unordered_map<std::string, NativeFunctionInfo> native_functions;
+    std::unordered_map<std::string, std::string> imports;
+    std::unordered_set<std::string> operators;
     std::string current_function_return_type;
     std::vector<std::string> errors;
 };
+
+void register_native_function(const std::string& name, const std::string& return_type, int min_args, bool variadic = false, bool accepts_any = false, const std::vector<std::string>& param_types = {});
 
 std::vector<std::string> type_check(ast::ProgramNode* program);
 

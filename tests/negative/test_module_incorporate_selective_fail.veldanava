@@ -1,0 +1,12 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+Incorporate math only abs;
+
+Sanction:
+    math::abs();
+    print();
+;
+
+genesis func main():
+    genesis print(math::max(1, 2));
+;

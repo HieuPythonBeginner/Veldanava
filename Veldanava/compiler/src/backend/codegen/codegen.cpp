@@ -57,6 +57,7 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
     string_pool_.clear();
     string_indices_.clear();
     incorporated_modules_.clear();
+    incorporated_selective_.clear();
     function_table_.clear();
     class_names_.clear();
     class_fields_.clear();
@@ -114,8 +115,17 @@ static int lookup_var(const std::vector<std::unordered_map<std::string, int>>& s
 
 static std::string required_module_for_function(const std::string& name) {
     if (name == "sin" || name == "cos" || name == "tan" || name == "sqrt" ||
-        name == "abs" || name == "floor" || name == "ceil" || name == "pow") {
+        name == "abs" || name == "floor" || name == "ceil" || name == "pow" ||
+        name == "min" || name == "max") {
         return "math";
+    }
+    if (name == "read_line" || name == "write_file" || name == "read_file") {
+        return "io";
+    }
+    if (name == "str_len" || name == "str_concat" || name == "str_eq" ||
+        name == "substr" || name == "index_of" || name == "char_at" ||
+        name == "int_to_str") {
+        return "string";
     }
     return "";
 }
@@ -246,7 +256,15 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             push_scope();
             auto* block = static_cast<ast::BlockNode*>(node);
             for (auto& stmt : block->statements) {
+                // Reset the scratch register pool between statements. Each
+                // statement's intermediates are dead after the statement
+                // completes, so we can reuse the same registers. Variable
+                // declarations get their own dedicated register and survive
+                // across statements (handled in declare_var).
+                int saved_reg = next_reg_;
+                next_reg_ = 0;
                 gen_stmt(stmt.get());
+                next_reg_ = saved_reg;
             }
             pop_scope();
             break;
@@ -258,6 +276,11 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             if (decl->initializer) {
                 int init_reg = gen_expr(decl->initializer.get());
                 instructions_.emplace_back(vm::Opcode::MOV, reg, init_reg, 0);
+            }
+            if (decl->is_dragonoid) {
+                dragonoid_var_names_.push_back(decl->name);
+                dragonoid_var_regs_.push_back(reg);
+                instructions_.emplace_back(vm::Opcode::MARK_DRAGONOID, reg, 0, 0);
             }
             break;
         }
@@ -430,21 +453,87 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             }
             break;
         }
-        case ast::NodeKind::IncorporateStmt: {
-            auto* inc = static_cast<ast::IncorporateNode*>(node);
-            for (const auto& module : inc->modules) {
+        case ast::NodeKind::IncorporateStmt:
+        case ast::NodeKind::ImportStmt: {
+            std::vector<ast::IncorporateItem> items;
+            if (node->kind == ast::NodeKind::IncorporateStmt) {
+                auto* inc = static_cast<ast::IncorporateNode*>(node);
+                items = inc->items;
+            } else {
+                auto* imp = static_cast<ast::ImportStmtNode*>(node);
+                ast::IncorporateItem it;
+                it.module = imp->module_name;
+                it.mode = ast::IncorporateMode::Whole;
+                items.push_back(it);
+            }
+            for (const auto& item : items) {
+                const std::string& module = item.module;
                 incorporate_module(module);
+                module::ModuleLoader::instance().load_module(module);
                 const auto* mod_ast = module::ModuleLoader::instance().get_module_ast(module);
                 if (!mod_ast) continue;
+
+                std::vector<std::string> allowed_symbols;
+                if (item.mode == ast::IncorporateMode::Selective) {
+                    allowed_symbols = item.symbols;
+                    const auto& exports = module::ModuleLoader::instance().get_functions(module);
+                    for (const auto& sym : allowed_symbols) {
+                        bool found = false;
+                        for (const auto& sig : exports) {
+                            if (sig.name == sym) { found = true; break; }
+                        }
+                        if (!found) {
+                            std::string only_list;
+                            for (const auto& s : allowed_symbols) {
+                                if (!only_list.empty()) only_list += ", ";
+                                only_list += s;
+                            }
+                            throw std::runtime_error("Incorporate '" + module + " only " + only_list + "': symbol '" + sym + "' is not exported by module '" + module + "'");
+                        }
+                    }
+                    incorporated_selective_[module] = allowed_symbols;
+                } else {
+                    incorporated_selective_.erase(module);
+                }
+
                 for (auto& stmt : mod_ast->statements) {
                     if (stmt->kind == ast::NodeKind::GenesisDecl) {
                         auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
                         if (decl->kind == "func") {
+                            std::string original_name = decl->name;
+                            decl->name = module + "::" + original_name;
+                            if (item.mode == ast::IncorporateMode::Selective) {
+                                bool sel = false;
+                                for (const auto& s : allowed_symbols) if (s == original_name) { sel = true; break; }
+                                if (!sel) { decl->name = original_name; continue; }
+                            }
                             generate_function(decl);
+                            decl->name = original_name;
+                        }
+                    } else if (stmt->kind == ast::NodeKind::NamespaceDecl) {
+                        auto* ns = static_cast<ast::NamespaceDeclNode*>(stmt.get());
+                        for (auto& child : ns->body) {
+                            if (child->kind == ast::NodeKind::FuncDef) {
+                                auto* func = static_cast<ast::FuncDefNode*>(child.get());
+                                if (!func->is_exported) continue;
+                                if (item.mode == ast::IncorporateMode::Selective) {
+                                    bool sel = false;
+                                    for (const auto& s : allowed_symbols) if (s == func->name) { sel = true; break; }
+                                    if (!sel) continue;
+                                }
+                                std::string original_name = func->name;
+                                func->name = module + "::" + func->name;
+                                generate_function(func);
+                                func->name = original_name;
+                            }
                         }
                     }
                 }
             }
+            break;
+        }
+        case ast::NodeKind::InitializeHeavenStmt: {
+            instructions_.emplace_back(vm::Opcode::INIT_HEAVEN, 0, 0, 0);
             break;
         }
         case ast::NodeKind::IfStmt: {
@@ -901,16 +990,43 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     int arg_reg = gen_expr(call->args[i].get());
                     instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 2), arg_reg, 0);
                 }
-                std::string receiver_base = base_type(call->receiver_type);
-                std::string key = method_key(receiver_base, call->name);
-                auto it = function_table_.find(key);
-                int func_idx = it != function_table_.end() ? it->second : add_string(call->name);
+                std::string lookup_name = call->name;
+                if (!call->qualified_name.empty()) {
+                    lookup_name = call->qualified_name;
+                } else {
+                    std::string receiver_base = base_type(call->receiver_type);
+                    lookup_name = method_key(receiver_base, call->name);
+                }
+                auto it = function_table_.find(lookup_name);
+                int func_idx = it != function_table_.end() ? it->second : add_string(lookup_name);
                 instructions_.emplace_back(vm::Opcode::CALL, result_reg, func_idx, static_cast<int>(call->args.size() + 1));
                 return result_reg;
             }
 
             if (!is_module_function_available(call->name)) {
                 throw std::runtime_error("Module function '" + call->name + "()' requires Incorporate '" + required_module_for_function(call->name) + "'");
+            }
+            std::string lookup_name = call->name;
+            size_t dcolon = lookup_name.find("::");
+            if (dcolon != std::string::npos) {
+                std::string mod = lookup_name.substr(0, dcolon);
+                std::string sym = lookup_name.substr(dcolon + 2);
+                auto sel_it = incorporated_selective_.find(mod);
+                if (sel_it != incorporated_selective_.end()) {
+                    bool allowed = false;
+                    for (const auto& s : sel_it->second) if (s == sym) { allowed = true; break; }
+                    if (!allowed) {
+                        std::string only_list;
+                        for (const auto& s : sel_it->second) {
+                            if (!only_list.empty()) only_list += ", ";
+                            only_list += s;
+                        }
+                        throw std::runtime_error("call to '" + mod + "::" + sym + "' rejected: module '" + mod + "' was incorporated 'only " + only_list + "'");
+                    }
+                }
+                if (function_table_.find(lookup_name) == function_table_.end()) {
+                    throw std::runtime_error("call to '" + lookup_name + "': symbol not loaded (Incorporate '" + mod + "' may be missing)");
+                }
             }
             int result_reg = next_reg_++;
             auto it = function_table_.find(call->name);

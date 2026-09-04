@@ -1,0 +1,26 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+@star_king
+
+Sanction:
+    plus;
+    minus;
+    print();
+;
+
+func main():
+    @dragonoid let i32 lives = 3;
+    let i32 score = 0;
+
+    print(lives);
+    print(score);
+
+    lives = lives - 1;
+    score = score + 100;
+
+    print(lives);
+    print(score);
+
+    Initialize_Heaven;
+;

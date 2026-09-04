@@ -153,8 +153,13 @@ public:
             case ']': col_++; pos_++; return Token(TokenType::RBracket, "]");
             case ',': col_++; pos_++; return Token(TokenType::Comma, ",");
             case ';': col_++; pos_++; return Token(TokenType::Semi, ";");
-            case ':': col_++; pos_++; return Token(TokenType::Colon, ":");
+            case ':':
+                if (pos_ + 1 < src_.size() && src_[pos_ + 1] == ':') {
+                    col_ += 2; pos_ += 2; return Token(TokenType::DoubleColon, "::");
+                }
+                col_++; pos_++; return Token(TokenType::Colon, ":");
             case '.': col_++; pos_++; return Token(TokenType::Dot, ".");
+            case '@': return scan_annotation();
             case '-':
                 if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '-') {
                     col_ += 2; pos_ += 2; return Token(TokenType::Dec, "--");
@@ -317,6 +322,16 @@ private:
         }
         skip_line_comment();
         return Token(TokenType::Error, directive);
+    }
+
+    Token scan_annotation() {
+        size_t start = pos_;
+        pos_++; col_++;
+        while (pos_ < src_.size() && (std::isalnum(static_cast<unsigned char>(src_[pos_])) || src_[pos_] == '_')) {
+            pos_++; col_++;
+        }
+        std::string annotation = src_.substr(start, pos_ - start);
+        return Token(TokenType::Annotation, annotation, line_, col_);
     }
 };
 

@@ -1,0 +1,6 @@
+#Pre_Descent Primordial_Regalia
+
+genesis func main():
+    genesis @dragonoid let i32 x = 1;
+    genesis print(x);
+;

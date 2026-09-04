@@ -87,9 +87,11 @@ Implement these missing basics before treating Veldanava as a real system langua
     - Add language syntax and runtime behavior for `Result<T, E>`, `Option<T>`, `panic`, and recovery if desired.
     - Main files: `Veldanava/compiler/src/frontend/ast/ast.h`, `Veldanava/compiler/src/frontend/parser/parser.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/backend/vm/vm.cpp`.
 
-9. Real module system
-    - Replace minimal `Incorporate` behavior with namespace/export/import rules.
-    - Main files: `Veldanava/compiler/src/frontend/module/module_loader.cpp`, `Veldanava/compiler/src/frontend/module/module_loader.h`, `Veldanava/compiler/src/frontend/parser/parser.cpp`, `Veldanava/compiler/src/backend/codegen/codegen.cpp`, `modules/`.
+9. Real module system ✅ COMPLETE
+    - Replaced minimal `Incorporate` behavior with namespace/export/selective rules.
+    - Two forms: `Incorporate IDENT;` (whole) and `Incorporate IDENT only IDENT (, IDENT)*;` (selective).
+    - Call sites use `module::name`; typechecker and codegen resolve qualified names and reject symbols not incorporated.
+    - Main files: `Veldanava/compiler/src/frontend/module/module_loader.cpp`, `Veldanava/compiler/src/frontend/parser/parser.cpp`, `Veldanava/compiler/src/backend/codegen/codegen.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `modules/`.
 
 10. Correct typechecker
     - Make identifier type inference return variable/type info, not identifier names.

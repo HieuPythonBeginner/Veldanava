@@ -1,7 +1,7 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
-
-Incorporate "math", io;
+Incorporate math;
+Incorporate io;
 
 genesis func main():
     genesis print("Incorporate test passed");

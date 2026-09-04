@@ -1,5 +1,6 @@
 #Pre_Descent Primordial_Regalia
+#Beginning_Eden
 
 func main():
-    genesis print("no genesis prefix");
+    return 0;
 ;

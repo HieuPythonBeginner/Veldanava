@@ -1,0 +1,22 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+@author
+@version
+@todo
+@star_king
+
+Sanction:
+    plus;
+    print();
+;
+
+func main():
+    @deprecated let i32 x = 1;
+    @internal let i32 y = 2;
+    @dragonoid let i32 z = 99;
+
+    print(x);
+    print(y);
+    print(z);
+;

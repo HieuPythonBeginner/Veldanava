@@ -1,0 +1,30 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+@star_king
+
+Sanction:
+    plus;
+    minus;
+    print();
+;
+
+func main():
+    @dragonoid let i32 persistent = 0;
+    let i32 ephemeral = 100;
+
+    print(persistent);
+    print(ephemeral);
+
+    persistent = persistent + 1;
+    ephemeral = ephemeral + 1;
+
+    print(persistent);
+    print(ephemeral);
+
+    if persistent > 0:
+        Initialize_Heaven;
+    ;
+
+    print(persistent);
+;

@@ -19,11 +19,15 @@ enum class TokenType {
     If, Else, Elif, While, For, Return, Break, Continue,
     In,
     Let, Const, Var, Func, Class, Struct, Ptr, Ref,
-    Genesis, Incorporate, Sanction, Primordial_Regalia,
+    Genesis, GenesisBlock, Incorporate, Sanction, Primordial_Regalia,
     Pre_Descent, Beginning_Eden,
     I32, I64, U32, U64, F32, F64, Bool, Void, String, Char,
     Indent, Dedent,
     Switch, Match, Default, Case,
+    Initialize_Heaven,
+    Namespace, Export, Import,
+    DoubleColon, As, Only,
+    Annotation,
 };
 
 struct Token {

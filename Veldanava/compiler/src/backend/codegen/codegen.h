@@ -12,6 +12,8 @@ class CodeGenerator {
 public:
     std::vector<vm::Instruction> generate(ast::ProgramNode* program);
     const std::vector<std::string>& get_string_pool() const { return string_pool_; }
+    const std::vector<std::string>& get_dragonoid_names() const { return dragonoid_var_names_; }
+    const std::vector<int>& get_dragonoid_regs() const { return dragonoid_var_regs_; }
 
     int emit(vm::Opcode op, int a1 = 0, int a2 = 0, int a3 = 0);
     int emit_jmp(vm::Opcode op, int target);
@@ -32,9 +34,12 @@ private:
     std::vector<std::string> string_pool_;
     std::unordered_map<std::string, int> string_indices_;
     std::unordered_set<std::string> incorporated_modules_;
+    std::unordered_map<std::string, std::vector<std::string>> incorporated_selective_;
     std::unordered_set<std::string> class_names_;
     std::unordered_map<std::string, std::vector<std::pair<std::string, std::string>>> class_fields_;
     std::unordered_map<std::string, std::unordered_map<std::string, int>> field_indices_;
+    std::vector<std::string> dragonoid_var_names_;
+    std::vector<int> dragonoid_var_regs_;
 
     int add_string(const std::string& s);
     void incorporate_module(const std::string& module);
