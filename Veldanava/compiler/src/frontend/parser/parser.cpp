@@ -1366,7 +1366,20 @@ std::unique_ptr<ast::Node> Parser::parse_switch() {
     if (!check(lexer::TokenType::Indent)) throw std::runtime_error("error");;
     advance();
 
-    while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof)) {
+    while (true) {
+        // A Dedent after a case body either separates clauses (followed by
+        // another case/default at the same level) or closes the whole switch.
+        // Peek past it to decide instead of exiting after the first case.
+        if (check(lexer::TokenType::Dedent)) {
+            size_t save = pos_;
+            advance();
+            if (check(lexer::TokenType::Case) || check(lexer::TokenType::Default)) {
+                continue;
+            }
+            pos_ = save;
+            break;
+        }
+        if (check(lexer::TokenType::Eof)) break;
         if (match(lexer::TokenType::Default)) {
             if (!match(lexer::TokenType::Colon)) throw std::runtime_error("error");;
             if (!check(lexer::TokenType::Indent)) throw std::runtime_error("error");;

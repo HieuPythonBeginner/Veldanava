@@ -1,6 +1,7 @@
 #pragma once
 #include "instruction.h"
 #include <vector>
+#include <utility>
 #include <unordered_map>
 #include <unordered_set>
 #include <string>
@@ -11,6 +12,8 @@ namespace vm {
 class VirtualMachine {
 public:
     using NativeFunc = int(*)(VirtualMachine* vm, int argc, const int* argv);
+
+    static constexpr int kNumRegs = 128;
 
     VirtualMachine();
 
@@ -52,7 +55,7 @@ private:
     std::vector<Instruction> memory_;
     std::vector<std::string> string_pool_;
     std::unordered_map<std::string, int> variables_;
-    int registers_[32];
+    int registers_[kNumRegs];
     int pc_;
     int sp_;
     int cmp_result_;
@@ -71,6 +74,11 @@ private:
     int next_array_id_;
     std::unordered_map<std::string, int> function_call_counts_;
     int last_instruction_count_ = 0;
+    // Call stack cho opcode CALL/RET: cặp (return_pc, return_reg).
+    std::vector<std::pair<int, int>> call_stack_;
+    // Snapshot register window cho từng activation — hỗ trợ đệ quy:
+    // param/locals của mỗi lần gọi không đè lên lần gọi ngoài.
+    std::vector<int> reg_stack_;
     std::unordered_map<int, std::vector<int>> memory_blocks_;
     int next_memory_block_id_ = 1;
     std::unordered_map<std::string, int> dragonoid_registers_;

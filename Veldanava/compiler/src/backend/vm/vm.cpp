@@ -1,5 +1,7 @@
 #include "vm.h"
 #include <iostream>
+#include <cstdlib>
+#include <cstdio>
 #include <unordered_set>
 #include <cmath>
 #include <string>
@@ -7,7 +9,7 @@
 namespace vm {
 
 VirtualMachine::VirtualMachine() : pc_(0), sp_(0), cmp_result_(0), next_instance_id_(1), next_array_id_(0) {
-    for (int i = 0; i < 32; i++) registers_[i] = 0;
+    for (int i = 0; i < kNumRegs; i++) registers_[i] = 0;
 }
 
 void VirtualMachine::set_strings(const std::vector<std::string>& pool) {
@@ -37,7 +39,7 @@ const std::vector<int>& VirtualMachine::get_memory_block(int id) const {
 }
 
 void VirtualMachine::mark_dragonoid(int reg_idx, const std::string& name) {
-    if (reg_idx >= 0 && reg_idx < 32) {
+    if (reg_idx >= 0 && reg_idx < kNumRegs) {
         dragonoid_registers_[name] = reg_idx;
         dragonoid_reg_to_value_[reg_idx] = registers_[reg_idx];
         dragonoid_reg_set_.insert(reg_idx);
@@ -45,7 +47,7 @@ void VirtualMachine::mark_dragonoid(int reg_idx, const std::string& name) {
 }
 
 void VirtualMachine::initialize_heaven() {
-    for (int i = 0; i < 32; i++) {
+    for (int i = 0; i < kNumRegs; i++) {
         if (dragonoid_reg_set_.find(i) == dragonoid_reg_set_.end()) {
             registers_[i] = 0;
         }
@@ -57,6 +59,8 @@ void VirtualMachine::initialize_heaven() {
     variables_.clear();
     sp_ = 0;
     cmp_result_ = 0;
+    call_stack_.clear();
+    reg_stack_.clear();
 }
 
 void VirtualMachine::load(const std::vector<Instruction>& bytecode) {
@@ -126,9 +130,14 @@ bool VirtualMachine::is_sanctioned(const std::string& type, const std::string& n
 }
 
 void VirtualMachine::run(int max_instructions) {
+    static const bool vel_trace_ = std::getenv("VEL_TRACE") != nullptr;
     int instructions_executed = 0;
-    while (pc_ < memory_.size() && instructions_executed < max_instructions) {
-        Instruction& instr = memory_[pc_++];
+    while (pc_ < memory_.size() && instructions_executed < max_instructions) {        Instruction& instr = memory_[pc_++];
+        if (vel_trace_) {
+            std::fprintf(stderr, "pc=%d op=%d a=(%d,%d,%d) r1=%d r16=%d r17=%d r22=%d r25=%d\n",
+                         pc_-1, (int)instr.opcode, instr.arg1, instr.arg2, instr.arg3,
+                         registers_[1], registers_[16], registers_[17], registers_[22], registers_[25]);
+        }
         instructions_executed++;
         switch (instr.opcode) {
             case Opcode::NOP: break;
@@ -190,14 +199,19 @@ void VirtualMachine::run(int max_instructions) {
             case Opcode::JGE:
                 if (cmp_result_ >= 0) pc_ = instr.arg2;
                 break;
-            case Opcode::DIV:
-                if (instr.arg3 != 0)
-                    registers_[instr.arg1] = registers_[instr.arg2] / instr.arg3;
+            case Opcode::DIV: {
+                // FIX: đọc GIÁ TRỊ từ register arg3, không phải số hiệu register.
+                int divisor = registers_[instr.arg3];
+                if (divisor != 0)
+                    registers_[instr.arg1] = registers_[instr.arg2] / divisor;
                 break;
-             case Opcode::MOD:
-                 if (instr.arg3 != 0)
-                     registers_[instr.arg1] = registers_[instr.arg2] % instr.arg3;
+            }
+             case Opcode::MOD: {
+                 int divisor = registers_[instr.arg3];
+                 if (divisor != 0)
+                     registers_[instr.arg1] = registers_[instr.arg2] % divisor;
                  break;
+             }
              case Opcode::BITAND:
                  registers_[instr.arg1] = registers_[instr.arg2] & registers_[instr.arg3];
                  break;
@@ -232,12 +246,16 @@ void VirtualMachine::run(int max_instructions) {
                 }
                 break;
              case Opcode::CALL: {
+                // CALL mới: call-stack thật thay cho inline sub-interpreter.
+                // (Sub-interpreter cũ không hỗ trợ CALL lồng nhau — hàm gọi
+                // print/hàm khác từ trong thân hàm bị bỏ qua âm thầm.)
                 int return_reg = instr.arg1;
                 int target = instr.arg2;
                 int argc = instr.arg3;
-                int result = 0;
 
                 if (target >= 1000) {
+                    // Native: gọi ngay, kết quả ghi vào return_reg.
+                    int result = 0;
                     int func_idx = target - 1000;
                     if (func_idx >= 0 && func_idx < (int)string_pool_.size()) {
                         std::string func_name = string_pool_[func_idx];
@@ -245,251 +263,21 @@ void VirtualMachine::run(int max_instructions) {
                         auto func = get_function(func_name, func_argc);
                         if (func) {
                             std::vector<int> args(argc);
-                            for (int i = 0; i < argc && i < 32; i++) {
+                            for (int i = 0; i < argc && i < kNumRegs - 1; i++) {
                                 args[i] = registers_[i + 1];
                             }
-                             result = func(this, argc, args.data());
-                         }
-                     }
-                 } else {
-                    int saved_pc = pc_;
-                    pc_ = target;
-                    bool returned = false;
-                    while (pc_ < memory_.size() && !returned) {
-                        Instruction& ci = memory_[pc_++];
-                        switch (ci.opcode) {
-                            case Opcode::RET:
-                                result = registers_[0];
-                                returned = true;
-                                break;
-                            case Opcode::NOP: break;
-                            case Opcode::MOV:
-                                registers_[ci.arg1] = registers_[ci.arg2];
-                                break;
-                            case Opcode::IMM:
-                                registers_[ci.arg1] = ci.arg2;
-                                break;
-                            case Opcode::ADD:
-                                if (registers_[ci.arg2] >= 1000 || registers_[ci.arg3] >= 1000) {
-                                    std::string result;
-                                    int left_val = registers_[ci.arg2];
-                                    int right_val = registers_[ci.arg3];
-                                    if (left_val >= 1000 && left_val - 1000 < (int)string_pool_.size()) {
-                                        result += string_pool_[left_val - 1000];
-                                    } else {
-                                        result += std::to_string(left_val);
-                                    }
-                                    if (right_val >= 1000 && right_val - 1000 < (int)string_pool_.size()) {
-                                        result += string_pool_[right_val - 1000];
-                                    } else {
-                                        result += std::to_string(right_val);
-                                    }
-                                    registers_[ci.arg1] = add_string(result) + 1000;
-                                } else {
-                                    registers_[ci.arg1] = registers_[ci.arg2] + registers_[ci.arg3];
-                                }
-                                break;
-                            case Opcode::SUB:
-                                registers_[ci.arg1] = registers_[ci.arg2] - registers_[ci.arg3];
-                                break;
-                            case Opcode::MUL:
-                                registers_[ci.arg1] = registers_[ci.arg2] * registers_[ci.arg3];
-                                break;
-                            case Opcode::DIV:
-                                if (ci.arg3 != 0)
-                                    registers_[ci.arg1] = registers_[ci.arg2] / ci.arg3;
-                                break;
-                             case Opcode::MOD:
-                                 if (ci.arg3 != 0)
-                                     registers_[ci.arg1] = registers_[ci.arg2] % ci.arg3;
-                                 break;
-                             case Opcode::BITAND:
-                                 registers_[ci.arg1] = registers_[ci.arg2] & registers_[ci.arg3];
-                                 break;
-                             case Opcode::BITOR:
-                                 registers_[ci.arg1] = registers_[ci.arg2] | registers_[ci.arg3];
-                                 break;
-                             case Opcode::BITXOR:
-                                 registers_[ci.arg1] = registers_[ci.arg2] ^ registers_[ci.arg3];
-                                 break;
-                             case Opcode::BITNOT:
-                                 registers_[ci.arg1] = ~registers_[ci.arg2];
-                                 break;
-                             case Opcode::SHL:
-                                 registers_[ci.arg1] = registers_[ci.arg2] << registers_[ci.arg3];
-                                 break;
-                             case Opcode::SHR:
-                                 registers_[ci.arg1] = registers_[ci.arg2] >> registers_[ci.arg3];
-                                 break;
-                             case Opcode::CMP:
-                                if (registers_[ci.arg1] < registers_[ci.arg2]) cmp_result_ = -1;
-                                else if (registers_[ci.arg1] == registers_[ci.arg2]) cmp_result_ = 0;
-                                else cmp_result_ = 1;
-                                break;
-                            case Opcode::JMP:
-                                pc_ = ci.arg2;
-                                break;
-                            case Opcode::JEQ:
-                                if (cmp_result_ == 0) pc_ = ci.arg2;
-                                break;
-                            case Opcode::JNE:
-                                if (cmp_result_ != 0) pc_ = ci.arg2;
-                                break;
-                            case Opcode::JLT:
-                                if (cmp_result_ < 0) pc_ = ci.arg2;
-                                break;
-                            case Opcode::JGT:
-                                if (cmp_result_ > 0) pc_ = ci.arg2;
-                                break;
-                            case Opcode::JLE:
-                                if (cmp_result_ <= 0) pc_ = ci.arg2;
-                                break;
-                            case Opcode::JGE:
-                                if (cmp_result_ >= 0) pc_ = ci.arg2;
-                                break;
-                            case Opcode::LOAD:
-                                registers_[ci.arg2] = registers_[registers_[ci.arg1]];
-                                break;
-                            case Opcode::STORE:
-                                registers_[ci.arg1] = registers_[ci.arg2];
-                                break;
-                            case Opcode::ARR_NEW: {
-                                int array_id = next_array_id_++;
-                                int size = ci.arg2;
-                                arrays_[array_id] = std::vector<int>(size, 0);
-                                registers_[ci.arg1] = array_id;
-                                break;
-                            }
-                            case Opcode::ARR_GET: {
-                                int array_id = registers_[ci.arg1];
-                                int index = registers_[ci.arg2];
-                                registers_[ci.arg3] = 0;
-                                auto it = arrays_.find(array_id);
-                                if (it != arrays_.end() && index >= 0 && index < (int)it->second.size()) {
-                                    registers_[ci.arg3] = it->second[index];
-                                }
-                                break;
-                            }
-                            case Opcode::ARR_SET: {
-                                int array_id = registers_[ci.arg1];
-                                int index = ci.arg2;
-                                int value = registers_[ci.arg3];
-                                auto it = arrays_.find(array_id);
-                                if (it != arrays_.end() && index >= 0 && index < (int)it->second.size()) {
-                                    it->second[index] = value;
-                                }
-                                break;
-                            }
-                            case Opcode::ARR_LEN: {
-                                int array_id = registers_[ci.arg1];
-                                int len = 0;
-                                auto it = arrays_.find(array_id);
-                                if (it != arrays_.end()) {
-                                    len = (int)it->second.size();
-                                }
-                                registers_[ci.arg2] = len;
-                                break;
-                            }
-                            case Opcode::NEW: {
-                                int class_idx = ci.arg2;
-                                int dest_reg = ci.arg1;
-                                if (class_idx >= 0 && class_idx < (int)string_pool_.size()) {
-                                    std::string class_name = string_pool_[class_idx];
-                                    int instance_id = next_instance_id_++;
-                                    object_classes_[instance_id] = class_name;
-                                    object_fields_[instance_id] = {};
-                                    int field_count = ci.arg3;
-                                    for (int i = 0; i < field_count; i++) {
-                                        object_fields_[instance_id][i] = 0;
-                                    }
-                                    if (dest_reg >= 0 && dest_reg < 32) {
-                                        registers_[dest_reg] = instance_id;
-                                    }
-                                }
-                                break;
-                            }
-                            case Opcode::SETFIELD: {
-                                int instance_id = registers_[ci.arg1];
-                                int field_idx = ci.arg2;
-                                int value = registers_[ci.arg3];
-                                object_fields_[instance_id][field_idx] = value;
-                                break;
-                            }
-                            case Opcode::GETFIELD: {
-                                int instance_id = registers_[ci.arg1];
-                                int field_idx = ci.arg2;
-                                int dest_reg = ci.arg3;
-                                int value = 0;
-                                auto object_it = object_fields_.find(instance_id);
-                                if (object_it != object_fields_.end()) {
-                                    auto field_it = object_it->second.find(field_idx);
-                                    if (field_it != object_it->second.end()) {
-                                        value = field_it->second;
-                                    }
-                                }
-                                if (dest_reg >= 0 && dest_reg < 32) {
-                                    registers_[dest_reg] = value;
-                                }
-                                break;
-                            }
-                            case Opcode::SQRT: {
-                                int src = ci.arg2;
-                                int dst = ci.arg1;
-                                registers_[dst] = (int)std::sqrt((double)registers_[src]);
-                                break;
-                            }
-                            case Opcode::ABS: {
-                                int src = ci.arg2;
-                                int dst = ci.arg1;
-                                registers_[dst] = std::abs(registers_[src]);
-                                break;
-                            }
-                            case Opcode::FLOOR: {
-                                int src = ci.arg2;
-                                int dst = ci.arg1;
-                                registers_[dst] = (int)std::floor((double)registers_[src]);
-                                break;
-                            }
-                            case Opcode::CEIL: {
-                                int src = ci.arg2;
-                                int dst = ci.arg1;
-                                registers_[dst] = (int)std::ceil((double)registers_[src]);
-                                break;
-                            }
-                            case Opcode::POW: {
-                                int base = ci.arg2;
-                                int exp = ci.arg3;
-                                int dst = ci.arg1;
-                                registers_[dst] = (int)std::pow((double)registers_[base], (double)registers_[exp]);
-                                break;
-                            }
-                            case Opcode::SIN: {
-                                int src = ci.arg2;
-                                int dst = ci.arg1;
-                                registers_[dst] = (int)std::sin((double)registers_[src]);
-                                break;
-                            }
-                            case Opcode::COS: {
-                                int src = ci.arg2;
-                                int dst = ci.arg1;
-                                registers_[dst] = (int)std::cos((double)registers_[src]);
-                                break;
-                            }
-                            case Opcode::TAN: {
-                                int src = ci.arg2;
-                                int dst = ci.arg1;
-                                registers_[dst] = (int)std::tan((double)registers_[src]);
-                                break;
-                            }
-                            default:
-                                break;
+                            result = func(this, argc, args.data());
                         }
                     }
-                    pc_ = saved_pc;
-                }
-
-                if (return_reg >= 0 && return_reg < 32) {
-                    registers_[return_reg] = result;
+                    if (return_reg >= 0 && return_reg < kNumRegs) {
+                        registers_[return_reg] = result;
+                    }
+                } else {
+                    // User function: window đã được SNAPSHOT chụp trước khi
+                    // args được xếp vào param register (xem codegen). Ở đây
+                    // chỉ đẩy frame và nhảy.
+                    call_stack_.push_back({pc_, return_reg});
+                    pc_ = target;
                 }
                 break;
             }
@@ -505,14 +293,38 @@ void VirtualMachine::run(int max_instructions) {
                 }
                 break;
             case Opcode::RET:
-                pc_ = memory_.size();
+                if (!call_stack_.empty()) {
+                    auto frame = call_stack_.back();
+                    call_stack_.pop_back();
+                    int retval = registers_[0];
+                    // Phục hồi register window của caller.
+                    if (reg_stack_.size() >= (size_t)kNumRegs) {
+                        size_t base = reg_stack_.size() - kNumRegs;
+                        for (int i = 0; i < kNumRegs; i++) {
+                            registers_[i] = reg_stack_[base + i];
+                        }
+                        reg_stack_.resize(base);
+                    }
+                    if (frame.second >= 0 && frame.second < kNumRegs) {
+                        registers_[frame.second] = retval;
+                    }
+                    pc_ = frame.first;
+                } else {
+                    pc_ = memory_.size();
+                }
                 break;
             case Opcode::HLT:
                 pc_ = memory_.size();
                 break;
+            case Opcode::SNAPSHOT:
+                // Chụp register window TRƯỚC khi xếp args cho user-call —
+                // 保证 param của activation hiện tại không bị mất khi
+                // recursive call ghi đè lên param register của chính nó.
+                reg_stack_.insert(reg_stack_.end(), registers_, registers_ + kNumRegs);
+                break;
             case Opcode::MARK_DRAGONOID: {
                 int reg = instr.arg1;
-                if (reg >= 0 && reg < 32) {
+                if (reg >= 0 && reg < kNumRegs) {
                     dragonoid_reg_to_value_[reg] = registers_[reg];
                     dragonoid_reg_set_.insert(reg);
                 }
@@ -535,7 +347,7 @@ void VirtualMachine::run(int max_instructions) {
                 int size = instr.arg2;
                 std::vector<int> elems(size, 0);
                 arrays_[array_id] = elems;
-                if (instr.arg1 >= 0 && instr.arg1 < 32) {
+                if (instr.arg1 >= 0 && instr.arg1 < kNumRegs) {
                     registers_[instr.arg1] = array_id;
                 }
                 break;
@@ -549,7 +361,7 @@ void VirtualMachine::run(int max_instructions) {
                 if (it != arrays_.end() && index >= 0 && index < (int)it->second.size()) {
                     value = it->second[index];
                 }
-                if (dest_reg >= 0 && dest_reg < 32) {
+                if (dest_reg >= 0 && dest_reg < kNumRegs) {
                     registers_[dest_reg] = value;
                 }
                 break;
@@ -572,13 +384,16 @@ void VirtualMachine::run(int max_instructions) {
                 if (it != arrays_.end()) {
                     len = (int)it->second.size();
                 }
-                if (dest_reg >= 0 && dest_reg < 32) {
+                if (dest_reg >= 0 && dest_reg < kNumRegs) {
                     registers_[dest_reg] = len;
                 }
                 break;
             }
             case Opcode::NEW: {
-                int class_idx = instr.arg2;
+                // FIX: class_idx là string-pool REF (1000+idx) — trừ 1000
+                // trước khi đánh index. Trước đây guard so ref thẳng với
+                // size() nên NEW bị bỏ qua âm thầm → mọi object đều id 0.
+                int class_idx = instr.arg2 - 1000;
                 int dest_reg = instr.arg1;
                 if (class_idx >= 0 && class_idx < (int)string_pool_.size()) {
                     std::string class_name = string_pool_[class_idx];
@@ -589,7 +404,7 @@ void VirtualMachine::run(int max_instructions) {
                     for (int i = 0; i < field_count; i++) {
                         object_fields_[instance_id][i] = 0;
                     }
-                    if (dest_reg >= 0 && dest_reg < 32) {
+                    if (dest_reg >= 0 && dest_reg < kNumRegs) {
                         registers_[dest_reg] = instance_id;
                     }
                 }
@@ -614,7 +429,7 @@ void VirtualMachine::run(int max_instructions) {
                         value = field_it->second;
                     }
                 }
-                if (dest_reg >= 0 && dest_reg < 32) {
+                if (dest_reg >= 0 && dest_reg < kNumRegs) {
                     registers_[dest_reg] = value;
                 }
                 break;
@@ -692,10 +507,15 @@ void VirtualMachine::run(int max_instructions) {
         }
     }
     last_instruction_count_ = instructions_executed;
+    if (instructions_executed >= max_instructions && pc_ < memory_.size()) {
+        // Vòng lặp vô hạn bị cắt do giới hạn lệnh — đừng im lặng nữa.
+        std::cerr << "[VM WARNING] instruction limit (" << max_instructions
+                  << ") reached before program end — possible infinite loop\n";
+    }
 }
 
 void VirtualMachine::print_registers() const {
-    for (int i = 0; i < 32; i++) {
+    for (int i = 0; i < kNumRegs; i++) {
         std::cout << "R" << i << " = " << registers_[i] << "\n";
     }
 }

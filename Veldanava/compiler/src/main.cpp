@@ -302,7 +302,7 @@ int main(int argc, char** argv) {
              }, 1);
              
               vm.load(bytecode);
-             vm.run(10000);
+             vm.run(1000000);
              cout << "[OK] Executed " << argv[1] << "\n";
              return 0;
          } catch (const exception& e) {

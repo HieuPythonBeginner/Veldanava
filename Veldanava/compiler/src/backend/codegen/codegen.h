@@ -23,8 +23,17 @@ public:
 private:
     std::vector<vm::Instruction> instructions_;
     int next_reg_;
+    // High-water mark của các register biến đang sống trong frame hiện tại.
+    // Mỗi statement phát scratch register từ đây trở lên — không bao giờ đè biến.
+    int var_high_water_;
+    // Frame register của hàm kế tiếp (mỗi hàm một vùng register riêng).
+    int frame_base_;
     int next_array_id_;
     std::unordered_map<std::string, int> function_table_;
+    // Danh sách register tham số của từng hàm (ghi lúc generate hàm đó).
+    std::unordered_map<std::string, std::vector<int>> function_param_regs_;
+    // Tập các tên hàm do người dùng/module định nghĩa (không phải native).
+    std::unordered_set<std::string> known_user_functions_;
 
     std::unordered_map<std::string, int> var_regs_;
     std::vector<std::unordered_map<std::string, int>> var_scope_stack_;

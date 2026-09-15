@@ -1,6 +1,7 @@
 #include "codegen.h"
 #include "frontend/module/module_loader.h"
 #include "vm/instruction.h"
+#include "vm/vm.h"
 #include <cstdlib>
 #include <cmath>
 #include <iostream>
@@ -48,24 +49,73 @@ static std::string base_type(const std::string& type) {
 }
 
 std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) {
-    instructions_.clear();
-    next_reg_ = 0;
-    next_array_id_ = 0;
-    var_regs_.clear();
-    break_patches_.clear();
-    continue_patches_.clear();
-    string_pool_.clear();
-    string_indices_.clear();
-    incorporated_modules_.clear();
-    incorporated_selective_.clear();
-    function_table_.clear();
-    class_names_.clear();
-    class_fields_.clear();
-    field_indices_.clear();
+    auto reset_pass_state = [&]() {
+        instructions_.clear();
+        // r0 = giá trị trả về; r1..r15 = khu scratch cho đối số native-call.
+        // Biến và frame hàm bắt đầu từ r16 trở đi.
+        next_reg_ = 16;
+        var_high_water_ = 16;
+        frame_base_ = 16;
+        next_array_id_ = 0;
+        var_regs_.clear();
+        break_patches_.clear();
+        continue_patches_.clear();
+        string_pool_.clear();
+        string_indices_.clear();
+        incorporated_modules_.clear();
+        incorporated_selective_.clear();
+        class_names_.clear();
+        class_fields_.clear();
+        field_indices_.clear();
+        dragonoid_var_names_.clear();
+        dragonoid_var_regs_.clear();
+        // KHÔNG clear function_table_ / function_param_regs_ ở đây:
+        // pass B cần giữ bảng seed từ pass A để resolve hàm định nghĩa sau.
+        var_scope_stack_.clear();
+        var_scope_stack_.push_back(var_regs_);
+    };
 
-    var_scope_stack_.clear();
-    var_scope_stack_.push_back(var_regs_);
+    auto run_pass = [&]() {
+        reset_pass_state();
 
+        // 1. Biến global được sinh trước bootstrap để initializer chạy trước main.
+        for (auto& stmt : program->statements) {
+            bool is_global_var = (stmt->kind == ast::NodeKind::VarDecl);
+            if (!is_global_var && stmt->kind == ast::NodeKind::GenesisDecl) {
+                auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
+                is_global_var = (decl->kind == "var");
+            }
+            if (is_global_var) gen_stmt(stmt.get());
+        }
+
+        // 2. Bootstrap entry point: CALL main; HLT. Địa chỉ main được
+        // resolve từ pass trước (0 ở pass đầu — bytecode đó bị bỏ).
+        if (known_user_functions_.count("main")) {
+            auto it = function_table_.find("main");
+            int target = it != function_table_.end() ? it->second : 0;
+            emit(vm::Opcode::SNAPSHOT);
+            emit(vm::Opcode::CALL, 0, target, 0);
+            emit(vm::Opcode::HLT);
+        }
+
+        // 3. Các statement còn lại theo thứ tự nguồn (Sanction/hàm/class/module).
+        for (auto& stmt : program->statements) {
+            bool is_global_var = false;
+            if (stmt->kind == ast::NodeKind::VarDecl) {
+                // `genesis let x = ...;` ở top-level là VarDeclNode.
+                is_global_var = true;
+            } else if (stmt->kind == ast::NodeKind::GenesisDecl) {
+                auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
+                is_global_var = (decl->kind == "var");
+            }
+            if (is_global_var) continue;
+            gen_stmt(stmt.get());
+        }
+
+        instructions_.emplace_back(vm::Opcode::HLT);
+    };
+
+    // ==== Pre-pass: thu thập class + tên các hàm do người dùng định nghĩa ====
     for (auto& stmt : program->statements) {
         if (stmt->kind == ast::NodeKind::GenesisDecl) {
             auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
@@ -74,12 +124,50 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
             }
         }
     }
-
+    known_user_functions_.clear();
     for (auto& stmt : program->statements) {
-        gen_stmt(stmt.get());
+        if (stmt->kind == ast::NodeKind::GenesisDecl) {
+            auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
+            if (decl->kind == "func") {
+                known_user_functions_.insert(decl->name);
+            } else if ((decl->kind == "class" || decl->kind == "struct") &&
+                       decl->body && decl->body->kind == ast::NodeKind::Block) {
+                auto* block = static_cast<ast::BlockNode*>(decl->body.get());
+                for (auto& m : block->statements) {
+                    if (m->kind == ast::NodeKind::FuncDef) {
+                        known_user_functions_.insert(method_key(decl->name, static_cast<ast::FuncDefNode*>(m.get())->name));
+                    } else if (m->kind == ast::NodeKind::GenesisDecl &&
+                               static_cast<ast::GenesisDeclNode*>(m.get())->kind == "func") {
+                        known_user_functions_.insert(method_key(decl->name, static_cast<ast::GenesisDeclNode*>(m.get())->name));
+                    }
+                }
+            }
+        } else if (stmt->kind == ast::NodeKind::FuncDef) {
+            known_user_functions_.insert(static_cast<ast::FuncDefNode*>(stmt.get())->name);
+        } else if (stmt->kind == ast::NodeKind::NamespaceDecl) {
+            auto* ns = static_cast<ast::NamespaceDeclNode*>(stmt.get());
+            for (auto& child : ns->body) {
+                if (child->kind == ast::NodeKind::FuncDef) {
+                    auto* func = static_cast<ast::FuncDefNode*>(child.get());
+                    known_user_functions_.insert(ns->name + "::" + func->name);
+                    if (func->is_exported) known_user_functions_.insert(func->name);
+                }
+            }
+        }
     }
 
-    instructions_.emplace_back(vm::Opcode::HLT);
+    // ==== Pass A: sinh bytecode để ghi nhận địa chỉ hàm + param registers ====
+    function_table_.clear();
+    function_param_regs_.clear();
+    run_pass();
+    auto table_a = function_table_;
+    auto params_a = function_param_regs_;
+
+    // ==== Pass B: sinh lại với đầy đủ bảng — gọi hàm định nghĩa sau vẫn resolve ====
+    function_table_ = table_a;
+    function_param_regs_ = params_a;
+    run_pass();
+
     return instructions_;
 }
 
@@ -188,6 +276,13 @@ int CodeGenerator::declare_var(const std::string& name) {
         return it->second;
     }
     int reg = next_reg_++;
+    if (reg >= vm::VirtualMachine::kNumRegs) {
+        throw std::runtime_error("register file exhausted: too many live variables/temporaries in one frame");
+    }
+    // Biến sống vượt qua high-water mark → statement sau không đè lên nó.
+    if (reg + 1 > var_high_water_) {
+        var_high_water_ = reg + 1;
+    }
     top[name] = reg;
     return reg;
 }
@@ -235,19 +330,31 @@ void CodeGenerator::generate_function(ast::Node* node) {
 
     int saved_next_reg = next_reg_;
     auto saved_scope = var_scope_stack_;
+    int saved_vhw = var_high_water_;
+
     function_table_[name] = current_pos();
-    var_scope_stack_.clear();
-    next_reg_ = 0;
+
+    // Mỗi hàm có frame register riêng bắt đầu ở frame_base_ (chồng lên
+    // frame của caller). Global scope vẫn nhìn thấy được qua scope stack.
     push_scope();
+    next_reg_ = frame_base_;
+    var_high_water_ = frame_base_;
+    std::vector<int> param_regs;
     for (size_t i = 0; i < params.size(); i++) {
-        var_scope_stack_.back()[params[i].first] = static_cast<int>(i + 1);
+        param_regs.push_back(declare_var(params[i].first));
     }
+    function_param_regs_[name] = param_regs;
     if (body) gen_stmt(body);
     emit(vm::Opcode::MOV, 0, 0, 0);
     emit(vm::Opcode::RET);
     pop_scope();
+
+    // Frame kế tiếp bắt đầu trên frame này.
+    if (next_reg_ > frame_base_) frame_base_ = next_reg_;
+
     next_reg_ = saved_next_reg;
     var_scope_stack_ = saved_scope;
+    var_high_water_ = saved_vhw;
 }
 
 void CodeGenerator::gen_stmt(ast::Node* node) {
@@ -256,15 +363,12 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             push_scope();
             auto* block = static_cast<ast::BlockNode*>(node);
             for (auto& stmt : block->statements) {
-                // Reset the scratch register pool between statements. Each
-                // statement's intermediates are dead after the statement
-                // completes, so we can reuse the same registers. Variable
-                // declarations get their own dedicated register and survive
-                // across statements (handled in declare_var).
-                int saved_reg = next_reg_;
-                next_reg_ = 0;
+                // FIX register allocator: scratch register của mỗi statement
+                // bắt đầu TRÊN high-water mark của các biến đang sống.
+                // (Code cũ reset next_reg_ = 0 rồi restore — khiến mọi biến
+                // đều được cấp register 0 và scratch đè biến.)
+                next_reg_ = var_high_water_;
                 gen_stmt(stmt.get());
-                next_reg_ = saved_reg;
             }
             pop_scope();
             break;
@@ -334,6 +438,10 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
                     bound_reg = gen_expr(call->args[0].get());
                 }
             }
+            // Iterator và bound phải sống xuyên suốt vòng lặp — nâng
+            // high-water mark để body không tái dùng register của chúng.
+            if (next_reg_ > var_high_water_) var_high_water_ = next_reg_;
+            if (bound_reg >= 0 && bound_reg + 1 > var_high_water_) var_high_water_ = bound_reg + 1;
 
             push_scope();
             var_scope_stack_.back()[forstmt->iterator] = iterator_reg;
@@ -365,45 +473,42 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
              break;
          }
          case ast::NodeKind::SwitchStmt: {
-             auto* sw = static_cast<ast::SwitchStmtNode*>(node);
-             int cond_reg = gen_expr(sw->condition.get());
+            // REWRITE: chuỗi so sánh tuyến tính như if/elif.
+            // Mỗi case: CMP cond, pattern; JNE -> case kế; <body>; JMP after_all.
+            auto* sw = static_cast<ast::SwitchStmtNode*>(node);
+            int cond_reg = gen_expr(sw->condition.get());
 
-             std::vector<int> case_jumps;
-             std::vector<int> case_exits;
+            std::vector<int> check_starts;
+            std::vector<int> mismatch_jumps;
+            std::vector<int> exit_jumps;
 
-             for (auto& sw_case : sw->cases) {
-                 int case_jump = emit_jmp(vm::Opcode::JMP, 0);
-                 case_jumps.push_back(case_jump);
-                 case_exits.push_back(emit_jmp(vm::Opcode::JMP, 0));
-             }
+            for (auto& sw_case : sw->cases) {
+                check_starts.push_back(current_pos());
+                if (!sw_case.is_default) {
+                    int pattern_reg = gen_expr(sw_case.pattern.get());
+                    emit(vm::Opcode::CMP, cond_reg, pattern_reg, 0);
+                    mismatch_jumps.push_back(emit_jmp(vm::Opcode::JNE, 0));
+                } else {
+                    mismatch_jumps.push_back(-1);
+                }
+                push_scope();
+                gen_stmt(sw_case.body.get());
+                pop_scope();
+                exit_jumps.push_back(emit_jmp(vm::Opcode::JMP, 0));
+            }
 
-             int after_all = current_pos();
+            int after_all = current_pos();
 
-             for (size_t i = 0; i < sw->cases.size(); ++i) {
-                 auto& sw_case = sw->cases[i];
-                 patch(case_jumps[i], current_pos());
-
-                 if (!sw_case.is_default) {
-                     int pattern_reg = gen_expr(sw_case.pattern.get());
-                     emit(vm::Opcode::CMP, cond_reg, pattern_reg, 0);
-                     patch(case_exits[i], emit_jmp(vm::Opcode::JNE, 0));
-                 } else {
-                     patch(case_exits[i], current_pos());
-                 }
-
-                 push_scope();
-                 gen_stmt(sw_case.body.get());
-                 pop_scope();
-
-                 if (i + 1 < sw->cases.size()) {
-                     emit_jmp(vm::Opcode::JMP, after_all);
-                 }
-             }
-
-             patch(after_all, current_pos());
-             break;
-         }
-         case ast::NodeKind::BreakStmt: {
+            for (size_t i = 0; i < sw->cases.size(); ++i) {
+                if (mismatch_jumps[i] >= 0) {
+                    int target = (i + 1 < check_starts.size()) ? check_starts[i + 1] : after_all;
+                    patch(mismatch_jumps[i], target);
+                }
+                patch(exit_jumps[i], after_all);
+            }
+            break;
+        }
+        case ast::NodeKind::BreakStmt: {
             break_patches_.push_back(current_pos());
             emit_jmp(vm::Opcode::JMP, 0);
             break;
@@ -447,6 +552,10 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
                                 : static_cast<ast::GenesisDeclNode*>(stmt.get())->name;
                             generate_function(stmt.get());
                             function_table_[method_key(decl->name, method_name)] = function_table_[method_name];
+                            // FIX: alias cả param regs — call-site tra cứu theo
+                            // method_key("Class", "method") để MOV receiver vào
+                            // param[0] của callee (trước đây chỉ alias function_table_).
+                            function_param_regs_[method_key(decl->name, method_name)] = function_param_regs_[method_name];
                         }
                     }
                 }
@@ -546,11 +655,18 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             pop_scope();
             int if_exit_jump = emit_jmp(vm::Opcode::JMP, 0);
 
-            std::vector<int> elif_cond_jumps;
+            // FIX elif: lưu riêng ĐIỂM VÀO đoạn điều kiện (vị trí CMP) và
+            // VỊ TRÍ cái jump-if-false. Code cũ dùng chung một vị trí (cái
+            // jump) làm cả hai — khiến if-false nhảy tới JLT của elif mà
+            // không chạy CMP mới, cmp_result_ cũ khiến elif bị đánh giá sai.
+            std::vector<int> elif_starts;
+            std::vector<int> elif_false_jumps;
             std::vector<int> elif_exit_jumps;
             for (auto& [cond, body] : ifstmt->elif_chain) {
-                int elif_cond_jump = emit_condition_jump(cond.get());
-                elif_cond_jumps.push_back(elif_cond_jump);
+                int start = current_pos();
+                int false_jump = emit_condition_jump(cond.get());
+                elif_starts.push_back(start);
+                elif_false_jumps.push_back(false_jump);
                 push_scope();
                 gen_stmt(body.get());
                 pop_scope();
@@ -567,10 +683,10 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
 
             int after_all = current_pos();
 
-            patch(if_cond_jump, !elif_cond_jumps.empty() ? elif_cond_jumps[0] : (else_body_start >= 0 ? else_body_start : after_all));
-            for (size_t i = 0; i < elif_cond_jumps.size(); ++i) {
-                int target = (i + 1 < elif_cond_jumps.size()) ? elif_cond_jumps[i + 1] : (else_body_start >= 0 ? else_body_start : after_all);
-                patch(elif_cond_jumps[i], target);
+            patch(if_cond_jump, !elif_starts.empty() ? elif_starts[0] : (else_body_start >= 0 ? else_body_start : after_all));
+            for (size_t i = 0; i < elif_false_jumps.size(); ++i) {
+                int target = (i + 1 < elif_starts.size()) ? elif_starts[i + 1] : (else_body_start >= 0 ? else_body_start : after_all);
+                patch(elif_false_jumps[i], target);
             }
             patch(if_exit_jump, after_all);
             for (int j : elif_exit_jumps) patch(j, after_all);
@@ -802,6 +918,56 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     }
                     return left_reg;
                 }
+                // FIX: so sánh khi là GIÁ TRỊ (print, or/and, gán...) —
+                // trước đây không có case nào nên trả register rác.
+                case ast::BinaryOp::Lt: {
+                    emit(vm::Opcode::CMP, left_reg, right_reg, 0);
+                    emit(vm::Opcode::IMM, result_reg, 0, 0);
+                    int jpos = emit(vm::Opcode::JGE, 0, 0, 0);
+                    emit(vm::Opcode::IMM, result_reg, 1, 0);
+                    patch(jpos, current_pos());
+                    break;
+                }
+                case ast::BinaryOp::Gt: {
+                    emit(vm::Opcode::CMP, left_reg, right_reg, 0);
+                    emit(vm::Opcode::IMM, result_reg, 0, 0);
+                    int jpos = emit(vm::Opcode::JLE, 0, 0, 0);
+                    emit(vm::Opcode::IMM, result_reg, 1, 0);
+                    patch(jpos, current_pos());
+                    break;
+                }
+                case ast::BinaryOp::Le: {
+                    emit(vm::Opcode::CMP, left_reg, right_reg, 0);
+                    emit(vm::Opcode::IMM, result_reg, 0, 0);
+                    int jpos = emit(vm::Opcode::JGT, 0, 0, 0);
+                    emit(vm::Opcode::IMM, result_reg, 1, 0);
+                    patch(jpos, current_pos());
+                    break;
+                }
+                case ast::BinaryOp::Ge: {
+                    emit(vm::Opcode::CMP, left_reg, right_reg, 0);
+                    emit(vm::Opcode::IMM, result_reg, 0, 0);
+                    int jpos = emit(vm::Opcode::JLT, 0, 0, 0);
+                    emit(vm::Opcode::IMM, result_reg, 1, 0);
+                    patch(jpos, current_pos());
+                    break;
+                }
+                case ast::BinaryOp::Eq: {
+                    emit(vm::Opcode::CMP, left_reg, right_reg, 0);
+                    emit(vm::Opcode::IMM, result_reg, 0, 0);
+                    int jpos = emit(vm::Opcode::JNE, 0, 0, 0);
+                    emit(vm::Opcode::IMM, result_reg, 1, 0);
+                    patch(jpos, current_pos());
+                    break;
+                }
+                case ast::BinaryOp::Ne: {
+                    emit(vm::Opcode::CMP, left_reg, right_reg, 0);
+                    emit(vm::Opcode::IMM, result_reg, 0, 0);
+                    int jpos = emit(vm::Opcode::JEQ, 0, 0, 0);
+                    emit(vm::Opcode::IMM, result_reg, 1, 0);
+                    patch(jpos, current_pos());
+                    break;
+                }
                 case ast::BinaryOp::And: {
                     int zero_reg = next_reg_++;
                     emit(vm::Opcode::IMM, zero_reg, 0, 0);
@@ -984,22 +1150,58 @@ int CodeGenerator::gen_expr(ast::Node* node) {
 
             if (call->receiver) {
                 int result_reg = next_reg_++;
-                int receiver_reg = gen_expr(call->receiver.get());
-                instructions_.emplace_back(vm::Opcode::MOV, 1, receiver_reg, 0);
-                for (size_t i = 0; i < call->args.size() && i < 14; i++) {
-                    int arg_reg = gen_expr(call->args[i].get());
-                    instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 2), arg_reg, 0);
-                }
                 std::string lookup_name = call->name;
-                if (!call->qualified_name.empty()) {
+                bool is_qualified = !call->qualified_name.empty();
+                if (is_qualified) {
                     lookup_name = call->qualified_name;
                 } else {
                     std::string receiver_base = base_type(call->receiver_type);
                     lookup_name = method_key(receiver_base, call->name);
                 }
                 auto it = function_table_.find(lookup_name);
-                int func_idx = it != function_table_.end() ? it->second : add_string(lookup_name);
-                instructions_.emplace_back(vm::Opcode::CALL, result_reg, func_idx, static_cast<int>(call->args.size() + 1));
+                bool known_user = it != function_table_.end();
+                int target = known_user ? it->second : add_string(lookup_name);
+
+                // SNAPSHOT window trước khi xếp receiver/args vào param regs.
+                instructions_.emplace_back(vm::Opcode::SNAPSHOT);
+                auto pit = function_param_regs_.find(lookup_name);
+
+                if (!is_qualified) {
+                    // Method thật: receiver → param[0], args → param[i+1].
+                    if (known_user && pit != function_param_regs_.end() && !pit->second.empty()) {
+                        int receiver_reg = gen_expr(call->receiver.get());
+                        instructions_.emplace_back(vm::Opcode::MOV, pit->second[0], receiver_reg, 0);
+                        for (size_t i = 0; i < call->args.size(); i++) {
+                            int arg_reg = gen_expr(call->args[i].get());
+                            int dst = (i + 1 < pit->second.size()) ? pit->second[i + 1] : static_cast<int>(i + 2);
+                            instructions_.emplace_back(vm::Opcode::MOV, dst, arg_reg, 0);
+                        }
+                    } else {
+                        int receiver_reg = gen_expr(call->receiver.get());
+                        instructions_.emplace_back(vm::Opcode::MOV, 1, receiver_reg, 0);
+                        for (size_t i = 0; i < call->args.size() && i < 14; i++) {
+                            int arg_reg = gen_expr(call->args[i].get());
+                            instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 2), arg_reg, 0);
+                        }
+                    }
+                    instructions_.emplace_back(vm::Opcode::CALL, result_reg, target, static_cast<int>(call->args.size() + 1));
+                } else {
+                    // Qualified (mod::fn): receiver là namespace qualifier —
+                    // KHÔNG chiếm param[0]; args → param[i] thẳng.
+                    if (known_user && pit != function_param_regs_.end()) {
+                        for (size_t i = 0; i < call->args.size(); i++) {
+                            int arg_reg = gen_expr(call->args[i].get());
+                            int dst = (i < pit->second.size()) ? pit->second[i] : static_cast<int>(i + 1);
+                            instructions_.emplace_back(vm::Opcode::MOV, dst, arg_reg, 0);
+                        }
+                    } else {
+                        for (size_t i = 0; i < call->args.size() && i < 15; i++) {
+                            int arg_reg = gen_expr(call->args[i].get());
+                            instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 1), arg_reg, 0);
+                        }
+                    }
+                    instructions_.emplace_back(vm::Opcode::CALL, result_reg, target, static_cast<int>(call->args.size()));
+                }
                 return result_reg;
             }
 
@@ -1029,15 +1231,23 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 }
             }
             int result_reg = next_reg_++;
-            auto it = function_table_.find(call->name);
-            if (it != function_table_.end()) {
-                int func_start = it->second;
-                for (size_t i = 0; i < call->args.size() && i < 15; i++) {
+            bool is_user_fn = function_table_.find(call->name) != function_table_.end();
+            if (is_user_fn) {
+                // Hàm user: SNAPSHOT window trước khi xếp args vào param regs
+                // (tránh ghi đè param của chính hàm hiện tại khi đệ quy).
+                instructions_.emplace_back(vm::Opcode::SNAPSHOT);
+                auto pit = function_param_regs_.find(call->name);
+                int target = function_table_[call->name];
+                for (size_t i = 0; i < call->args.size(); i++) {
                     int arg_reg = gen_expr(call->args[i].get());
-                    instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 1), arg_reg, 0);
+                    int dst = (pit != function_param_regs_.end() && i < pit->second.size())
+                                  ? pit->second[i]
+                                  : static_cast<int>(i + 1);
+                    instructions_.emplace_back(vm::Opcode::MOV, dst, arg_reg, 0);
                 }
-                instructions_.emplace_back(vm::Opcode::CALL, result_reg, func_start, static_cast<int>(call->args.size()));
+                instructions_.emplace_back(vm::Opcode::CALL, result_reg, target, static_cast<int>(call->args.size()));
             } else {
+                // Native (print/range/math::*...): đối số vào r1.. như convention VM.
                 int func_idx = add_string(call->name);
                 for (size_t i = 0; i < call->args.size() && i < 15; i++) {
                     int arg_reg = gen_expr(call->args[i].get());

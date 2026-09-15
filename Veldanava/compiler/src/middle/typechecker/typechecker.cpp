@@ -144,7 +144,18 @@ static void collect_class_body(TypeContext& ctx, const std::string& class_name, 
             std::string field_type = decl->type.empty() ? "i32" : decl->type;
             ctx.class_field_order[class_name].push_back({decl->name, field_type});
             ctx.class_fields[class_name + "." + decl->name] = field_type;
-        } else if (stmt->kind == ast::NodeKind::FuncDef || stmt->kind == ast::NodeKind::GenesisDecl) {
+        } else if (stmt->kind == ast::NodeKind::FuncDef) {
+            // `genesis func name(...)` inside a class body is parsed into a
+            // FuncDefNode (see Parser::genesis_declaration). It is NOT a
+            // GenesisDeclNode — casting it to one is UB and made
+            // decl->kind read the function's *name* instead of "func",
+            // so methods were never registered into class_methods.
+            auto* fn = static_cast<ast::FuncDefNode*>(stmt.get());
+            FunctionInfo info;
+            info.params = fn->params;
+            info.return_type = fn->return_type.empty() ? "i32" : fn->return_type;
+            ctx.class_methods[class_name][fn->name] = info;
+        } else if (stmt->kind == ast::NodeKind::GenesisDecl) {
             auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
             if (decl->kind == "func") {
                 FunctionInfo info;

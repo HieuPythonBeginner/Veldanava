@@ -18,6 +18,7 @@ enum class Opcode {
     SQRT, ABS, FLOOR, CEIL, POW, SIN, COS, TAN,
     INIT_HEAVEN,
     MARK_DRAGONOID,
+    SNAPSHOT,
 };
 
 struct Instruction {
