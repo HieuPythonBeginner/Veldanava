@@ -71,14 +71,32 @@ bool ModuleLoader::load_module(const std::string& name) {
     bool has_genesis_block = src.find("Genesis:") != std::string::npos
                           || src.find("genesis:") != std::string::npos;
 
+    // Module dùng cú pháp trần — sinh block Genesis: (nấc 2) thay cho
+    // prefix. CHÚ Ý: block phải đứng SAU gate (#Pre_Descent/Primordial_Regalia)
+    // vì check_permission cần god mode; với module có sẵn header, chèn sau
+    // dòng gate cuối cùng.
+    const std::string auto_genesis_block =
+        "Genesis:\n    func;\n    if;\n    elif;\n    else;\n    while;\n"
+        "    for;\n    let;\n    const;\n    var;\n    return;\n"
+        "    break;\n    continue;\n    class;\n    struct;\n    switch;\n;\n\n";
+
     std::string transformed;
     if (!has_gates) {
         transformed += "Primordial_Regalia;\n\n";
+        if (!has_genesis_block) transformed += auto_genesis_block;
+        transformed += src;
+    } else if (!has_genesis_block) {
+        size_t insert_pos = 0;
+        size_t eden = src.find("#Beginning_Eden");
+        size_t gate = (eden != std::string::npos) ? eden : src.find("#Pre_Descent");
+        if (gate != std::string::npos) {
+            size_t nl = src.find('\n', gate);
+            insert_pos = (nl != std::string::npos) ? nl + 1 : src.size();
+        }
+        transformed = src.substr(0, insert_pos) + auto_genesis_block + src.substr(insert_pos);
+    } else {
+        transformed = src;
     }
-    if (!has_genesis_block && !has_gates) {
-        transformed += "Genesis:\n    func;\n    if;\n    return;\n    let;\n    while;\n;\n\n";
-    }
-    transformed += src;
 
     try {
         auto ast = parser::parse_source(transformed);

@@ -1,0 +1,171 @@
+#Pre_Descent Primordial_Regalia
+// ============================================================
+//  VELDANAVA — SHOWCASE TOÀN DIỆN
+//  Demo (gần như) mọi tính năng của ngôn ngữ.
+//  Chạy từ thư mục có modules/:  ./veldanc showcase.veldanava
+// ============================================================
+#Beginning_Eden
+
+@star_king
+
+// ---------- GENESIS: cấp quyền dùng các keyword ngôn ngữ ----------
+genesis:
+    if;
+    elif;
+    else;
+    while;
+    for;
+    let;
+    return;
+    func;
+    class;
+    struct;
+;
+
+// ---------- SANCTION: whitelist phép toán & hàm được phép dùng ----------
+Sanction:
+    plus;
+    minus;
+    multi;
+    div;
+    mod;
+    lt;
+    gt;
+    ge;
+    eq;
+    print();
+    banner();
+    fact();
+    fib();
+    Point();
+    sum_pair();
+    manhattan();
+;
+
+// ---------- MODULE: chỉ nhập đúng symbol cần ----------
+Incorporate math only sqrt, abs;
+
+// ---------- BIẾN GLOBAL ----------
+let i32 star_count = 4;
+
+// ---------- CLASS: trường + constructor + method ----------
+class Point:
+    let i32 x;
+    let i32 y;
+    func manhattan(self: Point) -> i32:
+        return self.x + self.y;
+    ;
+;
+
+struct Pair:
+    let i32 left;
+    let i32 right;
+;
+
+func sum_pair(p: Pair) -> i32:
+    return p.left + p.right;
+;
+
+// ---------- ĐỆ QUY ----------
+func fact(n: i32) -> i32:
+    if n <= 1:
+        return 1;
+    ;
+    return n * fact(n - 1);
+;
+
+func fib(n: i32) -> i32:
+    if n < 2:
+        return n;
+    ;
+    return fib(n - 1) + fib(n - 2);
+;
+
+func banner():
+    print("===========================");
+    print("   VELDANAVA LIVE SHOWCASE   ");
+    print("===========================");
+;
+
+// ---------- MAIN ----------
+func main():
+    banner();
+
+    // --- kiểu & phép toán ---
+    let i32 a = 10;
+    let i32 b = 3;
+    print(a + b);
+    print(a - b);
+    print(a * b);
+    print(a / b);
+    print(a % b);
+
+    // --- logic & bool ---
+    let bool big = a > 5;
+    print(big);
+    print(a > 100 or b > 2);
+
+    // --- fstring ---
+    print(f"a={a} b={b} tich={a * b}");
+
+    // --- string ---
+    let string s = "Veldanava";
+    print(s + " " + "Rocks!");
+
+    // --- if / elif / else (elif/else cùng cột với if, không genesis) ---
+    let i32 score = 75;
+    if score >= 90:
+        print("giai SS");
+    elif score >= 65:
+        print("giai S");
+    else:
+        print("giai A");
+    ;
+
+    // --- while + break/continue: số lẻ < 10, bỏ qua 5 ---
+    let i32 i = 0;
+    while true:
+        let i32 i = i + 1;
+        if i > 9:
+            break;
+        ;
+        if i == 5:
+            continue;
+        ;
+        if i - (i / 2) * 2 == 1:
+            print(i);
+        ;
+    ;
+
+    // --- for + range ---
+    for k in range(3):
+        print(f"for k={k}");
+    ;
+
+    // --- biến global ---
+    print(star_count);
+
+    // --- class / struct / method ---
+    let Point p = Point(3, 4);
+    print(p.x);
+    print(p.manhattan());
+    let Pair pair = Pair(20, 22);
+    print(sum_pair(pair));
+
+    // --- đệ quy ---
+    print(fact(5));
+    print(fib(10));
+
+    // --- module math viết bằng Veldanava (Newton sqrt) ---
+    print(math::sqrt(144));
+    print(math::abs(-9));
+
+    // --- dragonoid: biến "thần" sống sót qua Initialize_Heaven ---
+    @dragonoid let i32 souls = 999;
+    let i32 mortal = 1;
+    print(souls);
+    print(mortal);
+
+    // --- Initialize_Heaven: reset runtime, giữ nguyên dragonoid ---
+    Initialize_Heaven;
+;

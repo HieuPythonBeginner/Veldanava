@@ -1,6 +1,9 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+// NEGATIVE (thiết kế Genesis "luật hai nấc"): viết trần KHÔNG có
+// Genesis: block và KHÔNG ở chế độ sovereign → phải bị từ chối.
+
 Sanction:
     plus;
     print();

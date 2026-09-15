@@ -1,0 +1,51 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+// Nấc 2 của thiết kế Genesis: Genesis: block cấp quyền keyword một lần,
+// toàn bộ chương trình viết trần. Verify end-to-end với while/for/if/elif/else/return.
+genesis:
+    func;
+    let;
+    if;
+    elif;
+    else;
+    while;
+    for;
+    return;
+;
+
+Sanction:
+    plus;
+    multi;
+    lt;
+    le;
+    eq;
+    print();
+    classify();
+;
+
+func classify(n: i32) -> i32:
+    if n < 0:
+        return 100;
+    elif n == 0:
+        return 200;
+    else:
+        return 300;
+    ;
+;
+
+func main():
+    let i32 total = 0;
+    let i32 i = 1;
+    while i <= 5:
+        let i32 total = total + i;
+        let i32 i = i + 1;
+    ;
+    print(total);
+    for k in range(3):
+        print(k * k);
+    ;
+    print(classify(-7));
+    print(classify(0));
+    print(classify(9));
+;

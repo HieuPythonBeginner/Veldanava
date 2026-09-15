@@ -58,6 +58,14 @@ private:
     bool keyword_uses_allowed() const;
     void consume_genesis_if_present();
 
+    // Thiết kế Genesis "luật hai nấc":
+    //   Nấc 1 — statement cấu trúc mặc định PHẢI có prefix `genesis`.
+    //   Nấc 2 — block `Genesis:` khai báo keyword một lần → viết trần được.
+    //           (Sovereign @star_king / genesis; cũng mở khóa viết tràn.)
+    // Trả về true nếu statement bắt đầu bằng token `type` cần prefix mà
+    // chưa được cấp; đồng thời xuất tên keyword cần báo lỗi.
+    bool structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out);
+
     std::unique_ptr<ast::Node> parse_incorporate();
     std::unique_ptr<ast::Node> parse_import();
     std::unique_ptr<ast::Node> parse_namespace();

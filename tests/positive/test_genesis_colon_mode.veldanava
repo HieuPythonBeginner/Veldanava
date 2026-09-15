@@ -1,15 +1,25 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+// Colon mode: khai báo keyword MỘT LẦN trong Genesis: block
+// → sau đó viết trần không cần prefix lại (thiết kế nấc 2).
+genesis:
+    func;
+    let;
+    if;
+    else;
+;
+
 Sanction:
     plus;
     print();
 ;
 
-genesis func main():
+func main():
     let i32 x = 1;
     let i32 y = 2;
     let i32 z = x + y;
+    print(z);
 
     if x == 1:
         print(100);

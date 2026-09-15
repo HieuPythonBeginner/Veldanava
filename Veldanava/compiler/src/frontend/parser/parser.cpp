@@ -70,6 +70,31 @@ void Parser::consume_genesis_if_present() {
     }
 }
 
+bool Parser::structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out) {
+    kw_out.clear();
+    switch (type) {
+        case lexer::TokenType::Let:    kw_out = "let";    break;
+        case lexer::TokenType::Const:  kw_out = "const";  break;
+        case lexer::TokenType::Var:    kw_out = "var";    break;
+        case lexer::TokenType::If:     kw_out = "if";     break;
+        case lexer::TokenType::While:  kw_out = "while";  break;
+        case lexer::TokenType::For:    kw_out = "for";    break;
+        case lexer::TokenType::Return: kw_out = "return"; break;
+        case lexer::TokenType::Func:   kw_out = "func";   break;
+        case lexer::TokenType::Class:  kw_out = "class";  break;
+        case lexer::TokenType::Struct: kw_out = "struct"; break;
+        case lexer::TokenType::Switch: kw_out = "switch"; break;
+        default:
+            // elif/else/break/continue/case/default là "continuation" của
+            // statement cha (if/while/for/switch) — theo quyền của cha.
+            // Statement biểu thức do Sanction quản.
+            return false;
+    }
+    if (is_sovereign_) return false;              // @star_king / genesis;
+    if (genesis_keywords_.count(kw_out)) return false;  // Nấc 2: Genesis: block
+    return true;                                   // Nấc 1: cần prefix
+}
+
 static bool is_primitive_type_token(const lexer::Token& tok) {
     return tok.type == lexer::TokenType::I32 || tok.type == lexer::TokenType::I64 ||
            tok.type == lexer::TokenType::U32 || tok.type == lexer::TokenType::U64 ||
@@ -195,6 +220,13 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
             throw std::runtime_error("error");;
         }
         check_permission("top-level");
+        std::string need_kw;
+        if (structural_keyword_needs_prefix(peek().type, need_kw)) {
+            throw std::runtime_error(
+                "genesis prefix required for '" + need_kw + "': declare '" + need_kw +
+                ";' in a Genesis: block, enable @star_king / genesis;, or write 'genesis " +
+                need_kw + " ...'");
+        }
         auto stmt = genesis_statement();
         if (stmt) program->statements.push_back(std::move(stmt));
     }
@@ -710,6 +742,16 @@ std::unique_ptr<ast::Node> Parser::genesis_block_body() {
             auto stmt = genesis_statement();
             if (stmt) block->statements.push_back(std::move(stmt));
             continue;
+        }
+
+        // ENFORCE thiết kế Genesis: statement trần chỉ hợp lệ khi keyword
+        // được cấp trong Genesis: block hoặc đang ở chế độ sovereign.
+        std::string need_kw;
+        if (structural_keyword_needs_prefix(peek().type, need_kw)) {
+            throw std::runtime_error(
+                "genesis prefix required for '" + need_kw + "': declare '" + need_kw +
+                ";' in a Genesis: block, enable @star_king / genesis;, or write 'genesis " +
+                need_kw + " ...'");
         }
 
         auto stmt = genesis_statement();
