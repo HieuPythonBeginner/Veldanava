@@ -149,7 +149,11 @@ Implement these missing basics before treating Veldanava as a real system langua
 - Test: `tests/native/*.veldanava` (+ `.expected`), `tests/native_errors/` (lỗi biên dịch và lỗi chạy), `tests/native_test.py` (đã nối vào ctest).
 
 Chưa có (theo thứ tự ưu tiên):
-- Quản lý bộ nhớ: KHÔNG dùng GC. Hướng đã chọn là quản lý theo scope/ownership (khối tự giải phóng khi ra khỏi phạm vi, theo mô hình borrow checker hiện có). Chờ thiết kế chi tiết: move, trả con trỏ từ hàm, con trỏ tới phần tử mảng. Đến khi có, `raw_free` thủ công vẫn là cách duy nhất giải phóng.
+- Quản lý bộ nhớ: KHÔNG dùng GC. Hướng: quản lý theo scope/ownership. Quyết định đã chốt:
+    - Gán con trỏ sở hữu sang biến khác (`let ptr i32 q = p;`) là **move**: `p` không dùng lại được (lỗi biên dịch).
+    - Hàm trả về con trỏ sở hữu (ví dụ `-> ptr i32` từ `raw_alloc`) thì **chuyển quyền** cho người gọi.
+    - Biến sở hữu con trỏ ra khỏi scope mà chưa free thì **lỗi biên dịch** (không tự free ngầm). Người viết phải `raw_free` rõ ràng.
+    - Còn cần làm rõ: luồng điều khiển (if/else, while, break, return) khi tính rò rỉ. Đến khi có kiểm tra, `raw_free` thủ công vẫn là cách duy nhất giải phóng.
 - Literal `i32` không gán được cho biến `i64` (native chưa có kiểu i64).
 - Biến toàn cục (top-level `let`), mảng, `for`, `switch`, class, chuỗi động, import/incorporate.
 - Gom nhiều cấp phát vào pool. Hiện mỗi `raw_alloc` là một `mmap` riêng, tối thiểu 4 KB.
