@@ -172,8 +172,9 @@ Chưa có (theo thứ tự ưu tiên):
     - Test: `tests/ownership/*.veldanava` (`tests/ownership_test.py`, đã nối vào ctest), `tests/native/heap_ownership_ok.veldanava`.
 - Con trỏ tới phần tử mảng (`&a[i]`): ĐÃ CÓ ở cả VM và native (VM: `ELEMPTR` mã hóa id mảng + chỉ số; native: địa chỉ thật). Truyền vào hàm `ptr i32`, `*p op= v`, số học `p ± n` đều đã kiểm thử (`tests/native/elem_ptr_*`, `tests/positive/test_elem_ptr_param`).
 - Con trỏ native là "mập" 2 từ (địa chỉ + mô tả vùng hợp lệ {lo, hi}): mọi lần đọc/ghi qua con trỏ được kiểm biên và báo lỗi "out of bounds" (kể cả `*(p+5)`, `p-3`, con trỏ heap ra ngoài khối). Mô tả nằm trong khung (mảng cục bộ, `&x`, tham số mảng), trong BSS (mảng toàn cục) hoặc trong header heap (`raw_alloc`, header 32 byte). Con trỏ null (chưa khởi tạo) báo lỗi. Test: `tests/native_errors/runtime_*ptr*`, `tests/native/fat_ptr_mix`.
-- Chưa làm: hiệu hai con trỏ (`p - q`), so sánh con trỏ khác mảng, con trỏ toàn cục `ptr` khi biên dịch native, truy cập sau raw_free (hiện có thể segfault thay vì báo lỗi, ownership pass chặn phần lớn trường hợp).
-- Mảng trả về từ hàm khi biên dịch native; con trỏ toàn cục (`ptr` ở top-level) và hiệu hai con trỏ (`p - q`) khi biên dịch native; `for` ngoài dạng `range(n)`.
+- Đã làm: hiệu hai con trỏ cùng vùng (native kiểm tra mô tả, VM kiểm tra cùng mảng; khác vùng báo lỗi lúc chạy). Con trỏ toàn cục (chỉ trỏ vào mảng toàn cục). Mảng trả về từ hàm (chỉ mảng toàn cục hoặc lời gọi khác; `let i32[] b = f();`).
+- Còn lại: truy cập con trỏ sau raw_free có thể segfault thay vì báo lỗi (ownership pass chặn phần lớn trường hợp).
+- Native: `for` ngoài dạng `range(n)`; gọi `len()`/truyền đối số trực tiếp từ lời gọi hàm trả về mảng (cần gán vào biến trước); con trỏ toàn cục chỉ nhận địa chỉ phần tử mảng toàn cục (không sở hữu).
 - Class, chuỗi động, import/incorporate.
 - Gom nhiều cấp phát vào pool. Hiện mỗi `raw_alloc` là một `mmap` riêng, tối thiểu 4 KB.
 - Windows (cần ABI khác), các kiểu u32/u64/f32/f64 khi biên dịch native.

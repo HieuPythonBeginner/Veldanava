@@ -264,6 +264,9 @@ void VirtualMachine::run(int max_instructions) {
                 Value a = registers_[instr.arg2], b = registers_[instr.arg3];
                 if (is_elem_ref(a) && is_elem_ref(b)) {
                     // p - q với cùng mảng: khoảng cách theo số phần tử.
+                    if (elem_ref_array(a) != elem_ref_array(b)) {
+                        throw std::runtime_error("runtime error: hiệu hai con trỏ thuộc hai mảng khác nhau");
+                    }
                     registers_[instr.arg1] = wrap_i32(elem_ref_index(a) - elem_ref_index(b));
                 } else if (is_elem_ref(a)) {
                     registers_[instr.arg1] = make_elem_ref(elem_ref_array(a), elem_ref_index(a) - b);
