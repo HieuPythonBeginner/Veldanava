@@ -1,0 +1,12 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+;
+
+genesis func main():
+    genesis let i32 x = 5;
+    genesis let ptr i32 p = &x;
+    genesis raw_free(p);
+;

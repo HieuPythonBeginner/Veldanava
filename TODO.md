@@ -143,11 +143,14 @@ Implement these missing basics before treating Veldanava as a real system langua
 - Hàm người dùng có tham số, đệ quy, gọi chéo (đã kiểm tra độ sâu 100000).
 - `print(...)` với số và chuỗi literal (cùng định dạng với VM).
 - Con trỏ `ptr i32`: `&x` (biến cục bộ), `*p` đọc/ghi, số học `p + i` / `p - i` (đơn vị là i32).
-- Heap địa chỉ thô: `raw_alloc(n)` (mmap) và `raw_free(p)` (munmap). Lỗi: kích thước <= 0, hết bộ nhớ, chia cho 0.
+- Heap địa chỉ thô: `raw_alloc(n)` (mmap) và `raw_free(p)` (munmap). Lỗi: kích thước <= 0, hết bộ nhớ, chia cho 0, free con trỏ không phải khối đang sống (double free).
+- GC mark-sweep bảo thủ: mỗi khối có header 24 byte (kích thước, khối kế tiếp, dấu). Gốc là các từ trên stack; con trỏ giữa khối vẫn giữ khối sống. Chạy khi byte sống vượt `max(1 MiB, 2 × đang sống)`. Trạng thái GC nằm trong BSS (segment RWX).
+- `-2147483648` là literal hợp lệ (chỉ ngay sau dấu trừ). `INT_MIN / -1` wrap về `INT_MIN`, không crash.
 - Test: `tests/native/*.veldanava` (+ `.expected`), `tests/native_errors/` (lỗi biên dịch và lỗi chạy), `tests/native_test.py` (đã nối vào ctest).
 
 Chưa có (theo thứ tự ưu tiên):
-- GC cho heap. Hiện chỉ có giải phóng thủ công bằng `raw_free`. Hướng: mark-sweep bảo thủ, quét stack và nội dung khối để tìm con trỏ.
+- GC chỉ quét stack, chưa quét thanh ghi (codegen luôn đẩy giá trị trung gian lên stack nên hiện đúng). Chưa có con trỏ tới phần tử mảng (mảng chưa có).
+- Literal `i32` không gán được cho biến `i64` (native chưa có kiểu i64).
 - Biến toàn cục (top-level `let`), mảng, `for`, `switch`, class, chuỗi động, import/incorporate.
 - Gom nhiều cấp phát vào pool. Hiện mỗi `raw_alloc` là một `mmap` riêng, tối thiểu 4 KB.
 - Windows (cần ABI khác), các kiểu i64/u32/f64.

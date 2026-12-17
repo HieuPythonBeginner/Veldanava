@@ -1,0 +1,11 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+;
+
+genesis func main():
+    genesis let i32 x = 2147483648;
+    genesis print(x);
+;
