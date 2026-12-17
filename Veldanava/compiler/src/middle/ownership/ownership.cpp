@@ -437,6 +437,7 @@ int borrow_count(const std::string& name) {
 void validate_ast(ast::Node* node) {
     if (state.frames.empty()) push_frame();
     validate_statement(node);
+    check_heap(node);
 }
 
 }  // namespace ownership

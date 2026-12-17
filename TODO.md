@@ -149,15 +149,19 @@ Implement these missing basics before treating Veldanava as a real system langua
 - Test: `tests/native/*.veldanava` (+ `.expected`), `tests/native_errors/` (lỗi biên dịch và lỗi chạy), `tests/native_test.py` (đã nối vào ctest).
 
 Chưa có (theo thứ tự ưu tiên):
-- Quản lý bộ nhớ: KHÔNG dùng GC. Hướng: quản lý theo scope/ownership. Quyết định đã chốt:
-    - Gán con trỏ sở hữu sang biến khác (`let ptr i32 q = p;`) là **move**: `p` không dùng lại được (lỗi biên dịch).
-    - Hàm trả về con trỏ sở hữu (ví dụ `-> ptr i32` từ `raw_alloc`) thì **chuyển quyền** cho người gọi.
-    - Biến sở hữu con trỏ ra khỏi scope mà chưa free thì **lỗi biên dịch** (không tự free ngầm). Người viết phải `raw_free` rõ ràng.
-    - Còn cần làm rõ: luồng điều khiển (if/else, while, break, return) khi tính rò rỉ. Đến khi có kiểm tra, `raw_free` thủ công vẫn là cách duy nhất giải phóng.
+- Quản lý bộ nhớ: KHÔNG dùng GC. Quản lý theo ownership, kiểm tra tĩnh tại `Veldanava/compiler/src/middle/ownership/heap_ownership.cpp` (chạy cho cả VM và native):
+    - Con trỏ sở hữu: biến `ptr T` nhận giá trị từ `raw_alloc(...)`, từ biến sở hữu khác (move), hoặc từ hàm trả về con trỏ sở hữu. Tham số `ptr T` là mượn: dùng được, không free.
+    - `let ptr T q = p;` và `q = p;` là move: `p` không dùng lại được.
+    - `raw_free(p)` chỉ nhận biến sở hữu (hoặc `0`). Sau đó `p` đã free.
+    - `return p;` chuyển quyền. Hàm có return trả về con trỏ sở hữu thì mọi return ptr của hàm đó phải trả về con trỏ sở hữu.
+    - Sở hữu còn sống khi ra khỏi phạm vi (kể cả return/break/continue) là lỗi rò rỉ. Không free ngầm.
+    - Con trỏ sở hữu không được để trong biểu thức tạm (phải gán vào biến).
+    - Nhánh if/switch và thoát vòng lặp phải cho cùng trạng thái cho mọi biến ngoài. Thân vòng lặp và continue phải trả về đúng trạng thái lúc vào.
+    - Giới hạn đã biết: chỉ theo dõi biến cục bộ và tham số, không theo dõi con trỏ lưu trong struct/mảng/ô nhớ; không theo dõi qua con trỏ tới con trỏ.
+    - Test: `tests/ownership/*.veldanava` (`tests/ownership_test.py`, đã nối vào ctest), `tests/native/heap_ownership_ok.veldanava`.
 - Literal `i32` không gán được cho biến `i64` (native chưa có kiểu i64).
 - Biến toàn cục (top-level `let`), mảng, `for`, `switch`, class, chuỗi động, import/incorporate.
 - Gom nhiều cấp phát vào pool. Hiện mỗi `raw_alloc` là một `mmap` riêng, tối thiểu 4 KB.
-- Ownership cho heap: khối tự giải phóng khi ra khỏi scope (thiết kế đang chờ).
 - Windows (cần ABI khác), các kiểu i64/u32/f64.
 - Tự bootstrap (trình dịch viết bằng Veldanava dịch chính nó).
 

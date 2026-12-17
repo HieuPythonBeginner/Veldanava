@@ -7,18 +7,19 @@ Sanction:
     multi;
 ;
 
-genesis func make_mid(n: i32) -> ptr i32:
+genesis func make_base(n: i32) -> ptr i32:
     genesis let ptr i32 base = raw_alloc(n * 4);
     genesis let i32 i = 0;
     genesis while i < n:
         genesis *(base + i) = i + 1000;
         genesis i += 1;
     ;
-    genesis return base + 500;
+    genesis return base;
 ;
 
 genesis func main():
-    genesis let ptr i32 mid = make_mid(1000);
+    genesis let ptr i32 base = make_base(1000);
+    genesis let ptr i32 mid = base + 500;
     genesis let i32 k = 0;
     genesis while k < 4000:
         genesis let ptr i32 junk = raw_alloc(400000);
@@ -27,4 +28,5 @@ genesis func main():
         genesis k += 1;
     ;
     genesis print(*mid, *(mid + 499), *(mid + 1));
+    genesis raw_free(base);
 ;

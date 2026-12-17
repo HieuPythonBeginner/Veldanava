@@ -12,6 +12,7 @@ add_library(True_Dragon_Core
     src/frontend/module/module_loader.cpp
     src/middle/typechecker/typechecker.cpp
     src/middle/ownership/ownership.cpp
+    src/middle/ownership/heap_ownership.cpp
     src/backend/codegen/codegen.cpp
     src/backend/vm/instruction.h
     src/backend/vm/vm.cpp

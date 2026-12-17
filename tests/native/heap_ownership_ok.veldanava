@@ -1,0 +1,72 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+    multi;
+;
+
+genesis func make_buf(n: i32) -> ptr i32:
+    genesis let ptr i32 b = raw_alloc(n * 4);
+    genesis let i32 i = 0;
+    genesis while i < n:
+        genesis *(b + i) = i * 10;
+        genesis i += 1;
+    ;
+    genesis return b;
+;
+
+genesis func wrap(n: i32) -> ptr i32:
+    genesis return make_buf(n);
+;
+
+genesis func sum_buf(p: ptr i32, n: i32) -> i32:
+    genesis let i32 total = 0;
+    genesis let i32 i = 0;
+    genesis while i < n:
+        genesis total += *(p + i);
+        genesis i += 1;
+    ;
+    genesis return total;
+;
+
+genesis func both(c: i32):
+    genesis let ptr i32 p = raw_alloc(4);
+    genesis if c == 1:
+        genesis raw_free(p);
+    else:
+        genesis *p = 5;
+        genesis raw_free(p);
+    ;
+;
+
+genesis func main():
+    genesis let ptr i32 a = make_buf(4);
+    genesis let ptr i32 b = a;
+    genesis print(sum_buf(b, 4));
+    genesis let i32 flag = 1;
+    genesis if flag == 1:
+        genesis let ptr i32 tmp = raw_alloc(8);
+        genesis *tmp = 7;
+        genesis print(*tmp);
+        genesis raw_free(tmp);
+    else:
+        genesis print(0);
+    ;
+    genesis let i32 k = 0;
+    genesis while k < 3:
+        genesis let ptr i32 t = raw_alloc(4);
+        genesis *t = k;
+        genesis print(*t);
+        genesis raw_free(t);
+        genesis k += 1;
+    ;
+    genesis both(1);
+    genesis both(0);
+    genesis let ptr i32 w = wrap(2);
+    genesis print(*(w + 1));
+    genesis raw_free(w);
+    genesis raw_free(b);
+    genesis print("done");
+;

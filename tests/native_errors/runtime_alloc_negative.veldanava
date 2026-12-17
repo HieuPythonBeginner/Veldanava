@@ -10,4 +10,5 @@ genesis func main():
     genesis let i32 n = 0 - 4;
     genesis let ptr i32 p = raw_alloc(n);
     genesis print("unreachable");
+    genesis raw_free(p);
 ;

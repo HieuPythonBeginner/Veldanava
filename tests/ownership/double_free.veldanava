@@ -3,6 +3,8 @@
 
 Sanction:
     print();
+    plus;
+    multi;
 ;
 
 genesis func main():

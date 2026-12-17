@@ -3,10 +3,10 @@
 
 Sanction:
     print();
+    plus;
+    multi;
 ;
 
 genesis func main():
-    genesis let i32 x = 5;
-    genesis let ptr i32 p = &x;
-    genesis raw_free(p);
+    genesis raw_alloc(8);
 ;
