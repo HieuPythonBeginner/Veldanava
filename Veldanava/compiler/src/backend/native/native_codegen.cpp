@@ -18,7 +18,7 @@
 //   - Mọi giá trị chiếm 8 byte. i32 luôn được mở rộng dấu (movsxd) sau phép toán.
 //   - Con trỏ "ptr i32" là địa chỉ thô (64-bit) do raw_alloc cấp qua mmap.
 //   - Runtime (in số, cấp/giải phóng heap, báo lỗi) được viết bằng chính mã máy này.
-// Chưa có: GC, biến toàn cục, chuỗi động, mảng, class, for/switch, import.
+// Chưa có: GC, chuỗi động, class, import, FFI, mảng toàn cục/tham số/trả về.
 
 namespace native {
 namespace {
@@ -144,6 +144,8 @@ private:
 // Biến toàn cục của runtime (nằm trong BSS, khởi tạo 0).
 constexpr std::size_t kHeapHead = 0;  // đầu danh sách khối heap còn sống (kiểm tra raw_free)
 constexpr std::size_t kBssSize = 8;
+// Biến toàn cục nằm trong BSS ngay sau kHeapHead, mỗi biến 8 byte.
+constexpr std::size_t kGlobalsBase = 8;
 
 // Mã điều kiện cho setcc/jcc (second opcode byte = 0x80 | cc, setcc = 0x90 | cc).
 constexpr std::uint8_t CC_E = 0x4, CC_NE = 0x5, CC_L = 0xC, CC_GE = 0xD, CC_LE = 0xE, CC_G = 0xF;
@@ -194,13 +196,14 @@ public:
                     auto* d = static_cast<ast::GenesisDeclNode*>(s);
                     if (d->kind == "func") break;
                     if (d->kind == "var") {
-                        fail(s, "biến top-level '" + d->name + "' chưa được hỗ trợ khi biên dịch native");
+                        global_decls_.push_back(s);  // khởi tạo trước main, theo thứ tự khai báo
+                        break;
                     }
                     fail(s, "khai báo '" + d->kind + "' chưa được hỗ trợ khi biên dịch native");
                 }
                 case ast::NodeKind::VarDecl:
-                    fail(s, "biến top-level '" + static_cast<ast::VarDeclNode*>(s)->name +
-                                "' chưa được hỗ trợ khi biên dịch native");
+                    global_decls_.push_back(s);
+                    break;
                 case ast::NodeKind::IncorporateStmt:
                 case ast::NodeKind::ImportStmt:
                 case ast::NodeKind::NamespaceDecl:
@@ -221,7 +224,10 @@ public:
         L_raw_free_ = a_.new_label();
         L_die_ = a_.new_label();
 
-        // 2. Điểm vào _start: gọi main rồi thoát với mã 0.
+        // 2. Điểm vào _start: khởi tạo biến toàn cục, gọi main rồi thoát với mã 0.
+        scopes_.assign(1, {});
+        for (ast::Node* g : global_decls_) emit_global_init(g);
+        scopes_.clear();
         a_.call(funcs_["main"].label);
         bytes({0xB8});  // mov eax, 60 (exit)
         a_.imm32(60);
@@ -241,10 +247,15 @@ public:
         return a_.code;
     }
 
+    long bss_size() const { return bss_size_; }
+
 private:
     struct Local {
-        long disp;
+        long disp;                 // cục bộ: offset từ rbp; toàn cục: offset trong BSS
         std::string type;
+        bool global = false;
+        long len = -1;             // chỉ cho mảng array[i32]: số phần tử cố định
+        bool stack_ptr = false;    // con trỏ có thể trỏ vào khung hàm (không được thoát khỏi hàm)
     };
     struct Func {
         int label;
@@ -258,7 +269,11 @@ private:
     std::vector<std::map<std::string, Local>> scopes_;
     int slots_ = 0;
     int max_slots_ = 0;
-    std::vector<std::pair<int, int>> loops_;  // (nhãn break, nhãn continue)
+    std::vector<std::pair<int, int>> loops_;  // (nhãn break, nhãn continue); switch dùng continue = -1
+    std::map<std::string, Local> globals_;
+    std::vector<ast::Node*> global_decls_;
+    long bss_size_ = static_cast<long>(kBssSize);
+    int hidden_id_ = 0;
     std::string cur_ret_;
     int cur_line_ = 0;
 
@@ -303,7 +318,50 @@ private:
             auto f = it->find(name);
             if (f != it->end()) return &f->second;
         }
-        return nullptr;
+        auto g = globals_.find(name);
+        return g != globals_.end() ? &g->second : nullptr;
+    }
+
+    void load_var(const Local* l) {
+        if (l->global) {
+            a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(l->disp));  // mov rax, [rip+g]
+        } else {
+            load_local(l->disp);
+        }
+    }
+    void store_var(const Local* l) {
+        if (l->global) {
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(l->disp));  // mov [rip+g], rax
+        } else {
+            store_local(l->disp);
+        }
+    }
+
+    // Có thể là con trỏ trỏ vào khung hàm hiện tại? (&x, &a[i], biến đã mang giá trị như vậy,
+    // p + n, hàm có đối số như vậy). Bảo thủ: nghi ngờ thì coi là có.
+    bool maybe_stack_ptr(ast::Node* n) {
+        if (!n) return false;
+        switch (n->kind) {
+            case ast::NodeKind::AddressOfExpr:
+                return true;
+            case ast::NodeKind::UnaryExpr:
+                return static_cast<ast::UnaryExprNode*>(n)->op == ast::UnaryOp::AddressOf;
+            case ast::NodeKind::Identifier: {
+                Local* l = find_local(static_cast<ast::IdentifierNode*>(n)->name);
+                return l && l->stack_ptr;
+            }
+            case ast::NodeKind::BinaryExpr: {
+                auto* b = static_cast<ast::BinaryExprNode*>(n);
+                return b->op == ast::BinaryOp::Add && maybe_stack_ptr(b->left.get());
+            }
+            case ast::NodeKind::FuncCall: {
+                auto* c = static_cast<ast::FuncCallNode*>(n);
+                for (auto& arg : c->args) if (maybe_stack_ptr(arg.get())) return true;
+                return false;
+            }
+            default:
+                return false;
+        }
     }
 
     void load_local(long disp) {
@@ -368,6 +426,7 @@ private:
         max_slots_ = 0;
         loops_.clear();
         cur_ret_ = f.ret;
+        if (f.ret != "void") check_type(s, f.ret);
 
         // Tham số: caller đẩy theo thứ tự, nên tham số i nằm ở rbp + 16 + 8*(n-1-i).
         std::size_t n = f.params.size();
@@ -413,6 +472,9 @@ private:
             case ast::NodeKind::ReturnStmt: {
                 auto* r = static_cast<ast::ReturnStmtNode*>(n);
                 if (r->value) {
+                    if (is_ptr(cur_ret_) && maybe_stack_ptr(r->value.get())) {
+                        fail(n, "không được trả về con trỏ tới biến cục bộ hoặc phần tử mảng cục bộ");
+                    }
                     expr(r->value.get());
                 } else {
                     bytes({0x31, 0xC0});
@@ -436,14 +498,25 @@ private:
                 a_.bind(end);
                 break;
             }
+            case ast::NodeKind::ForStmt:
+                for_stmt(static_cast<ast::ForStmtNode*>(n));
+                break;
+            case ast::NodeKind::SwitchStmt:
+                switch_stmt(static_cast<ast::SwitchStmtNode*>(n));
+                break;
             case ast::NodeKind::BreakStmt:
                 if (loops_.empty()) fail(n, "'break' ngoài vòng lặp");
                 a_.jmp(loops_.back().first);
                 break;
-            case ast::NodeKind::ContinueStmt:
-                if (loops_.empty()) fail(n, "'continue' ngoài vòng lặp");
-                a_.jmp(loops_.back().second);
+            case ast::NodeKind::ContinueStmt: {
+                int target = -1;
+                for (auto it = loops_.rbegin(); it != loops_.rend(); ++it) {
+                    if (it->second >= 0) { target = it->second; break; }
+                }
+                if (target < 0) fail(n, "'continue' ngoài vòng lặp");
+                a_.jmp(target);
                 break;
+            }
             case ast::NodeKind::ExprStmt: {
                 auto* e = static_cast<ast::ExprStmtNode*>(n);
                 if (e->expression) expr(e->expression.get());
@@ -459,8 +532,182 @@ private:
         }
     }
 
+    // Mảng cục bộ array[i32]: khởi tạo bằng literal [..] (độ dài cố định), nằm trên khung hàm.
+    void declare_array(ast::Node* n, const std::string& name, ast::Node* init) {
+        if (!init || init->kind != ast::NodeKind::ArrayLit) {
+            fail(n, "mảng array[i32] khi biên dịch native phải khởi tạo bằng literal [..]");
+        }
+        auto* lit = static_cast<ast::ArrayLitNode*>(init);
+        long len = static_cast<long>(lit->elements.size());
+        long slots = (4 * len + 7) / 8;
+        slots_ += static_cast<int>(slots);
+        if (slots_ > max_slots_) max_slots_ = slots_;
+        long disp = -8L * slots_;
+        for (long i = 0; i < len; ++i) {
+            std::string et = expr(lit->elements[static_cast<std::size_t>(i)].get());
+            if (!assignable("i32", et)) fail(n, "phần tử mảng cần i32, nhận '" + et + "'");
+            bytes({0x89, 0x85});  // mov [rbp+disp32], eax
+            a_.imm32(static_cast<std::int32_t>(disp + 4 * i));
+        }
+        Local l{disp, "array[i32]"};
+        l.len = len;
+        scopes_.back()[name] = l;
+    }
+
+    // Địa chỉ phần tử mảng cục bộ: rax = &a[i] (đã kiểm tra biên). Làm hỏng rdx.
+    std::string index_addr(ast::Node* n, ast::IndexExprNode* ix) {
+        if (ix->object->kind != ast::NodeKind::Identifier) fail(n, "chỉ index được mảng cục bộ khi biên dịch native");
+        Local* l = find_local(static_cast<ast::IdentifierNode*>(ix->object.get())->name);
+        if (!l || l->type != "array[i32]" || l->global) fail(n, "chỉ index được mảng array[i32] cục bộ khi biên dịch native");
+        std::string it = expr(ix->index.get());
+        if (!is_int(it)) fail(n, "chỉ số mảng phải là số nguyên, nhận '" + it + "'");
+        bytes({0x48, 0x89, 0xC2});                       // mov rdx, rax
+        bytes({0x48, 0x81, 0xFA});                       // cmp rdx, len
+        a_.imm32(static_cast<std::int32_t>(l->len));
+        int ok = a_.new_label();
+        a_.jcc(0x82, ok);                                // jb: chỉ số không âm và < len
+        die_with("runtime error: array index out of bounds");
+        a_.bind(ok);
+        bytes({0x48, 0x8D, 0x85});                       // lea rax, [rbp+disp32]
+        a_.imm32(static_cast<std::int32_t>(l->disp));
+        bytes({0x48, 0x8D, 0x04, 0x90});                 // lea rax, [rax+rdx*4]
+        return "i32";
+    }
+
+    // Khai báo biến cục bộ mới trong scope hiện tại (cho biến ẩn của for/switch).
+    Local new_slot(const std::string& name, const std::string& type) {
+        ++slots_;
+        if (slots_ > max_slots_) max_slots_ = slots_;
+        Local l{-8L * slots_, type};
+        scopes_.back()[name] = l;
+        return l;
+    }
+
+    // Khởi tạo một biến toàn cục (chạy trong _start, trước main).
+    void emit_global_init(ast::Node* g) {
+        std::string name, decl_type;
+        ast::Node* init = nullptr;
+        if (g->kind == ast::NodeKind::VarDecl) {
+            auto* d = static_cast<ast::VarDeclNode*>(g);
+            name = d->name; decl_type = d->type; init = d->initializer.get();
+        } else {
+            auto* d = static_cast<ast::GenesisDeclNode*>(g);
+            name = d->name; decl_type = d->return_type; init = d->body.get();
+        }
+        cur_line_ = g->line;
+        if (globals_.count(name)) fail(g, "biến toàn cục '" + name + "' bị khai báo trùng");
+        if (init && init->kind == ast::NodeKind::ArrayLit) fail(g, "mảng toàn cục chưa hỗ trợ khi biên dịch native");
+        if (is_ptr(decl_type) || decl_type == "array[i32]") {
+            fail(g, "biến toàn cục kiểu '" + decl_type + "' chưa hỗ trợ khi biên dịch native (không theo dõi được ownership)");
+        }
+        std::string t = decl_type;
+        if (init) {
+            std::string it = expr(init);
+            if (it == "void") fail(g, "không thể gán kết quả của hàm không trả về");
+            if (is_ptr(it)) fail(g, "biến toàn cục kiểu con trỏ chưa hỗ trợ khi biên dịch native");
+            if (t.empty()) {
+                t = it;
+            } else if (!assignable(norm_type(t), it)) {
+                fail(g, "không gán được kiểu '" + it + "' cho '" + name + "' kiểu '" + t + "'");
+            }
+        } else {
+            mov_rax_imm(0);
+        }
+        t = norm_type(t);
+        check_type(g, t);
+        Local l{static_cast<long>(kGlobalsBase) + 8 * static_cast<long>(globals_.size()), t, true};
+        globals_[name] = l;
+        bss_size_ = static_cast<long>(kGlobalsBase) + 8 * static_cast<long>(globals_.size());
+        store_var(&globals_[name]);
+    }
+
+    void for_stmt(ast::ForStmtNode* f) {
+        ast::FuncCallNode* call = nullptr;
+        if (f->bound && f->bound->kind == ast::NodeKind::FuncCall) {
+            call = static_cast<ast::FuncCallNode*>(f->bound.get());
+        }
+        if (!call || call->name != "range" || call->args.size() != 1) {
+            fail(f, "vòng for khi biên dịch native chỉ hỗ trợ range(n)");
+        }
+        scopes_.emplace_back();
+        std::string bt = expr(call->args[0].get());
+        if (!is_int(bt)) fail(f, "range() cần số nguyên, nhận '" + bt + "'");
+        Local bound = new_slot("#for_bound" + std::to_string(hidden_id_++), "i32");
+        store_local(bound.disp);
+        Local it = new_slot(f->iterator, "i32");
+        mov_rax_imm(0);
+        store_local(it.disp);
+
+        int top = a_.new_label();
+        int cont = a_.new_label();
+        int end = a_.new_label();
+        a_.bind(top);
+        load_local(it.disp);
+        bytes({0x48, 0x8B, 0x8D});  // mov rcx, [rbp+bound]
+        a_.imm32(static_cast<std::int32_t>(bound.disp));
+        bytes({0x48, 0x39, 0xC8});  // cmp rax, rcx
+        a_.jcc(0x8D, end);          // jge
+        loops_.push_back({end, cont});
+        stmt(f->body.get());
+        loops_.pop_back();
+        a_.bind(cont);
+        load_local(it.disp);
+        bytes({0x48, 0x83, 0xC0, 0x01});  // add rax, 1
+        store_local(it.disp);
+        a_.jmp(top);
+        a_.bind(end);
+        scopes_.pop_back();
+    }
+
+    // switch: so sánh tuần tự, không fallthrough; default chỉ chạy khi không case nào khớp.
+    // break thoát switch; continue vẫn áp dụng cho vòng lặp bao ngoài.
+    void switch_stmt(ast::SwitchStmtNode* sw) {
+        scopes_.emplace_back();
+        std::string ct = expr(sw->condition.get());
+        if (!is_int(ct)) fail(sw, "switch cần số nguyên, nhận '" + ct + "'");
+        Local cond = new_slot("#switch" + std::to_string(hidden_id_++), "i32");
+        store_local(cond.disp);
+
+        int end = a_.new_label();
+        std::vector<int> body_labels;
+        int default_idx = -1;
+        for (std::size_t i = 0; i < sw->cases.size(); ++i) body_labels.push_back(a_.new_label());
+        for (std::size_t i = 0; i < sw->cases.size(); ++i) {
+            auto& c = sw->cases[i];
+            if (c.is_default) {
+                if (default_idx >= 0) fail(sw, "switch có nhiều nhánh default");
+                default_idx = static_cast<int>(i);
+                continue;
+            }
+            std::string pt = expr(c.pattern.get());
+            if (!is_int(pt)) fail(c.pattern.get(), "nhãn case cần số nguyên, nhận '" + pt + "'");
+            bytes({0x48, 0x8B, 0x8D});  // mov rcx, [rbp+cond]
+            a_.imm32(static_cast<std::int32_t>(cond.disp));
+            bytes({0x48, 0x39, 0xC1});  // cmp rcx, rax
+            a_.jcc(0x84, body_labels[i]);  // je
+        }
+        a_.jmp(default_idx >= 0 ? body_labels[static_cast<std::size_t>(default_idx)] : end);
+        for (std::size_t i = 0; i < sw->cases.size(); ++i) {
+            a_.bind(body_labels[i]);
+            loops_.push_back({end, -1});
+            stmt(sw->cases[i].body.get());
+            loops_.pop_back();
+            a_.jmp(end);
+        }
+        a_.bind(end);
+        scopes_.pop_back();
+    }
+
     void declare(ast::Node* n, const std::string& name, const std::string& type_str, ast::Node* init) {
+        if (norm_type(type_str) == "array[i32]") {
+            declare_array(n, name, init);
+            return;
+        }
+        if (init && init->kind == ast::NodeKind::ArrayLit) {
+            fail(n, "mảng literal chỉ dùng để khởi tạo biến array[i32] khi biên dịch native");
+        }
         std::string t = type_str;
+        bool stack_ptr = init && maybe_stack_ptr(init);
         if (init) {
             std::string it = expr(init);
             if (it == "void") fail(n, "không thể gán kết quả của hàm không trả về");
@@ -479,7 +726,9 @@ private:
         if (slots_ > max_slots_) max_slots_ = slots_;
         long disp = -8L * slots_;
         store_local(disp);
-        scopes_.back()[name] = Local{disp, t};
+        Local l{disp, t};
+        l.stack_ptr = stack_ptr;
+        scopes_.back()[name] = l;
     }
 
     // Biểu thức điều kiện: nhảy tới `false_label` nếu bằng 0.
@@ -537,7 +786,8 @@ private:
                 auto* id = static_cast<ast::IdentifierNode*>(n);
                 Local* l = find_local(id->name);
                 if (!l) fail(n, "biến '" + id->name + "' không tồn tại trong phạm vi hiện tại");
-                load_local(l->disp);
+                if (l->type == "array[i32]") fail(n, "mảng không dùng được như giá trị khi biên dịch native (chỉ index và len)");
+                load_var(l);
                 return l->type;
             }
             case ast::NodeKind::BinaryExpr:
@@ -552,6 +802,11 @@ private:
                 return deref(n, static_cast<ast::DerefExprNode*>(n)->operand.get());
             case ast::NodeKind::FuncCall:
                 return call(static_cast<ast::FuncCallNode*>(n));
+            case ast::NodeKind::IndexExpr: {
+                std::string t = index_addr(n, static_cast<ast::IndexExprNode*>(n));
+                bytes({0x48, 0x63, 0x00});  // movsxd rax, dword [rax]
+                return t;
+            }
             default:
                 fail(n, "biểu thức này chưa được hỗ trợ khi biên dịch native");
         }
@@ -599,10 +854,11 @@ private:
     }
 
     std::string addr_of(ast::Node* n, ast::Node* operand) {
-        if (operand->kind != ast::NodeKind::Identifier) fail(n, "'&' chỉ áp dụng cho biến cục bộ khi biên dịch native");
+        if (operand->kind != ast::NodeKind::Identifier) fail(n, "'&' chỉ áp dụng cho biến cục bộ hoặc phần tử mảng khi biên dịch native");
         auto* id = static_cast<ast::IdentifierNode*>(operand);
         Local* l = find_local(id->name);
         if (!l) fail(n, "biến '" + id->name + "' không tồn tại trong phạm vi hiện tại");
+        if (l->global) fail(n, "'&' chưa hỗ trợ biến toàn cục khi biên dịch native");
         if (l->type != "i32") fail(n, "'&' hiện chỉ hỗ trợ biến i32 khi biên dịch native");
         lea_local(l->disp);
         return "ptr " + l->type;
@@ -759,13 +1015,27 @@ private:
             Local* l = find_local(id->name);
             if (!l) fail(b, "biến '" + id->name + "' không tồn tại trong phạm vi hiện tại");
             std::string lt = l->type;
+            if (lt == "array[i32]") fail(b, "gán toàn bộ mảng chưa hỗ trợ khi biên dịch native");
+            bool rhs_stack = maybe_stack_ptr(b->right.get());
             std::string rt = expr(b->right.get());
             if (!assignable(lt, rt)) {
                 std::string hint = (rt == "i64" && lt == "i32") ? " (giá trị ngoài phạm vi i32)" : "";
                 fail(b, "không gán được kiểu '" + rt + "' cho '" + id->name + "' kiểu '" + lt + "'" + hint);
             }
-            store_local(l->disp);
+            if (rhs_stack) l->stack_ptr = true;
+            store_var(l);
             return lt;
+        }
+        if (lhs->kind == ast::NodeKind::IndexExpr) {
+            auto* ix = static_cast<ast::IndexExprNode*>(lhs);
+            std::string rt = expr(b->right.get());
+            if (!assignable("i32", rt)) fail(b, "phần tử mảng cần i32, nhận '" + rt + "'");
+            bytes({0x50});                     // push rax (giá trị)
+            index_addr(b, ix);                 // rax = &a[i]
+            bytes({0x59});                     // pop rcx
+            bytes({0x89, 0x08});               // mov [rax], ecx
+            bytes({0x48, 0x89, 0xC8});         // mov rax, rcx
+            return "i32";
         }
         ast::Node* target = nullptr;
         if (lhs->kind == ast::NodeKind::DerefExpr) {
@@ -795,15 +1065,15 @@ private:
         Op base = b->op == Op::AddAssign ? Op::Add : b->op == Op::SubAssign ? Op::Sub
                 : b->op == Op::MulAssign ? Op::Mul : b->op == Op::DivAssign ? Op::Div : Op::Mod;
         std::string lt = l->type;
-        long disp = l->disp;
-        load_local(disp);
+        if (lt == "array[i32]") fail(b, "gán ghép trên mảng chưa hỗ trợ khi biên dịch native");
+        load_var(l);
         a_.bytes({0x50});  // push rax
         std::string rt = expr(b->right.get());
         bytes({0x48, 0x89, 0xC1});  // mov rcx, rax
         bytes({0x58});              // pop rax
         std::string res = arith(b, base, lt, rt);
         if (!assignable(lt, res)) fail(b, "kết quả '" + res + "' không gán được cho '" + id->name + "'");
-        store_local(disp);
+        store_var(l);
         return lt;
     }
 
@@ -846,6 +1116,15 @@ private:
             write_text("\n");
             bytes({0x31, 0xC0});
             return "void";
+        }
+        if (c->name == "len") {
+            if (c->args.size() != 1 || c->args[0]->kind != ast::NodeKind::Identifier) {
+                fail(c, "len khi biên dịch native chỉ nhận tên một mảng array[i32] cục bộ");
+            }
+            Local* l = find_local(static_cast<ast::IdentifierNode*>(c->args[0].get())->name);
+            if (!l || l->type != "array[i32]" || l->global) fail(c, "len khi biên dịch native chỉ nhận mảng array[i32] cục bộ");
+            mov_rax_imm(l->len);
+            return "i32";
         }
         if (c->name == "raw_alloc") {
             if (c->args.size() != 1) fail(c, "raw_alloc cần đúng 1 đối số");
@@ -1029,7 +1308,8 @@ private:
 void compile_to_elf(ast::ProgramNode* program, const std::filesystem::path& out_path) {
     Gen gen(program);
     std::vector<std::uint8_t> code = gen.run();
-    std::vector<std::uint8_t> image = vel::native::build_elf_x64(code, 0x400000, kBssSize);
+    std::vector<std::uint8_t> image = vel::native::build_elf_x64(code, 0x400000,
+                                                                 static_cast<std::size_t>(gen.bss_size()));
     vel::native::write_executable(out_path, image);
 }
 

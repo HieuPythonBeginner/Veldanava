@@ -150,6 +150,11 @@ Implement these missing basics before treating Veldanava as a real system langua
 - `-2147483648` là literal hợp lệ (chỉ ngay sau dấu trừ). `INT_MIN / -1` wrap về `INT_MIN`, không crash.
 - `i64` 64 bit: `let i64 x = 5;` (i32 → i64 là mở rộng), hằng ngoài dải i32 có kiểu i64, phép số học i64 không bị cắt. i64 → i32 bị từ chối lúc biên dịch (không mất dữ liệu ngầm).
 - Gọi hàm định nghĩa sau (forward call) hoạt động cho cả VM và native.
+- Biến toàn cục (top-level `let`/`genesis let`) đọc và ghi được từ mọi hàm, cả VM và native. VM: 16 thanh ghi cuối (`kGlobalBase`), không bị RET khôi phục. Tối đa 16 biến toàn cục (VM), native dùng BSS.
+- `for x in range(n)` và `switch`/`case`/`default` (không fallthrough, `break` thoát switch, `continue` vào vòng lặp bao ngoài) cho cả VM và native.
+- Mảng `array[i32]` cục bộ khởi tạo bằng literal (độ dài cố định): `a[i]` đọc/ghi, `len(a)`, kiểm tra biên lúc chạy. Native hỗ trợ mảng cục bộ; mảng toàn cục/tham số/trả về chưa có.
+- Không được trả về `&x` với `x` là biến cục bộ (VM bắt dạng trực tiếp; native bắt cả dạng gián tiếp qua biến con trỏ).
+- Sửa lỗi VM: `continue` trong `for` lặp vô hạn; `switch` làm mất giá trị điều kiện khi có `continue`/`break` trong case; `break` trong `switch` không thoát được switch.
 - `break`/`continue` ngoài vòng lặp là lỗi biên dịch (VM và native).
 - Test: `tests/native/*.veldanava` (+ `.expected`), `tests/native_errors/` (lỗi biên dịch và lỗi chạy), `tests/native_test.py` (đã nối vào ctest).
 
@@ -164,13 +169,16 @@ Chưa có (theo thứ tự ưu tiên):
     - Nhánh if/switch và thoát vòng lặp phải cho cùng trạng thái cho mọi biến ngoài. Thân vòng lặp và continue phải trả về đúng trạng thái lúc vào.
     - Giới hạn đã biết: chỉ theo dõi biến cục bộ và tham số, không theo dõi con trỏ lưu trong struct/mảng/ô nhớ; không theo dõi qua con trỏ tới con trỏ.
     - Test: `tests/ownership/*.veldanava` (`tests/ownership_test.py`, đã nối vào ctest), `tests/native/heap_ownership_ok.veldanava`.
-- Biến toàn cục (top-level `let`), mảng, `for`, `switch`, class, chuỗi động, import/incorporate.
+- Con trỏ tới phần tử mảng (`&a[i]`): cần thiết kế biểu diễn con trỏ chung cho VM và native (VM dùng chỉ số thanh ghi, mảng là đối tượng ARR; typechecker hiện từ chối). Đây là phần còn lại của mục 2.
+- Mảng toàn cục, mảng tham số/trả về khi biên dịch native; `for` ngoài dạng `range(n)`.
+- Class, chuỗi động, import/incorporate.
 - Gom nhiều cấp phát vào pool. Hiện mỗi `raw_alloc` là một `mmap` riêng, tối thiểu 4 KB.
 - Windows (cần ABI khác), các kiểu u32/u64/f32/f64 khi biên dịch native.
 - Tự bootstrap (trình dịch viết bằng Veldanava dịch chính nó).
 
 Giới hạn đã biết của VM (không phải của native):
 - VM chưa phân biệt `i64`: số học vẫn cắt về 32 bit, nên chương trình dùng giá trị vượt i32 cho kết quả khác native. Thanh ghi VM đã là 64 bit (`Value = long long`), nên có thể mở rộng sau.
+- `return q;` với `let ptr q = &x;` (gián tiếp) VM chưa bắt; native đã bắt. Cần thống nhất.
 - Chuỗi và số dùng chung một thanh ghi 64 bit: tham chiếu chuỗi nằm ngoài dải i32, nên không còn trùng số nguyên (đã sửa `print(-2147483648)`).
 
 ## Veldanava Hybrid — ĐÃ BỎ

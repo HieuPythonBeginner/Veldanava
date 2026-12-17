@@ -1,0 +1,59 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+    multi;
+    minus;
+;
+
+genesis let i32 g = 7;
+genesis let i32 base = g + 3;
+
+genesis func readg(a: i32) -> i32:
+    genesis return g + a;
+;
+
+genesis func bump() -> i32:
+    genesis g += 1;
+    genesis return g;
+;
+
+genesis func main():
+    genesis print(g, base, readg(1));
+    genesis let i32 s = 0;
+    genesis for i in range(5):
+        genesis s += i;
+    ;
+    genesis print(s);
+    genesis let i32 n = 0;
+    genesis for k in range(10):
+        genesis if k == 2:
+            genesis continue;
+        ;
+        genesis if k == 6:
+            genesis break;
+        ;
+        genesis n += k;
+    ;
+    genesis print(n, bump(), bump(), g);
+    genesis let i32 x = 0;
+    genesis switch 2:
+        case 1:
+            genesis x = 10;
+        case 2:
+            genesis x = 20;
+            genesis break;
+        default:
+            genesis x = 30;
+    ;
+    genesis print(x);
+    genesis switch 9:
+        case 1:
+            genesis x = 10;
+        default:
+            genesis x = 99;
+    ;
+    genesis print(x);
+;

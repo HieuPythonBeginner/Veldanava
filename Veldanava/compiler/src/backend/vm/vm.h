@@ -14,6 +14,10 @@ public:
     using NativeFunc = Value(*)(VirtualMachine* vm, int argc, const Value* argv);
 
     static constexpr int kNumRegs = 128;
+    // Biến toàn cục (top-level) nằm trong 16 thanh ghi cuối. RET không khôi phục vùng này,
+    // nên thay đổi trong hàm được thấy ở mọi nơi.
+    static constexpr int kMaxGlobals = 16;
+    static constexpr int kGlobalBase = kNumRegs - kMaxGlobals;
 
     VirtualMachine();
 

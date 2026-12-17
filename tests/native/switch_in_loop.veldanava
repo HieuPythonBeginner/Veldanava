@@ -1,0 +1,23 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+;
+
+genesis func main():
+    genesis let i32 total = 0;
+    genesis for i in range(6):
+        genesis switch i:
+            case 1:
+                genesis continue;
+            case 3:
+                genesis break;
+            default:
+                genesis total += 10;
+        ;
+        genesis total += 1;
+    ;
+    genesis print(total);
+;

@@ -43,6 +43,7 @@ private:
     std::vector<int> break_patches_;
     std::vector<int> continue_patches_;
     int loop_depth_ = 0;
+    int switch_depth_ = 0;  // break trong switch thoát switch; continue vẫn đi tới vòng lặp
     std::vector<std::string> string_pool_;
     std::unordered_map<std::string, int> string_indices_;
     std::unordered_set<std::string> incorporated_modules_;
@@ -66,7 +67,11 @@ private:
     void push_scope();
     void pop_scope();
     int declare_var(const std::string& name);
+    bool declaring_global_ = false;
+    int global_next_ = 0;
+    std::unordered_map<std::string, int> globals_by_name_;  // tên -> thanh ghi toàn cục
     int get_var_reg(const std::string& name);
+    int get_local_var_reg(const std::string& name);
 
     void collect_class_decl(ast::GenesisDeclNode* decl);
     void generate_function(ast::Node* node);

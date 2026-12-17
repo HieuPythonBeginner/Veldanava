@@ -61,6 +61,7 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
         break_patches_.clear();
         continue_patches_.clear();
         loop_depth_ = 0;
+        switch_depth_ = 0;
         string_pool_.clear();
         string_indices_.clear();
         incorporated_modules_.clear();
@@ -74,6 +75,9 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
         // pass B cần giữ bảng seed từ pass A để resolve hàm định nghĩa sau.
         var_scope_stack_.clear();
         var_scope_stack_.push_back(var_regs_);
+        globals_by_name_.clear();
+        global_next_ = 0;
+        declaring_global_ = false;
     };
 
     auto run_pass = [&]() {
@@ -86,7 +90,11 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
                 auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
                 is_global_var = (decl->kind == "var");
             }
-            if (is_global_var) gen_stmt(stmt.get());
+            if (is_global_var) {
+                declaring_global_ = true;
+                gen_stmt(stmt.get());
+                declaring_global_ = false;
+            }
         }
 
         // 2. Bootstrap entry point: CALL main; HLT. Địa chỉ main được
@@ -272,6 +280,15 @@ void CodeGenerator::pop_scope() {
 }
 
 int CodeGenerator::declare_var(const std::string& name) {
+    if (declaring_global_) {
+        if (global_next_ >= vm::VirtualMachine::kMaxGlobals) {
+            throw std::runtime_error("quá nhiều biến toàn cục (tối đa " +
+                                     std::to_string(vm::VirtualMachine::kMaxGlobals) + ")");
+        }
+        int greg = vm::VirtualMachine::kGlobalBase + global_next_++;
+        globals_by_name_[name] = greg;
+        return greg;
+    }
     auto& top = var_scope_stack_.back();
     auto it = top.find(name);
     if (it != top.end()) {
@@ -291,7 +308,17 @@ int CodeGenerator::declare_var(const std::string& name) {
 }
 
 int CodeGenerator::get_var_reg(const std::string& name) {
-    return lookup_var(var_scope_stack_, name);
+    int r = lookup_var(var_scope_stack_, name);
+    if (r >= 0) return r;
+    auto g = globals_by_name_.find(name);
+    return g != globals_by_name_.end() ? g->second : -1;
+}
+
+// Thanh ghi của biến CỤC BỘ đã khai báo (không tính toàn cục). Dùng cho khai báo:
+// `let x` trong hàm không được ghi đè biến toàn cục cùng tên.
+int CodeGenerator::get_local_var_reg(const std::string& name) {
+    int r = get_var_reg(name);
+    return r >= vm::VirtualMachine::kGlobalBase ? -1 : r;
 }
 
 void CodeGenerator::collect_class_decl(ast::GenesisDeclNode* decl) {
@@ -383,7 +410,7 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
         }
         case ast::NodeKind::VarDecl: {
             auto* decl = static_cast<ast::VarDeclNode*>(node);
-            int existing = get_var_reg(decl->name);
+            int existing = get_local_var_reg(decl->name);
             int reg = (existing >= 0) ? existing : declare_var(decl->name);
             bool is_ref_decl = decl->type.compare(0, 4, "ref ") == 0;
             if (decl->initializer) {
@@ -415,6 +442,21 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
 
         case ast::NodeKind::ReturnStmt: {
             auto* ret = static_cast<ast::ReturnStmtNode*>(node);
+            // return &x với x là biến cục bộ: thanh ghi của x bị phục hồi/ghi đè sau RET,
+            // nên con trỏ sẽ trỏ vào dữ liệu sai. Từ chối ở compile time.
+            // (Chỉ bắt dạng trực tiếp; dạng gián tiếp qua biến thì native bắt, VM chưa.)
+            if (ret->value && (ret->value->kind == ast::NodeKind::AddressOfExpr ||
+                               (ret->value->kind == ast::NodeKind::UnaryExpr &&
+                                static_cast<ast::UnaryExprNode*>(ret->value.get())->op == ast::UnaryOp::AddressOf))) {
+                ast::Node* operand = ret->value->kind == ast::NodeKind::AddressOfExpr
+                    ? static_cast<ast::AddressOfExprNode*>(ret->value.get())->operand.get()
+                    : static_cast<ast::UnaryExprNode*>(ret->value.get())->operand.get();
+                if (operand->kind == ast::NodeKind::Identifier &&
+                    get_local_var_reg(static_cast<ast::IdentifierNode*>(operand)->name) >= 0) {
+                    throw std::runtime_error("không được trả về con trỏ tới biến cục bộ '" +
+                                             static_cast<ast::IdentifierNode*>(operand)->name + "'");
+                }
+            }
             int reg = gen_expr(ret->value.get());
             instructions_.emplace_back(vm::Opcode::MOV, 0, reg, 0);
             instructions_.emplace_back(vm::Opcode::RET);
@@ -480,9 +522,10 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             emit(vm::Opcode::CMP, iterator_reg, cmp_target, 0);
             int cond_jump_pos = emit_jmp(vm::Opcode::JGE, 0);
 
-            int body_start = current_pos();
             gen_stmt(forstmt->body.get());
 
+            // continue phải nhảy tới bước tăng biến đếm, không phải đầu thân (sẽ lặp vô hạn).
+            int continue_target = current_pos();
             int one_reg = next_reg_++;
             emit(vm::Opcode::IMM, one_reg, 1, 0);
             emit(vm::Opcode::ADD, iterator_reg, iterator_reg, one_reg);
@@ -491,7 +534,7 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             int loop_exit = current_pos();
             patch(cond_jump_pos, loop_exit);
             for (int pos : break_patches_) patch(pos, loop_exit);
-            for (int pos : continue_patches_) patch(pos, body_start);
+            for (int pos : continue_patches_) patch(pos, continue_target);
 
              pop_scope();
 
@@ -505,10 +548,17 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             // Mỗi case: CMP cond, pattern; JNE -> case kế; <body>; JMP after_all.
             auto* sw = static_cast<ast::SwitchStmtNode*>(node);
             int cond_reg = gen_expr(sw->condition.get());
+            // Giá trị điều kiện phải sống qua mọi so sánh case và các thân case: ghim nó
+            // dưới high-water mark, nếu không pattern/thân case sẽ tái dùng thanh ghi này.
+            int saved_vhw = var_high_water_;
+            if (next_reg_ > var_high_water_) var_high_water_ = next_reg_;
 
             std::vector<int> check_starts;
             std::vector<int> mismatch_jumps;
             std::vector<int> exit_jumps;
+            std::vector<int> saved_break = break_patches_;
+            break_patches_.clear();
+            ++switch_depth_;
 
             for (auto& sw_case : sw->cases) {
                 check_starts.push_back(current_pos());
@@ -526,6 +576,10 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             }
 
             int after_all = current_pos();
+            --switch_depth_;
+            for (int pos : break_patches_) patch(pos, after_all);
+            break_patches_ = saved_break;
+            var_high_water_ = saved_vhw;
 
             for (size_t i = 0; i < sw->cases.size(); ++i) {
                 if (mismatch_jumps[i] >= 0) {
@@ -537,7 +591,7 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             break;
         }
         case ast::NodeKind::BreakStmt: {
-            if (loop_depth_ == 0) throw std::runtime_error("'break' ngoài vòng lặp");
+            if (loop_depth_ == 0 && switch_depth_ == 0) throw std::runtime_error("'break' ngoài vòng lặp");
             break_patches_.push_back(current_pos());
             emit_jmp(vm::Opcode::JMP, 0);
             break;
@@ -564,7 +618,7 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             if (decl->kind == "func") {
                 generate_function(decl);
             } else if (decl->kind == "var") {
-                int existing = get_var_reg(decl->name);
+                int existing = get_local_var_reg(decl->name);
                 int reg = (existing >= 0) ? existing : declare_var(decl->name);
                 if (decl->body) {
                     int init_reg = gen_expr(decl->body.get());

@@ -379,7 +379,7 @@ void VirtualMachine::run(int max_instructions) {
                     // Phục hồi register window của caller.
                     if (reg_stack_.size() >= (size_t)kNumRegs) {
                         size_t base = reg_stack_.size() - kNumRegs;
-                        for (int i = 0; i < kNumRegs; i++) {
+                        for (int i = 0; i < kGlobalBase; i++) {
                             registers_[i] = reg_stack_[base + i];
                         }
                         reg_stack_.resize(base);
