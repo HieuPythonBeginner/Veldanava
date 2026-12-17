@@ -44,6 +44,7 @@ enum class TokenType {
     Comma,
     Colon,
     Newline,
+    Semicolon,  // ; kết thúc câu lệnh (tương đương xuống dòng)
     Indent,
     Dedent,
     Eof,

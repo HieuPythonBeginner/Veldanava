@@ -19,3 +19,5 @@ target_include_directories(velzard_Interpreter PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/ast
     ${CMAKE_CURRENT_SOURCE_DIR}/src/backend/interpreter
 )
+
+target_link_libraries(velzard_Interpreter PRIVATE Vel_Math)

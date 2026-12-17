@@ -51,6 +51,21 @@ public:
     void mark_dragonoid(int reg_idx, const std::string& name);
     void initialize_heaven();
 
+    // Heap (malloc/free). Khối có trạng thái: sống, đã giải phóng, hoặc không tồn tại.
+    enum class BlockState { Live, Freed, Invalid };
+    BlockState block_state(int id) const;
+    std::vector<int>* live_block(int id);
+    size_t live_block_count() const { return memory_blocks_.size(); }
+    std::vector<int> live_block_ids() const;
+
+    // Mảng nội bộ (Option/Result cũng là mảng 2 phần tử [tag, value]).
+    int new_array(const std::vector<int>& elems);
+    std::vector<int>* array_data(int id);
+
+    // FFI: hàm `extern` được tra cứu bằng dlsym khi đăng ký; gọi theo C ABI nguyên.
+    void register_extern(const std::string& name, const std::string& return_type, int argc);
+    bool has_extern(const std::string& name) const { return externs_.count(name) != 0; }
+
 private:
     std::vector<Instruction> memory_;
     std::vector<std::string> string_pool_;
@@ -85,6 +100,15 @@ private:
     std::unordered_map<int, int> dragonoid_reg_to_value_;
     std::unordered_set<int> dragonoid_reg_set_;
     bool skip_dragonoid_init_ = false;
+    std::unordered_set<int> freed_block_ids_;
+
+    struct ExternFn {
+        void* symbol = nullptr;
+        std::string return_type;
+        int argc = 0;
+    };
+    std::unordered_map<std::string, ExternFn> externs_;
+    int call_extern(const ExternFn& fn, int argc, const int* argv);
 };
 
 }

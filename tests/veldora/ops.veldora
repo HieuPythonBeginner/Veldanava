@@ -1,0 +1,24 @@
+# Kiểm tra toán tử và rẽ nhánh của Veldora.
+let a equals 3;
+let b equals 0;
+
+if a greater_than 5 then
+    say "big";
+else
+    say "small";
+end
+
+say a and b;
+say a or b;
+say b or 0;
+say not b;
+say not a;
+say subtract a;
+say a less_or_equal 3;
+say a greater_or_equal 4;
+say a not_equals 3;
+say 7 divide 2;
+say (a add 2) multiply 3;
+say a equals 3 and a less_than 4;
+say 1 or 0 and 0;
+say 0 or 0 and 1;

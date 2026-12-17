@@ -5,6 +5,11 @@
 #include <unordered_set>
 #include <cmath>
 #include <string>
+#include <stdexcept>
+#include <algorithm>
+#ifndef _WIN32
+#include <dlfcn.h>
+#endif
 
 namespace vm {
 
@@ -29,7 +34,79 @@ int VirtualMachine::add_memory_block(const std::vector<int>& block) {
 }
 
 void VirtualMachine::free_memory_block(int id) {
-    memory_blocks_.erase(id);
+    auto it = memory_blocks_.find(id);
+    if (it == memory_blocks_.end()) {
+        if (freed_block_ids_.count(id)) {
+            throw std::runtime_error("runtime error: double free of heap block " + std::to_string(id));
+        }
+        throw std::runtime_error("runtime error: free of invalid heap handle " + std::to_string(id));
+    }
+    memory_blocks_.erase(it);
+    freed_block_ids_.insert(id);
+}
+
+VirtualMachine::BlockState VirtualMachine::block_state(int id) const {
+    if (memory_blocks_.count(id)) return BlockState::Live;
+    if (freed_block_ids_.count(id)) return BlockState::Freed;
+    return BlockState::Invalid;
+}
+
+std::vector<int>* VirtualMachine::live_block(int id) {
+    auto it = memory_blocks_.find(id);
+    return it == memory_blocks_.end() ? nullptr : &it->second;
+}
+
+std::vector<int> VirtualMachine::live_block_ids() const {
+    std::vector<int> ids;
+    for (const auto& kv : memory_blocks_) ids.push_back(kv.first);
+    std::sort(ids.begin(), ids.end());
+    return ids;
+}
+
+int VirtualMachine::new_array(const std::vector<int>& elems) {
+    int id = next_array_id_++;
+    arrays_[id] = elems;
+    return id;
+}
+
+std::vector<int>* VirtualMachine::array_data(int id) {
+    auto it = arrays_.find(id);
+    return it == arrays_.end() ? nullptr : &it->second;
+}
+
+void VirtualMachine::register_extern(const std::string& name, const std::string& return_type, int argc) {
+#ifdef _WIN32
+    (void)name; (void)return_type; (void)argc;
+    throw std::runtime_error("extern func '" + name + "': FFI is not supported on this platform yet");
+#else
+    if (argc < 0 || argc > 6) {
+        throw std::runtime_error("extern func '" + name + "': at most 6 parameters are supported");
+    }
+    void* sym = dlsym(RTLD_DEFAULT, name.c_str());
+    if (!sym) {
+        throw std::runtime_error("extern func '" + name + "': symbol not found in the process");
+    }
+    ExternFn fn;
+    fn.symbol = sym;
+    fn.return_type = return_type;
+    fn.argc = argc;
+    externs_[name] = fn;
+#endif
+}
+
+int VirtualMachine::call_extern(const ExternFn& fn, int argc, const int* argv) {
+#ifdef _WIN32
+    (void)fn; (void)argc; (void)argv;
+    throw std::runtime_error("runtime error: extern functions are not supported on this platform");
+#else
+    // C ABI x86-64/SysV: tham số nguyên đi qua thanh ghi, gọi qua con trỏ hàm 6 đối số.
+    // Đối số thiếu được điền 0; hàm C với ít tham số hơn vẫn nhận đúng giá trị.
+    long a[6] = {0, 0, 0, 0, 0, 0};
+    for (int i = 0; i < argc && i < 6; i++) a[i] = static_cast<long>(argv[i]);
+    using CFn = long (*)(long, long, long, long, long, long);
+    long r = reinterpret_cast<CFn>(fn.symbol)(a[0], a[1], a[2], a[3], a[4], a[5]);
+    return static_cast<int>(r);
+#endif
 }
 
 const std::vector<int>& VirtualMachine::get_memory_block(int id) const {
@@ -56,6 +133,7 @@ void VirtualMachine::initialize_heaven() {
     object_classes_.clear();
     object_fields_.clear();
     memory_blocks_.clear();
+    freed_block_ids_.clear();
     variables_.clear();
     sp_ = 0;
     cmp_result_ = 0;
@@ -147,26 +225,20 @@ void VirtualMachine::run(int max_instructions) {
             case Opcode::IMM:
                 registers_[instr.arg1] = instr.arg2;
                 break;
-            case Opcode::ADD:
-                if (registers_[instr.arg2] >= 1000 || registers_[instr.arg3] >= 1000) {
+            case Opcode::ADD: {
+                int left_ref = string_ref_index(registers_[instr.arg2], string_pool_.size());
+                int right_ref = string_ref_index(registers_[instr.arg3], string_pool_.size());
+                if (left_ref >= 0 || right_ref >= 0) {
+                    // Nối chuỗi: toán hạng số được đổi sang chữ số.
                     std::string result;
-                    int left_val = registers_[instr.arg2];
-                    int right_val = registers_[instr.arg3];
-                    if (left_val >= 1000 && left_val - 1000 < (int)string_pool_.size()) {
-                        result += string_pool_[left_val - 1000];
-                    } else {
-                        result += std::to_string(left_val);
-                    }
-                    if (right_val >= 1000 && right_val - 1000 < (int)string_pool_.size()) {
-                        result += string_pool_[right_val - 1000];
-                    } else {
-                        result += std::to_string(right_val);
-                    }
-                    registers_[instr.arg1] = add_string(result) + 1000;
+                    result += left_ref >= 0 ? string_pool_[left_ref] : std::to_string(registers_[instr.arg2]);
+                    result += right_ref >= 0 ? string_pool_[right_ref] : std::to_string(registers_[instr.arg3]);
+                    registers_[instr.arg1] = make_string_ref(add_string(result));
                 } else {
                     registers_[instr.arg1] = registers_[instr.arg2] + registers_[instr.arg3];
                 }
                 break;
+            }
             case Opcode::SUB:
                 registers_[instr.arg1] = registers_[instr.arg2] - registers_[instr.arg3];
                 break;
@@ -233,11 +305,9 @@ void VirtualMachine::run(int max_instructions) {
              case Opcode::PRINT:
                 if (instr.arg2 == 0) {
                     int val = registers_[instr.arg1];
-                    if (val >= 1000) {
-                        int str_idx = val - 1000;
-                        if (str_idx >= 0 && str_idx < (int)string_pool_.size()) {
-                            std::cout << string_pool_[str_idx] << "\n";
-                        }
+                    int str_idx = string_ref_index(val, string_pool_.size());
+                    if (str_idx >= 0) {
+                        std::cout << string_pool_[str_idx] << "\n";
                     } else {
                         std::cout << val << "\n";
                     }
@@ -253,20 +323,25 @@ void VirtualMachine::run(int max_instructions) {
                 int target = instr.arg2;
                 int argc = instr.arg3;
 
-                if (target >= 1000) {
-                    // Native: gọi ngay, kết quả ghi vào return_reg.
+                if (target < 0) {
+                    // Native (tham chiếu chuỗi): gọi ngay, kết quả ghi vào return_reg.
                     int result = 0;
-                    int func_idx = target - 1000;
+                    int func_idx = string_ref_index(target, string_pool_.size());
                     if (func_idx >= 0 && func_idx < (int)string_pool_.size()) {
                         std::string func_name = string_pool_[func_idx];
                         int func_argc = 0;
-                        auto func = get_function(func_name, func_argc);
-                        if (func) {
-                            std::vector<int> args(argc);
-                            for (int i = 0; i < argc && i < kNumRegs - 1; i++) {
-                                args[i] = registers_[i + 1];
+                        std::vector<int> args(argc);
+                        for (int i = 0; i < argc && i < kNumRegs - 1; i++) {
+                            args[i] = registers_[i + 1];
+                        }
+                        auto ext = externs_.find(func_name);
+                        if (ext != externs_.end()) {
+                            result = call_extern(ext->second, argc, args.data());
+                        } else {
+                            auto func = get_function(func_name, func_argc);
+                            if (func) {
+                                result = func(this, argc, args.data());
                             }
-                            result = func(this, argc, args.data());
                         }
                     }
                     if (return_reg >= 0 && return_reg < kNumRegs) {
@@ -344,7 +419,9 @@ void VirtualMachine::run(int max_instructions) {
                 break;
             case Opcode::ARR_NEW: {
                 int array_id = next_array_id_++;
-                int size = instr.arg2;
+                // arg2 là THANH GHI chứa độ dài (codegen: emit ARR_NEW, dst, size_reg).
+                int size = registers_[instr.arg2];
+                if (size < 0) throw std::runtime_error("runtime error: negative array length " + std::to_string(size));
                 std::vector<int> elems(size, 0);
                 arrays_[array_id] = elems;
                 if (instr.arg1 >= 0 && instr.arg1 < kNumRegs) {
@@ -358,9 +435,12 @@ void VirtualMachine::run(int max_instructions) {
                 int dest_reg = instr.arg3;
                 int value = 0;
                 auto it = arrays_.find(array_id);
-                if (it != arrays_.end() && index >= 0 && index < (int)it->second.size()) {
-                    value = it->second[index];
+                if (it == arrays_.end()) throw std::runtime_error("runtime error: invalid array reference");
+                if (index < 0 || index >= (int)it->second.size()) {
+                    throw std::runtime_error("runtime error: index " + std::to_string(index) +
+                                             " out of bounds for array of length " + std::to_string(it->second.size()));
                 }
+                value = it->second[index];
                 if (dest_reg >= 0 && dest_reg < kNumRegs) {
                     registers_[dest_reg] = value;
                 }
@@ -368,32 +448,31 @@ void VirtualMachine::run(int max_instructions) {
             }
             case Opcode::ARR_SET: {
                 int array_id = registers_[instr.arg1];
-                int index = instr.arg2;
+                int index = registers_[instr.arg2];
                 int value = registers_[instr.arg3];
                 auto it = arrays_.find(array_id);
-                if (it != arrays_.end() && index >= 0 && index < (int)it->second.size()) {
-                    it->second[index] = value;
+                if (it == arrays_.end()) throw std::runtime_error("runtime error: invalid array reference");
+                if (index < 0 || index >= (int)it->second.size()) {
+                    throw std::runtime_error("runtime error: index " + std::to_string(index) +
+                                             " out of bounds for array of length " + std::to_string(it->second.size()));
                 }
+                it->second[index] = value;
                 break;
             }
             case Opcode::ARR_LEN: {
                 int array_id = registers_[instr.arg1];
                 int dest_reg = instr.arg3;
-                int len = 0;
                 auto it = arrays_.find(array_id);
-                if (it != arrays_.end()) {
-                    len = (int)it->second.size();
-                }
+                if (it == arrays_.end()) throw std::runtime_error("runtime error: invalid array reference");
+                int len = (int)it->second.size();
                 if (dest_reg >= 0 && dest_reg < kNumRegs) {
                     registers_[dest_reg] = len;
                 }
                 break;
             }
             case Opcode::NEW: {
-                // FIX: class_idx là string-pool REF (1000+idx) — trừ 1000
-                // trước khi đánh index. Trước đây guard so ref thẳng với
-                // size() nên NEW bị bỏ qua âm thầm → mọi object đều id 0.
-                int class_idx = instr.arg2 - 1000;
+                // class_idx là tham chiếu chuỗi: đổi ra chỉ số pool.
+                int class_idx = string_ref_index(instr.arg2, string_pool_.size());
                 int dest_reg = instr.arg1;
                 if (class_idx >= 0 && class_idx < (int)string_pool_.size()) {
                     std::string class_name = string_pool_[class_idx];
@@ -511,6 +590,10 @@ void VirtualMachine::run(int max_instructions) {
         // Vòng lặp vô hạn bị cắt do giới hạn lệnh — đừng im lặng nữa.
         std::cerr << "[VM WARNING] instruction limit (" << max_instructions
                   << ") reached before program end — possible infinite loop\n";
+    }
+    if (pc_ < memory_.size() && instructions_executed >= max_instructions) {
+        throw std::runtime_error("runtime error: execution limit of " + std::to_string(max_instructions) +
+                                 " instructions exceeded (infinite loop?)");
     }
 }
 

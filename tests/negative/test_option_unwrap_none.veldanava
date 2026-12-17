@@ -1,0 +1,12 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+;
+
+genesis func main():
+    genesis let Option<i32> n = none();
+    genesis print(unwrap(n));
+;

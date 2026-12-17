@@ -1,0 +1,42 @@
+# Hàm do người dùng định nghĩa, đệ quy, gọi lồng nhau, gọi hàm định nghĩa sau.
+func double(n)
+    return n multiply 10;
+end
+
+func twice(n)
+    return n add n;
+end
+
+func add2(a, b)
+    return a add b;
+end
+
+func fact(n)
+    if n less_or_equal 1 then
+        return 1;
+    end
+    return n multiply fact(n subtract 1);
+end
+
+func sum_to(n)
+    return add2(n, twice(n));
+end
+
+# Biến cục bộ `total` trùng tên với biến top-level: phải độc lập.
+func sum_upto(n)
+    let total equals 0;
+    let i equals n;
+    while i greater_than 0 then
+        let total equals total add i;
+        let i equals i subtract 1;
+    end
+    return total;
+end
+
+let total equals 99;
+say double(2);
+say fact(5);
+say sum_to(4);
+say add2(fact(3), 1);
+say sum_upto(3);
+say total;

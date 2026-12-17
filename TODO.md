@@ -61,6 +61,9 @@ Implement these missing basics before treating Veldanava as a real system langua
    - Lexer token support (`LBracket`/`RBracket`) and parser support for array literals and index expressions in `Veldanava/compiler/src/frontend/parser/parser.cpp`.
    - Codegen emits `ARR_NEW`, `ARR_GET`, `ARR_SET`, `ARR_LEN` opcodes in `Veldanava/compiler/src/backend/codegen/codegen.cpp`.
    - VM runtime handles array allocation, get/set, and length in `Veldanava/compiler/src/backend/vm/vm.cpp`.
+   - Type syntax `T[]` (e.g. `genesis let i32[] arr = [1, 2, 3];`), index assignment `arr[i] = v`, builtin `len(arr)`.
+   - Out-of-bounds reads/writes are runtime errors (no silent 0 / ignored write). Array length is read from the size register (`ARR_NEW`).
+   - Tests: `tests/positive/test_array_basic.veldanava`, `tests/negative/array_*.veldanava`, `index_non_array`, `len_non_array`.
 
 4. ~~Real `char` literal support~~ ✅ COMPLETE
    - `scan_string()` in `Veldanava/compiler/src/frontend/lexer/lexer.cpp` now returns `TokenType::CharLit` for single-quoted literals.
@@ -83,8 +86,11 @@ Implement these missing basics before treating Veldanava as a real system langua
     - `const` declarations are enforced against mutation in the typechecker (`mark_mutation`) and ownership modules.
     - Main files: `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
 
-8. Error/result/option model
-    - Add language syntax and runtime behavior for `Result<T, E>`, `Option<T>`, `panic`, and recovery if desired.
+8. Error/result/option model ✅ COMPLETE
+    - `Option<T>` (`some`, `none`, `is_some`, `is_none`, `unwrap`, `unwrap_or`) và `Result<T, E>` (`ok`, `err`, `is_ok`, `is_err`, `unwrap_ok`, `unwrap_err`) là enum builtin; giá trị là mảng nội bộ `[tag, value]`.
+    - `unwrap` trên None / `unwrap_ok` trên Err là runtime error. `panic` có sẵn.
+    - Runtime: `Veldanava/compiler/src/backend/vm/natives.cpp`. Typechecker: `type_enum_builtin`.
+    - Test: `tests/positive/test_option_result.veldanava`, `tests/negative/test_option_unwrap_none.veldanava`.
     - Main files: `Veldanava/compiler/src/frontend/ast/ast.h`, `Veldanava/compiler/src/frontend/parser/parser.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/backend/vm/vm.cpp`.
 
 9. Real module system ✅ COMPLETE
@@ -98,18 +104,28 @@ Implement these missing basics before treating Veldanava as a real system langua
     - Add function signature lookup and real call type checking.
     - Main files: `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.h`, `Veldanava/compiler/src/frontend/ast/ast.h`.
 
-13. Stronger ownership and borrow checking — in progress
-    - Added double borrow detection for `&x` when `x` is already borrowed.
+13. Stronger ownership and borrow checking ✅ COMPLETE (phạm vi hiện tại)
+    - `ref` giữ borrow chia sẻ theo scope; borrow được giải phóng khi thoát scope.
+    - Ghi trực tiếp vào biến đang bị `ref` giữ bị chặn; ghi qua `*p` vào `ref` immutable bị chặn.
+    - Pass ownership nay cũng kiểm tra code top-level (trước đây bị bỏ qua).
+    - `ptr` là con trỏ thô, không khóa.
     - Added const variable mutation rejection in ownership module.
+    - Tests: `tests/negative/test_ref_assign_while_borrowed*.veldanava`, `tests/positive/test_ref_scope_release.veldanava`.
     - Main files: `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
 
-14. Runtime memory model — partially implemented
-    - Added `malloc` and `free` native functions for heap allocation.
+14. Runtime memory model — partially implemented (handle-based)
+    - `malloc` trả về handle; `mem_get`/`mem_set`/`mem_len` đọc/ghi theo chỉ số, kiểm tra biên.
+    - Khối có trạng thái: double free, use-after-free, handle không hợp lệ đều là runtime error.
+    - Khối còn sống khi kết thúc chương trình được cảnh báo `[WARNING] ... leak`.
+    - Chưa có: địa chỉ thô, con trỏ tới phần tử heap, GC.
+    - Tests: `tests/positive/test_heap_mem.veldanava`, `tests/negative/test_heap_*.veldanava`.
     - Memory block management with `add_memory_block`, `free_memory_block`, `get_memory_block`.
     - Main files: `Veldanava/compiler/src/backend/vm/vm.h`, `Veldanava/compiler/src/backend/vm/vm.cpp`, `Veldanava/compiler/src/main.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`.
 
-15. FFI / `extern` / C ABI — partially implemented
-    - Added `malloc` and `free` native functions for heap allocation.
+15. FFI / `extern` / C ABI — partially implemented (Linux x86-64)
+    - `genesis extern func f(a: i32, ...) -> i32;` không có thân; symbol được tra bằng `dlsym`.
+    - Giới hạn: tối đa 6 tham số; kiểu `i32`/`i64`/`u32`/`u64`/`bool`; trả về kiểu nguyên hoặc `void`. Windows chưa hỗ trợ.
+    - Test: `tests/positive/test_extern_labs.veldanava`, `tests/negative/test_extern_bad_type.veldanava`.
     - Native function registration via `register_function` in VM.
     - Main files: `Veldanava/compiler/src/backend/vm/vm.h`, `Veldanava/compiler/src/backend/vm/vm.cpp`, `Veldanava/compiler/src/main.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`.
 
@@ -117,18 +133,6 @@ Implement these missing basics before treating Veldanava as a real system langua
     - `const` declarations are enforced against mutation in the typechecker (`mark_mutation`) and ownership modules.
     - Main files: `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
 
-## Veldanava Hybrid todo (under Veldanava/hybrid/)
+## Veldanava Hybrid — ĐÃ BỎ
 
-1. ~~Stub project structure, build files, and entry point~~ ✅ COMPLETE
-2. Profile-driven tier promotion in `HybridRuntime`
-   - Track call count and execution time per AST node.
-   - Auto-promote from Tier 0 to higher tiers.
-3. Tier 0: Full AST interpreter
-   - Support ProgramNode, VarDecl, Literal, BinaryExpr, FuncDef, FuncCall.
-4. Tier 1: Baseline JIT (bytecode IR + inline cache)
-   - Convert hot AST to simple bytecode IR.
-   - Cache function call targets by signature.
-5. Tier 2: Optimized JIT
-   - Type specialization from profile data.
-   - Inline small functions.
-6. Tier 3: Max (MMap executable memory, optional native emit)
+Chế độ Hybrid (`Veldanava/hybrid/`) đã gỡ khỏi repo; lịch sử còn trong git.

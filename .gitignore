@@ -15,3 +15,6 @@ test_io.tmp
 *.dll
 *.so
 *.dylib
+
+# Python cache (tests/test_runner.py, tests/veldora_test.py)
+__pycache__/

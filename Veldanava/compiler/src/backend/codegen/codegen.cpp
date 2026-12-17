@@ -14,12 +14,12 @@ static std::string required_module_for_function(const std::string& name);
 int CodeGenerator::add_string(const std::string& s) {
     auto it = string_indices_.find(s);
     if (it != string_indices_.end()) {
-        return 1000 + it->second;
+        return vm::make_string_ref(it->second);
     }
     int idx = static_cast<int>(string_pool_.size());
     string_pool_.push_back(s);
     string_indices_[s] = idx;
-    return 1000 + idx;
+    return vm::make_string_ref(idx);
 }
 
 void CodeGenerator::incorporate_module(const std::string& module) {
@@ -284,6 +284,7 @@ int CodeGenerator::declare_var(const std::string& name) {
         var_high_water_ = reg + 1;
     }
     top[name] = reg;
+    ref_regs_.erase(reg);
     return reg;
 }
 
@@ -310,6 +311,9 @@ void CodeGenerator::collect_class_decl(ast::GenesisDeclNode* decl) {
 }
 
 void CodeGenerator::generate_function(ast::Node* node) {
+    if (node->kind == ast::NodeKind::FuncDef && static_cast<ast::FuncDefNode*>(node)->is_extern) {
+        return;  // extern: không sinh thân, được gọi qua VM (dlsym)
+    }
     std::string name;
     std::vector<std::pair<std::string, std::string>> params;
     ast::Node* body = nullptr;
@@ -341,7 +345,9 @@ void CodeGenerator::generate_function(ast::Node* node) {
     var_high_water_ = frame_base_;
     std::vector<int> param_regs;
     for (size_t i = 0; i < params.size(); i++) {
-        param_regs.push_back(declare_var(params[i].first));
+        int preg = declare_var(params[i].first);
+        param_regs.push_back(preg);
+        if (params[i].second.compare(0, 4, "ref ") == 0) ref_regs_.insert(preg);
     }
     function_param_regs_[name] = param_regs;
     if (body) gen_stmt(body);
@@ -377,9 +383,25 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             auto* decl = static_cast<ast::VarDeclNode*>(node);
             int existing = get_var_reg(decl->name);
             int reg = (existing >= 0) ? existing : declare_var(decl->name);
+            bool is_ref_decl = decl->type.compare(0, 4, "ref ") == 0;
             if (decl->initializer) {
-                int init_reg = gen_expr(decl->initializer.get());
+                int init_reg;
+                int src_reg = -1;
+                if (decl->initializer->kind == ast::NodeKind::Identifier) {
+                    src_reg = get_var_reg(static_cast<ast::IdentifierNode*>(decl->initializer.get())->name);
+                }
+                if (is_ref_decl && src_reg >= 0 && ref_regs_.count(src_reg)) {
+                    // let ref T r2 = r;  — sao chép địa chỉ, không đọc giá trị.
+                    init_reg = src_reg;
+                } else {
+                    init_reg = gen_expr(decl->initializer.get());
+                }
                 instructions_.emplace_back(vm::Opcode::MOV, reg, init_reg, 0);
+            }
+            if (is_ref_decl) {
+                ref_regs_.insert(reg);
+            } else {
+                ref_regs_.erase(reg);
             }
             if (decl->is_dragonoid) {
                 dragonoid_var_names_.push_back(decl->name);
@@ -697,6 +719,20 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
     }
 }
 
+// Giá trị con trỏ của toán hạng của `*`. Với biến `ref`, lấy chỉ số đã lưu
+// (không auto-deref), vì `*r` phải đi qua địa chỉ mà r giữ.
+int CodeGenerator::gen_pointer_value(ast::Node* node) {
+    if (node->kind == ast::NodeKind::Identifier) {
+        int var_reg = get_var_reg(static_cast<ast::IdentifierNode*>(node)->name);
+        if (var_reg >= 0 && ref_regs_.count(var_reg)) {
+            int reg = next_reg_++;
+            instructions_.emplace_back(vm::Opcode::MOV, reg, var_reg, 0);
+            return reg;
+        }
+    }
+    return gen_expr(node);
+}
+
 int CodeGenerator::gen_lvalue_address(ast::Node* node) {
     if (!node) throw std::runtime_error("Invalid address-of target");
     if (node->kind == ast::NodeKind::Identifier) {
@@ -712,7 +748,7 @@ int CodeGenerator::gen_lvalue_address(ast::Node* node) {
     if (node->kind == ast::NodeKind::UnaryExpr) {
         auto* unary = static_cast<ast::UnaryExprNode*>(node);
         if (unary->op == ast::UnaryOp::Deref) {
-            return gen_expr(unary->operand.get());
+            return gen_pointer_value(unary->operand.get());
         }
     }
     throw std::runtime_error("Invalid address-of target");
@@ -748,6 +784,13 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     instructions_.emplace_back(vm::Opcode::MOV, left_reg, right_reg, 0);
                     return right_reg;
                 }
+                if (bin->left->kind == ast::NodeKind::IndexExpr) {
+                    auto* idx = static_cast<ast::IndexExprNode*>(bin->left.get());
+                    int obj_reg = gen_expr(idx->object.get());
+                    int index_reg = gen_expr(idx->index.get());
+                    emit(vm::Opcode::ARR_SET, obj_reg, index_reg, right_reg);
+                    return right_reg;
+                }
                 if (bin->left->kind == ast::NodeKind::MemberExpr) {
                     auto* member = static_cast<ast::MemberExprNode*>(bin->left.get());
                     int obj_reg = gen_expr(member->object.get());
@@ -758,7 +801,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 if (bin->left->kind == ast::NodeKind::UnaryExpr) {
                     auto* unary = static_cast<ast::UnaryExprNode*>(bin->left.get());
                     if (unary->op != ast::UnaryOp::Deref) throw std::runtime_error("Invalid assignment target");
-                    int ptr_reg = gen_expr(unary->operand.get());
+                    int ptr_reg = gen_pointer_value(unary->operand.get());
                     instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, right_reg, 0);
                     return right_reg;
                 }
@@ -816,7 +859,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     } else if (bin->left->kind == ast::NodeKind::UnaryExpr) {
                         auto* unary = static_cast<ast::UnaryExprNode*>(bin->left.get());
                         if (unary->op == ast::UnaryOp::Deref) {
-                            int ptr_reg = gen_expr(unary->operand.get());
+                            int ptr_reg = gen_pointer_value(unary->operand.get());
                             instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, left_reg, 0);
                         }
                     }
@@ -840,7 +883,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     } else if (bin->left->kind == ast::NodeKind::UnaryExpr) {
                         auto* unary = static_cast<ast::UnaryExprNode*>(bin->left.get());
                         if (unary->op == ast::UnaryOp::Deref) {
-                            int ptr_reg = gen_expr(unary->operand.get());
+                            int ptr_reg = gen_pointer_value(unary->operand.get());
                             instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, left_reg, 0);
                         }
                     }
@@ -864,7 +907,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     } else if (bin->left->kind == ast::NodeKind::UnaryExpr) {
                         auto* unary = static_cast<ast::UnaryExprNode*>(bin->left.get());
                         if (unary->op == ast::UnaryOp::Deref) {
-                            int ptr_reg = gen_expr(unary->operand.get());
+                            int ptr_reg = gen_pointer_value(unary->operand.get());
                             instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, left_reg, 0);
                         }
                     }
@@ -888,7 +931,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     } else if (bin->left->kind == ast::NodeKind::UnaryExpr) {
                         auto* unary = static_cast<ast::UnaryExprNode*>(bin->left.get());
                         if (unary->op == ast::UnaryOp::Deref) {
-                            int ptr_reg = gen_expr(unary->operand.get());
+                            int ptr_reg = gen_pointer_value(unary->operand.get());
                             instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, left_reg, 0);
                         }
                     }
@@ -912,7 +955,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     } else if (bin->left->kind == ast::NodeKind::UnaryExpr) {
                         auto* unary = static_cast<ast::UnaryExprNode*>(bin->left.get());
                         if (unary->op == ast::UnaryOp::Deref) {
-                            int ptr_reg = gen_expr(unary->operand.get());
+                            int ptr_reg = gen_pointer_value(unary->operand.get());
                             instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, left_reg, 0);
                         }
                     }
@@ -1013,10 +1056,14 @@ int CodeGenerator::gen_expr(ast::Node* node) {
         case ast::NodeKind::UnaryExpr: {
             auto* unary = static_cast<ast::UnaryExprNode*>(node);
             if (unary->op == ast::UnaryOp::AddressOf) {
-                return gen_lvalue_address(unary->operand.get());
+                // &x: giá trị con trỏ = chỉ số thanh ghi của x (LOAD/STORE đi qua chỉ số này).
+                int addr = gen_lvalue_address(unary->operand.get());
+                int r = next_reg_++;
+                emit(vm::Opcode::IMM, r, addr, 0);
+                return r;
             }
             if (unary->op == ast::UnaryOp::Deref) {
-                int ptr_reg = gen_expr(unary->operand.get());
+                int ptr_reg = gen_pointer_value(unary->operand.get());
                 int result_reg = next_reg_++;
                 instructions_.emplace_back(vm::Opcode::LOAD, ptr_reg, result_reg, 0);
                 return result_reg;
@@ -1037,7 +1084,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 } else if (unary->operand->kind == ast::NodeKind::UnaryExpr) {
                     auto* inner = static_cast<ast::UnaryExprNode*>(unary->operand.get());
                     if (inner->op == ast::UnaryOp::Deref) {
-                        int ptr_reg = gen_expr(inner->operand.get());
+                        int ptr_reg = gen_pointer_value(inner->operand.get());
                         instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, result_reg, 0);
                     }
                 }
@@ -1059,7 +1106,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 } else if (unary->operand->kind == ast::NodeKind::UnaryExpr) {
                     auto* inner = static_cast<ast::UnaryExprNode*>(unary->operand.get());
                     if (inner->op == ast::UnaryOp::Deref) {
-                        int ptr_reg = gen_expr(inner->operand.get());
+                        int ptr_reg = gen_pointer_value(inner->operand.get());
                         instructions_.emplace_back(vm::Opcode::STORE, ptr_reg, result_reg, 0);
                     }
                 }
@@ -1101,7 +1148,9 @@ int CodeGenerator::gen_expr(ast::Node* node) {
             emit(vm::Opcode::ARR_NEW, result_reg, size_reg, 0);
             for (size_t i = 0; i < arr->elements.size(); i++) {
                 int elem_reg = gen_expr(arr->elements[i].get());
-                emit(vm::Opcode::ARR_SET, result_reg, static_cast<int>(i), elem_reg);
+                int idx_reg = next_reg_++;
+                emit(vm::Opcode::IMM, idx_reg, static_cast<int>(i), 0);
+                emit(vm::Opcode::ARR_SET, result_reg, idx_reg, elem_reg);
             }
             return result_reg;
         }
@@ -1118,7 +1167,12 @@ int CodeGenerator::gen_expr(ast::Node* node) {
             int var_reg = get_var_reg(id->name);
             if (var_reg >= 0) {
                 int reg = next_reg_++;
-                instructions_.emplace_back(vm::Opcode::MOV, reg, var_reg, 0);
+                if (ref_regs_.count(var_reg)) {
+                    // ref: thanh ghi giữ địa chỉ của x → đọc giá trị của x.
+                    instructions_.emplace_back(vm::Opcode::LOAD, var_reg, reg, 0);
+                } else {
+                    instructions_.emplace_back(vm::Opcode::MOV, reg, var_reg, 0);
+                }
                 return reg;
             }
             int r = next_reg_++;
@@ -1205,6 +1259,12 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 return result_reg;
             }
 
+            if (call->name == "len" && call->args.size() == 1) {
+                int arr_reg = gen_expr(call->args[0].get());
+                int result_reg = next_reg_++;
+                emit(vm::Opcode::ARR_LEN, arr_reg, 0, result_reg);
+                return result_reg;
+            }
             if (!is_module_function_available(call->name)) {
                 throw std::runtime_error("Module function '" + call->name + "()' requires Incorporate '" + required_module_for_function(call->name) + "'");
             }

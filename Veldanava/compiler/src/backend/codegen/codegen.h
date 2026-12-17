@@ -29,6 +29,8 @@ private:
     // Frame register của hàm kế tiếp (mỗi hàm một vùng register riêng).
     int frame_base_;
     int next_array_id_;
+    // Thanh ghi của biến `ref` đang sống: đọc biến = đọc giá trị gốc (auto-deref).
+    std::unordered_set<int> ref_regs_;
     std::unordered_map<std::string, int> function_table_;
     // Danh sách register tham số của từng hàm (ghi lúc generate hàm đó).
     std::unordered_map<std::string, std::vector<int>> function_param_regs_;
@@ -57,6 +59,7 @@ private:
     void gen_stmt(ast::Node* node);
     int gen_expr(ast::Node* node);
     int gen_lvalue_address(ast::Node* node);
+    int gen_pointer_value(ast::Node* node);
     int emit_condition_jump(ast::Node* node);
 
     void push_scope();

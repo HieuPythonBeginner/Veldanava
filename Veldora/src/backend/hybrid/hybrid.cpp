@@ -13,18 +13,15 @@
 
 namespace veldora {
 
-static size_t simple_hash(const std::string& s) {
-    size_t h = 0;
-    for (char c : s) h = h * 31 + static_cast<size_t>(c);
-    return h;
-}
+// Phiên bản định dạng cache AOT: "VDC2". Tăng khi đổi mã hóa bytecode/chuỗi.
+static constexpr uint32_t kCacheMagic = 0x56444332u;
 
 static void register_builtins(vm::VirtualMachine& vm) {
     vm.register_function("print", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
         for (int i = 0; i < argc; i++) {
             int val = argv[i];
-            if (val >= 1000 && val - 1000 < (int)v->get_string_pool().size()) {
-                std::cout << v->get_string_pool()[val - 1000];
+            if (vm::string_ref_index(val, v->get_string_pool().size()) >= 0) {
+                std::cout << v->get_string_pool()[vm::string_ref_index(val, v->get_string_pool().size())];
             } else {
                 std::cout << val;
             }
@@ -78,8 +75,8 @@ static void register_builtins(vm::VirtualMachine& vm) {
     vm.register_function("scribe", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
         for (int i = 0; i < argc; i++) {
             int val = argv[i];
-            if (val >= 1000 && val - 1000 < (int)v->get_string_pool().size()) {
-                std::cout << v->get_string_pool()[val - 1000];
+            if (vm::string_ref_index(val, v->get_string_pool().size()) >= 0) {
+                std::cout << v->get_string_pool()[vm::string_ref_index(val, v->get_string_pool().size())];
             } else {
                 std::cout << val;
             }
@@ -93,7 +90,8 @@ HybridRuntime::HybridRuntime() = default;
 HybridRuntime::~HybridRuntime() = default;
 
 int HybridRuntime::eval(const std::string& source) {
-    if (use_aot_ && !cached_bytecode_.empty() && simple_hash(source) == simple_hash(last_source_hash_)) {
+    // So sánh nguyên văn nguồn: hash 31 có thể trùng giữa hai chương trình khác nhau.
+    if (use_aot_ && !cached_bytecode_.empty() && source == last_source_hash_) {
         std::cout << "[Veldora Hybrid] Tier 3: AOT cache hit, skipping lexer\n";
         vm::VirtualMachine vm;
         register_builtins(vm);
@@ -158,6 +156,11 @@ bool HybridRuntime::load_cache(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
     if (!f.is_open()) return false;
 
+    // Cache phải đúng phiên bản mã hóa; cache cũ bị bỏ qua (chạy lại từ nguồn).
+    uint32_t magic = 0;
+    f.read(reinterpret_cast<char*>(&magic), sizeof(magic));
+    if (!f || magic != kCacheMagic) return false;
+
     uint32_t instr_count = 0;
     f.read(reinterpret_cast<char*>(&instr_count), sizeof(instr_count));
     if (!f) return false;
@@ -213,6 +216,7 @@ bool HybridRuntime::save_cache(const std::string& path) {
     std::ofstream f(path, std::ios::binary);
     if (!f.is_open()) return false;
 
+    f.write(reinterpret_cast<const char*>(&kCacheMagic), sizeof(kCacheMagic));
     uint32_t instr_count = static_cast<uint32_t>(cached_bytecode_.size());
     f.write(reinterpret_cast<const char*>(&instr_count), sizeof(instr_count));
     for (const auto& instr : cached_bytecode_) {

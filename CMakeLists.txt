@@ -32,7 +32,11 @@ if(WIN32 AND VEL_SHARED_CORE)
     set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 endif()
 
+enable_testing()
+
 add_subdirectory(Veldanava/compiler)
+add_subdirectory(Veldanava/math)
+add_subdirectory(Veldanava/native)
 
 add_executable(veldanc Veldanava/compiler/src/main.cpp)
 target_link_libraries(veldanc PRIVATE True_Dragon_Core)
@@ -70,9 +74,39 @@ if(VEL_SHARED_CORE AND WIN32)
     )
 endif()
 
-add_subdirectory(Veldora)
+# Veldora đang đóng băng tạm thời: mặc định KHÔNG build và KHÔNG chạy test của nó.
+# Bật lại bằng: cmake -DVEL_BUILD_VELDORA=ON ...
+option(VEL_BUILD_VELDORA "Build Veldora (đang đóng băng tạm thời)" OFF)
+if(VEL_BUILD_VELDORA)
+    add_subdirectory(Veldora)
+endif()
 add_subdirectory(Velzard)
 add_subdirectory(Velgrynd)
+
+# ---- Kiểm thử ----------------------------------------------------------------
+# vm_unit_tests: đơn vị cho runtime VM (Initialize_Heaven, heap, Option/Result, FFI).
+add_executable(vm_unit_tests Veldanava/compiler/tests/vm_unit_tests.cpp)
+target_link_libraries(vm_unit_tests PRIVATE True_Dragon_Core)
+set_target_properties(vm_unit_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+add_test(NAME vm_unit_tests COMMAND vm_unit_tests)
+
+# veldanava_suite: chạy toàn bộ tests/positive và tests/negative bằng veldanc vừa build.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME veldanava_suite
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_runner.py
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(veldanava_suite PROPERTIES
+                         ENVIRONMENT "VELDANC=$<TARGET_FILE:veldanc>")
+
+    # veldora_suite: chỉ khi Veldora được bật (đang đóng băng).
+    if(VEL_BUILD_VELDORA)
+        add_test(NAME veldora_suite
+                 COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/veldora_test.py)
+        set_tests_properties(veldora_suite PROPERTIES
+                             ENVIRONMENT "VELDORA=$<TARGET_FILE:Veldora>")
+    endif()
+endif()
 
 install(TARGETS veldanc running_true_dragon_core velrun
     RUNTIME DESTINATION bin

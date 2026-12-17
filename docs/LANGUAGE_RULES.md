@@ -24,11 +24,7 @@ Every `.veldanava` file is a Veldanava file. The compiler has 2 processing modes
 ```
 Xử lý bởi `veldanc`, biên dịch sang bytecode rồi chạy trên VM.
 
-**Hybrid mode (JIT/Interpreter):**
-```veldanava
-no magic header
-```
-Tự động chuyển sang `Veldanava Hybrid`, dùng Tier 1 interpreter + Tier 2 JIT.
+**Không có header:** `veldanc` từ chối file (`[ERROR] #Pre_Descent header is required`). Chế độ Hybrid đã bị bỏ.
 
 ## Required file header
 
@@ -303,8 +299,8 @@ The script detects whether you have sudo access:
 
 | Extension | Binary | Description |
 |-----------|--------|-------------|
-| `.veldanava` | `build/veldanc` | Veldanava compiler (AOT mode if `#Pre_Descent` present, otherwise auto-routes to Veldanava Hybrid) |
-| `.veldora` | `build-veldora/Veldora_Hybrid_AOT_JIT_Interpreter` | Veldora hybrid AOT/JIT/interpreter |
+| `.veldanava` | `build/veldanc` | Veldanava compiler; bắt buộc có `#Pre_Descent` |
+| `.veldora` | `build-veldora/Veldora` | Veldora (đang đóng băng, chỉ build với `-DVEL_BUILD_VELDORA=ON`) |
 | `.velzard` | `build-velzard/velzard_Interpreter` | Velzard interpreter |
 | `.velgrynd` | `build-velgrynd/velgrynd_JIT` | Velgrynd JIT |
 

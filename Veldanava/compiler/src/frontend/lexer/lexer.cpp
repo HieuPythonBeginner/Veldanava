@@ -12,7 +12,20 @@ public:
         indent_stack_.push_back(0);
     }
 
+    // Vị trí bắt đầu của token hiện tại (sau khi bỏ khoảng trắng/comment).
+    int start_line_ = 1;
+    int start_col_ = 1;
+
     Token next_token() {
+        Token t = scan_token();
+        if (t.line == 0) {
+            t.line = start_line_;
+            t.col = start_col_;
+        }
+        return t;
+    }
+
+    Token scan_token() {
         while (true) {
             if (dedents_to_emit_ > 0) {
                 dedents_to_emit_--;
@@ -89,6 +102,8 @@ public:
             break;
         }
 
+        start_line_ = line_;
+        start_col_ = col_ + 1;
         char c = src_[pos_];
 
         if (c == 'f' && pos_ + 1 < src_.size() && (src_[pos_ + 1] == '"' || src_[pos_ + 1] == '\'')) {

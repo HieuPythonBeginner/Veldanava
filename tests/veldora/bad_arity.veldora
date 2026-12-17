@@ -1,0 +1,5 @@
+func add2(a, b)
+    return a add b;
+end
+
+say add2(1);

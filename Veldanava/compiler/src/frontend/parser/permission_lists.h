@@ -11,7 +11,7 @@ inline const std::unordered_set<std::string>& get_language_keywords() {
         "let", "const", "var",
         "func", "class", "struct", "ptr", "ref",
         "switch", "match", "case", "default",
-        "Initialize_Heaven", "Annotation",
+        "Initialize_Heaven", "Annotation", "extern",
     };
     return kws;
 }

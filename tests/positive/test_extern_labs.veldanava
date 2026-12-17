@@ -1,0 +1,15 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+;
+
+genesis extern func labs(v: i32) -> i32;
+
+genesis func main():
+    genesis let i32 a = labs(-7);
+    genesis print(a);
+    genesis print(labs(3) + labs(-4));
+;

@@ -31,11 +31,11 @@ cd Velzard/extensions/velzard-language-support && npm run compile
 
 ### Bước 3: Package VSIX (nếu cần upload marketplace)
 ```bash
-cd Veldanava/extensions/veldanava-syntax && vsce package --out veldanava-star-king-dragon-1.8.0.vsix
-cd Veldora/extensions/veldora-language-support && vsce package --out veldora-storm-1.8.0.vsix
-cd Velgrynd/extensions/velgrynd-language-support && vsce package --out velgrynd-language-support-1.8.0.vsix
-cd Velzard/extensions/velzard-language-support && vsce package --out velzard-language-support-1.8.0.vsix
-cd Veldanava/extensions/veldanava-universe && vsce package --out veldanava-universe-1.8.0.vsix
+cd Veldanava/extensions/veldanava-syntax && vsce package --out veldanava-star-king-dragon-1.9.0.vsix
+cd Veldora/extensions/veldora-language-support && vsce package --out veldora-storm-1.9.0.vsix
+cd Velgrynd/extensions/velgrynd-language-support && vsce package --out velgrynd-language-support-1.9.0.vsix
+cd Velzard/extensions/velzard-language-support && vsce package --out velzard-language-support-1.9.0.vsix
+cd Veldanava/extensions/veldanava-universe && vsce package --out veldanava-universe-1.9.0.vsix
 ```
 
 ---

@@ -15,11 +15,16 @@ add_library(True_Dragon_Core
     src/backend/codegen/codegen.cpp
     src/backend/vm/instruction.h
     src/backend/vm/vm.cpp
+    src/backend/vm/natives.h
+    src/backend/vm/natives.cpp
     public/vm_instruction.h
     public/vm_api.h
     public/bridge.h
     public/bridge.cpp
 )
+
+# dlsym (FFI của `extern func`) nằm trong libdl trên glibc cũ.
+target_link_libraries(True_Dragon_Core PUBLIC ${CMAKE_DL_LIBS})
 
 target_include_directories(True_Dragon_Core PUBLIC
     ${CMAKE_SOURCE_DIR}/Veldanava/compiler/src
