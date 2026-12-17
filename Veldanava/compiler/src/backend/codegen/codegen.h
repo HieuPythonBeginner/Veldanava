@@ -1,5 +1,9 @@
 #pragma once
 #include "vm/instruction.h"
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
 #include "ast/ast.h"
 #include <vector>
 #include <string>
@@ -24,6 +28,16 @@ public:
 
 private:
     std::vector<vm::Instruction> instructions_;
+    // Độ rộng số nguyên (i64 so với i32), theo thanh ghi biến.
+    std::set<int> wide_regs_;     // biến kiểu i64: số học không cắt 32 bit
+    std::set<int> narrow_regs_;   // biến kiểu i32: không nhận giá trị i64
+    std::set<int> wide_arr_regs_; // biến mảng i64[]: phần tử là i64
+    std::map<std::string, std::string> func_ret_type_;
+    std::map<std::string, std::vector<std::string>> func_param_types_;
+    int wide_ctx_ = 0;            // >0: đang sinh biểu thức i64 (literal ngoài dải i32 được phép)
+    bool cur_ret_wide_ = false;
+    bool cur_ret_narrow_ = false;
+    bool is_wide(ast::Node* n);
     int next_reg_;
     // High-water mark của các register biến đang sống trong frame hiện tại.
     // Mỗi statement phát scratch register từ đây trở lên — không bao giờ đè biến.

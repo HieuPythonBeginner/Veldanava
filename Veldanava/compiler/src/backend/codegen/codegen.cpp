@@ -48,6 +48,9 @@ static std::string base_type(const std::string& type) {
     return current;
 }
 
+static std::string plain_type(const std::string& t);
+static bool is_i64_array(const std::string& t) { return t == "i64[]" || t == "array[i64]"; }
+
 std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) {
     auto reset_pass_state = [&]() {
         instructions_.clear();
@@ -58,6 +61,9 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
         frame_base_ = 16;
         next_array_id_ = 0;
         var_regs_.clear();
+        wide_regs_.clear();
+        narrow_regs_.clear();
+        wide_arr_regs_.clear();
         break_patches_.clear();
         continue_patches_.clear();
         loop_depth_ = 0;
@@ -80,6 +86,25 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
         declaring_global_ = false;
         stack_ptr_regs_.clear();
     };
+
+    func_ret_type_.clear();
+    func_param_types_.clear();
+    for (auto& stmt : program->statements) {
+        if (stmt->kind == ast::NodeKind::FuncDef) {
+            auto* f = static_cast<ast::FuncDefNode*>(stmt.get());
+            func_ret_type_[f->name] = plain_type(f->return_type);
+            std::vector<std::string> pts;
+            for (auto& p : f->params) pts.push_back(plain_type(p.second));
+            func_param_types_[f->name] = pts;
+        } else if (stmt->kind == ast::NodeKind::GenesisDecl) {
+            auto* d = static_cast<ast::GenesisDeclNode*>(stmt.get());
+            if (d->kind != "func") continue;
+            func_ret_type_[d->name] = plain_type(d->return_type);
+            std::vector<std::string> pts;
+            for (auto& p : d->params) pts.push_back(plain_type(p.second));
+            func_param_types_[d->name] = pts;
+        }
+    }
 
     auto run_pass = [&]() {
         reset_pass_state();
@@ -244,8 +269,11 @@ int CodeGenerator::gen_compound_read(ast::Node* left, int& obj_reg, int& index_r
 int CodeGenerator::emit_condition_jump(ast::Node* condition) {
     if (condition->kind == ast::NodeKind::BinaryExpr) {
         auto* bin = static_cast<ast::BinaryExprNode*>(condition);
+        bool wide_cond = is_wide(bin->left.get()) || is_wide(bin->right.get());
+        if (wide_cond) ++wide_ctx_;
         int left_reg = gen_expr(bin->left.get());
         int right_reg = gen_expr(bin->right.get());
+        if (wide_cond) --wide_ctx_;
 
         switch (bin->op) {
             case ast::BinaryOp::Lt:
@@ -292,6 +320,67 @@ void CodeGenerator::pop_scope() {
     }
 }
 
+static std::string plain_type(const std::string& t) {
+    return t.compare(0, 4, "ref ") == 0 ? t.substr(4) : t;
+}
+
+// Biểu thức có độ rộng i64 không? Dựa trên: literal ngoài dải i32, biến kiểu i64,
+// kết quả hàm kiểu i64, và số học có toán hạng i64. So sánh và && || luôn cho bool.
+bool CodeGenerator::is_wide(ast::Node* n) {
+    if (!n) return false;
+    switch (n->kind) {
+        case ast::NodeKind::Literal: {
+            auto* lit = static_cast<ast::LiteralNode*>(n);
+            if (lit->kind != ast::LiteralKind::Int) return false;
+            long long v = 0;
+            try { v = std::stoll(lit->value); } catch (...) { return false; }
+            return v > 2147483647LL && v != 2147483648LL;  // 2147483648 chỉ hợp lệ dưới dấu trừ
+        }
+        case ast::NodeKind::Identifier: {
+            int r = get_var_reg(static_cast<ast::IdentifierNode*>(n)->name);
+            return r >= 0 && wide_regs_.count(r) > 0;
+        }
+        case ast::NodeKind::UnaryExpr: {
+            auto* u = static_cast<ast::UnaryExprNode*>(n);
+            if (u->op == ast::UnaryOp::Neg || u->op == ast::UnaryOp::BitNot ||
+                u->op == ast::UnaryOp::Inc || u->op == ast::UnaryOp::Dec) {
+                if (u->op == ast::UnaryOp::Neg && u->operand->kind == ast::NodeKind::Literal &&
+                    static_cast<ast::LiteralNode*>(u->operand.get())->value == "2147483648") {
+                    return false;  // -2147483648 là i32
+                }
+                return is_wide(u->operand.get());
+            }
+            return false;
+        }
+        case ast::NodeKind::BinaryExpr: {
+            auto* b = static_cast<ast::BinaryExprNode*>(n);
+            switch (b->op) {
+                case ast::BinaryOp::Lt: case ast::BinaryOp::Gt: case ast::BinaryOp::Le:
+                case ast::BinaryOp::Ge: case ast::BinaryOp::Eq: case ast::BinaryOp::Ne:
+                case ast::BinaryOp::And: case ast::BinaryOp::Or:
+                    return false;
+                case ast::BinaryOp::Assign:
+                    return is_wide(b->right.get());
+                default:
+                    return is_wide(b->left.get()) || is_wide(b->right.get());
+            }
+        }
+        case ast::NodeKind::IndexExpr: {
+            auto* ix = static_cast<ast::IndexExprNode*>(n);
+            if (ix->object->kind != ast::NodeKind::Identifier) return false;
+            int r = get_var_reg(static_cast<ast::IdentifierNode*>(ix->object.get())->name);
+            return r >= 0 && wide_arr_regs_.count(r) > 0;
+        }
+        case ast::NodeKind::FuncCall: {
+            auto* c = static_cast<ast::FuncCallNode*>(n);
+            auto it = func_ret_type_.find(c->name);
+            return it != func_ret_type_.end() && it->second == "i64";
+        }
+        default:
+            return false;
+    }
+}
+
 int CodeGenerator::declare_var(const std::string& name) {
     if (declaring_global_) {
         if (global_next_ >= vm::VirtualMachine::kMaxGlobals) {
@@ -299,6 +388,9 @@ int CodeGenerator::declare_var(const std::string& name) {
                                      std::to_string(vm::VirtualMachine::kMaxGlobals) + ")");
         }
         int greg = vm::VirtualMachine::kGlobalBase + global_next_++;
+        wide_regs_.erase(greg);
+        narrow_regs_.erase(greg);
+        wide_arr_regs_.erase(greg);
         globals_by_name_[name] = greg;
         return greg;
     }
@@ -308,6 +400,9 @@ int CodeGenerator::declare_var(const std::string& name) {
         return it->second;
     }
     int reg = next_reg_++;
+    wide_regs_.erase(reg);
+    narrow_regs_.erase(reg);
+    wide_arr_regs_.erase(reg);
     if (reg >= vm::VirtualMachine::kNumRegs) {
         throw std::runtime_error("register file exhausted: too many live variables/temporaries in one frame");
     }
@@ -414,17 +509,20 @@ void CodeGenerator::generate_function(ast::Node* node) {
     }
     std::string name;
     std::vector<std::pair<std::string, std::string>> params;
+    std::string ret_type;
     ast::Node* body = nullptr;
     if (node->kind == ast::NodeKind::FuncDef) {
         auto* func = static_cast<ast::FuncDefNode*>(node);
         name = func->name;
         params = func->params;
+        ret_type = func->return_type;
         body = func->body.get();
     } else if (node->kind == ast::NodeKind::GenesisDecl) {
         auto* decl = static_cast<ast::GenesisDeclNode*>(node);
         if (decl->kind != "func") return;
         name = decl->name;
         params = decl->params;
+        ret_type = decl->return_type;
         body = decl->body.get();
     } else {
         return;
@@ -442,10 +540,15 @@ void CodeGenerator::generate_function(ast::Node* node) {
     push_scope();
     next_reg_ = frame_base_;
     var_high_water_ = frame_base_;
+    cur_ret_wide_ = plain_type(ret_type) == "i64";
+    cur_ret_narrow_ = plain_type(ret_type) == "i32";
     std::vector<int> param_regs;
     for (size_t i = 0; i < params.size(); i++) {
         int preg = declare_var(params[i].first);
         param_regs.push_back(preg);
+        if (is_i64_array(plain_type(params[i].second))) wide_arr_regs_.insert(preg);
+        if (plain_type(params[i].second) == "i64") wide_regs_.insert(preg);
+        else if (plain_type(params[i].second) == "i32") narrow_regs_.insert(preg);
         if (params[i].second.compare(0, 4, "ref ") == 0) ref_regs_.insert(preg);
     }
     function_param_regs_[name] = param_regs;
@@ -485,6 +588,16 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             int init_depth = decl->initializer ? local_addr_depth(decl->initializer.get()) : -1;
             if (init_depth >= 0) stack_ptr_regs_[reg] = init_depth;
             else stack_ptr_regs_.erase(reg);
+            std::string vt = plain_type(decl->type);
+            bool decl_wide = vt == "i64";
+            if (vt.empty() && decl->initializer) decl_wide = is_wide(decl->initializer.get());
+            if (vt == "i32" && decl->initializer && is_wide(decl->initializer.get())) {
+                throw std::runtime_error("không gán được kiểu i64 cho '" + decl->name + "' kiểu i32");
+            }
+            if (decl_wide) wide_regs_.insert(reg); else wide_regs_.erase(reg);
+            bool decl_wide_arr = is_i64_array(vt);
+            if (decl_wide_arr) wide_arr_regs_.insert(reg); else wide_arr_regs_.erase(reg);
+            if (vt == "i32") narrow_regs_.insert(reg); else narrow_regs_.erase(reg);
             bool is_ref_decl = decl->type.compare(0, 4, "ref ") == 0;
             if (decl->initializer) {
                 int init_reg;
@@ -496,7 +609,10 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
                     // let ref T r2 = r;  — sao chép địa chỉ, không đọc giá trị.
                     init_reg = src_reg;
                 } else {
+                    bool init_ctx = decl_wide || decl_wide_arr;
+                    if (init_ctx) ++wide_ctx_;
                     init_reg = gen_expr(decl->initializer.get());
+                    if (init_ctx) --wide_ctx_;
                 }
                 instructions_.emplace_back(vm::Opcode::MOV, reg, init_reg, 0);
             }
@@ -521,7 +637,12 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             if (local_addr_depth(ret->value.get()) >= 0) {
                 throw std::runtime_error("không được trả về con trỏ tới biến cục bộ hoặc phần tử mảng cục bộ");
             }
+            if (cur_ret_narrow_ && is_wide(ret->value.get())) {
+                throw std::runtime_error("không trả về giá trị i64 từ hàm kiểu i32");
+            }
+            if (cur_ret_wide_) ++wide_ctx_;
             int reg = gen_expr(ret->value.get());
+            if (cur_ret_wide_) --wide_ctx_;
             instructions_.emplace_back(vm::Opcode::MOV, 0, reg, 0);
             instructions_.emplace_back(vm::Opcode::RET);
             break;
@@ -888,10 +1009,16 @@ int CodeGenerator::gen_expr(ast::Node* node) {
             if (lit->kind == ast::LiteralKind::Int) {
                 // Literal i32: 2147483648 chỉ hợp lệ ngay dưới dấu trừ (INT_MIN), như backend native.
                 long long v = std::stoll(lit->value);
-                if (v > 2147483648LL) {
+                if (v > 2147483648LL && wide_ctx_ == 0) {
                     throw std::runtime_error("literal '" + lit->value + "' vượt quá dải i32");
                 }
-                instructions_.emplace_back(vm::Opcode::IMM, reg, static_cast<int>(static_cast<unsigned int>(v)), 0);
+                if (v > 2147483647LL && (v != 2147483648LL || wide_ctx_ > 0)) {
+                    // Hằng 64 bit: nửa cao (có dấu) và nửa thấp (32 bit không dấu).
+                    instructions_.emplace_back(vm::Opcode::IMM64, reg, static_cast<int>(v >> 32),
+                                               static_cast<int>(static_cast<unsigned int>(v & 0xFFFFFFFFLL)));
+                } else {
+                    instructions_.emplace_back(vm::Opcode::IMM, reg, static_cast<int>(static_cast<unsigned int>(v)), 0);
+                }
             } else if (lit->kind == ast::LiteralKind::Bool) {
                 instructions_.emplace_back(vm::Opcode::IMM, reg, lit->value == "true" ? 1 : 0, 0);
             } else if (lit->kind == ast::LiteralKind::String) {
@@ -907,7 +1034,18 @@ int CodeGenerator::gen_expr(ast::Node* node) {
         case ast::NodeKind::BinaryExpr: {
             auto* bin = static_cast<ast::BinaryExprNode*>(node);
             if (bin->op == ast::BinaryOp::Assign) {
+                int dst_reg = bin->left->kind == ast::NodeKind::Identifier
+                                  ? get_var_reg(static_cast<ast::IdentifierNode*>(bin->left.get())->name) : -1;
+                if (bin->left->kind == ast::NodeKind::IndexExpr && is_wide(bin->left.get())) {
+                    dst_reg = -2;  // phần tử i64: ngữ cảnh i64 cho vế phải (không kiểm tra kiểu biến)
+                }
+                if (dst_reg >= 0 && narrow_regs_.count(dst_reg) && is_wide(bin->right.get())) {
+                    throw std::runtime_error("không gán được kiểu i64 cho biến i32");
+                }
+                bool dst_wide = (dst_reg >= 0 && wide_regs_.count(dst_reg) > 0) || dst_reg == -2;
+                if (dst_wide) ++wide_ctx_;
                 int right_reg = gen_expr(bin->right.get());
+                if (dst_wide) --wide_ctx_;
                 if (bin->left->kind == ast::NodeKind::Identifier) {
                     auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
                     int left_reg = get_var_reg(left->name);
@@ -950,46 +1088,68 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 }
                 throw std::runtime_error("Invalid assignment target");
             }
+            bool wide_bin = is_wide(node);
+            // Toán hạng vào ngữ cảnh i64 nếu một bên là i64 (kể cả so sánh: `a == 3000000000`).
+            bool wide_ops = wide_bin || is_wide(bin->left.get()) || is_wide(bin->right.get());
+            if (wide_ops) ++wide_ctx_;
             int left_reg = gen_expr(bin->left.get());
             int right_reg = gen_expr(bin->right.get());
+            if (wide_ops) --wide_ctx_;
             int result_reg = next_reg_++;
             switch (bin->op) {
                 case ast::BinaryOp::Add:
                     instructions_.emplace_back(vm::Opcode::ADD, result_reg, left_reg, right_reg);
+                    if (wide_bin) instructions_.back().wide = true;
                     break;
                 case ast::BinaryOp::Sub:
                     instructions_.emplace_back(vm::Opcode::SUB, result_reg, left_reg, right_reg);
+                    if (wide_bin) instructions_.back().wide = true;
                     break;
                 case ast::BinaryOp::Mul:
                     instructions_.emplace_back(vm::Opcode::MUL, result_reg, left_reg, right_reg);
+                    if (wide_bin) instructions_.back().wide = true;
                     break;
                 case ast::BinaryOp::Div:
                     instructions_.emplace_back(vm::Opcode::DIV, result_reg, left_reg, right_reg);
+                    if (wide_bin) instructions_.back().wide = true;
                     break;
                 case ast::BinaryOp::Mod:
                     instructions_.emplace_back(vm::Opcode::MOD, result_reg, left_reg, right_reg);
+                    if (wide_bin) instructions_.back().wide = true;
                     break;
                 case ast::BinaryOp::BitAnd:
                     instructions_.emplace_back(vm::Opcode::BITAND, result_reg, left_reg, right_reg);
+                    if (wide_bin) instructions_.back().wide = true;
                     break;
                 case ast::BinaryOp::BitOr:
                     instructions_.emplace_back(vm::Opcode::BITOR, result_reg, left_reg, right_reg);
+                    if (wide_bin) instructions_.back().wide = true;
                     break;
                 case ast::BinaryOp::BitXor:
                     instructions_.emplace_back(vm::Opcode::BITXOR, result_reg, left_reg, right_reg);
+                    if (wide_bin) instructions_.back().wide = true;
                     break;
                 case ast::BinaryOp::Shl:
                     instructions_.emplace_back(vm::Opcode::SHL, result_reg, left_reg, right_reg);
+                    if (wide_bin) instructions_.back().wide = true;
                     break;
                 case ast::BinaryOp::Shr:
                     instructions_.emplace_back(vm::Opcode::SHR, result_reg, left_reg, right_reg);
+                    if (wide_bin) instructions_.back().wide = true;
                     break;
                 case ast::BinaryOp::AddAssign: {
                     if (bin->left->kind == ast::NodeKind::Identifier) {
                         auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
                         int var_reg = get_var_reg(left->name);
+                        if (narrow_regs_.count(var_reg) && is_wide(bin->right.get())) {
+                            throw std::runtime_error("không gán được kiểu i64 cho biến i32");
+                        }
+                        bool wide_c = wide_regs_.count(var_reg) > 0 || is_wide(bin->right.get());
+                        if (wide_c) ++wide_ctx_;
                         int right_reg = gen_expr(bin->right.get());
+                        if (wide_c) --wide_ctx_;
                         instructions_.emplace_back(vm::Opcode::ADD, var_reg, var_reg, right_reg);
+                        if (wide_c) instructions_.back().wide = true;
                         return var_reg;
                     }
                     int ix_obj = -1, ix_idx = -1;
@@ -1015,8 +1175,15 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     if (bin->left->kind == ast::NodeKind::Identifier) {
                         auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
                         int var_reg = get_var_reg(left->name);
+                        if (narrow_regs_.count(var_reg) && is_wide(bin->right.get())) {
+                            throw std::runtime_error("không gán được kiểu i64 cho biến i32");
+                        }
+                        bool wide_c = wide_regs_.count(var_reg) > 0 || is_wide(bin->right.get());
+                        if (wide_c) ++wide_ctx_;
                         int right_reg = gen_expr(bin->right.get());
+                        if (wide_c) --wide_ctx_;
                         instructions_.emplace_back(vm::Opcode::SUB, var_reg, var_reg, right_reg);
+                        if (wide_c) instructions_.back().wide = true;
                         return var_reg;
                     }
                     int ix_obj = -1, ix_idx = -1;
@@ -1042,8 +1209,15 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     if (bin->left->kind == ast::NodeKind::Identifier) {
                         auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
                         int var_reg = get_var_reg(left->name);
+                        if (narrow_regs_.count(var_reg) && is_wide(bin->right.get())) {
+                            throw std::runtime_error("không gán được kiểu i64 cho biến i32");
+                        }
+                        bool wide_c = wide_regs_.count(var_reg) > 0 || is_wide(bin->right.get());
+                        if (wide_c) ++wide_ctx_;
                         int right_reg = gen_expr(bin->right.get());
+                        if (wide_c) --wide_ctx_;
                         instructions_.emplace_back(vm::Opcode::MUL, var_reg, var_reg, right_reg);
+                        if (wide_c) instructions_.back().wide = true;
                         return var_reg;
                     }
                     int ix_obj = -1, ix_idx = -1;
@@ -1069,8 +1243,15 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     if (bin->left->kind == ast::NodeKind::Identifier) {
                         auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
                         int var_reg = get_var_reg(left->name);
+                        if (narrow_regs_.count(var_reg) && is_wide(bin->right.get())) {
+                            throw std::runtime_error("không gán được kiểu i64 cho biến i32");
+                        }
+                        bool wide_c = wide_regs_.count(var_reg) > 0 || is_wide(bin->right.get());
+                        if (wide_c) ++wide_ctx_;
                         int right_reg = gen_expr(bin->right.get());
+                        if (wide_c) --wide_ctx_;
                         instructions_.emplace_back(vm::Opcode::DIV, var_reg, var_reg, right_reg);
+                        if (wide_c) instructions_.back().wide = true;
                         return var_reg;
                     }
                     int ix_obj = -1, ix_idx = -1;
@@ -1096,8 +1277,15 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     if (bin->left->kind == ast::NodeKind::Identifier) {
                         auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
                         int var_reg = get_var_reg(left->name);
+                        if (narrow_regs_.count(var_reg) && is_wide(bin->right.get())) {
+                            throw std::runtime_error("không gán được kiểu i64 cho biến i32");
+                        }
+                        bool wide_c = wide_regs_.count(var_reg) > 0 || is_wide(bin->right.get());
+                        if (wide_c) ++wide_ctx_;
                         int right_reg = gen_expr(bin->right.get());
+                        if (wide_c) --wide_ctx_;
                         instructions_.emplace_back(vm::Opcode::MOD, var_reg, var_reg, right_reg);
+                        if (wide_c) instructions_.back().wide = true;
                         return var_reg;
                     }
                     int ix_obj = -1, ix_idx = -1;
@@ -1240,6 +1428,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 int one_reg = next_reg_++;
                 emit(vm::Opcode::IMM, one_reg, 1, 0);
                 emit(vm::Opcode::ADD, result_reg, result_reg, one_reg);
+                if (is_wide(unary->operand.get())) instructions_.back().wide = true;
                 if (unary->operand->kind == ast::NodeKind::Identifier) {
                     auto* id = static_cast<ast::IdentifierNode*>(unary->operand.get());
                     int var_reg = get_var_reg(id->name);
@@ -1262,6 +1451,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 int one_reg = next_reg_++;
                 emit(vm::Opcode::IMM, one_reg, 1, 0);
                 emit(vm::Opcode::SUB, result_reg, result_reg, one_reg);
+                if (is_wide(unary->operand.get())) instructions_.back().wide = true;
                 if (unary->operand->kind == ast::NodeKind::Identifier) {
                     auto* id = static_cast<ast::IdentifierNode*>(unary->operand.get());
                     int var_reg = get_var_reg(id->name);
@@ -1285,13 +1475,16 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 int zero_reg = next_reg_++;
                 emit(vm::Opcode::IMM, zero_reg, 0, 0);
                 emit(vm::Opcode::SUB, result_reg, zero_reg, operand_reg);
+                if (is_wide(unary->operand.get())) instructions_.back().wide = true;
             } else if (unary->op == ast::UnaryOp::BitNot) {
                 int zero_reg = next_reg_++;
                 emit(vm::Opcode::IMM, zero_reg, 0, 0);
                 emit(vm::Opcode::SUB, result_reg, zero_reg, operand_reg);
+                if (is_wide(unary->operand.get())) instructions_.back().wide = true;
                 int one_reg = next_reg_++;
                 emit(vm::Opcode::IMM, one_reg, 1, 0);
                 emit(vm::Opcode::SUB, result_reg, result_reg, one_reg);
+                if (is_wide(unary->operand.get())) instructions_.back().wide = true;
             } else {
                 int zero_reg = next_reg_++;
                 emit(vm::Opcode::IMM, zero_reg, 0, 0);

@@ -256,7 +256,7 @@ void VirtualMachine::run(int max_instructions) {
                     result += right_ref >= 0 ? string_pool_[right_ref] : std::to_string(registers_[instr.arg3]);
                     registers_[instr.arg1] = make_string_ref(add_string(result));
                 } else {
-                    registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] + registers_[instr.arg3]);
+                    registers_[instr.arg1] = cut(instr.wide, static_cast<Value>(static_cast<unsigned long long>(registers_[instr.arg2]) + static_cast<unsigned long long>(registers_[instr.arg3])));
                 }
                 break;
             }
@@ -271,12 +271,15 @@ void VirtualMachine::run(int max_instructions) {
                 } else if (is_elem_ref(a)) {
                     registers_[instr.arg1] = make_elem_ref(elem_ref_array(a), elem_ref_index(a) - b);
                 } else {
-                    registers_[instr.arg1] = wrap_i32(a - b);
+                    registers_[instr.arg1] = cut(instr.wide, static_cast<Value>(static_cast<unsigned long long>(a) - static_cast<unsigned long long>(b)));
                 }
                 break;
             }
+            case Opcode::IMM64:
+                registers_[instr.arg1] = static_cast<Value>(instr.arg2) * 4294967296LL + static_cast<Value>(static_cast<unsigned int>(instr.arg3));
+                break;
             case Opcode::MUL:
-                registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] * registers_[instr.arg3]);
+                registers_[instr.arg1] = cut(instr.wide, static_cast<Value>(static_cast<unsigned long long>(registers_[instr.arg2]) * static_cast<unsigned long long>(registers_[instr.arg3])));
                 break;
             case Opcode::CMP:
                 if (registers_[instr.arg1] < registers_[instr.arg2]) cmp_result_ = -1;
@@ -308,32 +311,34 @@ void VirtualMachine::run(int max_instructions) {
                 // FIX: đọc GIÁ TRỊ từ register arg3, không phải số hiệu register.
                 Value divisor = registers_[instr.arg3];
                 if (divisor != 0)
-                    registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] / divisor);
+                    registers_[instr.arg1] = cut(instr.wide, divisor == -1
+                        ? static_cast<Value>(0ULL - static_cast<unsigned long long>(registers_[instr.arg2]))
+                        : registers_[instr.arg2] / divisor);
                 break;
             }
              case Opcode::MOD: {
                  Value divisor = registers_[instr.arg3];
                  if (divisor != 0)
-                     registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] % divisor);
+                     registers_[instr.arg1] = cut(instr.wide, divisor == -1 ? 0 : registers_[instr.arg2] % divisor);
                  break;
              }
              case Opcode::BITAND:
-                 registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] & registers_[instr.arg3]);
+                 registers_[instr.arg1] = cut(instr.wide, registers_[instr.arg2] & registers_[instr.arg3]);
                  break;
              case Opcode::BITOR:
-                 registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] | registers_[instr.arg3]);
+                 registers_[instr.arg1] = cut(instr.wide, registers_[instr.arg2] | registers_[instr.arg3]);
                  break;
              case Opcode::BITXOR:
-                 registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] ^ registers_[instr.arg3]);
+                 registers_[instr.arg1] = cut(instr.wide, registers_[instr.arg2] ^ registers_[instr.arg3]);
                  break;
              case Opcode::BITNOT:
-                 registers_[instr.arg1] = wrap_i32(~registers_[instr.arg2]);
+                 registers_[instr.arg1] = cut(instr.wide, ~registers_[instr.arg2]);
                  break;
              case Opcode::SHL:
-                 registers_[instr.arg1] = wrap_i32(static_cast<Value>(static_cast<unsigned long long>(registers_[instr.arg2]) << (registers_[instr.arg3] & 31)));
+                 registers_[instr.arg1] = cut(instr.wide, static_cast<Value>(static_cast<unsigned long long>(registers_[instr.arg2]) << (registers_[instr.arg3] & (instr.wide ? 63 : 31))));
                  break;
              case Opcode::SHR:
-                 registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] >> (registers_[instr.arg3] & 31));
+                 registers_[instr.arg1] = cut(instr.wide, registers_[instr.arg2] >> (registers_[instr.arg3] & (instr.wide ? 63 : 31)));
                  break;
              case Opcode::PRINT:
                 if (instr.arg2 == 0) {

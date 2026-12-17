@@ -181,7 +181,10 @@ Chưa có (theo thứ tự ưu tiên):
 - Tự bootstrap (trình dịch viết bằng Veldanava dịch chính nó).
 
 Giới hạn đã biết của VM (không phải của native):
-- VM chưa phân biệt `i64`: số học vẫn cắt về 32 bit, nên chương trình dùng giá trị vượt i32 cho kết quả khác native. Thanh ghi VM đã là 64 bit (`Value = long long`), nên có thể mở rộng sau.
+- VM đã phân biệt `i64` (lệnh số học có cờ `wide`, hằng 64 bit qua `IMM64`, codegen theo dõi độ rộng biến). Kết quả khớp native (`tests/native/i64_wide_ops`, `tests/positive/test_i64_wide_ops`). i64 → i32 bị từ chối lúc biên dịch (`tests/negative/i64_to_i32_assign`).
+- Rủi ro còn lại của VM: tham chiếu chuỗi và tham chiếu phần tử mảng được mã hóa trong dải `Value`, nên một số i64 đúng bằng vùng này (~9.1e18) bị hiểu nhầm là tham chiếu. Giảm rủi ro bằng cách đặt tham chiếu sát đỉnh i64, không loại bỏ hẳn. Hướng triệt để: tag kiểu riêng cho thanh ghi (việc lớn, chưa làm).
+- Độ rộng i64 suy ra tĩnh theo biến, tham số, kết quả hàm, phần tử mảng `array[i64]` và literal (`tests/positive/test_i64_array`). Con trỏ tới i64 chưa được theo dõi độ rộng ở VM.
+- Native chưa hỗ trợ mảng i64 (báo lỗi biên dịch rõ ràng, không im lặng sai). Cần thêm để khớp VM.
 - `return q;` với `let ptr q = &x;` (gián tiếp) đã bị chặn ở cả VM và native (`tests/negative/return_elem_indirect`).
 - Chuỗi và số dùng chung một thanh ghi 64 bit: tham chiếu chuỗi nằm ngoài dải i32, nên không còn trùng số nguyên (đã sửa `print(-2147483648)`).
 
