@@ -151,7 +151,11 @@ constexpr std::uint8_t CC_E = 0x4, CC_NE = 0x5, CC_L = 0xC, CC_GE = 0xD, CC_LE =
 // ------------------------------------------------------------ sinh mã ----------
 
 std::string norm_type(const std::string& t) { return t.empty() ? std::string("i32") : t; }
-bool is_int(const std::string& t) { return t == "i32" || t == "bool"; }
+bool is_int(const std::string& t) { return t == "i32" || t == "i64" || t == "bool"; }
+// Kiểu kết quả của phép số học: i64 nếu có một vế i64, ngược lại i32.
+std::string wide(const std::string& lt, const std::string& rt) {
+    return (lt == "i64" || rt == "i64") ? std::string("i64") : std::string("i32");
+}
 bool is_ptr(const std::string& t) { return t.rfind("ptr ", 0) == 0; }
 
 class Gen {
@@ -282,12 +286,16 @@ private:
     }
 
     void check_type(const ast::Node* n, const std::string& t) {
-        if (t == "i32" || t == "bool" || t == "ptr i32") return;
-        fail(n, "kiểu '" + t + "' chưa được hỗ trợ khi biên dịch native (chỉ i32, bool, ptr i32)");
+        if (t == "i32" || t == "i64" || t == "bool" || t == "ptr i32") return;
+        fail(n, "kiểu '" + t + "' chưa được hỗ trợ khi biên dịch native (chỉ i32, i64, bool, ptr i32)");
     }
 
+    // i32 → i64 là mở rộng không mất dữ liệu (kể cả hằng số). i64 → i32 bị từ chối.
     bool assignable(const std::string& to, const std::string& from) {
-        return (is_int(to) && is_int(from)) || to == from;
+        if (to == from) return true;
+        if (to == "i64") return is_int(from);
+        if (from == "i64") return false;
+        return is_int(to) && is_int(from);
     }
 
     Local* find_local(const std::string& name) {
@@ -459,7 +467,8 @@ private:
             if (t.empty()) {
                 t = it;
             } else if (!assignable(norm_type(t), it)) {
-                fail(n, "không gán được kiểu '" + it + "' cho '" + name + "' kiểu '" + t + "'");
+                std::string hint = (it == "i64" && norm_type(t) == "i32") ? " (giá trị ngoài phạm vi i32)" : "";
+                fail(n, "không gán được kiểu '" + it + "' cho '" + name + "' kiểu '" + t + "'" + hint);
             }
         } else {
             mov_rax_imm(0);
@@ -514,9 +523,9 @@ private:
                     } catch (...) {
                         fail(n, "số nguyên không hợp lệ: " + lit->value);
                     }
-                    if (v < INT32_MIN || v > INT32_MAX) fail(n, "số nguyên ngoài phạm vi i32: " + lit->value);
                     mov_rax_imm(v);
-                    return "i32";
+                    // Hằng ngoài dải i32 có kiểu i64; gán vào i32 sẽ bị từ chối ở assignable.
+                    return (v < INT32_MIN || v > INT32_MAX) ? std::string("i64") : std::string("i32");
                 }
                 if (lit->kind == ast::LiteralKind::Bool) {
                     mov_rax_imm(lit->value == "true" ? 1 : 0);
@@ -563,8 +572,8 @@ private:
                 std::string t = expr(operand);
                 if (!is_int(t)) fail(n, "toán tử '-' cần số nguyên");
                 bytes({0x48, 0xF7, 0xD8});  // neg rax
-                movsxd_eax();
-                return "i32";
+                if (t == "i32") movsxd_eax();
+                return t == "i64" ? std::string("i64") : std::string("i32");
             }
             case ast::UnaryOp::Not: {
                 std::string t = expr(operand);
@@ -577,8 +586,8 @@ private:
             case ast::UnaryOp::BitNot: {
                 std::string t = expr(operand);
                 if (!is_int(t)) fail(n, "toán tử '~' cần số nguyên");
-                bytes({0x48, 0xF7, 0xD0});  // not rax
-                return "i32";
+                bytes({0x48, 0xF7, 0xD0});  // not rax (giữ nguyên dải của kiểu)
+                return t == "i64" ? std::string("i64") : std::string("i32");
             }
             case ast::UnaryOp::AddressOf:
                 return addr_of(n, operand);
@@ -627,6 +636,9 @@ private:
     // rax = lhs, rcx = rhs. Kết quả vào rax.
     std::string arith(ast::Node* n, ast::BinaryOp op, const std::string& lt, const std::string& rt) {
         using Op = ast::BinaryOp;
+        // Kết quả i32 được cắt về 32 bit (sign-extend); kết quả i64 giữ nguyên 64 bit.
+        std::string w = wide(lt, rt);
+        auto narrow_if_i32 = [&]() { if (w == "i32") movsxd_eax(); };
         switch (op) {
             case Op::Add:
                 if (is_ptr(lt) && is_int(rt)) {
@@ -641,8 +653,8 @@ private:
                 }
                 require_ints(n, lt, rt, "+");
                 bytes({0x48, 0x01, 0xC8});  // add rax, rcx
-                movsxd_eax();
-                return "i32";
+                narrow_if_i32();
+                return w;
             case Op::Sub:
                 if (is_ptr(lt) && is_int(rt)) {
                     scale4(0);
@@ -651,18 +663,18 @@ private:
                 }
                 require_ints(n, lt, rt, "-");
                 bytes({0x48, 0x29, 0xC8});  // sub rax, rcx
-                movsxd_eax();
-                return "i32";
+                narrow_if_i32();
+                return w;
             case Op::Mul:
                 require_ints(n, lt, rt, "*");
                 bytes({0x48, 0x0F, 0xAF, 0xC1});  // imul rax, rcx
-                movsxd_eax();
-                return "i32";
+                narrow_if_i32();
+                return w;
             case Op::Div:
             case Op::Mod:
                 require_ints(n, lt, rt, op == Op::Div ? "/" : "%");
-                div_sequence(op == Op::Mod);
-                return "i32";
+                div_sequence(op == Op::Mod, w == "i64");
+                return w;
             case Op::Lt: case Op::Gt: case Op::Le: case Op::Ge: case Op::Eq: case Op::Ne: {
                 bool ok = (is_int(lt) && is_int(rt)) || (is_ptr(lt) && lt == rt);
                 if (!ok) fail(n, "so sánh giữa '" + lt + "' và '" + rt + "' không hợp lệ");
@@ -675,25 +687,25 @@ private:
             }
             case Op::BitAnd:
                 require_ints(n, lt, rt, "&");
-                bytes({0x48, 0x21, 0xC8});  // and rax, rcx
-                return "i32";
+                bytes({0x48, 0x21, 0xC8});  // and rax, rcx (không làm lệch dải i32)
+                return w;
             case Op::BitOr:
                 require_ints(n, lt, rt, "|");
                 bytes({0x48, 0x09, 0xC8});  // or rax, rcx
-                return "i32";
+                return w;
             case Op::BitXor:
                 require_ints(n, lt, rt, "^");
                 bytes({0x48, 0x31, 0xC8});  // xor rax, rcx
-                return "i32";
+                return w;
             case Op::Shl:
                 require_ints(n, lt, rt, "<<");
                 bytes({0x48, 0xD3, 0xE0});  // shl rax, cl
-                movsxd_eax();
-                return "i32";
+                narrow_if_i32();
+                return w;
             case Op::Shr:
                 require_ints(n, lt, rt, ">>");
                 bytes({0x48, 0xD3, 0xF8});  // sar rax, cl
-                return "i32";
+                return w;
             default:
                 fail(n, "toán tử này chưa được hỗ trợ khi biên dịch native");
         }
@@ -714,28 +726,30 @@ private:
         }
     }
 
-    void div_sequence(bool mod) {
-        bytes({0x85, 0xC9});  // test ecx, ecx
+    // rax = lhs, rcx = rhs (đã sign-extend). Dùng idiv 64 bit: với i32 vẫn đúng vì
+    // INT_MIN / -1 ra 2^31 rồi được cắt về INT_MIN bởi movsxd (wrap như trước).
+    void div_sequence(bool mod, bool wide_result) {
+        bytes({0x48, 0x85, 0xC9});  // test rcx, rcx
         int ok = a_.new_label();
-        a_.jcc(0x85, ok);     // jnz
+        a_.jcc(0x85, ok);           // jnz
         die_with("runtime error: division by zero");
         a_.bind(ok);
-        bytes({0x83, 0xF9, 0xFF});  // cmp ecx, -1 (tránh #DE khi INT_MIN / -1)
+        bytes({0x48, 0x83, 0xF9, 0xFF});  // cmp rcx, -1 (tránh #DE khi MIN / -1)
         int normal = a_.new_label();
         int done = a_.new_label();
-        a_.jcc(0x85, normal);       // jne
+        a_.jcc(0x85, normal);             // jne
         if (mod) {
-            bytes({0x31, 0xC0});    // xor eax, eax
+            bytes({0x31, 0xC0});          // xor eax, eax
         } else {
-            bytes({0xF7, 0xD8});    // neg eax
+            bytes({0x48, 0xF7, 0xD8});    // neg rax
         }
         a_.jmp(done);
         a_.bind(normal);
-        bytes({0x99});              // cdq
-        bytes({0xF7, 0xF9});        // idiv ecx
-        if (mod) bytes({0x89, 0xD0});  // mov eax, edx
+        bytes({0x48, 0x99});              // cqo
+        bytes({0x48, 0xF7, 0xF9});        // idiv rcx
+        if (mod) bytes({0x48, 0x89, 0xD0});  // mov rax, rdx
         a_.bind(done);
-        movsxd_eax();
+        if (!wide_result) movsxd_eax();
     }
 
     std::string assign(ast::BinaryExprNode* b) {
@@ -746,7 +760,10 @@ private:
             if (!l) fail(b, "biến '" + id->name + "' không tồn tại trong phạm vi hiện tại");
             std::string lt = l->type;
             std::string rt = expr(b->right.get());
-            if (!assignable(lt, rt)) fail(b, "không gán được kiểu '" + rt + "' cho '" + id->name + "' kiểu '" + lt + "'");
+            if (!assignable(lt, rt)) {
+                std::string hint = (rt == "i64" && lt == "i32") ? " (giá trị ngoài phạm vi i32)" : "";
+                fail(b, "không gán được kiểu '" + rt + "' cho '" + id->name + "' kiểu '" + lt + "'" + hint);
+            }
             store_local(l->disp);
             return lt;
         }

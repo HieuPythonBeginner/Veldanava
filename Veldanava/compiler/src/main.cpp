@@ -158,14 +158,14 @@ int main(int argc, char** argv) {
                 vm.mark_dragonoid(gen.get_dragonoid_regs()[i], gen.get_dragonoid_names()[i]);
             }
             
-            vm.register_function("panic", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("panic", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 std::string msg = argc > 0 ? decode_str(v, argv[0]) : std::string("panic");
                 throw std::runtime_error("panic: " + msg);
             }, 1);
-            vm.register_function("print", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("print", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
 
                 for (int i = 0; i < argc; i++) {
-                    int val = argv[i];
+                    vm::Value val = argv[i];
                     if (vm::string_ref_index(val, v->get_string_pool().size()) >= 0) {
                         std::cout << v->get_string_pool()[vm::string_ref_index(val, v->get_string_pool().size())];
                     } else {
@@ -178,66 +178,66 @@ int main(int argc, char** argv) {
             }, 1);
             
             for (const char* name : {"raw_alloc", "raw_free"}) {
-                vm.register_function(name, [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+                vm.register_function(name, [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                     throw std::runtime_error("raw_alloc/raw_free chỉ chạy được khi biên dịch native (--native)");
                 }, 1);
             }
 
-            vm.register_function("range", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("range", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 return argc > 0 ? argv[0] : 0;
             }, 1);
             
-            vm.register_function("math::sqrt", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("math::sqrt", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 return argc > 0 ? (int)std::sqrt(argv[0]) : 0;
             }, 1);
             
-            vm.register_function("math::sin", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("math::sin", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 return argc > 0 ? (int)std::sin(argv[0]) : 0;
             }, 1);
             
-            vm.register_function("math::cos", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("math::cos", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 return argc > 0 ? (int)std::cos(argv[0]) : 0;
             }, 1);
             
-            vm.register_function("math::tan", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("math::tan", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 return argc > 0 ? (int)std::tan(argv[0]) : 0;
             }, 1);
             
-            vm.register_function("math::abs", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("math::abs", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 return argc > 0 ? std::abs(argv[0]) : 0;
             }, 1);
             
-            vm.register_function("math::floor", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("math::floor", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 return argc > 0 ? (int)std::floor(argv[0]) : 0;
             }, 1);
             
-            vm.register_function("math::ceil", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("math::ceil", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 return argc > 0 ? (int)std::ceil(argv[0]) : 0;
             }, 1);
             
-            vm.register_function("math::pow", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("math::pow", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc >= 2) return (int)std::pow(argv[0], argv[1]);
                 return 0;
             }, 2);
             
             // String stdlib
-            vm.register_function("string::str_len", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("string::str_len", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 1) return 0;
                 return (int)decode_str(v, argv[0]).size();
             }, 1);
 
-            vm.register_function("string::str_concat", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("string::str_concat", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return 0;
                 std::string result = decode_str(v, argv[0]) + decode_str(v, argv[1]);
                 return vm::make_string_ref(v->add_string(result));
             }, 2);
 
-            vm.register_function("string::str_eq", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("string::str_eq", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return 0;
                 return decode_str(v, argv[0]) == decode_str(v, argv[1]) ? 1 : 0;
             }, 2);
 
-            vm.register_function("string::substr", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("string::substr", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return 0;
                 std::string s = decode_str(v, argv[0]);
                 int start = argv[1];
@@ -247,7 +247,7 @@ int main(int argc, char** argv) {
                 return result;
             }, 2);
 
-            vm.register_function("string::index_of", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("string::index_of", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return -1;
                 std::string s = decode_str(v, argv[0]);
                 std::string sub = decode_str(v, argv[1]);
@@ -255,7 +255,7 @@ int main(int argc, char** argv) {
                 return (pos == std::string::npos) ? -1 : (int)pos;
             }, 2);
 
-            vm.register_function("string::char_at", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("string::char_at", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return 0;
                 std::string s = decode_str(v, argv[0]);
                 int idx = argv[1];
@@ -263,20 +263,20 @@ int main(int argc, char** argv) {
                 return (int)(unsigned char)s[idx];
             }, 2);
 
-            vm.register_function("string::int_to_str", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("string::int_to_str", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 1) return 0;
                 return vm::make_string_ref(v->add_string(std::to_string(argv[0])));
             }, 1);
 
             // I/O stdlib
-            vm.register_function("io::read_line", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("io::read_line", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 (void)argc; (void)argv;
                 std::string line;
                 std::getline(std::cin, line);
                 return vm::make_string_ref(v->add_string(line));
             }, 0);
 
-            vm.register_function("io::write_file", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("io::write_file", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return 0;
                 std::string path = decode_str(v, argv[0]);
                 std::string content = decode_str(v, argv[1]);
@@ -286,7 +286,7 @@ int main(int argc, char** argv) {
                 return f.good() ? 1 : 0;
             }, 2);
 
-            vm.register_function("io::read_file", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("io::read_file", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 1) return 0;
                 std::string path = decode_str(v, argv[0]);
                 std::ifstream f(path);
@@ -296,9 +296,9 @@ int main(int argc, char** argv) {
                 return vm::make_string_ref(v->add_string(ss.str()));
             }, 1);
 
-            vm.register_function("scribe", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+            vm.register_function("scribe", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 for (int i = 0; i < argc; i++) {
-                    int val = argv[i];
+                    vm::Value val = argv[i];
                     if (vm::string_ref_index(val, v->get_string_pool().size()) >= 0) {
                         std::cout << v->get_string_pool()[vm::string_ref_index(val, v->get_string_pool().size())];
                     } else {
@@ -309,10 +309,10 @@ int main(int argc, char** argv) {
                 return 0;
             }, 1);
             
-             vm.register_function("strcat", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+             vm.register_function("strcat", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                  std::string result;
                  for (int i = 0; i < argc; i++) {
-                     int val = argv[i];
+                     vm::Value val = argv[i];
                      if (vm::string_ref_index(val, v->get_string_pool().size()) >= 0) {
                          result += v->get_string_pool()[vm::string_ref_index(val, v->get_string_pool().size())];
                      } else {

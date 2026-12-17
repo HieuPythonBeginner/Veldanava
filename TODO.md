@@ -117,7 +117,8 @@ Implement these missing basics before treating Veldanava as a real system langua
     - `malloc` trả về handle; `mem_get`/`mem_set`/`mem_len` đọc/ghi theo chỉ số, kiểm tra biên.
     - Khối có trạng thái: double free, use-after-free, handle không hợp lệ đều là runtime error.
     - Khối còn sống khi kết thúc chương trình được cảnh báo `[WARNING] ... leak`.
-    - Chưa có: con trỏ tới phần tử heap. Không dùng GC; hướng quản lý bộ nhớ là theo scope/ownership.
+    - Quản lý bộ nhớ: KHÔNG dùng GC; đã có kiểm tra ownership tĩnh (`heap_ownership.cpp`, xem mục Native backend).
+    - Chưa có: con trỏ tới phần tử heap (mảng/ô nhớ), ownership không theo dõi con trỏ trong struct/mảng.
     - Tests: `tests/positive/test_heap_mem.veldanava`, `tests/negative/test_heap_*.veldanava`.
     - Memory block management with `add_memory_block`, `free_memory_block`, `get_memory_block`.
     - Main files: `Veldanava/compiler/src/backend/vm/vm.h`, `Veldanava/compiler/src/backend/vm/vm.cpp`, `Veldanava/compiler/src/main.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`.
@@ -125,6 +126,7 @@ Implement these missing basics before treating Veldanava as a real system langua
 15. FFI / `extern` / C ABI — partially implemented (Linux x86-64)
     - `genesis extern func f(a: i32, ...) -> i32;` không có thân; symbol được tra bằng `dlsym`.
     - Giới hạn: tối đa 6 tham số; kiểu `i32`/`i64`/`u32`/`u64`/`bool`; trả về kiểu nguyên hoặc `void`. Windows chưa hỗ trợ.
+    - Ownership: extern không nhận và không trả `ptr`, nên không tham gia kiểm tra ownership (không rò rỉ, không double free qua FFI).
     - Test: `tests/positive/test_extern_labs.veldanava`, `tests/negative/test_extern_bad_type.veldanava`.
     - Native function registration via `register_function` in VM.
     - Main files: `Veldanava/compiler/src/backend/vm/vm.h`, `Veldanava/compiler/src/backend/vm/vm.cpp`, `Veldanava/compiler/src/main.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`.
@@ -146,6 +148,9 @@ Implement these missing basics before treating Veldanava as a real system langua
 - Heap địa chỉ thô: `raw_alloc(n)` (mmap) và `raw_free(p)` (munmap). Lỗi: kích thước <= 0, hết bộ nhớ, chia cho 0, free con trỏ không phải khối đang sống (double free).
 - Mỗi khối heap có header 16 byte (kích thước, khối kế tiếp) để `raw_free` kiểm tra double free và con trỏ sai.
 - `-2147483648` là literal hợp lệ (chỉ ngay sau dấu trừ). `INT_MIN / -1` wrap về `INT_MIN`, không crash.
+- `i64` 64 bit: `let i64 x = 5;` (i32 → i64 là mở rộng), hằng ngoài dải i32 có kiểu i64, phép số học i64 không bị cắt. i64 → i32 bị từ chối lúc biên dịch (không mất dữ liệu ngầm).
+- Gọi hàm định nghĩa sau (forward call) hoạt động cho cả VM và native.
+- `break`/`continue` ngoài vòng lặp là lỗi biên dịch (VM và native).
 - Test: `tests/native/*.veldanava` (+ `.expected`), `tests/native_errors/` (lỗi biên dịch và lỗi chạy), `tests/native_test.py` (đã nối vào ctest).
 
 Chưa có (theo thứ tự ưu tiên):
@@ -159,15 +164,14 @@ Chưa có (theo thứ tự ưu tiên):
     - Nhánh if/switch và thoát vòng lặp phải cho cùng trạng thái cho mọi biến ngoài. Thân vòng lặp và continue phải trả về đúng trạng thái lúc vào.
     - Giới hạn đã biết: chỉ theo dõi biến cục bộ và tham số, không theo dõi con trỏ lưu trong struct/mảng/ô nhớ; không theo dõi qua con trỏ tới con trỏ.
     - Test: `tests/ownership/*.veldanava` (`tests/ownership_test.py`, đã nối vào ctest), `tests/native/heap_ownership_ok.veldanava`.
-- Literal `i32` không gán được cho biến `i64` (native chưa có kiểu i64).
 - Biến toàn cục (top-level `let`), mảng, `for`, `switch`, class, chuỗi động, import/incorporate.
 - Gom nhiều cấp phát vào pool. Hiện mỗi `raw_alloc` là một `mmap` riêng, tối thiểu 4 KB.
-- Windows (cần ABI khác), các kiểu i64/u32/f64.
+- Windows (cần ABI khác), các kiểu u32/u64/f32/f64 khi biên dịch native.
 - Tự bootstrap (trình dịch viết bằng Veldanava dịch chính nó).
 
-Lỗi đã biết của VM (không phải của native):
-- Giá trị int trùng dải tham chiếu chuỗi (`INT_MIN` đến `INT_MIN + số_chuỗi`): `print(-2147483647 - 1)` in `print`. Cách sửa: mở rộng thanh ghi VM lên 64-bit.
-- Hàm đệ quy gọi chéo (`is_even`/`is_odd` trong `tests/native/functions.veldanava`) làm VM không in gì cho `main`. Chưa khoanh vùng xong.
+Giới hạn đã biết của VM (không phải của native):
+- VM chưa phân biệt `i64`: số học vẫn cắt về 32 bit, nên chương trình dùng giá trị vượt i32 cho kết quả khác native. Thanh ghi VM đã là 64 bit (`Value = long long`), nên có thể mở rộng sau.
+- Chuỗi và số dùng chung một thanh ghi 64 bit: tham chiếu chuỗi nằm ngoài dải i32, nên không còn trùng số nguyên (đã sửa `print(-2147483648)`).
 
 ## Veldanava Hybrid — ĐÃ BỎ
 

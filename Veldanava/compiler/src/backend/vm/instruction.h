@@ -22,6 +22,7 @@ enum class Opcode {
     INIT_HEAVEN,
     MARK_DRAGONOID,
     SNAPSHOT,
+    SIMM,  // nạp tham chiếu chuỗi: arg2 = chỉ số trong string pool
 };
 
 struct Instruction {
@@ -34,17 +35,23 @@ struct Instruction {
         : opcode(op), arg1(a1), arg2(a2), arg3(a3) {}
 };
 
-// Tham chiếu chuỗi: giá trị trong thanh ghi / đích CALL native = kStringRefBase + chỉ số
-// trong string pool. Dùng đáy dải int32 để số nguyên thông thường (kể cả 1000 hay số
-// âm nhỏ) không bị hiểu nhầm là chuỗi. Địa chỉ hàm người dùng trong CALL luôn >= 0.
-constexpr int kStringRefBase = std::numeric_limits<int>::min();
+// Giá trị VM (thanh ghi, mảng, khối bộ nhớ) là 64 bit để có chỗ riêng cho tham chiếu chuỗi.
+// Số nguyên i32 luôn nằm trong [INT_MIN, INT_MAX]; tham chiếu chuỗi = kStringRefBase + chỉ số
+// pool nằm ngoài dải đó nên không bao giờ trùng với một số nguyên hợp lệ (kể cả INT_MIN).
+using Value = long long;
+constexpr Value kStringRefBase = Value(1) << 40;
 
-inline int make_string_ref(int pool_index) { return kStringRefBase + pool_index; }
+inline Value make_string_ref(int pool_index) { return kStringRefBase + pool_index; }
 
 // Chỉ số trong string pool nếu v là tham chiếu hợp lệ, ngược lại -1.
-inline int string_ref_index(int v, std::size_t pool_size) {
-    long long idx = static_cast<long long>(v) - kStringRefBase;
-    return (idx >= 0 && idx < static_cast<long long>(pool_size)) ? static_cast<int>(idx) : -1;
+inline int string_ref_index(Value v, std::size_t pool_size) {
+    Value idx = v - kStringRefBase;
+    return (idx >= 0 && idx < static_cast<Value>(pool_size)) ? static_cast<int>(idx) : -1;
+}
+
+// Số học i32 (wrap-around như trước khi đổi sang 64 bit).
+inline Value wrap_i32(Value v) {
+    return static_cast<Value>(static_cast<int>(static_cast<unsigned int>(static_cast<unsigned long long>(v))));
 }
 
 }

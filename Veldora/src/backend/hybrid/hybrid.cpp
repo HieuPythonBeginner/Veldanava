@@ -17,9 +17,9 @@ namespace veldora {
 static constexpr uint32_t kCacheMagic = 0x56444332u;
 
 static void register_builtins(vm::VirtualMachine& vm) {
-    vm.register_function("print", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+    vm.register_function("print", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
         for (int i = 0; i < argc; i++) {
-            int val = argv[i];
+            vm::Value val = argv[i];
             if (vm::string_ref_index(val, v->get_string_pool().size()) >= 0) {
                 std::cout << v->get_string_pool()[vm::string_ref_index(val, v->get_string_pool().size())];
             } else {
@@ -31,50 +31,50 @@ static void register_builtins(vm::VirtualMachine& vm) {
         return 0;
     }, 1);
 
-    vm.register_function("range", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+    vm.register_function("range", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
         return argc > 0 ? argv[0] : 0;
     }, 1);
 
-    vm.register_function("sqrt", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+    vm.register_function("sqrt", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
         return argc > 0 ? (int)std::sqrt(argv[0]) : 0;
     }, 1);
 
-    vm.register_function("sin", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+    vm.register_function("sin", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
         return argc > 0 ? (int)std::sin(argv[0]) : 0;
     }, 1);
 
-    vm.register_function("cos", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+    vm.register_function("cos", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
         return argc > 0 ? (int)std::cos(argv[0]) : 0;
     }, 1);
 
-    vm.register_function("tan", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+    vm.register_function("tan", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
         return argc > 0 ? (int)std::tan(argv[0]) : 0;
     }, 1);
 
-    vm.register_function("abs", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+    vm.register_function("abs", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
         return argc > 0 ? std::abs(argv[0]) : 0;
     }, 1);
 
-    vm.register_function("floor", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+    vm.register_function("floor", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
         return argc > 0 ? (int)std::floor(argv[0]) : 0;
     }, 1);
 
-    vm.register_function("ceil", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+    vm.register_function("ceil", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
         return argc > 0 ? (int)std::ceil(argv[0]) : 0;
     }, 1);
 
-    vm.register_function("pow", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+    vm.register_function("pow", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
         if (argc >= 2) return (int)std::pow(argv[0], argv[1]);
         return 0;
     }, 2);
 
-    vm.register_function("double", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+    vm.register_function("double", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
         return argc > 0 ? argv[0] * 2 : 0;
     }, 1);
 
-    vm.register_function("scribe", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+    vm.register_function("scribe", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
         for (int i = 0; i < argc; i++) {
-            int val = argv[i];
+            vm::Value val = argv[i];
             if (vm::string_ref_index(val, v->get_string_pool().size()) >= 0) {
                 std::cout << v->get_string_pool()[vm::string_ref_index(val, v->get_string_pool().size())];
             } else {

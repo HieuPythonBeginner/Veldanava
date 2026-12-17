@@ -12,14 +12,14 @@ namespace codegen {
 static std::string required_module_for_function(const std::string& name);
 
 int CodeGenerator::add_string(const std::string& s) {
+    // Trả về CHỈ SỐ trong string pool (không phải tham chiếu giá trị).
+    // Cách dùng: SIMM nạp chuỗi; CALL native mã hóa đích = -1 - chỉ số; NEW dùng trực tiếp.
     auto it = string_indices_.find(s);
-    if (it != string_indices_.end()) {
-        return vm::make_string_ref(it->second);
-    }
+    if (it != string_indices_.end()) return it->second;
     int idx = static_cast<int>(string_pool_.size());
     string_pool_.push_back(s);
     string_indices_[s] = idx;
-    return vm::make_string_ref(idx);
+    return idx;
 }
 
 void CodeGenerator::incorporate_module(const std::string& module) {
@@ -60,6 +60,7 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
         var_regs_.clear();
         break_patches_.clear();
         continue_patches_.clear();
+        loop_depth_ = 0;
         string_pool_.clear();
         string_indices_.clear();
         incorporated_modules_.clear();
@@ -143,7 +144,8 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
                 }
             }
         } else if (stmt->kind == ast::NodeKind::FuncDef) {
-            known_user_functions_.insert(static_cast<ast::FuncDefNode*>(stmt.get())->name);
+            auto* fdef = static_cast<ast::FuncDefNode*>(stmt.get());
+            if (!fdef->is_extern) known_user_functions_.insert(fdef->name);  // extern: gọi như native (dlsym)
         } else if (stmt->kind == ast::NodeKind::NamespaceDecl) {
             auto* ns = static_cast<ast::NamespaceDeclNode*>(stmt.get());
             for (auto& child : ns->body) {
@@ -425,6 +427,7 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             std::vector<int> saved_continue = continue_patches_;
             break_patches_.clear();
             continue_patches_.clear();
+            ++loop_depth_;
 
             int loop_start = current_pos();
             int cond_jump_pos = emit_condition_jump(whilestmt->condition.get());
@@ -443,6 +446,7 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
 
             break_patches_ = saved_break;
             continue_patches_ = saved_continue;
+            --loop_depth_;
             break;
         }
         case ast::NodeKind::ForStmt: {
@@ -451,6 +455,7 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             std::vector<int> saved_continue = continue_patches_;
             break_patches_.clear();
             continue_patches_.clear();
+            ++loop_depth_;
 
             int iterator_reg = next_reg_++;
             int bound_reg = -1;
@@ -492,6 +497,7 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
 
              break_patches_ = saved_break;
              continue_patches_ = saved_continue;
+             --loop_depth_;
              break;
          }
          case ast::NodeKind::SwitchStmt: {
@@ -531,11 +537,13 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             break;
         }
         case ast::NodeKind::BreakStmt: {
+            if (loop_depth_ == 0) throw std::runtime_error("'break' ngoài vòng lặp");
             break_patches_.push_back(current_pos());
             emit_jmp(vm::Opcode::JMP, 0);
             break;
         }
         case ast::NodeKind::ContinueStmt: {
+            if (loop_depth_ == 0) throw std::runtime_error("'continue' ngoài vòng lặp");
             continue_patches_.push_back(current_pos());
             emit_jmp(vm::Opcode::JMP, 0);
             break;
@@ -760,12 +768,17 @@ int CodeGenerator::gen_expr(ast::Node* node) {
             auto* lit = static_cast<ast::LiteralNode*>(node);
             int reg = next_reg_++;
             if (lit->kind == ast::LiteralKind::Int) {
-                instructions_.emplace_back(vm::Opcode::IMM, reg, std::stoi(lit->value), 0);
+                // Literal i32: 2147483648 chỉ hợp lệ ngay dưới dấu trừ (INT_MIN), như backend native.
+                long long v = std::stoll(lit->value);
+                if (v > 2147483648LL) {
+                    throw std::runtime_error("literal '" + lit->value + "' vượt quá dải i32");
+                }
+                instructions_.emplace_back(vm::Opcode::IMM, reg, static_cast<int>(static_cast<unsigned int>(v)), 0);
             } else if (lit->kind == ast::LiteralKind::Bool) {
                 instructions_.emplace_back(vm::Opcode::IMM, reg, lit->value == "true" ? 1 : 0, 0);
             } else if (lit->kind == ast::LiteralKind::String) {
                 int str_idx = add_string(lit->value);
-                instructions_.emplace_back(vm::Opcode::IMM, reg, str_idx, 0);
+                instructions_.emplace_back(vm::Opcode::SIMM, reg, str_idx, 0);
             } else if (lit->kind == ast::LiteralKind::Float) {
                 instructions_.emplace_back(vm::Opcode::IMM, reg, (int)std::stof(lit->value), 0);
             } else if (lit->kind == ast::LiteralKind::Char) {
@@ -1214,7 +1227,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 }
                 auto it = function_table_.find(lookup_name);
                 bool known_user = it != function_table_.end();
-                int target = known_user ? it->second : add_string(lookup_name);
+                int target = known_user ? it->second : -1 - add_string(lookup_name);
 
                 // SNAPSHOT window trước khi xếp receiver/args vào param regs.
                 instructions_.emplace_back(vm::Opcode::SNAPSHOT);
@@ -1286,18 +1299,24 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                         throw std::runtime_error("call to '" + mod + "::" + sym + "' rejected: module '" + mod + "' was incorporated 'only " + only_list + "'");
                     }
                 }
-                if (function_table_.find(lookup_name) == function_table_.end()) {
+                // known_user_functions_ là tập định nghĩa biết trước (không phụ thuộc pass),
+                // nên dùng nó để kiểm tra; function_table_ ở pass A chưa đầy đủ.
+                if (function_table_.find(lookup_name) == function_table_.end() &&
+                    !known_user_functions_.count(lookup_name)) {
                     throw std::runtime_error("call to '" + lookup_name + "': symbol not loaded (Incorporate '" + mod + "' may be missing)");
                 }
             }
             int result_reg = next_reg_++;
-            bool is_user_fn = function_table_.find(call->name) != function_table_.end();
+            // Quyết định user/native phải giống nhau ở cả hai pass, nên dựa vào tập biết trước.
+            // Dùng function_table_ ở đây làm layout pass A khác pass B với lời gọi tới hàm định nghĩa sau.
+            bool is_user_fn = known_user_functions_.count(call->name) || function_table_.count(call->name);
             if (is_user_fn) {
                 // Hàm user: SNAPSHOT window trước khi xếp args vào param regs
                 // (tránh ghi đè param của chính hàm hiện tại khi đệ quy).
                 instructions_.emplace_back(vm::Opcode::SNAPSHOT);
                 auto pit = function_param_regs_.find(call->name);
-                int target = function_table_[call->name];
+                auto tit = function_table_.find(call->name);
+                int target = tit != function_table_.end() ? tit->second : 0;  // pass A: chưa biết, pass B sẽ đúng
                 for (size_t i = 0; i < call->args.size(); i++) {
                     int arg_reg = gen_expr(call->args[i].get());
                     int dst = (pit != function_param_regs_.end() && i < pit->second.size())
@@ -1313,7 +1332,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     int arg_reg = gen_expr(call->args[i].get());
                     instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 1), arg_reg, 0);
                 }
-                instructions_.emplace_back(vm::Opcode::CALL, result_reg, func_idx, static_cast<int>(call->args.size()));
+                instructions_.emplace_back(vm::Opcode::CALL, result_reg, -1 - func_idx, static_cast<int>(call->args.size()));
             }
             return result_reg;
         }

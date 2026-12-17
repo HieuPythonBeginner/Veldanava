@@ -42,6 +42,7 @@ private:
 
     std::vector<int> break_patches_;
     std::vector<int> continue_patches_;
+    int loop_depth_ = 0;
     std::vector<std::string> string_pool_;
     std::unordered_map<std::string, int> string_indices_;
     std::unordered_set<std::string> incorporated_modules_;

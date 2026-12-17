@@ -48,6 +48,9 @@ struct OwnershipState {
 
 static OwnershipState state;
 
+// Kiểu trả về của các hàm top-level (điền ở case Program trước khi kiểm tra thân hàm).
+static std::unordered_map<std::string, std::string> g_func_return_types;
+
 static bool starts_with(const std::string& value, const std::string& prefix) {
     return value.size() >= prefix.size() && value.compare(0, prefix.size(), prefix) == 0;
 }
@@ -141,8 +144,12 @@ static std::string type_of(ast::Node* node) {
             }
             return "i32";
         }
-        case ast::NodeKind::FuncCall:
-            return "i32";
+        case ast::NodeKind::FuncCall: {
+            auto* call = static_cast<ast::FuncCallNode*>(node);
+            auto it = g_func_return_types.find(call->name);
+            if (it == g_func_return_types.end()) return "void";  // hàm không rõ/không trả về
+            return it->second.empty() ? std::string("void") : it->second;
+        }
         default:
             return "void";
     }
@@ -312,6 +319,16 @@ static void validate_statement(ast::Node* node) {
         case ast::NodeKind::Program: {
             // Trước đây case này không tồn tại nên pass ownership không kiểm tra gì.
             auto* program = static_cast<ast::ProgramNode*>(node);
+            g_func_return_types.clear();
+            for (auto& stmt : program->statements) {
+                if (stmt->kind == ast::NodeKind::FuncDef) {
+                    auto* f = static_cast<ast::FuncDefNode*>(stmt.get());
+                    g_func_return_types[f->name] = f->return_type;
+                } else if (stmt->kind == ast::NodeKind::GenesisDecl) {
+                    auto* d = static_cast<ast::GenesisDeclNode*>(stmt.get());
+                    if (d->kind == "func") g_func_return_types[d->name] = d->return_type;
+                }
+            }
             for (auto& stmt : program->statements) validate_statement(stmt.get());
             break;
         }

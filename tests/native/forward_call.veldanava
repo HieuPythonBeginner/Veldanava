@@ -1,0 +1,28 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+    multi;
+;
+
+genesis func main():
+    genesis print(f(2), h(3));
+;
+
+genesis func f(x: i32) -> i32:
+    genesis return g(x) + 1;
+;
+
+genesis func g(x: i32) -> i32:
+    genesis return x * 2;
+;
+
+genesis func h(x: i32) -> i32:
+    genesis return k(x) * 10;
+;
+
+genesis func k(x: i32) -> i32:
+    genesis return x + 1;
+;

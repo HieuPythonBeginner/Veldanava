@@ -11,7 +11,7 @@ namespace vm {
 
 class VirtualMachine {
 public:
-    using NativeFunc = int(*)(VirtualMachine* vm, int argc, const int* argv);
+    using NativeFunc = Value(*)(VirtualMachine* vm, int argc, const Value* argv);
 
     static constexpr int kNumRegs = 128;
 
@@ -26,16 +26,16 @@ public:
     NativeFunc get_function(const std::string& name, int& argc) const;
 
     void register_class(const std::string& name, int field_count);
-    void set_class_field(const std::string& class_name, const std::string& field_name, int value);
-    int get_class_field(const std::string& class_name, const std::string& field_name) const;
+    void set_class_field(const std::string& class_name, const std::string& field_name, Value value);
+    Value get_class_field(const std::string& class_name, const std::string& field_name) const;
 
     void register_sanction(const std::string& type, const std::string& name);
     bool is_sanctioned(const std::string& type, const std::string& name) const;
 
     void print_registers() const;
 
-    int get_register(int idx) const { return registers_[idx]; }
-    void set_register(int idx, int val) { registers_[idx] = val; }
+    Value get_register(int idx) const { return registers_[idx]; }
+    void set_register(int idx, Value val) { registers_[idx] = val; }
     const std::vector<std::string>& get_string_pool() const { return string_pool_; }
     const std::unordered_map<std::string, int>& get_function_call_counts() const { return function_call_counts_; }
     void increment_call_count(const std::string& name) { function_call_counts_[name]++; }
@@ -44,9 +44,9 @@ public:
     int get_last_instruction_count() const { return last_instruction_count_; }
     void set_last_instruction_count(int v) { last_instruction_count_ = v; }
 
-    int add_memory_block(const std::vector<int>& block);
+    int add_memory_block(const std::vector<Value>& block);
     void free_memory_block(int id);
-    const std::vector<int>& get_memory_block(int id) const;
+    const std::vector<Value>& get_memory_block(int id) const;
 
     void mark_dragonoid(int reg_idx, const std::string& name);
     void initialize_heaven();
@@ -54,13 +54,13 @@ public:
     // Heap (malloc/free). Khối có trạng thái: sống, đã giải phóng, hoặc không tồn tại.
     enum class BlockState { Live, Freed, Invalid };
     BlockState block_state(int id) const;
-    std::vector<int>* live_block(int id);
+    std::vector<Value>* live_block(int id);
     size_t live_block_count() const { return memory_blocks_.size(); }
     std::vector<int> live_block_ids() const;
 
     // Mảng nội bộ (Option/Result cũng là mảng 2 phần tử [tag, value]).
-    int new_array(const std::vector<int>& elems);
-    std::vector<int>* array_data(int id);
+    int new_array(const std::vector<Value>& elems);
+    std::vector<Value>* array_data(int id);
 
     // FFI: hàm `extern` được tra cứu bằng dlsym khi đăng ký; gọi theo C ABI nguyên.
     void register_extern(const std::string& name, const std::string& return_type, int argc);
@@ -70,7 +70,7 @@ private:
     std::vector<Instruction> memory_;
     std::vector<std::string> string_pool_;
     std::unordered_map<std::string, int> variables_;
-    int registers_[kNumRegs];
+    Value registers_[kNumRegs];
     int pc_;
     int sp_;
     int cmp_result_;
@@ -78,14 +78,14 @@ private:
     std::unordered_map<std::string, std::pair<NativeFunc, int>> function_table_;
     std::unordered_map<int, std::string> function_names_;
     std::unordered_map<std::string, int> class_table_;
-    std::unordered_map<std::string, std::unordered_map<std::string, int>> class_fields_;
+    std::unordered_map<std::string, std::unordered_map<std::string, Value>> class_fields_;
     std::unordered_map<std::string, std::vector<std::string>> class_layout_;
     std::unordered_map<std::string, std::unordered_map<std::string, int>> class_field_indices_;
     std::unordered_map<int, std::string> object_classes_;
-    std::unordered_map<int, std::unordered_map<int, int>> object_fields_;
+    std::unordered_map<int, std::unordered_map<int, Value>> object_fields_;
     std::unordered_map<std::string, std::unordered_set<std::string>> sanctioned_operators_;
     std::unordered_map<std::string, std::unordered_set<std::string>> sanctioned_funcs_;
-    std::unordered_map<int, std::vector<int>> arrays_;
+    std::unordered_map<int, std::vector<Value>> arrays_;
     int next_array_id_;
     std::unordered_map<std::string, int> function_call_counts_;
     int last_instruction_count_ = 0;
@@ -93,11 +93,11 @@ private:
     std::vector<std::pair<int, int>> call_stack_;
     // Snapshot register window cho từng activation — hỗ trợ đệ quy:
     // param/locals của mỗi lần gọi không đè lên lần gọi ngoài.
-    std::vector<int> reg_stack_;
-    std::unordered_map<int, std::vector<int>> memory_blocks_;
+    std::vector<Value> reg_stack_;
+    std::unordered_map<int, std::vector<Value>> memory_blocks_;
     int next_memory_block_id_ = 1;
     std::unordered_map<std::string, int> dragonoid_registers_;
-    std::unordered_map<int, int> dragonoid_reg_to_value_;
+    std::unordered_map<int, Value> dragonoid_reg_to_value_;
     std::unordered_set<int> dragonoid_reg_set_;
     bool skip_dragonoid_init_ = false;
     std::unordered_set<int> freed_block_ids_;
@@ -108,7 +108,7 @@ private:
         int argc = 0;
     };
     std::unordered_map<std::string, ExternFn> externs_;
-    int call_extern(const ExternFn& fn, int argc, const int* argv);
+    Value call_extern(const ExternFn& fn, int argc, const Value* argv);
 };
 
 }

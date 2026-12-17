@@ -27,7 +27,7 @@ int VirtualMachine::add_string(const std::string& str) {
     return idx;
 }
 
-int VirtualMachine::add_memory_block(const std::vector<int>& block) {
+int VirtualMachine::add_memory_block(const std::vector<Value>& block) {
     int id = next_memory_block_id_++;
     memory_blocks_[id] = block;
     return id;
@@ -51,7 +51,7 @@ VirtualMachine::BlockState VirtualMachine::block_state(int id) const {
     return BlockState::Invalid;
 }
 
-std::vector<int>* VirtualMachine::live_block(int id) {
+std::vector<Value>* VirtualMachine::live_block(int id) {
     auto it = memory_blocks_.find(id);
     return it == memory_blocks_.end() ? nullptr : &it->second;
 }
@@ -63,13 +63,13 @@ std::vector<int> VirtualMachine::live_block_ids() const {
     return ids;
 }
 
-int VirtualMachine::new_array(const std::vector<int>& elems) {
+int VirtualMachine::new_array(const std::vector<Value>& elems) {
     int id = next_array_id_++;
     arrays_[id] = elems;
     return id;
 }
 
-std::vector<int>* VirtualMachine::array_data(int id) {
+std::vector<Value>* VirtualMachine::array_data(int id) {
     auto it = arrays_.find(id);
     return it == arrays_.end() ? nullptr : &it->second;
 }
@@ -94,7 +94,7 @@ void VirtualMachine::register_extern(const std::string& name, const std::string&
 #endif
 }
 
-int VirtualMachine::call_extern(const ExternFn& fn, int argc, const int* argv) {
+Value VirtualMachine::call_extern(const ExternFn& fn, int argc, const Value* argv) {
 #ifdef _WIN32
     (void)fn; (void)argc; (void)argv;
     throw std::runtime_error("runtime error: extern functions are not supported on this platform");
@@ -105,12 +105,12 @@ int VirtualMachine::call_extern(const ExternFn& fn, int argc, const int* argv) {
     for (int i = 0; i < argc && i < 6; i++) a[i] = static_cast<long>(argv[i]);
     using CFn = long (*)(long, long, long, long, long, long);
     long r = reinterpret_cast<CFn>(fn.symbol)(a[0], a[1], a[2], a[3], a[4], a[5]);
-    return static_cast<int>(r);
+    return static_cast<Value>(static_cast<int>(r));  // FFI: giữ ngữ nghĩa i32 như trước
 #endif
 }
 
-const std::vector<int>& VirtualMachine::get_memory_block(int id) const {
-    static const std::vector<int> empty;
+const std::vector<Value>& VirtualMachine::get_memory_block(int id) const {
+    static const std::vector<Value> empty;
     auto it = memory_blocks_.find(id);
     return it != memory_blocks_.end() ? it->second : empty;
 }
@@ -166,14 +166,14 @@ void VirtualMachine::register_class(const std::string& name, int field_count) {
     class_layout_[name] = std::vector<std::string>(field_count);
 }
 
-void VirtualMachine::set_class_field(const std::string& class_name, const std::string& field_name, int value) {
+void VirtualMachine::set_class_field(const std::string& class_name, const std::string& field_name, Value value) {
     auto class_it = class_fields_.find(class_name);
     if (class_it != class_fields_.end()) {
         class_it->second[field_name] = value;
     }
 }
 
-int VirtualMachine::get_class_field(const std::string& class_name, const std::string& field_name) const {
+Value VirtualMachine::get_class_field(const std::string& class_name, const std::string& field_name) const {
     auto class_it = class_fields_.find(class_name);
     if (class_it != class_fields_.end()) {
         auto field_it = class_it->second.find(field_name);
@@ -225,6 +225,9 @@ void VirtualMachine::run(int max_instructions) {
             case Opcode::IMM:
                 registers_[instr.arg1] = instr.arg2;
                 break;
+            case Opcode::SIMM:
+                registers_[instr.arg1] = make_string_ref(instr.arg2);
+                break;
             case Opcode::ADD: {
                 int left_ref = string_ref_index(registers_[instr.arg2], string_pool_.size());
                 int right_ref = string_ref_index(registers_[instr.arg3], string_pool_.size());
@@ -235,15 +238,15 @@ void VirtualMachine::run(int max_instructions) {
                     result += right_ref >= 0 ? string_pool_[right_ref] : std::to_string(registers_[instr.arg3]);
                     registers_[instr.arg1] = make_string_ref(add_string(result));
                 } else {
-                    registers_[instr.arg1] = registers_[instr.arg2] + registers_[instr.arg3];
+                    registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] + registers_[instr.arg3]);
                 }
                 break;
             }
             case Opcode::SUB:
-                registers_[instr.arg1] = registers_[instr.arg2] - registers_[instr.arg3];
+                registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] - registers_[instr.arg3]);
                 break;
             case Opcode::MUL:
-                registers_[instr.arg1] = registers_[instr.arg2] * registers_[instr.arg3];
+                registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] * registers_[instr.arg3]);
                 break;
             case Opcode::CMP:
                 if (registers_[instr.arg1] < registers_[instr.arg2]) cmp_result_ = -1;
@@ -273,38 +276,38 @@ void VirtualMachine::run(int max_instructions) {
                 break;
             case Opcode::DIV: {
                 // FIX: đọc GIÁ TRỊ từ register arg3, không phải số hiệu register.
-                int divisor = registers_[instr.arg3];
+                Value divisor = registers_[instr.arg3];
                 if (divisor != 0)
-                    registers_[instr.arg1] = registers_[instr.arg2] / divisor;
+                    registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] / divisor);
                 break;
             }
              case Opcode::MOD: {
-                 int divisor = registers_[instr.arg3];
+                 Value divisor = registers_[instr.arg3];
                  if (divisor != 0)
-                     registers_[instr.arg1] = registers_[instr.arg2] % divisor;
+                     registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] % divisor);
                  break;
              }
              case Opcode::BITAND:
-                 registers_[instr.arg1] = registers_[instr.arg2] & registers_[instr.arg3];
+                 registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] & registers_[instr.arg3]);
                  break;
              case Opcode::BITOR:
-                 registers_[instr.arg1] = registers_[instr.arg2] | registers_[instr.arg3];
+                 registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] | registers_[instr.arg3]);
                  break;
              case Opcode::BITXOR:
-                 registers_[instr.arg1] = registers_[instr.arg2] ^ registers_[instr.arg3];
+                 registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] ^ registers_[instr.arg3]);
                  break;
              case Opcode::BITNOT:
-                 registers_[instr.arg1] = ~registers_[instr.arg2];
+                 registers_[instr.arg1] = wrap_i32(~registers_[instr.arg2]);
                  break;
              case Opcode::SHL:
-                 registers_[instr.arg1] = registers_[instr.arg2] << registers_[instr.arg3];
+                 registers_[instr.arg1] = wrap_i32(static_cast<Value>(static_cast<unsigned long long>(registers_[instr.arg2]) << (registers_[instr.arg3] & 31)));
                  break;
              case Opcode::SHR:
-                 registers_[instr.arg1] = registers_[instr.arg2] >> registers_[instr.arg3];
+                 registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] >> (registers_[instr.arg3] & 31));
                  break;
              case Opcode::PRINT:
                 if (instr.arg2 == 0) {
-                    int val = registers_[instr.arg1];
+                    Value val = registers_[instr.arg1];
                     int str_idx = string_ref_index(val, string_pool_.size());
                     if (str_idx >= 0) {
                         std::cout << string_pool_[str_idx] << "\n";
@@ -325,12 +328,13 @@ void VirtualMachine::run(int max_instructions) {
 
                 if (target < 0) {
                     // Native (tham chiếu chuỗi): gọi ngay, kết quả ghi vào return_reg.
-                    int result = 0;
-                    int func_idx = string_ref_index(target, string_pool_.size());
+                    Value result = 0;
+                    // Đích native mã hóa trong instruction: -1 - chỉ số string pool (target < 0).
+                    int func_idx = -1 - target;
                     if (func_idx >= 0 && func_idx < (int)string_pool_.size()) {
                         std::string func_name = string_pool_[func_idx];
                         int func_argc = 0;
-                        std::vector<int> args(argc);
+                        std::vector<Value> args(argc);
                         for (int i = 0; i < argc && i < kNumRegs - 1; i++) {
                             args[i] = registers_[i + 1];
                         }
@@ -371,7 +375,7 @@ void VirtualMachine::run(int max_instructions) {
                 if (!call_stack_.empty()) {
                     auto frame = call_stack_.back();
                     call_stack_.pop_back();
-                    int retval = registers_[0];
+                    Value retval = registers_[0];
                     // Phục hồi register window của caller.
                     if (reg_stack_.size() >= (size_t)kNumRegs) {
                         size_t base = reg_stack_.size() - kNumRegs;
@@ -412,17 +416,17 @@ void VirtualMachine::run(int max_instructions) {
                 break;
             }
             case Opcode::LOAD:
-                registers_[instr.arg2] = registers_[registers_[instr.arg1]];
+                registers_[instr.arg2] = registers_[static_cast<int>(registers_[instr.arg1])];
                 break;
             case Opcode::STORE:
-                registers_[registers_[instr.arg1]] = registers_[instr.arg2];
+                registers_[static_cast<int>(registers_[instr.arg1])] = registers_[instr.arg2];
                 break;
             case Opcode::ARR_NEW: {
                 int array_id = next_array_id_++;
                 // arg2 là THANH GHI chứa độ dài (codegen: emit ARR_NEW, dst, size_reg).
-                int size = registers_[instr.arg2];
+                int size = static_cast<int>(registers_[instr.arg2]);
                 if (size < 0) throw std::runtime_error("runtime error: negative array length " + std::to_string(size));
-                std::vector<int> elems(size, 0);
+                std::vector<Value> elems(size, 0);
                 arrays_[array_id] = elems;
                 if (instr.arg1 >= 0 && instr.arg1 < kNumRegs) {
                     registers_[instr.arg1] = array_id;
@@ -430,10 +434,10 @@ void VirtualMachine::run(int max_instructions) {
                 break;
             }
             case Opcode::ARR_GET: {
-                int array_id = registers_[instr.arg1];
-                int index = registers_[instr.arg2];
+                int array_id = static_cast<int>(registers_[instr.arg1]);
+                int index = static_cast<int>(registers_[instr.arg2]);
                 int dest_reg = instr.arg3;
-                int value = 0;
+                Value value = 0;
                 auto it = arrays_.find(array_id);
                 if (it == arrays_.end()) throw std::runtime_error("runtime error: invalid array reference");
                 if (index < 0 || index >= (int)it->second.size()) {
@@ -447,9 +451,9 @@ void VirtualMachine::run(int max_instructions) {
                 break;
             }
             case Opcode::ARR_SET: {
-                int array_id = registers_[instr.arg1];
-                int index = registers_[instr.arg2];
-                int value = registers_[instr.arg3];
+                int array_id = static_cast<int>(registers_[instr.arg1]);
+                int index = static_cast<int>(registers_[instr.arg2]);
+                Value value = registers_[instr.arg3];
                 auto it = arrays_.find(array_id);
                 if (it == arrays_.end()) throw std::runtime_error("runtime error: invalid array reference");
                 if (index < 0 || index >= (int)it->second.size()) {
@@ -460,7 +464,7 @@ void VirtualMachine::run(int max_instructions) {
                 break;
             }
             case Opcode::ARR_LEN: {
-                int array_id = registers_[instr.arg1];
+                int array_id = static_cast<int>(registers_[instr.arg1]);
                 int dest_reg = instr.arg3;
                 auto it = arrays_.find(array_id);
                 if (it == arrays_.end()) throw std::runtime_error("runtime error: invalid array reference");
@@ -472,7 +476,8 @@ void VirtualMachine::run(int max_instructions) {
             }
             case Opcode::NEW: {
                 // class_idx là tham chiếu chuỗi: đổi ra chỉ số pool.
-                int class_idx = string_ref_index(instr.arg2, string_pool_.size());
+                // arg2 là chỉ số trong string pool (codegen emit trực tiếp).
+                int class_idx = instr.arg2;
                 int dest_reg = instr.arg1;
                 if (class_idx >= 0 && class_idx < (int)string_pool_.size()) {
                     std::string class_name = string_pool_[class_idx];
@@ -490,17 +495,17 @@ void VirtualMachine::run(int max_instructions) {
                 break;
             }
             case Opcode::SETFIELD: {
-                int instance_id = registers_[instr.arg1];
+                int instance_id = static_cast<int>(registers_[instr.arg1]);
                 int field_idx = instr.arg2;
-                int value = registers_[instr.arg3];
+                Value value = registers_[instr.arg3];
                 object_fields_[instance_id][field_idx] = value;
                 break;
             }
             case Opcode::GETFIELD: {
-                int instance_id = registers_[instr.arg1];
+                int instance_id = static_cast<int>(registers_[instr.arg1]);
                 int field_idx = instr.arg2;
                 int dest_reg = instr.arg3;
-                int value = 0;
+                Value value = 0;
                 auto object_it = object_fields_.find(instance_id);
                 if (object_it != object_fields_.end()) {
                     auto field_it = object_it->second.find(field_idx);
