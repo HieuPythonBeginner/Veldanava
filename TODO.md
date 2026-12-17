@@ -168,6 +168,7 @@ Chưa có (theo thứ tự ưu tiên):
     - Con trỏ sở hữu không được để trong biểu thức tạm (phải gán vào biến).
     - Nhánh if/switch và thoát vòng lặp phải cho cùng trạng thái cho mọi biến ngoài. Thân vòng lặp và continue phải trả về đúng trạng thái lúc vào.
     - Giới hạn đã biết: chỉ theo dõi biến cục bộ và tham số, không theo dõi con trỏ lưu trong struct/mảng/ô nhớ; không theo dõi qua con trỏ tới con trỏ.
+    - Phạm vi con trỏ (cả VM và native): con trỏ tới biến hoặc phần tử mảng khai báo trong khối trong không được gán ra biến khai báo ở khối ngoài (`escape_scope`). Return con trỏ tới bộ nhớ cục bộ, kể cả gián tiếp qua biến `ptr`, bị từ chối. Quy tắc bảo thủ: `&a[i]` và biểu thức phức tạp được coi là trỏ vào phạm vi hiện tại.
     - Test: `tests/ownership/*.veldanava` (`tests/ownership_test.py`, đã nối vào ctest), `tests/native/heap_ownership_ok.veldanava`.
 - Con trỏ tới phần tử mảng (`&a[i]`): cần thiết kế biểu diễn con trỏ chung cho VM và native (VM dùng chỉ số thanh ghi, mảng là đối tượng ARR; typechecker hiện từ chối). Đây là phần còn lại của mục 2.
 - Mảng toàn cục, mảng tham số/trả về khi biên dịch native; `for` ngoài dạng `range(n)`.
@@ -178,7 +179,7 @@ Chưa có (theo thứ tự ưu tiên):
 
 Giới hạn đã biết của VM (không phải của native):
 - VM chưa phân biệt `i64`: số học vẫn cắt về 32 bit, nên chương trình dùng giá trị vượt i32 cho kết quả khác native. Thanh ghi VM đã là 64 bit (`Value = long long`), nên có thể mở rộng sau.
-- `return q;` với `let ptr q = &x;` (gián tiếp) VM chưa bắt; native đã bắt. Cần thống nhất.
+- `return q;` với `let ptr q = &x;` (gián tiếp) đã bị chặn ở cả VM và native (`tests/negative/return_elem_indirect`).
 - Chuỗi và số dùng chung một thanh ghi 64 bit: tham chiếu chuỗi nằm ngoài dải i32, nên không còn trùng số nguyên (đã sửa `print(-2147483648)`).
 
 ## Veldanava Hybrid — ĐÃ BỎ

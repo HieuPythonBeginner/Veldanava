@@ -74,6 +74,17 @@ std::vector<Value>* VirtualMachine::array_data(int id) {
     return it == arrays_.end() ? nullptr : &it->second;
 }
 
+Value* VirtualMachine::elem_ref_slot(Value p) {
+    auto it = arrays_.find(elem_ref_array(p));
+    if (it == arrays_.end()) throw std::runtime_error("runtime error: invalid array reference");
+    Value idx = elem_ref_index(p);
+    if (idx < 0 || idx >= static_cast<Value>(it->second.size())) {
+        throw std::runtime_error("runtime error: element pointer index " + std::to_string(idx) +
+                                 " out of bounds for array of length " + std::to_string(it->second.size()));
+    }
+    return &it->second[static_cast<std::size_t>(idx)];
+}
+
 void VirtualMachine::register_extern(const std::string& name, const std::string& return_type, int argc) {
 #ifdef _WIN32
     (void)name; (void)return_type; (void)argc;
@@ -229,6 +240,13 @@ void VirtualMachine::run(int max_instructions) {
                 registers_[instr.arg1] = make_string_ref(instr.arg2);
                 break;
             case Opcode::ADD: {
+                // ptr ± số: dịch con trỏ phần tử theo số phần tử, không wrap i32 (sẽ phá tag).
+                if (is_elem_ref(registers_[instr.arg2]) || is_elem_ref(registers_[instr.arg3])) {
+                    Value p = is_elem_ref(registers_[instr.arg2]) ? registers_[instr.arg2] : registers_[instr.arg3];
+                    Value n = is_elem_ref(registers_[instr.arg2]) ? registers_[instr.arg3] : registers_[instr.arg2];
+                    registers_[instr.arg1] = make_elem_ref(elem_ref_array(p), elem_ref_index(p) + n);
+                    break;
+                }
                 int left_ref = string_ref_index(registers_[instr.arg2], string_pool_.size());
                 int right_ref = string_ref_index(registers_[instr.arg3], string_pool_.size());
                 if (left_ref >= 0 || right_ref >= 0) {
@@ -242,9 +260,18 @@ void VirtualMachine::run(int max_instructions) {
                 }
                 break;
             }
-            case Opcode::SUB:
-                registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] - registers_[instr.arg3]);
+            case Opcode::SUB: {
+                Value a = registers_[instr.arg2], b = registers_[instr.arg3];
+                if (is_elem_ref(a) && is_elem_ref(b)) {
+                    // p - q với cùng mảng: khoảng cách theo số phần tử.
+                    registers_[instr.arg1] = wrap_i32(elem_ref_index(a) - elem_ref_index(b));
+                } else if (is_elem_ref(a)) {
+                    registers_[instr.arg1] = make_elem_ref(elem_ref_array(a), elem_ref_index(a) - b);
+                } else {
+                    registers_[instr.arg1] = wrap_i32(a - b);
+                }
                 break;
+            }
             case Opcode::MUL:
                 registers_[instr.arg1] = wrap_i32(registers_[instr.arg2] * registers_[instr.arg3]);
                 break;
@@ -415,12 +442,33 @@ void VirtualMachine::run(int max_instructions) {
                 pc_ = memory_.size();
                 break;
             }
-            case Opcode::LOAD:
-                registers_[instr.arg2] = registers_[static_cast<int>(registers_[instr.arg1])];
+            case Opcode::LOAD: {
+                Value p = registers_[instr.arg1];
+                // Con trỏ phần tử đọc từ mảng; con trỏ thanh ghi (&x) đọc từ thanh ghi.
+                registers_[instr.arg2] = is_elem_ref(p) ? *elem_ref_slot(p) : registers_[static_cast<int>(p)];
                 break;
-            case Opcode::STORE:
-                registers_[static_cast<int>(registers_[instr.arg1])] = registers_[instr.arg2];
+            }
+            case Opcode::STORE: {
+                Value p = registers_[instr.arg1];
+                if (is_elem_ref(p)) {
+                    *elem_ref_slot(p) = registers_[instr.arg2];
+                } else {
+                    registers_[static_cast<int>(p)] = registers_[instr.arg2];
+                }
                 break;
+            }
+            case Opcode::ELEMPTR: {
+                int array_id = static_cast<int>(registers_[instr.arg2]);
+                Value index = registers_[instr.arg3];
+                auto it = arrays_.find(array_id);
+                if (it == arrays_.end()) throw std::runtime_error("runtime error: invalid array reference");
+                if (index < 0 || index >= static_cast<Value>(it->second.size())) {
+                    throw std::runtime_error("runtime error: index " + std::to_string(index) +
+                                             " out of bounds for array of length " + std::to_string(it->second.size()));
+                }
+                registers_[instr.arg1] = make_elem_ref(array_id, index);
+                break;
+            }
             case Opcode::ARR_NEW: {
                 int array_id = next_array_id_++;
                 // arg2 là THANH GHI chứa độ dài (codegen: emit ARR_NEW, dst, size_reg).

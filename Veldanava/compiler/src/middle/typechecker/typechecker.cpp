@@ -371,7 +371,8 @@ static bool is_lvalue(ast::Node* node) {
         return unary->op == ast::UnaryOp::Deref;
     }
     return node->kind == ast::NodeKind::Identifier ||
-           node->kind == ast::NodeKind::MemberExpr;
+           node->kind == ast::NodeKind::MemberExpr ||
+           node->kind == ast::NodeKind::IndexExpr;
 }
 
 static const FunctionInfo* resolve_overload(TypeContext& ctx, const std::string& name, const std::vector<std::unique_ptr<ast::Node>>& args) {

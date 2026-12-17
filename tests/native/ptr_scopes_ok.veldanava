@@ -1,0 +1,19 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+;
+
+genesis func main():
+    genesis let i32 x = 3;
+    genesis let ptr i32 keep = &x;
+    genesis if 1 == 1:
+        genesis let i32[] a = [5, 6];
+        genesis let ptr i32 inner = &a[0];
+        genesis print(*inner, *keep);
+        genesis inner = &x;
+        genesis print(*inner);
+    ;
+    genesis print(*keep);
+;

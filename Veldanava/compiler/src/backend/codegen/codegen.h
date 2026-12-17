@@ -5,6 +5,8 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <set>
+#include <map>
 
 namespace codegen {
 
@@ -72,6 +74,13 @@ private:
     std::unordered_map<std::string, int> globals_by_name_;  // tên -> thanh ghi toàn cục
     int get_var_reg(const std::string& name);
     int get_local_var_reg(const std::string& name);
+    // Thanh ghi biến con trỏ -> độ sâu phạm vi sâu nhất của bộ nhớ cục bộ nó có thể trỏ tới.
+    std::map<int, int> stack_ptr_regs_;
+    // Thanh ghi biến cục bộ -> độ sâu phạm vi nơi khai báo (toàn cục: 0).
+    std::map<int, int> reg_depth_;
+    int addr_depth(ast::Node* operand);
+    int local_addr_depth(ast::Node* n);
+    int gen_compound_read(ast::Node* left, int& obj_reg, int& index_reg);
 
     void collect_class_decl(ast::GenesisDeclNode* decl);
     void generate_function(ast::Node* node);

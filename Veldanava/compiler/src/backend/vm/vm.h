@@ -65,6 +65,8 @@ public:
     // Mảng nội bộ (Option/Result cũng là mảng 2 phần tử [tag, value]).
     int new_array(const std::vector<Value>& elems);
     std::vector<Value>* array_data(int id);
+    // Ô nhớ mà con trỏ phần tử p trỏ tới (kiểm tra mảng còn sống và chỉ số trong biên).
+    Value* elem_ref_slot(Value p);
 
     // FFI: hàm `extern` được tra cứu bằng dlsym khi đăng ký; gọi theo C ABI nguyên.
     void register_extern(const std::string& name, const std::string& return_type, int argc);
