@@ -121,6 +121,7 @@ std::vector<Token> tokenize(const std::string& src) {
         if (c == ')') { make_token(TokenType::RightParen, ")"); i++; continue; }
         if (c == ',') { make_token(TokenType::Comma, ","); i++; continue; }
         if (c == ':') { make_token(TokenType::Colon, ":"); i++; continue; }
+        if (c == ';') { make_token(TokenType::Semicolon, ";"); i++; continue; }
 
         if (is_ident_start(c)) {
             size_t start = i;

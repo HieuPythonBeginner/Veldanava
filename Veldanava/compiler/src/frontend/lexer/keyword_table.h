@@ -50,6 +50,7 @@ inline std::unordered_map<std::string, TokenType> get_keywords() {
         {"Initialize_Heaven", TokenType::Initialize_Heaven},
         {"namespace", TokenType::Namespace},
         {"export", TokenType::Export},
+        {"extern", TokenType::Extern},
         {"import", TokenType::Import},
         {"as", TokenType::As},
         {"only", TokenType::Only},

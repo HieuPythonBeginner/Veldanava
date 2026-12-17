@@ -1,0 +1,14 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+;
+
+genesis func flag_only(b: bool):
+    genesis print(1);
+;
+
+genesis func main():
+    genesis flag_only(5);
+;

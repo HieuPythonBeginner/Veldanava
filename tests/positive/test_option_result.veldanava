@@ -1,0 +1,21 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+;
+
+genesis func main():
+    genesis let Option<i32> s = some(5);
+    genesis print(is_some(s));
+    genesis print(unwrap(s));
+    genesis let Option<i32> n = none();
+    genesis print(is_none(n));
+    genesis print(unwrap_or(n, 99));
+    genesis let Result<i32, i32> o = ok(8);
+    genesis print(unwrap_ok(o));
+    genesis let Result<i32, i32> e = err(3);
+    genesis print(is_err(e));
+    genesis print(unwrap_err(e));
+;

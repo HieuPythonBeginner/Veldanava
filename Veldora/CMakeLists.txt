@@ -27,3 +27,5 @@ target_include_directories(Veldora PRIVATE
 # Pull True_Dragon_Core from the parent scope; this also brings in its
 # PUBLIC include directories so we can use the public bridge headers.
 target_link_libraries(Veldora PRIVATE True_Dragon_Core)
+
+target_link_libraries(Veldora PRIVATE Vel_Math)

@@ -109,11 +109,52 @@ static bool is_numeric_type(const std::string& type) {
            type == "f32" || type == "f64";
 }
 
+
+// ---- Kiểu generic & wildcard -------------------------------------------------
+// Tên nội bộ: "Option<T>", "Result<T,E>", "array[T]". "?" là kiểu chưa suy ra
+// được (vd. none() không biết T); "?" tương thích với mọi kiểu.
+static std::string type_ctor(const std::string& type) {
+    size_t lt = type.find('<');
+    if (type.compare(0, 6, "array[") == 0) return "array";
+    if (lt == std::string::npos) return "";
+    return type.substr(0, lt);
+}
+
+static std::vector<std::string> type_args(const std::string& type) {
+    std::vector<std::string> out;
+    size_t open = type.find_first_of("<[");
+    if (open == std::string::npos || type.back() != '>' && type.back() != ']') return out;
+    std::string inner = type.substr(open + 1, type.size() - open - 2);
+    int depth = 0;
+    std::string cur;
+    for (char c : inner) {
+        if (c == '<' || c == '[') depth++;
+        if (c == '>' || c == ']') depth--;
+        if (c == ',' && depth == 0) { out.push_back(cur); cur.clear(); continue; }
+        cur += c;
+    }
+    if (!cur.empty()) out.push_back(cur);
+    return out;
+}
+
 static bool is_known_type(const TypeContext& ctx, const std::string& type) {
     if (is_primitive_type(type)) return true;
+    if (type == "heap") return true;  // handle từ malloc()
     if (ctx.class_names.find(type) != ctx.class_names.end()) return true;
     if (is_pointer_type(type) || is_reference_type(type)) {
         return is_known_type(ctx, pointee_type(type));
+    }
+    // Mảng: array[T] với T là kiểu hợp lệ (cú pháp nguồn: T[]).
+    if (type.size() > 7 && type.compare(0, 6, "array[") == 0 && type.back() == ']') {
+        return is_known_type(ctx, type.substr(6, type.size() - 7));
+    }
+    // Option<T>, Result<T,E>
+    std::string ctor = type_ctor(type);
+    if (ctor == "Option" || ctor == "Result") {
+        for (const auto& a : type_args(type)) {
+            if (!is_known_type(ctx, a)) return false;
+        }
+        return true;
     }
     return false;
 }
@@ -121,6 +162,20 @@ static bool is_known_type(const TypeContext& ctx, const std::string& type) {
 static bool is_compatible(const std::string& expected, const std::string& actual) {
     if (expected == actual) return true;
     if (expected.empty() || actual == "void") return true;
+    if (expected == "?" || actual == "?") return true;
+    {
+        std::string ec = type_ctor(expected), ac = type_ctor(actual);
+        if (!ec.empty() && ec == ac) {
+            auto ea = type_args(expected), aa = type_args(actual);
+            if (ea.size() != aa.size()) return false;
+            for (size_t i = 0; i < ea.size(); i++) {
+                if (!is_compatible(ea[i], aa[i])) return false;
+            }
+            return true;
+        }
+    }
+    // Tham số kiểu "array" (builtin len) nhận mọi mảng array[T].
+    if (expected == "array" && actual.compare(0, 6, "array[") == 0) return true;
     if (is_numeric_type(expected) && is_numeric_type(actual)) return true;
     if (is_reference_type(expected) && is_pointer_type(actual) && pointee_type(expected) == pointee_type(actual)) return true;
     // Encoded string: i32 value holding a string-pool index can be assigned to a string variable.
@@ -220,6 +275,95 @@ static std::string format_error(const std::string& msg, ast::Node* node) {
 
 static std::string infer_type(ast::Node* node, TypeContext& ctx);
 
+// ---- FFI: chữ ký của `extern func` ------------------------------------------
+// Chỉ hỗ trợ kiểu nguyên (đi qua thanh ghi integer của C ABI), tối đa 6 tham số.
+static bool is_ffi_integer_type(const std::string& t) {
+    return t == "i32" || t == "i64" || t == "u32" || t == "u64" || t == "bool";
+}
+
+static void check_extern_signature(ast::FuncDefNode* func, TypeContext& ctx) {
+    if (func->body) {
+        ctx.errors.push_back(format_error("extern func '" + func->name + "' must not have a body", func));
+    }
+    if (func->params.size() > 6) {
+        ctx.errors.push_back(format_error("extern func '" + func->name + "': at most 6 parameters are supported", func));
+    }
+    for (const auto& [pname, ptype] : func->params) {
+        if (!is_ffi_integer_type(ptype)) {
+            ctx.errors.push_back(format_error("extern func '" + func->name + "': parameter '" + pname +
+                "' has type " + ptype + "; FFI supports only i32, i64, u32, u64, bool", func));
+        }
+    }
+    const std::string& rt = func->return_type;
+    if (!rt.empty() && rt != "void" && !is_ffi_integer_type(rt)) {
+        ctx.errors.push_back(format_error("extern func '" + func->name + "': return type " + rt +
+            " is not supported by FFI", func));
+    }
+}
+
+// ---- Builtin Option / Result / bộ nhớ ----------------------------------------
+static bool is_enum_builtin(const std::string& name) {
+    return name == "some" || name == "none" || name == "is_some" || name == "is_none" ||
+           name == "unwrap" || name == "unwrap_or" || name == "ok" || name == "err" ||
+           name == "is_ok" || name == "is_err" || name == "unwrap_ok" || name == "unwrap_err";
+}
+
+// Suy kiểu trả về của builtin Option/Result theo kiểu đối số. Trả "?" khi không suy được.
+static std::string type_enum_builtin(ast::FuncCallNode* call, TypeContext& ctx) {
+    const std::string& name = call->name;
+    size_t n = call->args.size();
+    auto arity = [&](size_t want) {
+        if (n != want) {
+            ctx.errors.push_back(format_error("Builtin '" + name + "' expects " + std::to_string(want) +
+                " argument(s), got " + std::to_string(n), call));
+            return false;
+        }
+        return true;
+    };
+    auto arg = [&](size_t i) { return infer_type(call->args[i].get(), ctx); };
+    auto expect_ctor = [&](const std::string& t, const char* ctor) {
+        if (t == "?" || type_ctor(t) == ctor) return true;
+        ctx.errors.push_back(format_error("Builtin '" + name + "' expects " + ctor + "<...>, got " + t, call));
+        return false;
+    };
+
+    if (name == "some") { if (!arity(1)) return "Option<?>"; return "Option<" + arg(0) + ">"; }
+    if (name == "none") { arity(0); return "Option<?>"; }
+    if (name == "ok")   { if (!arity(1)) return "Result<?,?>"; return "Result<" + arg(0) + ",?>"; }
+    if (name == "err")  { if (!arity(1)) return "Result<?,?>"; return "Result<?," + arg(0) + ">"; }
+    if (name == "is_some" || name == "is_none") {
+        if (arity(1)) expect_ctor(arg(0), "Option");
+        return "bool";
+    }
+    if (name == "is_ok" || name == "is_err") {
+        if (arity(1)) expect_ctor(arg(0), "Result");
+        return "bool";
+    }
+    if (name == "unwrap" || name == "unwrap_or") {
+        size_t want = name == "unwrap" ? 1 : 2;
+        if (!arity(want)) return "?";
+        std::string t = arg(0);
+        if (!expect_ctor(t, "Option")) return "?";
+        std::string inner = t == "?" ? "?" : type_args(t)[0];
+        if (want == 2) {
+            std::string def = arg(1);
+            if (!is_compatible(inner, def)) {
+                ctx.errors.push_back(format_error("unwrap_or default has type " + def + ", expected " + inner, call));
+            }
+        }
+        return inner;
+    }
+    if (name == "unwrap_ok" || name == "unwrap_err") {
+        if (!arity(1)) return "?";
+        std::string t = arg(0);
+        if (!expect_ctor(t, "Result")) return "?";
+        if (t == "?") return "?";
+        auto parts = type_args(t);
+        return name == "unwrap_ok" ? parts[0] : parts[1];
+    }
+    return "?";
+}
+
 static bool is_lvalue(ast::Node* node) {
     if (!node) return false;
     if (node->kind == ast::NodeKind::UnaryExpr) {
@@ -253,6 +397,31 @@ static const FunctionInfo* resolve_overload(TypeContext& ctx, const std::string&
         }
     }
     return best;
+}
+
+// Thông báo khi không có overload khớp: phân biệt sai số lượng và sai kiểu đối số.
+static std::string overload_mismatch_message(TypeContext& ctx, const std::string& resolved_name,
+                                             const std::string& display_name,
+                                             const std::vector<std::unique_ptr<ast::Node>>& args) {
+    auto func_it = ctx.functions.find(resolved_name);
+    const std::vector<FunctionInfo>& overloads = func_it->second;
+    const std::string n = std::to_string(args.size());
+    const FunctionInfo* same_arity = nullptr;
+    for (const auto& fn : overloads) {
+        if (fn.params.size() == args.size()) { same_arity = &fn; break; }
+    }
+    if (!same_arity) {
+        return "Function '" + display_name + "' has no overload taking " + n + " argument(s)";
+    }
+    for (size_t i = 0; i < args.size(); i++) {
+        std::string actual = infer_type(args[i].get(), ctx);
+        std::string expected = same_arity->params[i].second;
+        if (!is_compatible(expected, actual)) {
+            return "Function '" + display_name + "': argument " + std::to_string(i + 1) +
+                   " has type '" + actual + "', expected '" + expected + "'";
+        }
+    }
+    return "Function '" + display_name + "' has no matching overload for " + n + " argument(s)";
 }
 
 static std::string operator_sanction_name(ast::BinaryOp op) {
@@ -577,7 +746,7 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                if (ctx.functions.find(resolved_name) != ctx.functions.end()) {
                    const FunctionInfo* fn = resolve_overload(ctx, resolved_name, call->args);
                    if (!fn) {
-                       ctx.errors.push_back(format_error("Function '" + call->name + "' has no matching overload for " + std::to_string(call->args.size()) + " argument(s)", call));
+                       ctx.errors.push_back(format_error(overload_mismatch_message(ctx, resolved_name, call->name, call->args), call));
                        return "i32";
                    }
                    for (size_t i = 0; i < call->args.size() && i < fn->params.size(); i++) {
@@ -589,6 +758,10 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                    }
                    return fn->return_type;
                }
+
+             if (is_enum_builtin(call->name)) {
+                 return type_enum_builtin(call, ctx);
+             }
 
              auto native_it = ctx.native_functions.find(call->name);
              if (native_it != ctx.native_functions.end()) {
@@ -742,6 +915,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
           }
            case ast::NodeKind::FuncDef: {
                auto* func = static_cast<ast::FuncDefNode*>(node);
+               if (func->is_extern) check_extern_signature(func, ctx);
                push_scope(ctx);
                ctx.current_function_return_type = func->return_type.empty() ? "i32" : func->return_type;
                for (const auto& [name, type] : func->params) {

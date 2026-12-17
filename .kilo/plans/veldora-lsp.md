@@ -122,4 +122,4 @@ After implementation:
 - Do NOT change existing TextMate grammar unless necessary.
 - Do NOT modify theme `semanticTokenColors` — it is already correct.
 - If parsing logic from the C++ compiler (`Veldanava/Veldora/`) is too complex to port, write a lightweight recursive-descent parser in TypeScript sufficient for semantic token extraction (you don't need full codegen, just enough AST for token types).
-- The prompt assumes workspace root: `/home/dr-bright-rathalus/Veldanava`.
+- The prompt assumes workspace root: the repository root (the directory containing `CMakeLists.txt`).

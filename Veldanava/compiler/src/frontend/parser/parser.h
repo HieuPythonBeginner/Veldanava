@@ -25,6 +25,7 @@ private:
     lexer::Token peek() const;
     lexer::Token prev() const;
     lexer::Token advance();
+    [[noreturn]] void unexpected() const;
     bool match(lexer::TokenType type);
     bool check(lexer::TokenType type) const;
 

@@ -6,7 +6,8 @@ import sys
 import os
 from pathlib import Path
 
-VELDANC = Path(__file__).parent.parent / "build" / "veldanc"
+# Có thể ghi đè bằng biến môi trường VELDANC (ví dụ: VELDANC=build/veldanc).
+VELDANC = Path(os.environ.get("VELDANC", Path(__file__).parent.parent / "build" / "veldanc"))
 
 def run_test(filepath, expect_success=True):
     """Run a single test file and check if result matches expectation."""

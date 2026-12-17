@@ -19,3 +19,5 @@ target_include_directories(velgrynd_JIT PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/backend
     ${CMAKE_CURRENT_SOURCE_DIR}/src/backend/jit
 )
+
+target_link_libraries(velgrynd_JIT PRIVATE Vel_Math)

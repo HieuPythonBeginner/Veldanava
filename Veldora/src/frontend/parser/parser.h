@@ -25,6 +25,8 @@ private:
     std::unique_ptr<StmtNode> statement();
     std::unique_ptr<ExprNode> expression();
     std::unique_ptr<ExprNode> primary();
+    std::unique_ptr<ExprNode> parse_or();
+    std::unique_ptr<ExprNode> parse_and();
     std::unique_ptr<ExprNode> parse_equality();
     std::unique_ptr<ExprNode> parse_comparison();
     std::unique_ptr<ExprNode> parse_term();

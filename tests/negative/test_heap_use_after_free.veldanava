@@ -1,0 +1,13 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+;
+
+genesis func main():
+    genesis let heap h = malloc(2);
+    genesis free(h);
+    genesis print(mem_get(h, 0));
+;

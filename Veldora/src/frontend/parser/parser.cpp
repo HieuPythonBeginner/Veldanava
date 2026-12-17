@@ -31,9 +31,9 @@ bool Parser::expect(TokenType type, const std::string& err) {
 std::unique_ptr<ProgramNode> Parser::parse() {
     auto program = std::make_unique<ProgramNode>();
     while (!check(TokenType::Eof)) {
-        if (check(TokenType::Newline)) { advance(); continue; }
+        if (check(TokenType::Newline) || check(TokenType::Semicolon)) { advance(); continue; }
         program->statements.push_back(statement());
-        if (check(TokenType::Newline)) advance();
+        if (check(TokenType::Newline) || check(TokenType::Semicolon)) advance();
     }
     return program;
 }
@@ -43,9 +43,9 @@ std::unique_ptr<BlockNode> Parser::parse_block() {
     block->line = peek().line;
     block->col = peek().col;
     while (!check(TokenType::End) && !check(TokenType::Else) && !check(TokenType::Eof)) {
-        if (check(TokenType::Newline)) { advance(); continue; }
+        if (check(TokenType::Newline) || check(TokenType::Semicolon)) { advance(); continue; }
         block->statements.push_back(statement());
-        if (check(TokenType::Newline)) advance();
+        if (check(TokenType::Newline) || check(TokenType::Semicolon)) advance();
     }
     return block;
 }
@@ -129,7 +129,34 @@ std::vector<std::unique_ptr<ExprNode>> Parser::parse_args() {
     return args;
 }
 
-std::unique_ptr<ExprNode> Parser::expression() { return parse_equality(); }
+std::unique_ptr<ExprNode> Parser::expression() { return parse_or(); }
+
+// Độ ưu tiên (thấp → cao): or < and < so sánh bằng < so sánh thứ tự < cộng trừ < nhân chia < unary.
+std::unique_ptr<ExprNode> Parser::parse_or() {
+    auto left = parse_and();
+    while (check(TokenType::Or)) {
+        Token op = advance();
+        auto right = parse_and();
+        auto node = std::make_unique<BinaryExprNode>(op.lexeme, op.line, op.col);
+        node->left = std::move(left);
+        node->right = std::move(right);
+        left = std::move(node);
+    }
+    return left;
+}
+
+std::unique_ptr<ExprNode> Parser::parse_and() {
+    auto left = parse_equality();
+    while (check(TokenType::And)) {
+        Token op = advance();
+        auto right = parse_equality();
+        auto node = std::make_unique<BinaryExprNode>(op.lexeme, op.line, op.col);
+        node->left = std::move(left);
+        node->right = std::move(right);
+        left = std::move(node);
+    }
+    return left;
+}
 
 std::unique_ptr<ExprNode> Parser::parse_equality() {
     auto left = parse_comparison();

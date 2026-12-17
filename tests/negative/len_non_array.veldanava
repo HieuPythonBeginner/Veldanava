@@ -1,0 +1,10 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    plus;
+;
+
+genesis func main():
+    genesis print(len(5));
+;

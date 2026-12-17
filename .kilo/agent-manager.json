@@ -2,28 +2,28 @@
   "worktrees": {
     "wt-1781073773616-1": {
       "branch": "traveling-wallet",
-      "path": "/home/dr-bright-rathalus/Veldanava/.kilo/worktrees/traveling-wallet",
+      "path": ".kilo/worktrees/traveling-wallet",
       "parentBranch": "main",
       "createdAt": "2026-06-10T06:42:53.616Z",
       "remote": "origin"
     },
     "wt-1783008783879-1": {
       "branch": "tidy-damselfly",
-      "path": "/home/dr-bright-rathalus/Veldanava/.kilo/worktrees/tidy-damselfly",
+      "path": ".kilo/worktrees/tidy-damselfly",
       "parentBranch": "main",
       "createdAt": "2026-07-02T16:13:03.879Z",
       "remote": "origin"
     },
     "wt-1783008809891-4": {
       "branch": "verbose-twig",
-      "path": "/home/dr-bright-rathalus/Veldanava/.kilo/worktrees/verbose-twig",
+      "path": ".kilo/worktrees/verbose-twig",
       "parentBranch": "main",
       "createdAt": "2026-07-02T16:13:29.891Z",
       "remote": "origin"
     },
     "wt-1783008814358-5": {
       "branch": "busy-dish",
-      "path": "/home/dr-bright-rathalus/Veldanava/.kilo/worktrees/busy-dish",
+      "path": ".kilo/worktrees/busy-dish",
       "parentBranch": "main",
       "createdAt": "2026-07-02T16:13:34.358Z",
       "remote": "origin"

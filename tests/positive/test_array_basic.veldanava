@@ -1,0 +1,20 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    plus;
+;
+
+genesis func main():
+    genesis let i32[] arr = [10, 20, 30];
+    genesis print(len(arr));
+    genesis print(arr[1]);
+    genesis print(arr[0] + arr[2]);
+    genesis arr[1] = 99;
+    genesis print(arr[1]);
+    genesis let i32 k = 2;
+    genesis arr[k] = arr[0] + 5;
+    genesis print(arr[2]);
+    genesis let i32[] empty = [];
+    genesis print(len(empty));
+;

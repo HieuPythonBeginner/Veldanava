@@ -1,0 +1,13 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+;
+
+genesis extern func bad(v: f64) -> i32;
+
+genesis func main():
+    genesis print(bad(1));
+;
