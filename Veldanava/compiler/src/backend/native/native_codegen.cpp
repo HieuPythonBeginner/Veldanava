@@ -17,7 +17,9 @@
 //   - Mỗi biểu thức đưa kết quả vào rax. Toán hạng trung gian đẩy lên stack.
 //   - Hàm: tham số đẩy lên stack trước khi CALL; biến cục bộ ở [rbp - 8k].
 //   - Mọi giá trị chiếm 8 byte. i32 luôn được mở rộng dấu (movsxd) sau phép toán.
-//   - Con trỏ "ptr i32" là địa chỉ thô (64-bit) do raw_alloc cấp qua mmap.
+//   - Con trỏ "ptr i32" là con trỏ "mập" 2 từ: rax = địa chỉ, rdx = con trỏ tới bộ mô tả
+//     {lo, hi} của vùng hợp lệ (mảng cục bộ/toàn cục, khối raw_alloc, hoặc ô trong khung cho &x).
+//     Mọi lần đọc/ghi qua con trỏ kiểm tra lo <= addr && addr+4 <= hi và rdx != 0.
 //   - Runtime (in số, cấp/giải phóng heap, báo lỗi) được viết bằng chính mã máy này.
 // Chưa có: GC, chuỗi động, class, import, FFI, mảng toàn cục/tham số/trả về.
 
@@ -263,6 +265,9 @@ private:
         // Tham số mảng: disp = ô chứa con trỏ tới phần tử, len_disp = ô chứa độ dài (lúc chạy).
         bool dyn = false;
         long len_disp = 0;
+        // Ô đôi {lo, hi} mô tả vùng hợp lệ của mảng (cho con trỏ tới phần tử), -1 nếu chưa có.
+        // Cục bộ/tham số: disp trong khung; toàn cục: offset trong BSS.
+        long desc = -1;
     };
     struct Func {
         int label;
@@ -335,6 +340,7 @@ private:
             a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(l->disp));  // mov rax, [rip+g]
         } else {
             load_local(l->disp);
+            if (is_ptr(l->type)) load_local_rdx(l->disp + 8);
         }
     }
     void store_var(const Local* l) {
@@ -342,6 +348,7 @@ private:
             a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(l->disp));  // mov [rip+g], rax
         } else {
             store_local(l->disp);
+            if (is_ptr(l->type)) store_local_rdx(l->disp + 8);
         }
     }
 
@@ -411,6 +418,44 @@ private:
         bytes({0x48, 0x89, 0x85});  // mov [rbp+disp32], rax
         a_.imm32(static_cast<std::int32_t>(disp));
     }
+    void load_local_rdx(long disp) {
+        bytes({0x48, 0x8B, 0x95});  // mov rdx, [rbp+disp32]
+        a_.imm32(static_cast<std::int32_t>(disp));
+    }
+    void store_local_rdx(long disp) {
+        bytes({0x48, 0x89, 0x95});  // mov [rbp+disp32], rdx
+        a_.imm32(static_cast<std::int32_t>(disp));
+    }
+    void lea_local_rdx(long disp) {
+        bytes({0x48, 0x8D, 0x95});  // lea rdx, [rbp+disp32]
+        a_.imm32(static_cast<std::int32_t>(disp));
+    }
+    // Đẩy một giá trị: con trỏ đẩy mô tả (rdx) trước, địa chỉ (rax) sau; số khác chỉ đẩy rax.
+    void push_val(const std::string& t) {
+        if (is_ptr(t)) bytes({0x52});  // push rdx
+        bytes({0x50});                 // push rax
+    }
+    // Kiểm tra truy cập i32 qua con trỏ (rax = địa chỉ, rdx = mô tả). Không làm hỏng rcx, rdx, rax.
+    void check_access() {
+        int ok1 = a_.new_label();
+        int ok2 = a_.new_label();
+        int ok3 = a_.new_label();
+        bytes({0x48, 0x85, 0xD2});  // test rdx, rdx
+        a_.jcc(0x85, ok1);          // jne
+        die_with("runtime error: con trỏ null được dùng để đọc/ghi");
+        a_.bind(ok1);
+        bytes({0x4C, 0x8B, 0x02});  // mov r8, [rdx]        (lo)
+        bytes({0x4C, 0x39, 0xC0});  // cmp rax, r8
+        a_.jcc(0x83, ok2);          // jae: addr >= lo
+        die_with("runtime error: con trỏ truy cập ngoài vùng hợp lệ (out of bounds)");
+        a_.bind(ok2);
+        bytes({0x4C, 0x8D, 0x40, 0x04});  // lea r8, [rax+4]
+        bytes({0x4C, 0x3B, 0x42, 0x08});  // cmp r8, [rdx+8]      (hi)
+        a_.jcc(0x86, ok3);                // jbe: addr+4 <= hi
+        die_with("runtime error: con trỏ truy cập ngoài vùng hợp lệ (out of bounds)");
+        a_.bind(ok3);
+    }
+
     void lea_local(long disp) {
         bytes({0x48, 0x8D, 0x85});  // lea rax, [rbp+disp32]
         a_.imm32(static_cast<std::int32_t>(disp));
@@ -477,7 +522,23 @@ private:
                 Local l{16 + 8 * after + 8, t};
                 l.dyn = true;
                 l.len_disp = 16 + 8 * after;
+                // Mô tả {lo = con trỏ phần tử, hi = lo + 4*len} trong khung hàm này.
+                slots_ += 2;
+                if (slots_ > max_slots_) max_slots_ = slots_;
+                long d = -8L * slots_;
+                load_local(l.disp);                                    // rax = con trỏ phần tử
+                store_local(d);                                        // lo
+                bytes({0x48, 0x8B, 0x8D});                             // mov rcx, [rbp+len]
+                a_.imm32(static_cast<std::int32_t>(l.len_disp));
+                bytes({0x48, 0x8D, 0x04, 0x88});                       // lea rax, [rax+rcx*4]
+                store_local(d + 8);                                    // hi
+                l.desc = d;
                 scopes_.back()[f.params[i].first] = with_depth(l);
+                after += 2;
+            } else if (is_ptr(t)) {
+                // Con trỏ tham số: addr ở disp, mô tả ở disp+8 (caller đẩy rdx trước, rax sau).
+                check_type(s, t);
+                scopes_.back()[f.params[i].first] = with_depth(Local{16 + 8 * after, t});
                 after += 2;
             } else {
                 check_type(s, t);
@@ -489,6 +550,7 @@ private:
         if (body) stmt(body);
 
         bytes({0x31, 0xC0});  // xor eax, eax (trả 0 nếu không return)
+        bytes({0x31, 0xD2});  // xor edx, edx (mô tả con trỏ = 0)
         epilogue();
 
         long frame = (8L * max_slots_ + 15) & ~15L;
@@ -527,6 +589,7 @@ private:
                     expr(r->value.get());
                 } else {
                     bytes({0x31, 0xC0});
+                    bytes({0x31, 0xD2});
                 }
                 epilogue();
                 break;
@@ -600,6 +663,15 @@ private:
         }
         Local l{disp, "array[i32]"};
         l.len = len;
+        // Mô tả {lo, hi} của mảng nằm trong 2 ô khung ngay sau mảng.
+        slots_ += 2;
+        if (slots_ > max_slots_) max_slots_ = slots_;
+        long d = -8L * slots_;
+        lea_local(disp);
+        store_local(d);
+        lea_local(disp + 4 * len);
+        store_local(d + 8);
+        l.desc = d;
         scopes_.back()[name] = with_depth(l);
     }
 
@@ -632,6 +704,11 @@ private:
             lea_local(l->disp);                          // lea rax, [rbp+disp32]
         }
         bytes({0x48, 0x8D, 0x04, 0x90});                 // lea rax, [rax+rdx*4]
+        if (l->global) {
+            a_.rip_bss({0x48, 0x8D, 0x15}, static_cast<std::size_t>(l->desc));  // lea rdx, [rip+desc]
+        } else {
+            lea_local_rdx(l->desc);
+        }
         return "i32";
     }
 
@@ -664,14 +741,21 @@ private:
             long len = static_cast<long>(lit->elements.size());
             long off = bss_next_;
             bss_next_ += (4 * len + 7) & ~7L;
+            long desc_off = bss_next_;
+            bss_next_ += 16;
             bss_size_ = bss_next_;
             Local arr{off, "array[i32]", true, len};
+            arr.desc = desc_off;
             globals_[name] = arr;
             for (long k = 0; k < len; ++k) {
                 std::string et = expr(lit->elements[static_cast<std::size_t>(k)].get());
                 if (!assignable("i32", et)) fail(g, "phần tử mảng cần i32, nhận '" + et + "'");
                 a_.rip_bss({0x89, 0x05}, static_cast<std::size_t>(off + 4 * k));  // mov [rip+bss], eax
             }
+            a_.rip_bss({0x48, 0x8D, 0x05}, static_cast<std::size_t>(off));           // lea rax, [rip+arr]
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(desc_off));      // lo
+            a_.rip_bss({0x48, 0x8D, 0x05}, static_cast<std::size_t>(off + 4 * len)); // lea rax, [rip+hi]
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(desc_off + 8));  // hi
             return;
         }
         if (is_ptr(decl_type) || decl_type == "array[i32]") {
@@ -798,13 +882,23 @@ private:
             }
         } else {
             mov_rax_imm(0);
+            bytes({0x31, 0xD2});  // xor edx, edx (con trỏ không khởi tạo: mô tả = 0)
         }
         t = norm_type(t);
         check_type(n, t);
-        ++slots_;
-        if (slots_ > max_slots_) max_slots_ = slots_;
-        long disp = -8L * slots_;
-        store_local(disp);
+        long disp;
+        if (is_ptr(t)) {
+            slots_ += 2;
+            if (slots_ > max_slots_) max_slots_ = slots_;
+            disp = -8L * slots_;
+            store_local(disp);
+            store_local_rdx(disp + 8);
+        } else {
+            ++slots_;
+            if (slots_ > max_slots_) max_slots_ = slots_;
+            disp = -8L * slots_;
+            store_local(disp);
+        }
         Local l{disp, t};
         l.stack_depth = sd;
         scopes_.back()[name] = with_depth(l);
@@ -943,13 +1037,23 @@ private:
         if (!l) fail(n, "biến '" + id->name + "' không tồn tại trong phạm vi hiện tại");
         if (l->global) fail(n, "'&' chưa hỗ trợ biến toàn cục khi biên dịch native");
         if (l->type != "i32") fail(n, "'&' hiện chỉ hỗ trợ biến i32 khi biên dịch native");
+        // Mô tả {lo = &x, hi = &x + 4} trong 2 ô khung riêng cho lần lấy địa chỉ này.
+        slots_ += 2;
+        if (slots_ > max_slots_) max_slots_ = slots_;
+        long d = -8L * slots_;
         lea_local(l->disp);
+        store_local(d);
+        bytes({0x48, 0x83, 0xC0, 0x04});  // add rax, 4
+        store_local(d + 8);
+        lea_local(l->disp);               // rax = &x
+        lea_local_rdx(d);                 // rdx = mô tả
         return "ptr " + l->type;
     }
 
     std::string deref(ast::Node* n, ast::Node* operand) {
         std::string t = expr(operand);
         if (!is_ptr(t) || t != "ptr i32") fail(n, "'*' cần con trỏ 'ptr i32', nhận '" + t + "'");
+        check_access();
         bytes({0x48, 0x63, 0x00});  // movsxd rax, dword [rax]
         return "i32";
     }
@@ -965,10 +1069,11 @@ private:
         if (op == Op::And || op == Op::Or) return logical(b);
 
         std::string lt = expr(b->left.get());
-        a_.bytes({0x50});  // push rax
+        push_val(lt);
         std::string rt = expr(b->right.get());
         bytes({0x48, 0x89, 0xC1});  // mov rcx, rax
         bytes({0x58});              // pop rax
+        if (is_ptr(lt)) bytes({0x5A});  // pop rdx: mô tả của vế trái (kết quả ptr±int giữ nó)
         return arith(b, op, lt, rt);
     }
 
@@ -1139,6 +1244,7 @@ private:
         bytes({0x50});                       // push rax (giá trị)
         std::string pt = expr(target);
         if (pt != "ptr i32") fail(b, "'*' cần con trỏ 'ptr i32', nhận '" + pt + "'");
+        check_access();
         bytes({0x59});                       // pop rcx (giá trị)
         bytes({0x89, 0x08});                 // mov [rax], ecx
         bytes({0x48, 0x89, 0xC8});           // mov rax, rcx
@@ -1177,6 +1283,7 @@ private:
                     : b->op == Op::MulAssign ? Op::Mul : b->op == Op::DivAssign ? Op::Div : Op::Mod;
             std::string pt = expr(deref_target);
             if (pt != "ptr i32") fail(b, "'*' cần con trỏ 'ptr i32', nhận '" + pt + "'");
+            check_access();
             bytes({0x50});                                  // push addr
             bytes({0x48, 0x63, 0x00});                      // movsxd rax, dword [rax]: giá trị cũ
             bytes({0x50});                                  // push old
@@ -1198,10 +1305,11 @@ private:
         std::string lt = l->type;
         if (lt == "array[i32]") fail(b, "gán ghép trên mảng chưa hỗ trợ khi biên dịch native");
         load_var(l);
-        a_.bytes({0x50});  // push rax
+        push_val(lt);
         std::string rt = expr(b->right.get());
         bytes({0x48, 0x89, 0xC1});  // mov rcx, rax
         bytes({0x58});              // pop rax
+        if (is_ptr(lt)) bytes({0x5A});  // pop rdx
         std::string res = arith(b, base, lt, rt);
         if (!assignable(lt, res)) fail(b, "kết quả '" + res + "' không gán được cho '" + id->name + "'");
         store_var(l);
@@ -1284,7 +1392,10 @@ private:
                         std::to_string(c->args.size()));
         }
         std::size_t slots = 0;
-        for (auto& p : f.params) slots += (norm_type(p.second) == "array[i32]") ? 2 : 1;
+        for (auto& p : f.params) {
+            std::string pn = norm_type(p.second);
+            slots += (pn == "array[i32]" || is_ptr(pn)) ? 2 : 1;
+        }
         for (std::size_t i = 0; i < c->args.size(); ++i) {
             std::string pt = norm_type(f.params[i].second);
             if (pt == "array[i32]") {
@@ -1293,7 +1404,7 @@ private:
             }
             std::string t = expr(c->args[i].get());
             if (!assignable(pt, t)) fail(c, "đối số " + std::to_string(i + 1) + " của '" + c->name + "' cần '" + pt + "', nhận '" + t + "'");
-            bytes({0x50});  // push rax
+            push_val(t);
         }
         a_.call(f.label);
         if (slots > 0) {
@@ -1372,18 +1483,19 @@ private:
         bytes({0xC3});
     }
 
-    // raw_alloc: vào rax = số byte (> 0). Ra rax = địa chỉ người dùng (sau header 16 byte).
-    // Header: [0] tổng kích thước (đã làm tròn trang), [8] khối kế tiếp trong danh sách
-    // các khối còn sống. Danh sách chỉ dùng để kiểm tra raw_free; không có GC.
+    // raw_alloc: vào rax = số byte (> 0). Ra: rax = địa chỉ người dùng, rdx = header (mô tả).
+    // Header 32 byte: [0]=lo (đầu vùng người dùng), [8]=hi (lo + số byte yêu cầu),
+    // [16]=tổng kích thước mmap, [24]=khối kế tiếp trong danh sách sống. Người dùng bắt đầu tại +32.
     void emit_raw_alloc() {
         a_.bind(L_raw_alloc_);
         test_rax();
         int bad = a_.new_label();
         int oom = a_.new_label();
         a_.jcc(0x8E, bad);                          // jle
+        bytes({0x50});                              // push rax (số byte yêu cầu, lấy lại sau syscall)
         bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax
-        bytes({0x48, 0x81, 0xC6});                  // add rsi, 4111 (= 4095 + 16, làm tròn trang)
-        a_.imm32(4111);
+        bytes({0x48, 0x81, 0xC6});                  // add rsi, 4127 (= 4095 + 32, làm tròn trang)
+        a_.imm32(4127);
         bytes({0x48, 0x81, 0xE6});                  // and rsi, -4096
         a_.imm32(-4096);
         bytes({0x31, 0xFF});                        // xor edi, edi
@@ -1400,11 +1512,17 @@ private:
         bytes({0x48, 0x3D});                        // cmp rax, -4095
         a_.imm32(-4095);
         a_.jcc(0x83, oom);                          // jae: lỗi mmap
-        bytes({0x48, 0x89, 0x30});                  // mov [rax], rsi
+        bytes({0x59});                              // pop rcx (số byte yêu cầu)
+        bytes({0x4C, 0x8D, 0x48, 0x20});            // lea r9, [rax+32]
+        bytes({0x4C, 0x89, 0x08});                  // mov [rax], r9        (lo)
+        bytes({0x49, 0x01, 0xC9});                  // add r9, rcx
+        bytes({0x4C, 0x89, 0x48, 0x08});            // mov [rax+8], r9      (hi)
+        bytes({0x48, 0x89, 0x70, 0x10});            // mov [rax+16], rsi    (tổng kích thước)
         a_.rip_bss({0x48, 0x8B, 0x15}, kHeapHead);  // mov rdx, [heap_head]
-        bytes({0x48, 0x89, 0x50, 0x08});            // mov [rax+8], rdx
+        bytes({0x48, 0x89, 0x50, 0x18});            // mov [rax+24], rdx    (kế tiếp)
         a_.rip_bss({0x48, 0x89, 0x05}, kHeapHead);  // mov [heap_head], rax
-        bytes({0x48, 0x83, 0xC0, 0x10});            // add rax, 16
+        bytes({0x48, 0x89, 0xC2});                  // mov rdx, rax         (mô tả = header)
+        bytes({0x48, 0x83, 0xC0, 0x20});            // add rax, 32          (địa chỉ người dùng)
         bytes({0xC3});
         a_.bind(bad);
         die_with("runtime error: raw_alloc size must be positive");
@@ -1412,8 +1530,9 @@ private:
         die_with("runtime error: raw_alloc out of memory");
     }
 
-    // raw_free: vào rax = con trỏ từ raw_alloc (0 thì bỏ qua). Phải trỏ đúng đầu vùng người
-    // dùng của một khối còn sống; ngược lại báo lỗi (double free, con trỏ stack, ...).
+    // raw_free: vào rax = địa chỉ người dùng, rdx = header (mô tả) từ raw_alloc. rax = 0 thì bỏ qua.
+    // Header phải là khối còn sống trong danh sách và lo của nó phải bằng rax; ngược lại báo lỗi
+    // (double free, con trỏ stack, con trỏ phần tử, ...).
     void emit_raw_free() {
         a_.bind(L_raw_free_);
         int ret = a_.new_label();
@@ -1424,7 +1543,7 @@ private:
         int unmap = a_.new_label();
         test_rax();
         a_.jcc(0x84, ret);                          // jz
-        bytes({0x4C, 0x8D, 0x40, 0xF0});            // lea r8, [rax-16]  (header)
+        bytes({0x49, 0x89, 0xD0});                  // mov r8, rdx       (header)
         bytes({0x31, 0xD2});                        // xor edx, edx      (prev)
         a_.rip_bss({0x48, 0x8B, 0x3D}, kHeapHead);  // mov rdi, [heap_head]
         a_.bind(loop);
@@ -1433,18 +1552,20 @@ private:
         bytes({0x4C, 0x39, 0xC7});                  // cmp rdi, r8
         a_.jcc(0x84, found);                        // je
         bytes({0x48, 0x89, 0xFA});                  // mov rdx, rdi
-        bytes({0x48, 0x8B, 0x7F, 0x08});            // mov rdi, [rdi+8]
+        bytes({0x48, 0x8B, 0x7F, 0x18});            // mov rdi, [rdi+24]
         a_.jmp(loop);
         a_.bind(found);
-        bytes({0x48, 0x8B, 0x4F, 0x08});            // mov rcx, [rdi+8]  (kế tiếp)
+        bytes({0x49, 0x3B, 0x00});                  // cmp rax, [r8]    (lo phải bằng địa chỉ)
+        a_.jcc(0x85, bad);                          // jne
+        bytes({0x48, 0x8B, 0x4F, 0x18});            // mov rcx, [rdi+24]  (kế tiếp)
         bytes({0x48, 0x85, 0xD2});                  // test rdx, rdx
         a_.jcc(0x85, mid);
         a_.rip_bss({0x48, 0x89, 0x0D}, kHeapHead);  // mov [heap_head], rcx
         a_.jmp(unmap);
         a_.bind(mid);
-        bytes({0x48, 0x89, 0x4A, 0x08});            // mov [rdx+8], rcx
+        bytes({0x48, 0x89, 0x4A, 0x18});            // mov [rdx+24], rcx
         a_.bind(unmap);
-        bytes({0x49, 0x8B, 0x30});                  // mov rsi, [r8]     (tổng kích thước)
+        bytes({0x49, 0x8B, 0x70, 0x10});            // mov rsi, [r8+16]  (tổng kích thước)
         bytes({0x4C, 0x89, 0xC7});                  // mov rdi, r8       (địa chỉ header)
         bytes({0xB8, 0x0B, 0x00, 0x00, 0x00});      // mov eax, 11 (munmap)
         bytes({0x0F, 0x05});                        // syscall
