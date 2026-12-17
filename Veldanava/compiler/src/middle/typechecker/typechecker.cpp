@@ -638,9 +638,15 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                      return "bool";
                  case ast::BinaryOp::Add:
                      if (left == "string" || right == "string") return "string";
+                     // Số học con trỏ: ptr ± int giữ kiểu con trỏ (đơn vị là phần tử).
+                     if (is_pointer_type(left) && is_numeric_type(right)) return left;
+                     if (is_numeric_type(left) && is_pointer_type(right)) return right;
                      if (is_numeric_type(left) && is_numeric_type(right)) return "i64";
                      return "i32";
                  case ast::BinaryOp::Sub:
+                     if (is_pointer_type(left) && is_numeric_type(right)) return left;
+                     if (is_numeric_type(left) && is_numeric_type(right)) return "i64";
+                     return "i32";
                  case ast::BinaryOp::Mul:
                  case ast::BinaryOp::Div:
                  case ast::BinaryOp::Mod:

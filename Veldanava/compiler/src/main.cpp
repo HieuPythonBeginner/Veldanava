@@ -3,6 +3,7 @@
 #include "backend/codegen/codegen.h"
 #include "backend/vm/vm.h"
 #include "backend/vm/natives.h"
+#include "backend/native/native_codegen.h"
 #include "middle/ownership/ownership.h"
 #include "middle/typechecker/typechecker.h"
 #include <cmath>
@@ -28,6 +29,25 @@ static void debug_print_tokens(const std::string& src) {
 }
 
 int main(int argc, char** argv) {
+    // Cờ: veldanc <file.veldanava> --native -o <file thực thi>
+    // Không có --native thì chạy bằng VM như trước.
+    std::string native_out;
+    bool native_mode = false;
+    for (int i = 2; i < argc; ++i) {
+        std::string a = argv[i];
+        if (a == "--native") {
+            native_mode = true;
+        } else if (a == "-o" && i + 1 < argc) {
+            native_out = argv[++i];
+        } else {
+            std::cerr << "Error: unknown option " << a << "\n";
+            return 1;
+        }
+    }
+    if (native_mode && native_out.empty()) {
+        std::cerr << "Error: --native cần -o <file thực thi>\n";
+        return 1;
+    }
     if (argc > 1) {
         std::string filepath = argv[1];
         size_t dot = filepath.find_last_of('.');
@@ -104,6 +124,9 @@ int main(int argc, char** argv) {
             typechecker::register_native_function("strcat", "string", 1, true, true);
             typechecker::register_native_function("malloc", "heap", 1, false, false, {"i32"});
             typechecker::register_native_function("free", "void", 1, false, false, {"heap"});
+            // Chỉ có trong chế độ native: cấp phát/giải phóng heap bằng địa chỉ thô.
+            typechecker::register_native_function("raw_alloc", "ptr i32", 1, false, false, {"i32"});
+            typechecker::register_native_function("raw_free", "void", 1, false, false, {"ptr i32"});
             typechecker::register_native_function("mem_get", "i32", 2, false, false, {"heap", "i32"});
             typechecker::register_native_function("mem_set", "void", 3, false, false, {"heap", "i32", "i32"});
             typechecker::register_native_function("mem_len", "i32", 1, false, false, {"heap"});
@@ -116,6 +139,17 @@ int main(int argc, char** argv) {
                 return 1;
             }
             
+            if (native_mode) {
+                try {
+                    native::compile_to_elf(program.get(), native_out);
+                } catch (const exception& e) {
+                    cerr << "[NATIVE ERROR] " << e.what() << "\n";
+                    return 1;
+                }
+                cout << "[OK] native executable written to " << native_out << "\n";
+                return 0;
+            }
+
             codegen::CodeGenerator gen;
             auto bytecode = gen.generate(program.get());
             vm::VirtualMachine vm;
@@ -143,6 +177,12 @@ int main(int argc, char** argv) {
                 return 0;
             }, 1);
             
+            for (const char* name : {"raw_alloc", "raw_free"}) {
+                vm.register_function(name, [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
+                    throw std::runtime_error("raw_alloc/raw_free chỉ chạy được khi biên dịch native (--native)");
+                }, 1);
+            }
+
             vm.register_function("range", [](vm::VirtualMachine* v, int argc, const int* argv) -> int {
                 return argc > 0 ? argv[0] : 0;
             }, 1);

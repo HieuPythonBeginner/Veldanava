@@ -133,6 +133,30 @@ Implement these missing basics before treating Veldanava as a real system langua
     - `const` declarations are enforced against mutation in the typechecker (`mark_mutation`) and ownership modules.
     - Main files: `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
 
+## Native backend (x86-64 Linux) — đang làm
+
+Đường dịch: `veldanc file.veldanava --native -o out` sinh machine code trực tiếp từ AST (không assembler, không linker ngoài). Mã nằm ở `Veldanava/compiler/src/backend/native/native_codegen.cpp`. Chạy không cần `--native` vẫn là VM như cũ.
+
+Đã có:
+- i32, bool, phép toán số học, so sánh, bit, dịch bit, `and`/`or`/`not` (có short-circuit).
+- `let`/`genesis let`, gán, gán ghép (`+=`...), `if`/`elif`/`else`, `while`, `break`, `continue`, `return`.
+- Hàm người dùng có tham số, đệ quy, gọi chéo (đã kiểm tra độ sâu 100000).
+- `print(...)` với số và chuỗi literal (cùng định dạng với VM).
+- Con trỏ `ptr i32`: `&x` (biến cục bộ), `*p` đọc/ghi, số học `p + i` / `p - i` (đơn vị là i32).
+- Heap địa chỉ thô: `raw_alloc(n)` (mmap) và `raw_free(p)` (munmap). Lỗi: kích thước <= 0, hết bộ nhớ, chia cho 0.
+- Test: `tests/native/*.veldanava` (+ `.expected`), `tests/native_errors/` (lỗi biên dịch và lỗi chạy), `tests/native_test.py` (đã nối vào ctest).
+
+Chưa có (theo thứ tự ưu tiên):
+- GC cho heap. Hiện chỉ có giải phóng thủ công bằng `raw_free`. Hướng: mark-sweep bảo thủ, quét stack và nội dung khối để tìm con trỏ.
+- Biến toàn cục (top-level `let`), mảng, `for`, `switch`, class, chuỗi động, import/incorporate.
+- Gom nhiều cấp phát vào pool. Hiện mỗi `raw_alloc` là một `mmap` riêng, tối thiểu 4 KB.
+- Windows (cần ABI khác), các kiểu i64/u32/f64.
+- Tự bootstrap (trình dịch viết bằng Veldanava dịch chính nó).
+
+Lỗi đã biết của VM (không phải của native):
+- Giá trị int trùng dải tham chiếu chuỗi (`INT_MIN` đến `INT_MIN + số_chuỗi`): `print(-2147483647 - 1)` in `print`. Cách sửa: mở rộng thanh ghi VM lên 64-bit.
+- Hàm đệ quy gọi chéo (`is_even`/`is_odd` trong `tests/native/functions.veldanava`) làm VM không in gì cho `main`. Chưa khoanh vùng xong.
+
 ## Veldanava Hybrid — ĐÃ BỎ
 
 Chế độ Hybrid (`Veldanava/hybrid/`) đã gỡ khỏi repo; lịch sử còn trong git.

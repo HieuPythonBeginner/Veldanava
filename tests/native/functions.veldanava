@@ -1,0 +1,59 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+    minus;
+    multi;
+    mod;
+;
+
+genesis func square(n: i32) -> i32:
+    genesis return n * n;
+;
+
+genesis func fact(n: i32) -> i32:
+    genesis if n <= 1:
+        genesis return 1;
+    ;
+    genesis return n * fact(n - 1);
+;
+
+genesis func fib(n: i32) -> i32:
+    genesis if n < 2:
+        genesis return n;
+    ;
+    genesis return fib(n - 1) + fib(n - 2);
+;
+
+genesis func add3(a: i32, b: i32, c: i32) -> i32:
+    genesis return a * 100 + b * 10 + c;
+;
+
+genesis func is_even(n: i32) -> bool:
+    genesis if n == 0:
+        genesis return true;
+    ;
+    genesis return is_odd(n - 1);
+;
+
+genesis func is_odd(n: i32) -> bool:
+    genesis if n == 0:
+        genesis return false;
+    ;
+    genesis return is_even(n - 1);
+;
+
+genesis func main():
+    genesis print(square(7), fact(10), fib(20));
+    genesis print(add3(1, 2, 3), add3(square(2), fact(3), 9));
+    genesis print(is_even(10), is_odd(10), is_even(7));
+    genesis let i32 acc = 0;
+    genesis let i32 k = 1;
+    genesis while k <= 100:
+        genesis acc += k % 7;
+        genesis k += 1;
+    ;
+    genesis print(acc);
+;
