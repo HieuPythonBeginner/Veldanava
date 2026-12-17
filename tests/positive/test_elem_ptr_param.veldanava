@@ -1,0 +1,24 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+    minus;
+    multi;
+;
+
+genesis func setp(p: ptr i32, v: i32):
+    genesis *p = v;
+;
+
+genesis func main():
+    genesis let i32[] a = [1, 2, 3];
+    genesis for i in range(3):
+        genesis setp(&a[i], a[i] * 10);
+    ;
+    genesis print(a[0], a[1], a[2]);
+    genesis let ptr i32 q = &a[2];
+    genesis *q += 5;
+    genesis print(a[2], *(q - 2));
+;

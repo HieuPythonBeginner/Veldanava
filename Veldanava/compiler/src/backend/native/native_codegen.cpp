@@ -1164,6 +1164,31 @@ private:
             bytes({0x89, 0x02});                            // mov [rdx], eax
             return "i32";
         }
+        ast::Node* deref_target = nullptr;
+        if (b->left->kind == ast::NodeKind::DerefExpr) {
+            deref_target = static_cast<ast::DerefExprNode*>(b->left.get())->operand.get();
+        } else if (b->left->kind == ast::NodeKind::UnaryExpr &&
+                   static_cast<ast::UnaryExprNode*>(b->left.get())->op == ast::UnaryOp::Deref) {
+            deref_target = static_cast<ast::UnaryExprNode*>(b->left.get())->operand.get();
+        }
+        if (deref_target) {
+            // *p op= v: địa chỉ đọc từ p, cất trên stack như a[i] op= v.
+            Op base = b->op == Op::AddAssign ? Op::Add : b->op == Op::SubAssign ? Op::Sub
+                    : b->op == Op::MulAssign ? Op::Mul : b->op == Op::DivAssign ? Op::Div : Op::Mod;
+            std::string pt = expr(deref_target);
+            if (pt != "ptr i32") fail(b, "'*' cần con trỏ 'ptr i32', nhận '" + pt + "'");
+            bytes({0x50});                                  // push addr
+            bytes({0x48, 0x63, 0x00});                      // movsxd rax, dword [rax]: giá trị cũ
+            bytes({0x50});                                  // push old
+            std::string rt = expr(b->right.get());
+            bytes({0x48, 0x89, 0xC1});                      // mov rcx, rax
+            bytes({0x58});                                  // pop rax (old)
+            std::string res = arith(b, base, "i32", rt);
+            if (!assignable("i32", res)) fail(b, "kết quả '" + res + "' không gán được cho '*con_trỏ' i32");
+            bytes({0x5A});                                  // pop rdx (addr)
+            bytes({0x89, 0x02});                            // mov [rdx], eax
+            return "i32";
+        }
         if (b->left->kind != ast::NodeKind::Identifier) fail(b, "toán tử gán ghép chỉ áp dụng cho biến hoặc phần tử mảng");
         auto* id = static_cast<ast::IdentifierNode*>(b->left.get());
         Local* l = find_local(id->name);

@@ -170,7 +170,8 @@ Chưa có (theo thứ tự ưu tiên):
     - Giới hạn đã biết: chỉ theo dõi biến cục bộ và tham số, không theo dõi con trỏ lưu trong struct/mảng/ô nhớ; không theo dõi qua con trỏ tới con trỏ.
     - Phạm vi con trỏ (cả VM và native): con trỏ tới biến hoặc phần tử mảng khai báo trong khối trong không được gán ra biến khai báo ở khối ngoài (`escape_scope`). Return con trỏ tới bộ nhớ cục bộ, kể cả gián tiếp qua biến `ptr`, bị từ chối. Quy tắc bảo thủ: `&a[i]` và biểu thức phức tạp được coi là trỏ vào phạm vi hiện tại.
     - Test: `tests/ownership/*.veldanava` (`tests/ownership_test.py`, đã nối vào ctest), `tests/native/heap_ownership_ok.veldanava`.
-- Con trỏ tới phần tử mảng (`&a[i]`): cần thiết kế biểu diễn con trỏ chung cho VM và native (VM dùng chỉ số thanh ghi, mảng là đối tượng ARR; typechecker hiện từ chối). Đây là phần còn lại của mục 2.
+- Con trỏ tới phần tử mảng (`&a[i]`): ĐÃ CÓ ở cả VM và native (VM: `ELEMPTR` mã hóa id mảng + chỉ số; native: địa chỉ thật). Truyền vào hàm `ptr i32`, `*p op= v`, số học `p ± n` đều đã kiểm thử (`tests/native/elem_ptr_*`, `tests/positive/test_elem_ptr_param`).
+- KHÁC BIỆT ĐÃ BIẾT về kiểm biên con trỏ: VM báo lỗi khi deref con trỏ phần tử ra ngoài mảng; native KHÔNG kiểm (`*(p+5)` đọc rác, `raw_alloc` ra ngoài khối segfault). Muốn đồng nhất cần con trỏ native mang kèm biên (fat pointer: địa chỉ + cận), đổi biểu diễn `ptr T` ở mọi chỗ codegen. Chưa làm.
 - Mảng toàn cục, mảng tham số/trả về khi biên dịch native; `for` ngoài dạng `range(n)`.
 - Class, chuỗi động, import/incorporate.
 - Gom nhiều cấp phát vào pool. Hiện mỗi `raw_alloc` là một `mmap` riêng, tối thiểu 4 KB.
