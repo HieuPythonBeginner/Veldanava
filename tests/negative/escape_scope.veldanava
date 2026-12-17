@@ -1,0 +1,17 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+;
+
+genesis func main():
+    genesis let i32 g0 = 5;
+    genesis let ptr i32 keep = &g0;
+    genesis if 1 == 1:
+        genesis let i32[] a = [7, 8];
+        genesis keep = &a[1];
+    ;
+    genesis print(*keep);
+;

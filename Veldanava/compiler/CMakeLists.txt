@@ -12,11 +12,14 @@ add_library(True_Dragon_Core
     src/frontend/module/module_loader.cpp
     src/middle/typechecker/typechecker.cpp
     src/middle/ownership/ownership.cpp
+    src/middle/ownership/heap_ownership.cpp
     src/backend/codegen/codegen.cpp
     src/backend/vm/instruction.h
     src/backend/vm/vm.cpp
     src/backend/vm/natives.h
     src/backend/vm/natives.cpp
+    src/backend/native/native_codegen.h
+    src/backend/native/native_codegen.cpp
     public/vm_instruction.h
     public/vm_api.h
     public/bridge.h
@@ -32,6 +35,7 @@ target_include_directories(True_Dragon_Core PUBLIC
     ${CMAKE_SOURCE_DIR}/Veldanava/compiler/src/middle
     ${CMAKE_SOURCE_DIR}/Veldanava/compiler/src/backend
     ${CMAKE_SOURCE_DIR}/Veldanava/compiler/public
+    ${CMAKE_SOURCE_DIR}/Veldanava/native/include
 )
 
 # When shared, ensure all public functions are exported on Windows so that

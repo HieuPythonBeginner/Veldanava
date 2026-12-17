@@ -117,7 +117,8 @@ Implement these missing basics before treating Veldanava as a real system langua
     - `malloc` trả về handle; `mem_get`/`mem_set`/`mem_len` đọc/ghi theo chỉ số, kiểm tra biên.
     - Khối có trạng thái: double free, use-after-free, handle không hợp lệ đều là runtime error.
     - Khối còn sống khi kết thúc chương trình được cảnh báo `[WARNING] ... leak`.
-    - Chưa có: địa chỉ thô, con trỏ tới phần tử heap, GC.
+    - Quản lý bộ nhớ: KHÔNG dùng GC; đã có kiểm tra ownership tĩnh (`heap_ownership.cpp`, xem mục Native backend).
+    - Chưa có: con trỏ tới phần tử heap (mảng/ô nhớ), ownership không theo dõi con trỏ trong struct/mảng.
     - Tests: `tests/positive/test_heap_mem.veldanava`, `tests/negative/test_heap_*.veldanava`.
     - Memory block management with `add_memory_block`, `free_memory_block`, `get_memory_block`.
     - Main files: `Veldanava/compiler/src/backend/vm/vm.h`, `Veldanava/compiler/src/backend/vm/vm.cpp`, `Veldanava/compiler/src/main.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`.
@@ -125,6 +126,7 @@ Implement these missing basics before treating Veldanava as a real system langua
 15. FFI / `extern` / C ABI — partially implemented (Linux x86-64)
     - `genesis extern func f(a: i32, ...) -> i32;` không có thân; symbol được tra bằng `dlsym`.
     - Giới hạn: tối đa 6 tham số; kiểu `i32`/`i64`/`u32`/`u64`/`bool`; trả về kiểu nguyên hoặc `void`. Windows chưa hỗ trợ.
+    - Ownership: extern không nhận và không trả `ptr`, nên không tham gia kiểm tra ownership (không rò rỉ, không double free qua FFI).
     - Test: `tests/positive/test_extern_labs.veldanava`, `tests/negative/test_extern_bad_type.veldanava`.
     - Native function registration via `register_function` in VM.
     - Main files: `Veldanava/compiler/src/backend/vm/vm.h`, `Veldanava/compiler/src/backend/vm/vm.cpp`, `Veldanava/compiler/src/main.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`.
@@ -132,6 +134,59 @@ Implement these missing basics before treating Veldanava as a real system langua
 16. Const correctness ✅ COMPLETE
     - `const` declarations are enforced against mutation in the typechecker (`mark_mutation`) and ownership modules.
     - Main files: `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
+
+## Native backend (x86-64 Linux) — đang làm
+
+Đường dịch: `veldanc file.veldanava --native -o out` sinh machine code trực tiếp từ AST (không assembler, không linker ngoài). Mã nằm ở `Veldanava/compiler/src/backend/native/native_codegen.cpp`. Chạy không cần `--native` vẫn là VM như cũ.
+
+Đã có:
+- i32, bool, phép toán số học, so sánh, bit, dịch bit, `and`/`or`/`not` (có short-circuit).
+- `let`/`genesis let`, gán, gán ghép (`+=`...), `if`/`elif`/`else`, `while`, `break`, `continue`, `return`.
+- Hàm người dùng có tham số, đệ quy, gọi chéo (đã kiểm tra độ sâu 100000).
+- `print(...)` với số và chuỗi literal (cùng định dạng với VM).
+- Con trỏ `ptr i32`: `&x` (biến cục bộ), `*p` đọc/ghi, số học `p + i` / `p - i` (đơn vị là i32).
+- Heap địa chỉ thô: `raw_alloc(n)` (mmap) và `raw_free(p)` (munmap). Lỗi: kích thước <= 0, hết bộ nhớ, chia cho 0, free con trỏ không phải khối đang sống (double free).
+- Mỗi khối heap có header 16 byte (kích thước, khối kế tiếp) để `raw_free` kiểm tra double free và con trỏ sai.
+- `-2147483648` là literal hợp lệ (chỉ ngay sau dấu trừ). `INT_MIN / -1` wrap về `INT_MIN`, không crash.
+- `i64` 64 bit: `let i64 x = 5;` (i32 → i64 là mở rộng), hằng ngoài dải i32 có kiểu i64, phép số học i64 không bị cắt. i64 → i32 bị từ chối lúc biên dịch (không mất dữ liệu ngầm).
+- Gọi hàm định nghĩa sau (forward call) hoạt động cho cả VM và native.
+- Biến toàn cục (top-level `let`/`genesis let`) đọc và ghi được từ mọi hàm, cả VM và native. VM: 16 thanh ghi cuối (`kGlobalBase`), không bị RET khôi phục. Tối đa 16 biến toàn cục (VM), native dùng BSS.
+- `for x in range(n)` và `switch`/`case`/`default` (không fallthrough, `break` thoát switch, `continue` vào vòng lặp bao ngoài) cho cả VM và native.
+- Mảng `array[i32]` cục bộ khởi tạo bằng literal (độ dài cố định): `a[i]` đọc/ghi, `len(a)`, kiểm tra biên lúc chạy. Native hỗ trợ mảng cục bộ; mảng toàn cục/tham số/trả về chưa có.
+- Không được trả về `&x` với `x` là biến cục bộ (VM bắt dạng trực tiếp; native bắt cả dạng gián tiếp qua biến con trỏ).
+- Sửa lỗi VM: `continue` trong `for` lặp vô hạn; `switch` làm mất giá trị điều kiện khi có `continue`/`break` trong case; `break` trong `switch` không thoát được switch.
+- `break`/`continue` ngoài vòng lặp là lỗi biên dịch (VM và native).
+- Test: `tests/native/*.veldanava` (+ `.expected`), `tests/native_errors/` (lỗi biên dịch và lỗi chạy), `tests/native_test.py` (đã nối vào ctest).
+
+Chưa có (theo thứ tự ưu tiên):
+- Quản lý bộ nhớ: KHÔNG dùng GC. Quản lý theo ownership, kiểm tra tĩnh tại `Veldanava/compiler/src/middle/ownership/heap_ownership.cpp` (chạy cho cả VM và native):
+    - Con trỏ sở hữu: biến `ptr T` nhận giá trị từ `raw_alloc(...)`, từ biến sở hữu khác (move), hoặc từ hàm trả về con trỏ sở hữu. Tham số `ptr T` là mượn: dùng được, không free.
+    - `let ptr T q = p;` và `q = p;` là move: `p` không dùng lại được.
+    - `raw_free(p)` chỉ nhận biến sở hữu (hoặc `0`). Sau đó `p` đã free.
+    - `return p;` chuyển quyền. Hàm có return trả về con trỏ sở hữu thì mọi return ptr của hàm đó phải trả về con trỏ sở hữu.
+    - Sở hữu còn sống khi ra khỏi phạm vi (kể cả return/break/continue) là lỗi rò rỉ. Không free ngầm.
+    - Con trỏ sở hữu không được để trong biểu thức tạm (phải gán vào biến).
+    - Nhánh if/switch và thoát vòng lặp phải cho cùng trạng thái cho mọi biến ngoài. Thân vòng lặp và continue phải trả về đúng trạng thái lúc vào.
+    - Giới hạn đã biết: chỉ theo dõi biến cục bộ và tham số, không theo dõi con trỏ lưu trong struct/mảng/ô nhớ; không theo dõi qua con trỏ tới con trỏ.
+    - Phạm vi con trỏ (cả VM và native): con trỏ tới biến hoặc phần tử mảng khai báo trong khối trong không được gán ra biến khai báo ở khối ngoài (`escape_scope`). Return con trỏ tới bộ nhớ cục bộ, kể cả gián tiếp qua biến `ptr`, bị từ chối. Quy tắc bảo thủ: `&a[i]` và biểu thức phức tạp được coi là trỏ vào phạm vi hiện tại.
+    - Test: `tests/ownership/*.veldanava` (`tests/ownership_test.py`, đã nối vào ctest), `tests/native/heap_ownership_ok.veldanava`.
+- Con trỏ tới phần tử mảng (`&a[i]`): ĐÃ CÓ ở cả VM và native (VM: `ELEMPTR` mã hóa id mảng + chỉ số; native: địa chỉ thật). Truyền vào hàm `ptr i32`, `*p op= v`, số học `p ± n` đều đã kiểm thử (`tests/native/elem_ptr_*`, `tests/positive/test_elem_ptr_param`).
+- Con trỏ native là "mập" 2 từ (địa chỉ + mô tả vùng hợp lệ {lo, hi}): mọi lần đọc/ghi qua con trỏ được kiểm biên và báo lỗi "out of bounds" (kể cả `*(p+5)`, `p-3`, con trỏ heap ra ngoài khối). Mô tả nằm trong khung (mảng cục bộ, `&x`, tham số mảng), trong BSS (mảng toàn cục) hoặc trong header heap (`raw_alloc`, header 32 byte). Con trỏ null (chưa khởi tạo) báo lỗi. Test: `tests/native_errors/runtime_*ptr*`, `tests/native/fat_ptr_mix`.
+- Đã làm: hiệu hai con trỏ cùng vùng (native kiểm tra mô tả, VM kiểm tra cùng mảng; khác vùng báo lỗi lúc chạy). Con trỏ toàn cục (chỉ trỏ vào mảng toàn cục). Mảng trả về từ hàm (chỉ mảng toàn cục hoặc lời gọi khác; `let i32[] b = f();`).
+- Còn lại: truy cập con trỏ sau raw_free có thể segfault thay vì báo lỗi (ownership pass chặn phần lớn trường hợp).
+- Native: `for` ngoài dạng `range(n)`; gọi `len()`/truyền đối số trực tiếp từ lời gọi hàm trả về mảng (cần gán vào biến trước); con trỏ toàn cục chỉ nhận địa chỉ phần tử mảng toàn cục (không sở hữu).
+- Class, chuỗi động, import/incorporate.
+- Gom nhiều cấp phát vào pool. Hiện mỗi `raw_alloc` là một `mmap` riêng, tối thiểu 4 KB.
+- Windows (cần ABI khác), các kiểu u32/u64/f32/f64 khi biên dịch native.
+- Tự bootstrap (trình dịch viết bằng Veldanava dịch chính nó).
+
+Giới hạn đã biết của VM (không phải của native):
+- VM đã phân biệt `i64` (lệnh số học có cờ `wide`, hằng 64 bit qua `IMM64`, codegen theo dõi độ rộng biến). Kết quả khớp native (`tests/native/i64_wide_ops`, `tests/positive/test_i64_wide_ops`). i64 → i32 bị từ chối lúc biên dịch (`tests/negative/i64_to_i32_assign`).
+- Rủi ro còn lại của VM: tham chiếu chuỗi và tham chiếu phần tử mảng được mã hóa trong dải `Value`, nên một số i64 đúng bằng vùng này (~9.1e18) bị hiểu nhầm là tham chiếu. Giảm rủi ro bằng cách đặt tham chiếu sát đỉnh i64, không loại bỏ hẳn. Hướng triệt để: tag kiểu riêng cho thanh ghi (việc lớn, chưa làm).
+- Độ rộng i64 suy ra tĩnh theo biến, tham số, kết quả hàm, phần tử mảng `array[i64]` và literal (`tests/positive/test_i64_array`). Con trỏ tới i64 chưa được theo dõi độ rộng ở VM.
+- Native chưa hỗ trợ mảng i64 (báo lỗi biên dịch rõ ràng, không im lặng sai). Cần thêm để khớp VM.
+- `return q;` với `let ptr q = &x;` (gián tiếp) đã bị chặn ở cả VM và native (`tests/negative/return_elem_indirect`).
+- Chuỗi và số dùng chung một thanh ghi 64 bit: tham chiếu chuỗi nằm ngoài dải i32, nên không còn trùng số nguyên (đã sửa `print(-2147483648)`).
 
 ## Veldanava Hybrid — ĐÃ BỎ
 

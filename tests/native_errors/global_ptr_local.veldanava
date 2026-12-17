@@ -1,0 +1,17 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+    minus;
+;
+
+genesis let i32[] g = [1, 2, 3];
+genesis let ptr i32 gp = &g[0];
+
+genesis func main():
+    genesis let i32 x = 4;
+    genesis gp = &x;
+    genesis print(1);
+;

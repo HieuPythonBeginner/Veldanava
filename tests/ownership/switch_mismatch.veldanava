@@ -1,0 +1,18 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+;
+
+genesis func main():
+    genesis let ptr i32 p = raw_alloc(8);
+    genesis let i32 x = 2;
+    genesis switch x:
+        case 1:
+            genesis print(1);
+        case 2:
+            genesis raw_free(p);
+    ;
+;

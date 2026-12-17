@@ -1,0 +1,13 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+;
+
+genesis func main():
+    genesis let i64 big = 5000000000;
+    genesis let i32 small = big + 1;
+    genesis print(small);
+;

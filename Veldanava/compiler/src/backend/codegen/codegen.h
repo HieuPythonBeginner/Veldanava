@@ -1,10 +1,16 @@
 #pragma once
 #include "vm/instruction.h"
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
 #include "ast/ast.h"
 #include <vector>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <set>
+#include <map>
 
 namespace codegen {
 
@@ -22,6 +28,16 @@ public:
 
 private:
     std::vector<vm::Instruction> instructions_;
+    // Độ rộng số nguyên (i64 so với i32), theo thanh ghi biến.
+    std::set<int> wide_regs_;     // biến kiểu i64: số học không cắt 32 bit
+    std::set<int> narrow_regs_;   // biến kiểu i32: không nhận giá trị i64
+    std::set<int> wide_arr_regs_; // biến mảng i64[]: phần tử là i64
+    std::map<std::string, std::string> func_ret_type_;
+    std::map<std::string, std::vector<std::string>> func_param_types_;
+    int wide_ctx_ = 0;            // >0: đang sinh biểu thức i64 (literal ngoài dải i32 được phép)
+    bool cur_ret_wide_ = false;
+    bool cur_ret_narrow_ = false;
+    bool is_wide(ast::Node* n);
     int next_reg_;
     // High-water mark của các register biến đang sống trong frame hiện tại.
     // Mỗi statement phát scratch register từ đây trở lên — không bao giờ đè biến.
@@ -42,6 +58,8 @@ private:
 
     std::vector<int> break_patches_;
     std::vector<int> continue_patches_;
+    int loop_depth_ = 0;
+    int switch_depth_ = 0;  // break trong switch thoát switch; continue vẫn đi tới vòng lặp
     std::vector<std::string> string_pool_;
     std::unordered_map<std::string, int> string_indices_;
     std::unordered_set<std::string> incorporated_modules_;
@@ -65,7 +83,18 @@ private:
     void push_scope();
     void pop_scope();
     int declare_var(const std::string& name);
+    bool declaring_global_ = false;
+    int global_next_ = 0;
+    std::unordered_map<std::string, int> globals_by_name_;  // tên -> thanh ghi toàn cục
     int get_var_reg(const std::string& name);
+    int get_local_var_reg(const std::string& name);
+    // Thanh ghi biến con trỏ -> độ sâu phạm vi sâu nhất của bộ nhớ cục bộ nó có thể trỏ tới.
+    std::map<int, int> stack_ptr_regs_;
+    // Thanh ghi biến cục bộ -> độ sâu phạm vi nơi khai báo (toàn cục: 0).
+    std::map<int, int> reg_depth_;
+    int addr_depth(ast::Node* operand);
+    int local_addr_depth(ast::Node* n);
+    int gen_compound_read(ast::Node* left, int& obj_reg, int& index_reg);
 
     void collect_class_decl(ast::GenesisDeclNode* decl);
     void generate_function(ast::Node* node);

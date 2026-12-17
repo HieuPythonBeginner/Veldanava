@@ -1,5 +1,6 @@
 // Unit test cho runtime VM: Initialize_Heaven, heap có trạng thái, Option/Result, FFI.
 // Không phụ thuộc framework ngoài. Thoát 0 khi mọi kiểm tra đạt.
+#include <limits>
 #include "backend/vm/vm.h"
 #include "backend/vm/natives.h"
 
@@ -27,7 +28,7 @@ static int g_fail = 0;
     } while (0)
 
 // Gọi native đã đăng ký theo tên.
-static int call(VirtualMachine& m, const std::string& name, const std::vector<int>& args) {
+static int call(VirtualMachine& m, const std::string& name, const std::vector<vm::Value>& args) {
     int argc = 0;
     auto fn = m.get_function(name, argc);
     if (!fn) throw std::runtime_error("native not registered: " + name);
@@ -113,7 +114,7 @@ static void test_extern_call() {
     CHECK(m.has_extern("labs"));
     // r1 = -5 ; r2 = labs(r1)   (target = tham chiếu chuỗi tới string_pool[0] = "labs")
     m.load({Instruction(Opcode::IMM, 1, -5, 0),
-            Instruction(Opcode::CALL, 2, vm::make_string_ref(0), 1)});
+            Instruction(Opcode::CALL, 2, -1 - 0, 1)  /* native: đích = -1 - chỉ số pool */});
     m.run(100);
     CHECK(m.get_register(2) == 5);
 
@@ -131,6 +132,20 @@ static void test_string_refs() {
     CHECK(vm::string_ref_index(1000, pool.size()) == -1);
     CHECK(vm::string_ref_index(1001, pool.size()) == -1);
     CHECK(vm::string_ref_index(-1, pool.size()) == -1);
+    // INT_MIN là số nguyên thường, không còn trùng với tham chiếu chuỗi (bug cũ: print print).
+    CHECK(vm::string_ref_index(std::numeric_limits<int>::min(), pool.size()) == -1);
+    {
+        VirtualMachine m;
+        m.set_strings(pool);
+        m.load({Instruction(Opcode::IMM, 1, std::numeric_limits<int>::min(), 0),
+                Instruction(Opcode::IMM, 2, 1, 0), Instruction(Opcode::SUB, 3, 1, 2),
+                Instruction(Opcode::IMM, 4, std::numeric_limits<int>::max(), 0),
+                Instruction(Opcode::ADD, 5, 4, 2)});
+        m.run(20);
+        CHECK(m.get_register(1) == std::numeric_limits<int>::min());
+        CHECK(m.get_register(3) == std::numeric_limits<int>::max());  // INT_MIN - 1 wrap i32
+        CHECK(m.get_register(5) == std::numeric_limits<int>::min());  // INT_MAX + 1 wrap i32
+    }
     CHECK(vm::string_ref_index(vm::make_string_ref(1), pool.size()) == 1);
     CHECK(vm::string_ref_index(vm::make_string_ref(2), pool.size()) == -1);
 
@@ -145,11 +160,11 @@ static void test_string_refs() {
         // "ab" + 5 = "ab5", lưu ở chỉ số 2 của pool.
         VirtualMachine m;
         m.set_strings(pool);
-        m.load({Instruction(Opcode::IMM, 1, vm::make_string_ref(0), 0),
+        m.load({Instruction(Opcode::SIMM, 1, 0, 0),
                 Instruction(Opcode::IMM, 2, 5, 0),
                 Instruction(Opcode::ADD, 3, 1, 2)});
         m.run(10);
-        int ref = m.get_register(3);
+        vm::Value ref = m.get_register(3);
         CHECK(vm::string_ref_index(ref, m.get_string_pool().size()) == 2);
         CHECK(m.get_string_pool()[2] == "ab5");
     }

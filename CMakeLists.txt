@@ -99,6 +99,20 @@ if(Python3_Interpreter_FOUND)
     set_tests_properties(veldanava_suite PROPERTIES
                          ENVIRONMENT "VELDANC=$<TARGET_FILE:veldanc>")
 
+    # native_suite: biên dịch sang ELF x86-64 rồi chạy (chỉ Linux x86-64; tự bỏ qua nơi khác).
+    add_test(NAME native_suite
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/native_test.py
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(native_suite PROPERTIES
+                         ENVIRONMENT "VELDANC=$<TARGET_FILE:veldanc>")
+
+    # ownership_suite: lỗi quyền sở hữu con trỏ heap phải bị từ chối khi biên dịch.
+    add_test(NAME ownership_suite
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/ownership_test.py
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(ownership_suite PROPERTIES
+                         ENVIRONMENT "VELDANC=$<TARGET_FILE:veldanc>")
+
     # veldora_suite: chỉ khi Veldora được bật (đang đóng băng).
     if(VEL_BUILD_VELDORA)
         add_test(NAME veldora_suite

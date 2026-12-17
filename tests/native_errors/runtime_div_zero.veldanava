@@ -1,0 +1,14 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    div;
+;
+
+genesis func main():
+    genesis let i32 z = 0;
+    genesis print("before");
+    genesis print(5 / z);
+    genesis print("after");
+;

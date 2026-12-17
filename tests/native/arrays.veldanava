@@ -1,0 +1,30 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+    multi;
+;
+
+genesis func sum3() -> i32:
+    genesis let i32[] a = [1, 2, 3];
+    genesis let i32 t = 0;
+    genesis for i in range(len(a)):
+        genesis t += a[i];
+    ;
+    genesis return t;
+;
+
+genesis func main():
+    genesis let i32[] a = [4, 5, 6];
+    genesis a[1] = 50;
+    genesis print(a[0], a[1], a[2], len(a));
+    genesis a[2] = 60;
+    genesis print(a[2], sum3());
+    genesis let i32 idx = 0;
+    genesis for i in range(3):
+        genesis idx += a[i] * 2;
+    ;
+    genesis print(idx);
+;

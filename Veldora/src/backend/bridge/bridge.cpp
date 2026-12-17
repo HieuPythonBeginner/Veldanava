@@ -60,7 +60,7 @@ int BridgeCompiler::compile_expr(ExprNode* node, veldora::BytecodeBuilder& bb) {
             auto* s = static_cast<StringExprNode*>(node);
             int r = alloc_temp();
             int str_idx = bb.add_string(s->value);
-            bb.emit(vm::Opcode::IMM, r, str_idx);
+            bb.emit(vm::Opcode::SIMM, r, str_idx);
             return r;
         }
         case NodeKind::IdentExpr: {
@@ -199,7 +199,7 @@ int BridgeCompiler::compile_expr(ExprNode* node, veldora::BytecodeBuilder& bb) {
             }
             int result_reg = alloc_temp();
             int str_idx = bb.add_string(c->callee);
-            bb.emit(vm::Opcode::CALL, result_reg, str_idx, (int)arg_regs.size());
+            bb.emit(vm::Opcode::CALL, result_reg, -1 - str_idx, (int)arg_regs.size());  // native: đích = -1 - chỉ số pool
             return result_reg;
         }
         default:

@@ -7,11 +7,12 @@ BytecodeBuilder::BytecodeBuilder() = default;
 
 int BytecodeBuilder::add_string(const std::string& s) {
     auto it = string_indices_.find(s);
-    if (it != string_indices_.end()) return vm::make_string_ref(it->second);
+    // Trả về chỉ số string pool (xem codegen): SIMM/NEW dùng trực tiếp, CALL native dùng -1 - idx.
+    if (it != string_indices_.end()) return it->second;
     int idx = static_cast<int>(strings_.size());
     strings_.push_back(s);
     string_indices_[s] = idx;
-    return vm::make_string_ref(idx);
+    return idx;
 }
 
 int BytecodeBuilder::emit(vm::Opcode op, int a1, int a2, int a3) {

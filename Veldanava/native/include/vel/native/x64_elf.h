@@ -57,8 +57,10 @@ private:
 };
 
 // Tạo file ELF64 tĩnh, một segment LOAD (R+X), entry ngay sau header.
+// bss_size > 0: thêm vùng biến toàn cục đã khởi tạo bằng 0 sau dữ liệu (segment RWX).
 inline std::vector<std::uint8_t> build_elf_x64(const std::vector<std::uint8_t>& code,
-                                               std::uint64_t base = 0x400000) {
+                                               std::uint64_t base = 0x400000,
+                                               std::uint64_t bss_size = 0) {
     constexpr std::size_t hdr = 64 + 56;  // ELF header + 1 program header
     std::vector<std::uint8_t> f(hdr, 0);
     auto put = [&f](std::size_t off, std::uint64_t v, int bytes) {
@@ -84,13 +86,13 @@ inline std::vector<std::uint8_t> build_elf_x64(const std::vector<std::uint8_t>& 
     put(58, 64, 2);           // e_shentsize
     // Program header tại offset 64
     put(64, 1, 4);            // p_type = PT_LOAD
-    put(68, 5, 4);            // p_flags = R|X
+    put(68, bss_size ? 7 : 5, 4);  // p_flags = R|X (hoặc R|W|X nếu có bss)
     put(72, 0, 8);            // p_offset
     put(80, base, 8);         // p_vaddr
     put(88, base, 8);         // p_paddr
     const std::uint64_t total = hdr + code.size();
     put(96, total, 8);        // p_filesz
-    put(104, total, 8);       // p_memsz
+    put(104, total + bss_size, 8);  // p_memsz (phần thừa so với filesz được kernel điền 0)
     put(112, 0x1000, 8);      // p_align
     for (std::uint8_t b : code) f.push_back(b);
     return f;

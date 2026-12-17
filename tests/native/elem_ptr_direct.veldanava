@@ -1,0 +1,14 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+;
+
+genesis func main():
+    genesis let i32[] a = [5, 6, 7];
+    genesis let ptr i32 p = &a[1];
+    genesis print(*p);
+    genesis *p = 9;
+    genesis print(a[1], *p);
+;

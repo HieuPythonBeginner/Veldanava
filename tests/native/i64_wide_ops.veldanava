@@ -1,0 +1,53 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+    minus;
+    multi;
+    div;
+    mod;
+    bit_and;
+    bit_or;
+    bit_xor;
+    shl;
+    shr;
+;
+
+genesis func half(x: i64) -> i64:
+    genesis return x / 2;
+;
+
+genesis func wide_mul(a: i64, b: i32) -> i64:
+    genesis return a * b;
+;
+
+genesis func narrow(a: i32) -> i32:
+    genesis return a * 2;
+;
+
+genesis func main():
+    genesis let i64 a = 3000000000;
+    genesis let i64 b = a * 4;
+    genesis print(b);
+    genesis print(wide_mul(a, 3));
+    genesis print(narrow(1500000000));
+    genesis let i64 c = 4000000000;
+    genesis c += 4000000000;
+    genesis print(c);
+    genesis c *= 2;
+    genesis print(c);
+    genesis print(half(c));
+    genesis let i64 n = -3000000000;
+    genesis print(n);
+    genesis print(-a);
+    genesis let i64 one = 1;
+    genesis print(one << 40, (one << 40) >> 3);
+    genesis print(a & 4294967295, a | 1, a ^ 255);
+    genesis let i32 s = 2000000000;
+    genesis let i64 wrapped = s + s;
+    genesis let i64 wide_sum = s + a;
+    genesis print(wrapped, wide_sum);
+    genesis print(a > s, a == 3000000000);
+;

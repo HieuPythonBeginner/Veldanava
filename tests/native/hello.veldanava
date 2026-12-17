@@ -1,0 +1,17 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+    minus;
+    multi;
+    div;
+    mod;
+;
+
+genesis func main():
+    genesis print("hello native");
+    genesis print(1 + 2 * 3);
+    genesis print(-7 / 2, -7 % 2, 1000, 1000 + 1);
+;

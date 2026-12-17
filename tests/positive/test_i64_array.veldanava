@@ -1,0 +1,13 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    multi;
+;
+
+genesis func main():
+    genesis let i64[] a = [2000000000, 2000000000];
+    genesis let i64 t = a[0] * 3;
+    genesis print(t, a[1] * 3);
+;

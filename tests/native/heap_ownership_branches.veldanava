@@ -1,0 +1,42 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    print();
+    plus;
+;
+
+// Hàm trả về con trỏ sở hữu qua if/else: mọi nhánh đều chuyển quyền (return p).
+genesis func pick(c: i32) -> ptr i32:
+    genesis let ptr i32 p = raw_alloc(4);
+    genesis if c == 1:
+        genesis *p = 11;
+        genesis return p;
+    else:
+        genesis *p = 22;
+        genesis return p;
+    ;
+;
+
+// if/else mà mọi nhánh đều free: không còn sở hữu sống sau khối.
+genesis func release(c: i32):
+    genesis let ptr i32 q = raw_alloc(4);
+    genesis *q = c;
+    genesis if c == 1:
+        genesis raw_free(q);
+    else:
+        genesis print(*q);
+        genesis raw_free(q);
+    ;
+;
+
+genesis func main():
+    genesis let ptr i32 a = pick(1);
+    genesis print(*a);
+    genesis raw_free(a);
+    genesis let ptr i32 b = pick(0);
+    genesis print(*b);
+    genesis raw_free(b);
+    genesis release(1);
+    genesis release(2);
+;
