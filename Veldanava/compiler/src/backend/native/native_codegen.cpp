@@ -142,12 +142,8 @@ private:
 };
 
 // Biến toàn cục của runtime (nằm trong BSS, khởi tạo 0).
-constexpr std::size_t kGcHead = 0;     // đầu danh sách khối heap đang sống
-constexpr std::size_t kGcLive = 8;     // tổng byte các khối đang sống
-constexpr std::size_t kGcLimit = 16;   // ngưỡng kích hoạt GC
-constexpr std::size_t kStackTop = 24;  // rsp lúc _start (đáy stack để quét)
-constexpr std::size_t kBssSize = 32;
-constexpr std::int32_t kGcMinLimit = 1 << 20;  // 1 MiB
+constexpr std::size_t kHeapHead = 0;  // đầu danh sách khối heap còn sống (kiểm tra raw_free)
+constexpr std::size_t kBssSize = 8;
 
 // Mã điều kiện cho setcc/jcc (second opcode byte = 0x80 | cc, setcc = 0x90 | cc).
 constexpr std::uint8_t CC_E = 0x4, CC_NE = 0x5, CC_L = 0xC, CC_GE = 0xD, CC_LE = 0xE, CC_G = 0xF;
@@ -220,11 +216,8 @@ public:
         L_raw_alloc_ = a_.new_label();
         L_raw_free_ = a_.new_label();
         L_die_ = a_.new_label();
-        L_gc_ = a_.new_label();
-        L_mark_ = a_.new_label();
 
-        // 2. Điểm vào _start: ghi đáy stack, ngưỡng GC; gọi main rồi thoát với mã 0.
-        emit_start_prologue();
+        // 2. Điểm vào _start: gọi main rồi thoát với mã 0.
         a_.call(funcs_["main"].label);
         bytes({0xB8});  // mov eax, 60 (exit)
         a_.imm32(60);
@@ -236,8 +229,6 @@ public:
 
         // 4. Runtime.
         emit_print_int();
-        emit_mark_candidate();
-        emit_gc_collect();
         emit_raw_alloc();
         emit_raw_free();
         emit_die();
@@ -268,7 +259,6 @@ private:
     int cur_line_ = 0;
 
     int L_print_int_ = -1, L_raw_alloc_ = -1, L_raw_free_ = -1, L_die_ = -1;
-    int L_gc_ = -1, L_mark_ = -1;
 
     // ---------------------------------------------------------- tiện ích ----
 
@@ -919,185 +909,20 @@ private:
         bytes({0xC3});
     }
 
-    // _start: lưu đáy stack (để GC quét stack) và đặt ngưỡng GC ban đầu.
-    void emit_start_prologue() {
-        a_.rip_bss({0x48, 0x89, 0x25}, kStackTop);  // mov [stack_top], rsp
-        bytes({0x48, 0xC7, 0xC0});                  // mov rax, 1 MiB
-        a_.imm32(kGcMinLimit);
-        a_.rip_bss({0x48, 0x89, 0x05}, kGcLimit);   // mov [gc_limit], rax
-    }
-
-    // mark_candidate: rax = một từ có thể là con trỏ. Nếu trỏ vào trong một khối
-    // đang sống (kể cả con trỏ giữa khối) thì đánh dấu khối = 1 (chưa quét nội dung).
-    // Chỉ dùng rax, rcx, rdx, rsi, r8; giữ nguyên rdi, r9, r10.
-    void emit_mark_candidate() {
-        a_.bind(L_mark_);
-        a_.rip_bss({0x48, 0x8B, 0x35}, kGcHead);    // mov rsi, [gc_head]
-        int loop = a_.new_label();
-        int next = a_.new_label();
-        int ret = a_.new_label();
-        a_.bind(loop);
-        bytes({0x48, 0x85, 0xF6});                  // test rsi, rsi
-        a_.jcc(0x84, ret);                          // jz
-        bytes({0x48, 0x8D, 0x56, 0x18});            // lea rdx, [rsi+24]   (đầu vùng người dùng)
-        bytes({0x48, 0x39, 0xD0});                  // cmp rax, rdx
-        a_.jcc(0x82, next);                         // jb: nhỏ hơn đầu vùng
-        bytes({0x48, 0x8B, 0x0E});                  // mov rcx, [rsi]      (tổng kích thước)
-        bytes({0x4C, 0x8D, 0x04, 0x0E});            // lea r8, [rsi+rcx]   (cuối khối)
-        bytes({0x4C, 0x39, 0xC0});                  // cmp rax, r8
-        a_.jcc(0x83, next);                         // jae: ngoài khối
-        bytes({0x48, 0x83, 0x7E, 0x10, 0x00});      // cmp qword [rsi+16], 0
-        a_.jcc(0x85, ret);                          // jne: đã đánh dấu
-        bytes({0x48, 0xC7, 0x46, 0x10, 0x01, 0x00, 0x00, 0x00});  // mov qword [rsi+16], 1
-        a_.bind(ret);
-        bytes({0xC3});
-        a_.bind(next);
-        bytes({0x48, 0x8B, 0x76, 0x08});            // mov rsi, [rsi+8]
-        a_.jmp(loop);
-    }
-
-    // gc_collect: mark-sweep bảo thủ. Gốc là mọi từ trên stack (từ rsp tới đáy).
-    // Trạng thái đánh dấu: 0 = chưa thấy, 1 = đã thấy nhưng chưa quét nội dung, 2 = đã quét.
-    void emit_gc_collect() {
-        a_.bind(L_gc_);
-        // 1. Xóa dấu.
-        a_.rip_bss({0x48, 0x8B, 0x35}, kGcHead);    // mov rsi, [gc_head]
-        int clr = a_.new_label();
-        int clr_done = a_.new_label();
-        a_.bind(clr);
-        bytes({0x48, 0x85, 0xF6});                  // test rsi, rsi
-        a_.jcc(0x84, clr_done);
-        bytes({0x48, 0xC7, 0x46, 0x10, 0x00, 0x00, 0x00, 0x00});  // mov qword [rsi+16], 0
-        bytes({0x48, 0x8B, 0x76, 0x08});            // mov rsi, [rsi+8]
-        a_.jmp(clr);
-        a_.bind(clr_done);
-
-        // 2. Quét stack: rdi chạy từ rsp tới stack_top.
-        bytes({0x48, 0x89, 0xE7});                  // mov rdi, rsp
-        int scan = a_.new_label();
-        int scan_done = a_.new_label();
-        a_.bind(scan);
-        a_.rip_bss({0x48, 0x3B, 0x3D}, kStackTop);  // cmp rdi, [stack_top]
-        a_.jcc(0x83, scan_done);                    // jae
-        bytes({0x48, 0x8B, 0x07});                  // mov rax, [rdi]
-        a_.call(L_mark_);
-        bytes({0x48, 0x83, 0xC7, 0x08});            // add rdi, 8
-        a_.jmp(scan);
-        a_.bind(scan_done);
-
-        // 3. Lan truyền: quét nội dung các khối đánh dấu 1 cho tới khi không còn khối mới.
-        int outer = a_.new_label();
-        int loop = a_.new_label();
-        int skip = a_.new_label();
-        int pass_end = a_.new_label();
-        int blk = a_.new_label();
-        int blk_done = a_.new_label();
-        a_.bind(outer);
-        bytes({0x45, 0x31, 0xC9});                  // xor r9d, r9d  (có khối mới?)
-        a_.rip_bss({0x48, 0x8B, 0x35}, kGcHead);    // mov rsi, [gc_head]
-        a_.bind(loop);
-        bytes({0x48, 0x85, 0xF6});                  // test rsi, rsi
-        a_.jcc(0x84, pass_end);
-        bytes({0x48, 0x83, 0x7E, 0x10, 0x01});      // cmp qword [rsi+16], 1
-        a_.jcc(0x85, skip);                         // jne
-        bytes({0x48, 0xC7, 0x46, 0x10, 0x02, 0x00, 0x00, 0x00});  // mov qword [rsi+16], 2
-        bytes({0x41, 0xB9, 0x01, 0x00, 0x00, 0x00});  // mov r9d, 1
-        bytes({0x56});                              // push rsi
-        bytes({0x48, 0x8D, 0x7E, 0x18});            // lea rdi, [rsi+24]
-        bytes({0x4C, 0x8B, 0x16});                  // mov r10, [rsi]
-        bytes({0x49, 0x01, 0xF2});                  // add r10, rsi     (cuối khối)
-        a_.bind(blk);
-        bytes({0x4C, 0x39, 0xD7});                  // cmp rdi, r10
-        a_.jcc(0x83, blk_done);                     // jae
-        bytes({0x48, 0x8B, 0x07});                  // mov rax, [rdi]
-        a_.call(L_mark_);
-        bytes({0x48, 0x83, 0xC7, 0x08});            // add rdi, 8
-        a_.jmp(blk);
-        a_.bind(blk_done);
-        bytes({0x5E});                              // pop rsi
-        a_.bind(skip);
-        bytes({0x48, 0x8B, 0x76, 0x08});            // mov rsi, [rsi+8]
-        a_.jmp(loop);
-        a_.bind(pass_end);
-        bytes({0x45, 0x85, 0xC9});                  // test r9d, r9d
-        a_.jcc(0x85, outer);                        // jnz: còn khối mới
-
-        // 4. Quét: gỡ và giải phóng các khối không được đánh dấu.
-        bytes({0x31, 0xD2});                        // xor edx, edx  (prev = 0)
-        a_.rip_bss({0x48, 0x8B, 0x35}, kGcHead);    // mov rsi, [gc_head]
-        int sw = a_.new_label();
-        int sw_done = a_.new_label();
-        int sw_keep = a_.new_label();
-        int sw_mid = a_.new_label();
-        int sw_free = a_.new_label();
-        a_.bind(sw);
-        bytes({0x48, 0x85, 0xF6});                  // test rsi, rsi
-        a_.jcc(0x84, sw_done);
-        bytes({0x48, 0x8B, 0x7E, 0x08});            // mov rdi, [rsi+8]  (kế tiếp)
-        bytes({0x48, 0x83, 0x7E, 0x10, 0x00});      // cmp qword [rsi+16], 0
-        a_.jcc(0x85, sw_keep);                      // jne: còn sống
-        bytes({0x48, 0x85, 0xD2});                  // test rdx, rdx
-        a_.jcc(0x85, sw_mid);                       // jnz
-        a_.rip_bss({0x48, 0x89, 0x3D}, kGcHead);    // mov [gc_head], rdi
-        a_.jmp(sw_free);
-        a_.bind(sw_mid);
-        bytes({0x48, 0x89, 0x7A, 0x08});            // mov [rdx+8], rdi
-        a_.bind(sw_free);
-        bytes({0x48, 0x8B, 0x0E});                  // mov rcx, [rsi]    (kích thước)
-        a_.rip_bss({0x48, 0x29, 0x0D}, kGcLive);    // sub [gc_live], rcx
-        bytes({0x52});                              // push rdx
-        bytes({0x57});                              // push rdi
-        bytes({0x48, 0x89, 0xF7});                  // mov rdi, rsi      (địa chỉ)
-        bytes({0x48, 0x89, 0xCE});                  // mov rsi, rcx      (độ dài)
-        bytes({0xB8, 0x0B, 0x00, 0x00, 0x00});      // mov eax, 11 (munmap)
-        bytes({0x0F, 0x05});                        // syscall
-        bytes({0x5F});                              // pop rdi
-        bytes({0x5A});                              // pop rdx
-        bytes({0x48, 0x89, 0xFE});                  // mov rsi, rdi
-        a_.jmp(sw);
-        a_.bind(sw_keep);
-        bytes({0x48, 0x89, 0xF2});                  // mov rdx, rsi
-        bytes({0x48, 0x89, 0xFE});                  // mov rsi, rdi
-        a_.jmp(sw);
-        a_.bind(sw_done);
-
-        // 5. Ngưỡng mới = max(2 × đang sống, 1 MiB).
-        a_.rip_bss({0x48, 0x8B, 0x05}, kGcLive);    // mov rax, [gc_live]
-        bytes({0x48, 0x01, 0xC0});                  // add rax, rax
-        bytes({0x48, 0x3D});                        // cmp rax, 1 MiB
-        a_.imm32(kGcMinLimit);
-        int lim_ok = a_.new_label();
-        a_.jcc(0x83, lim_ok);                       // jae
-        bytes({0xB8});                              // mov eax, 1 MiB
-        a_.imm32(kGcMinLimit);
-        a_.bind(lim_ok);
-        a_.rip_bss({0x48, 0x89, 0x05}, kGcLimit);   // mov [gc_limit], rax
-        bytes({0xC3});
-    }
-
+    // raw_alloc: vào rax = số byte (> 0). Ra rax = địa chỉ người dùng (sau header 16 byte).
+    // Header: [0] tổng kích thước (đã làm tròn trang), [8] khối kế tiếp trong danh sách
+    // các khối còn sống. Danh sách chỉ dùng để kiểm tra raw_free; không có GC.
     void emit_raw_alloc() {
-        // Vào: rax = số byte (> 0). Ra: rax = địa chỉ người dùng (sau header 24 byte).
-        // Header: [0] tổng kích thước, [8] khối kế tiếp, [16] dấu GC.
         a_.bind(L_raw_alloc_);
         test_rax();
         int bad = a_.new_label();
         int oom = a_.new_label();
-        int nogc = a_.new_label();
         a_.jcc(0x8E, bad);                          // jle
         bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax
-        bytes({0x48, 0x81, 0xC6});                  // add rsi, 4119 (= 4095 + 24, làm tròn trang)
-        a_.imm32(4119);
+        bytes({0x48, 0x81, 0xC6});                  // add rsi, 4111 (= 4095 + 16, làm tròn trang)
+        a_.imm32(4111);
         bytes({0x48, 0x81, 0xE6});                  // and rsi, -4096
         a_.imm32(-4096);
-        // Chạm ngưỡng: GC trước khi cấp phát.
-        a_.rip_bss({0x48, 0x8B, 0x15}, kGcLive);    // mov rdx, [gc_live]
-        bytes({0x48, 0x01, 0xF2});                  // add rdx, rsi
-        a_.rip_bss({0x48, 0x3B, 0x15}, kGcLimit);   // cmp rdx, [gc_limit]
-        a_.jcc(0x86, nogc);                         // jbe
-        bytes({0x56});                              // push rsi
-        a_.call(L_gc_);
-        bytes({0x5E});                              // pop rsi
-        a_.bind(nogc);
         bytes({0x31, 0xFF});                        // xor edi, edi
         bytes({0xBA});                              // mov edx, 3 (PROT_READ|PROT_WRITE)
         a_.imm32(3);
@@ -1106,22 +931,17 @@ private:
         bytes({0x49, 0xC7, 0xC0});                  // mov r8, -1
         a_.imm32(-1);
         bytes({0x45, 0x31, 0xC9});                  // xor r9d, r9d
-        bytes({0xB8});                              // mov eax, 9 (mmap)
+        bytes({0xB8});                              // mov eax, 9 (mmap); rsi giữ nguyên qua syscall
         a_.imm32(9);
         bytes({0x0F, 0x05});                        // syscall
         bytes({0x48, 0x3D});                        // cmp rax, -4095
         a_.imm32(-4095);
         a_.jcc(0x83, oom);                          // jae: lỗi mmap
-        bytes({0x48, 0x89, 0xF1});                  // mov rcx, rsi  (tổng kích thước)
-        bytes({0x48, 0x89, 0x08});                  // mov [rax], rcx
-        a_.rip_bss({0x48, 0x8B, 0x15}, kGcHead);    // mov rdx, [gc_head]
+        bytes({0x48, 0x89, 0x30});                  // mov [rax], rsi
+        a_.rip_bss({0x48, 0x8B, 0x15}, kHeapHead);  // mov rdx, [heap_head]
         bytes({0x48, 0x89, 0x50, 0x08});            // mov [rax+8], rdx
-        bytes({0x48, 0xC7, 0x40, 0x10, 0x00, 0x00, 0x00, 0x00});  // mov qword [rax+16], 0
-        a_.rip_bss({0x48, 0x89, 0x05}, kGcHead);    // mov [gc_head], rax
-        a_.rip_bss({0x48, 0x8B, 0x15}, kGcLive);    // mov rdx, [gc_live]
-        bytes({0x48, 0x01, 0xCA});                  // add rdx, rcx
-        a_.rip_bss({0x48, 0x89, 0x15}, kGcLive);    // mov [gc_live], rdx
-        bytes({0x48, 0x83, 0xC0, 0x18});            // add rax, 24
+        a_.rip_bss({0x48, 0x89, 0x05}, kHeapHead);  // mov [heap_head], rax
+        bytes({0x48, 0x83, 0xC0, 0x10});            // add rax, 16
         bytes({0xC3});
         a_.bind(bad);
         die_with("runtime error: raw_alloc size must be positive");
@@ -1129,9 +949,9 @@ private:
         die_with("runtime error: raw_alloc out of memory");
     }
 
+    // raw_free: vào rax = con trỏ từ raw_alloc (0 thì bỏ qua). Phải trỏ đúng đầu vùng người
+    // dùng của một khối còn sống; ngược lại báo lỗi (double free, con trỏ stack, ...).
     void emit_raw_free() {
-        // Vào: rax = con trỏ từ raw_alloc (0 thì bỏ qua). Phải trỏ đúng đầu vùng người dùng
-        // của một khối đang sống; ngược lại báo lỗi.
         a_.bind(L_raw_free_);
         int ret = a_.new_label();
         int bad = a_.new_label();
@@ -1141,9 +961,9 @@ private:
         int unmap = a_.new_label();
         test_rax();
         a_.jcc(0x84, ret);                          // jz
-        bytes({0x4C, 0x8D, 0x40, 0xE8});            // lea r8, [rax-24]  (header)
+        bytes({0x4C, 0x8D, 0x40, 0xF0});            // lea r8, [rax-16]  (header)
         bytes({0x31, 0xD2});                        // xor edx, edx      (prev)
-        a_.rip_bss({0x48, 0x8B, 0x3D}, kGcHead);    // mov rdi, [gc_head]
+        a_.rip_bss({0x48, 0x8B, 0x3D}, kHeapHead);  // mov rdi, [heap_head]
         a_.bind(loop);
         bytes({0x48, 0x85, 0xFF});                  // test rdi, rdi
         a_.jcc(0x84, bad);
@@ -1156,14 +976,13 @@ private:
         bytes({0x48, 0x8B, 0x4F, 0x08});            // mov rcx, [rdi+8]  (kế tiếp)
         bytes({0x48, 0x85, 0xD2});                  // test rdx, rdx
         a_.jcc(0x85, mid);
-        a_.rip_bss({0x48, 0x89, 0x0D}, kGcHead);    // mov [gc_head], rcx
+        a_.rip_bss({0x48, 0x89, 0x0D}, kHeapHead);  // mov [heap_head], rcx
         a_.jmp(unmap);
         a_.bind(mid);
         bytes({0x48, 0x89, 0x4A, 0x08});            // mov [rdx+8], rcx
         a_.bind(unmap);
-        bytes({0x4C, 0x8B, 0x0F});                  // mov r9, [rdi]     (kích thước)
-        a_.rip_bss({0x4C, 0x29, 0x0D}, kGcLive);    // sub [gc_live], r9
-        bytes({0x4C, 0x89, 0xCE});                  // mov rsi, r9
+        bytes({0x49, 0x8B, 0x30});                  // mov rsi, [r8]     (tổng kích thước)
+        bytes({0x4C, 0x89, 0xC7});                  // mov rdi, r8       (địa chỉ header)
         bytes({0xB8, 0x0B, 0x00, 0x00, 0x00});      // mov eax, 11 (munmap)
         bytes({0x0F, 0x05});                        // syscall
         a_.bind(ret);

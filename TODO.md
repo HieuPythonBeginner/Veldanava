@@ -117,7 +117,7 @@ Implement these missing basics before treating Veldanava as a real system langua
     - `malloc` trả về handle; `mem_get`/`mem_set`/`mem_len` đọc/ghi theo chỉ số, kiểm tra biên.
     - Khối có trạng thái: double free, use-after-free, handle không hợp lệ đều là runtime error.
     - Khối còn sống khi kết thúc chương trình được cảnh báo `[WARNING] ... leak`.
-    - Chưa có: địa chỉ thô, con trỏ tới phần tử heap, GC.
+    - Chưa có: con trỏ tới phần tử heap. Không dùng GC; hướng quản lý bộ nhớ là theo scope/ownership.
     - Tests: `tests/positive/test_heap_mem.veldanava`, `tests/negative/test_heap_*.veldanava`.
     - Memory block management with `add_memory_block`, `free_memory_block`, `get_memory_block`.
     - Main files: `Veldanava/compiler/src/backend/vm/vm.h`, `Veldanava/compiler/src/backend/vm/vm.cpp`, `Veldanava/compiler/src/main.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`.
@@ -144,15 +144,16 @@ Implement these missing basics before treating Veldanava as a real system langua
 - `print(...)` với số và chuỗi literal (cùng định dạng với VM).
 - Con trỏ `ptr i32`: `&x` (biến cục bộ), `*p` đọc/ghi, số học `p + i` / `p - i` (đơn vị là i32).
 - Heap địa chỉ thô: `raw_alloc(n)` (mmap) và `raw_free(p)` (munmap). Lỗi: kích thước <= 0, hết bộ nhớ, chia cho 0, free con trỏ không phải khối đang sống (double free).
-- GC mark-sweep bảo thủ: mỗi khối có header 24 byte (kích thước, khối kế tiếp, dấu). Gốc là các từ trên stack; con trỏ giữa khối vẫn giữ khối sống. Chạy khi byte sống vượt `max(1 MiB, 2 × đang sống)`. Trạng thái GC nằm trong BSS (segment RWX).
+- Mỗi khối heap có header 16 byte (kích thước, khối kế tiếp) để `raw_free` kiểm tra double free và con trỏ sai.
 - `-2147483648` là literal hợp lệ (chỉ ngay sau dấu trừ). `INT_MIN / -1` wrap về `INT_MIN`, không crash.
 - Test: `tests/native/*.veldanava` (+ `.expected`), `tests/native_errors/` (lỗi biên dịch và lỗi chạy), `tests/native_test.py` (đã nối vào ctest).
 
 Chưa có (theo thứ tự ưu tiên):
-- GC chỉ quét stack, chưa quét thanh ghi (codegen luôn đẩy giá trị trung gian lên stack nên hiện đúng). Chưa có con trỏ tới phần tử mảng (mảng chưa có).
+- Quản lý bộ nhớ: KHÔNG dùng GC. Hướng đã chọn là quản lý theo scope/ownership (khối tự giải phóng khi ra khỏi phạm vi, theo mô hình borrow checker hiện có). Chờ thiết kế chi tiết: move, trả con trỏ từ hàm, con trỏ tới phần tử mảng. Đến khi có, `raw_free` thủ công vẫn là cách duy nhất giải phóng.
 - Literal `i32` không gán được cho biến `i64` (native chưa có kiểu i64).
 - Biến toàn cục (top-level `let`), mảng, `for`, `switch`, class, chuỗi động, import/incorporate.
 - Gom nhiều cấp phát vào pool. Hiện mỗi `raw_alloc` là một `mmap` riêng, tối thiểu 4 KB.
+- Ownership cho heap: khối tự giải phóng khi ra khỏi scope (thiết kế đang chờ).
 - Windows (cần ABI khác), các kiểu i64/u32/f64.
 - Tự bootstrap (trình dịch viết bằng Veldanava dịch chính nó).
 

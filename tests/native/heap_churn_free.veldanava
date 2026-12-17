@@ -23,6 +23,7 @@ genesis func main():
     genesis while k < 4000:
         genesis let ptr i32 junk = raw_alloc(400000);
         genesis *junk = k;
+        genesis raw_free(junk);
         genesis k += 1;
     ;
     genesis print(*mid, *(mid + 499), *(mid + 1));
