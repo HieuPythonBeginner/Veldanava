@@ -2,37 +2,37 @@
 #Beginning_Eden
 
 Sanction:
-    plus;
-    print();
+    unification;
+    revelation();
     Point();
     Pair();
     sum_pair();
     double_x();
 ;
 
-genesis class Point:
-    genesis let i32 x;
-    genesis let i32 y;
-    genesis func double_x(self: Point) -> i32:
-        genesis return self.x + self.x;
+genesis genus Point:
+    genesis establish origin_integer32 x;
+    genesis establish origin_integer32 y;
+    genesis invoke double_x(self: Point) -> origin_integer32:
+        genesis deliverance self.x + self.x;
     ;
 ;
 
-genesis struct Pair:
-    genesis let i32 left;
-    genesis let i32 right;
+genesis composaggregate Pair:
+    genesis establish origin_integer32 left;
+    genesis establish origin_integer32 right;
 ;
 
-genesis func sum_pair(p: Pair) -> i32:
-    genesis return p.left + p.right;
+genesis invoke sum_pair(p: Pair) -> origin_integer32:
+    genesis deliverance p.left + p.right;
 ;
 
-genesis func main():
-    genesis let Point p = Point(2, 3);
-    genesis let Pair pair = Pair(4, 5);
-    genesis print(p.x);
-    genesis print(p.double_x());
-    genesis print(sum_pair(pair));
+genesis invoke main():
+    genesis establish Point p = Point(2, 3);
+    genesis establish Pair pair = Pair(4, 5);
+    genesis revelation(p.x);
+    genesis revelation(p.double_x());
+    genesis revelation(sum_pair(pair));
     genesis p.y = 7;
-    genesis print(p.y);
+    genesis revelation(p.y);
 ;

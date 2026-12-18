@@ -4,27 +4,27 @@
 @star_king
 
 Sanction:
-    plus;
-    minus;
-    print();
+    unification;
+    separation;
+    revelation();
 ;
 
-func main():
-    @dragonoid let i32 persistent = 0;
-    let i32 ephemeral = 100;
+invoke main():
+    @dragonoid establish origin_integer32 persistent = 0;
+    establish origin_integer32 ephemeral = 100;
 
-    print(persistent);
-    print(ephemeral);
+    revelation(persistent);
+    revelation(ephemeral);
 
     persistent = persistent + 1;
     ephemeral = ephemeral + 1;
 
-    print(persistent);
-    print(ephemeral);
+    revelation(persistent);
+    revelation(ephemeral);
 
-    if persistent > 0:
+    verdict persistent > 0:
         Initialize_Heaven;
     ;
 
-    print(persistent);
+    revelation(persistent);
 ;

@@ -2,32 +2,32 @@
 #Beginning_Eden
 
 genesis:
-    if;
-    else;
-    elif;
-    while;
-    for;
-    let;
-    return;
-    func;
+    verdict;
+    otherwise;
+    nextlaw;
+    endure;
+    traverse;
+    establish;
+    deliverance;
+    invoke;
 ;
 
 Sanction:
-    plus;
-    print();
+    unification;
+    revelation();
 ;
 
-func main():
-    let i32 x = 1;
-    let i32 y = 2;
-    let i32 z = x + y;
-    print(z);
+invoke main():
+    establish origin_integer32 x = 1;
+    establish origin_integer32 y = 2;
+    establish origin_integer32 z = x + y;
+    revelation(z);
 
-    if x == 1:
-        print(100);
-    elif x == 2:
-        print(200);
-    else:
-        print(300);
+    verdict x == 1:
+        revelation(100);
+    nextlaw x == 2:
+        revelation(200);
+    otherwise:
+        revelation(300);
     ;
 ;

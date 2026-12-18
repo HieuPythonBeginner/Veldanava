@@ -2,31 +2,31 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    multi;
+    revelation();
+    unification;
+    amplification;
 ;
 
-genesis func make_base(n: i32) -> ptr i32:
-    genesis let ptr i32 base = raw_alloc(n * 4);
-    genesis let i32 i = 0;
-    genesis while i < n:
+genesis invoke make_base(n: origin_integer32) -> spatial_link_core_to origin_integer32:
+    genesis establish spatial_link_core_to origin_integer32 base = bare_genesis(n * 4);
+    genesis establish origin_integer32 i = 0;
+    genesis endure i < n:
         genesis *(base + i) = i + 1000;
         genesis i += 1;
     ;
-    genesis return base;
+    genesis deliverance base;
 ;
 
-genesis func main():
-    genesis let ptr i32 base = make_base(1000);
-    genesis let ptr i32 mid = base + 500;
-    genesis let i32 k = 0;
-    genesis while k < 4000:
-        genesis let ptr i32 junk = raw_alloc(400000);
+genesis invoke main():
+    genesis establish spatial_link_core_to origin_integer32 base = make_base(1000);
+    genesis establish spatial_link_core_to origin_integer32 mid = base + 500;
+    genesis establish origin_integer32 k = 0;
+    genesis endure k < 4000:
+        genesis establish spatial_link_core_to origin_integer32 junk = bare_genesis(400000);
         genesis *junk = k;
-        genesis raw_free(junk);
+        genesis primordial_release(junk);
         genesis k += 1;
     ;
-    genesis print(*mid, *(mid + 499), *(mid + 1));
-    genesis raw_free(base);
+    genesis revelation(*mid, *(mid + 499), *(mid + 1));
+    genesis primordial_release(base);
 ;

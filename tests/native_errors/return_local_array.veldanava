@@ -2,17 +2,17 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    minus;
+    revelation();
+    unification;
+    separation;
 ;
 
-genesis func bad() -> i32[]:
-    genesis let i32[] a = [1, 2];
-    genesis return a;
+genesis invoke bad() -> origin_integer32[]:
+    genesis establish origin_integer32[] a = [1, 2];
+    genesis deliverance a;
 ;
 
-genesis func main():
-    genesis let i32[] b = bad();
-    genesis print(len(b));
+genesis invoke main():
+    genesis establish origin_integer32[] b = bad();
+    genesis revelation(cardinality(b));
 ;

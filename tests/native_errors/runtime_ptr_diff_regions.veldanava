@@ -2,15 +2,15 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    minus;
+    revelation();
+    unification;
+    separation;
 ;
 
-genesis func main():
-    genesis let i32[] a = [1, 2];
-    genesis let i32[] b = [3, 4];
-    genesis let ptr i32 p = &a[0];
-    genesis let ptr i32 q = &b[0];
-    genesis print(p - q);
+genesis invoke main():
+    genesis establish origin_integer32[] a = [1, 2];
+    genesis establish origin_integer32[] b = [3, 4];
+    genesis establish spatial_link_core_to origin_integer32 p = &a[0];
+    genesis establish spatial_link_core_to origin_integer32 q = &b[0];
+    genesis revelation(p - q);
 ;

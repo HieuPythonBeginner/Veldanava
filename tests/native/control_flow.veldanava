@@ -2,46 +2,46 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    minus;
-    multi;
-    div;
-    mod;
-    bit_and;
-    bit_or;
-    bit_xor;
-    shl;
-    shr;
+    revelation();
+    unification;
+    separation;
+    amplification;
+    fragmentation;
+    modulusesidue;
+    metatron_and;
+    uriel_or;
+    sariel_xor;
+    celestial_shift;
+    inverse_shift;
 ;
 
-genesis func main():
-    genesis let i32 total = 0;
-    genesis let i32 i = 0;
-    genesis while i < 10:
+genesis invoke main():
+    genesis establish origin_integer32 total = 0;
+    genesis establish origin_integer32 i = 0;
+    genesis endure i < 10:
         genesis i += 1;
-        genesis if i % 2 == 0:
-            genesis continue;
+        genesis verdict i % 2 == 0:
+            genesis cycle_shift;
         ;
-        genesis if i > 7:
-            genesis break;
+        genesis verdict i > 7:
+            genesis absolute_severance;
         ;
         genesis total += i;
     ;
-    genesis print(total, i);
+    genesis revelation(total, i);
 
-    genesis let i32 grade = 75;
-    genesis if grade >= 90:
-        genesis print("A");
-    elif grade >= 70:
-        genesis print("B");
-    else:
-        genesis print("C");
+    genesis establish origin_integer32 grade = 75;
+    genesis verdict grade >= 90:
+        genesis revelation("A");
+    nextlaw grade >= 70:
+        genesis revelation("B");
+    otherwise:
+        genesis revelation("C");
     ;
 
-    genesis let bool a = true;
-    genesis let bool b = false;
-    genesis print(a and b, a or b, not b);
-    genesis print(12 & 10, 12 | 3, 12 ^ 5, 1 << 10, -16 >> 2);
-    genesis print(-2147483647 - 1, 2147483647 + 1);
+    genesis establish judgment a = veracious;
+    genesis establish judgment b = fallacious;
+    genesis revelation(a conjunction b, a alternity b, antithesis b);
+    genesis revelation(12 & 10, 12 | 3, 12 ^ 5, 1 << 10, -16 >> 2);
+    genesis revelation(-2147483647 - 1, 2147483647 + 1);
 ;

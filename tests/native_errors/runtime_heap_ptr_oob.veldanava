@@ -2,14 +2,14 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
+    revelation();
+    unification;
 ;
 
-genesis func main():
-    genesis let ptr i32 h = raw_alloc(4);
+genesis invoke main():
+    genesis establish spatial_link_core_to origin_integer32 h = bare_genesis(4);
     genesis *h = 1;
-    genesis let ptr i32 far = h + 100000;
-    genesis print(*far);
-    genesis raw_free(h);
+    genesis establish spatial_link_core_to origin_integer32 far = h + 100000;
+    genesis revelation(*far);
+    genesis primordial_release(h);
 ;

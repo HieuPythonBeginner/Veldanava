@@ -6,22 +6,22 @@ namespace parser {
 
 inline const std::unordered_set<std::string>& get_language_keywords() {
     static const std::unordered_set<std::string> kws = {
-        "if", "else", "elif", "while", "for", "in",
-        "return", "break", "continue",
-        "let", "const", "var",
-        "func", "class", "struct", "ptr", "ref",
-        "switch", "match", "case", "default",
-        "Initialize_Heaven", "Annotation", "extern",
+        "verdict", "otherwise", "nextlaw", "endure", "traverse", "belong",
+        "deliverance", "absolute_severance", "cycle_shift",
+        "establish", "immutable", "vessel_of_creation",
+        "invoke", "genus", "composaggregate", "spatial_link_core_to", "bond",
+        "fate", "recognition", "fatebound", "baseline",
+        "Initialize_Heaven", "Annotation", "foreign",
     };
     return kws;
 }
 
 inline const std::unordered_set<std::string>& get_builtin_operators() {
     static const std::unordered_set<std::string> ops = {
-        "print", "println",
-        "plus", "minus", "mul", "div", "mod",
+        "revelation", "println",
+        "unification", "separation", "mul", "fragmentation", "modulusesidue",
         "eq", "ne", "lt", "gt", "le", "ge",
-        "and", "or", "not",
+        "conjunction", "alternity", "antithesis",
         "sin", "cos", "tan", "sqrt", "pow",
         "abs", "floor", "ceil", "min", "max",
         "str_len", "str_concat", "str_eq", "substr",

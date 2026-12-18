@@ -2,10 +2,10 @@
 #Beginning_Eden
 
 genesis:
-    func;
-    let;
+    invoke;
+    establish;
 ;
-import string;
+incorporate string;
 
 Sanction:
     string::str_len();
@@ -15,17 +15,17 @@ Sanction:
     string::index_of();
     string::char_at();
     string::int_to_str();
-    print();
+    revelation();
 ;
 
-func main():
-    let string s = "Hello World";
-    print(string::str_len(s));
-    print(string::index_of(s, "World"));
-    print(string::char_at(s, 0));
-    print(string::str_concat("foo", "bar"));
-    print(string::int_to_str(42));
-    print(string::str_eq("abc", "abc"));
-    print(string::str_eq("abc", "xyz"));
-    print(string::substr(s, 6));
+invoke main():
+    establish inscription s = "Hello World";
+    revelation(string::str_len(s));
+    revelation(string::index_of(s, "World"));
+    revelation(string::char_at(s, 0));
+    revelation(string::str_concat("foo", "bar"));
+    revelation(string::int_to_str(42));
+    revelation(string::str_eq("abc", "abc"));
+    revelation(string::str_eq("abc", "xyz"));
+    revelation(string::substr(s, 6));
 ;

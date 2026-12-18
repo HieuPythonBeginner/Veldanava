@@ -4,13 +4,13 @@
 @star_king
 
 Sanction:
-    plus;
-    print();
+    unification;
+    revelation();
 ;
 
-func main():
-    let i32 x = 1;
-    let i32 y = 2;
-    let i32 z = x + y;
-    print(z);
+invoke main():
+    establish origin_integer32 x = 1;
+    establish origin_integer32 y = 2;
+    establish origin_integer32 z = x + y;
+    revelation(z);
 ;

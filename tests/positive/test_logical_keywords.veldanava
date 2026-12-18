@@ -1,16 +1,16 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-genesis func main():
-    genesis let bool a = true;
-    genesis let bool b = false;
-    genesis if a and b:
-        genesis print(1);
+genesis invoke main():
+    genesis establish judgment a = veracious;
+    genesis establish judgment b = fallacious;
+    genesis verdict a conjunction b:
+        genesis revelation(1);
     ;
-    genesis if a or b:
-        genesis print(2);
+    genesis verdict a alternity b:
+        genesis revelation(2);
     ;
-    genesis if not b:
-        genesis print(3);
+    genesis verdict antithesis b:
+        genesis revelation(3);
     ;
 ;

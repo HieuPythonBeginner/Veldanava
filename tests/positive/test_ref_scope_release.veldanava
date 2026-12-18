@@ -2,16 +2,16 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
+    revelation();
+    unification;
 ;
 
-genesis func main():
-    genesis let i32 x = 1;
-    genesis if x == 1:
-        genesis let ref i32 r = &x;
-        genesis print(r + 10);
+genesis invoke main():
+    genesis establish origin_integer32 x = 1;
+    genesis verdict x == 1:
+        genesis establish bond origin_integer32 r = &x;
+        genesis revelation(r + 10);
     ;
     genesis x = 5;
-    genesis print(x);
+    genesis revelation(x);
 ;

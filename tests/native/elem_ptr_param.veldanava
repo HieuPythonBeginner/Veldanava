@@ -2,23 +2,23 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    minus;
-    multi;
+    revelation();
+    unification;
+    separation;
+    amplification;
 ;
 
-genesis func setp(p: ptr i32, v: i32):
+genesis invoke setp(p: spatial_link_core_to origin_integer32, v: origin_integer32):
     genesis *p = v;
 ;
 
-genesis func main():
-    genesis let i32[] a = [1, 2, 3];
-    genesis for i in range(3):
+genesis invoke main():
+    genesis establish origin_integer32[] a = [1, 2, 3];
+    genesis traverse i belong domain_span(3):
         genesis setp(&a[i], a[i] * 10);
     ;
-    genesis print(a[0], a[1], a[2]);
-    genesis let ptr i32 q = &a[2];
+    genesis revelation(a[0], a[1], a[2]);
+    genesis establish spatial_link_core_to origin_integer32 q = &a[2];
     genesis *q += 5;
-    genesis print(a[2], *(q - 2));
+    genesis revelation(a[2], *(q - 2));
 ;

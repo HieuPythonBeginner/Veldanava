@@ -1,8 +1,8 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-genesis func main():
-    genesis for i in range(3):
-        genesis print(i);
+genesis invoke main():
+    genesis traverse i belong domain_span(3):
+        genesis revelation(i);
     ;
 ;

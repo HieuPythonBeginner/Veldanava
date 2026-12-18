@@ -1,16 +1,16 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-namespace io:
-    export func read_line() -> string:
-        return 0;
+realm io:
+    proclaim invoke read_line() -> inscription:
+        deliverance 0;
     ;
 
-    export func write_file(path: string, content: string) -> i32:
-        return 0;
+    proclaim invoke write_file(path: inscription, content: inscription) -> origin_integer32:
+        deliverance 0;
     ;
 
-    export func read_file(path: string) -> string:
-        return 0;
+    proclaim invoke read_file(path: inscription) -> inscription:
+        deliverance 0;
     ;
 ;

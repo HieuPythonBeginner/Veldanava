@@ -2,20 +2,20 @@
 #Beginning_Eden
 
 genesis:
-    func;
-    let;
+    invoke;
+    establish;
 ;
 
 @my_custom_annotation
 @another_one
 
 Sanction:
-    plus;
-    print();
+    unification;
+    revelation();
 ;
 
-func main():
-    let i32 x = 1;
-    let i32 y = 2;
-    print(x + y);
+invoke main():
+    establish origin_integer32 x = 1;
+    establish origin_integer32 y = 2;
+    revelation(x + y);
 ;

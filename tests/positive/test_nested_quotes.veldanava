@@ -1,8 +1,8 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-genesis func main():
-    genesis print("She said \"Hello\"");
-    genesis print("It's working");
-    genesis print("Mix 'single' and \"double\"");
+genesis invoke main():
+    genesis revelation("She said \"Hello\"");
+    genesis revelation("It's working");
+    genesis revelation("Mix 'single' and \"double\"");
 ;

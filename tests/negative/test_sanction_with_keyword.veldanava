@@ -2,9 +2,9 @@
 #Beginning_Eden
 
 Sanction:
-    if;
+    verdict;
 ;
 
-func main():
-    print(1);
+invoke main():
+    revelation(1);
 ;

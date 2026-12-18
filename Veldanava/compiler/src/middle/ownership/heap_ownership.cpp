@@ -31,7 +31,7 @@ enum class PtrState { NotOwner, Live, Moved, Freed };
 using Snapshot = std::map<int, PtrState>;
 enum class Val { Other, Owned };
 
-bool starts_with_ptr(const std::string& type) { return type.compare(0, 4, "ptr ") == 0; }
+bool starts_with_ptr(const std::string& type) { return type.compare(0, 21, "spatial_link_core_to ") == 0; }
 
 struct Scope {
     std::vector<std::pair<std::string, int>> names;  // id -1: biến không theo dõi
@@ -249,7 +249,7 @@ private:
             for (auto& arg : c->args) eval(arg.get());
             return Val::Other;
         }
-        if (c->name == "raw_free") {
+        if (c->name == "primordial_release") {
             if (c->args.size() != 1) {
                 for (auto& arg : c->args) eval(arg.get());
                 return Val::Other;
@@ -273,7 +273,7 @@ private:
             return Val::Other;
         }
         for (auto& arg : c->args) eval(arg.get());  // tham số là mượn, không chuyển quyền
-        if (c->name == "raw_alloc") return Val::Owned;
+        if (c->name == "bare_genesis") return Val::Owned;
         if (returns_owned(c->name)) return Val::Owned;
         return Val::Other;
     }

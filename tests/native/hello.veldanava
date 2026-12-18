@@ -2,16 +2,16 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    minus;
-    multi;
-    div;
-    mod;
+    revelation();
+    unification;
+    separation;
+    amplification;
+    fragmentation;
+    modulusesidue;
 ;
 
-genesis func main():
-    genesis print("hello native");
-    genesis print(1 + 2 * 3);
-    genesis print(-7 / 2, -7 % 2, 1000, 1000 + 1);
+genesis invoke main():
+    genesis revelation("hello native");
+    genesis revelation(1 + 2 * 3);
+    genesis revelation(-7 / 2, -7 % 2, 1000, 1000 + 1);
 ;

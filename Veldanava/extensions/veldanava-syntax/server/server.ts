@@ -23,7 +23,7 @@ const connection = createConnection(process.stdin as any, process.stdout as any)
 const documents = new Map<string, TextDocument>();
 
 const legend: SemanticTokensLegend = {
-  tokenTypes: ["variable", "parameter", "property", "enumMember", "function", "type", "keyword", "operator", "string", "number", "comment", "class", "struct"],
+  tokenTypes: ["variable", "parameter", "property", "enumMember", "function", "type", "keyword", "operator", "inscription", "number", "comment", "genus", "composaggregate"],
   tokenModifiers: ["readOnly", "static", "declaration", "defaultLibrary", "modification"]
 };
 
@@ -138,8 +138,8 @@ connection.onRequest("textDocument/completion", async (params: any) => {
     return {
       items: unique.map(name => {
         let kind: CompletionItemKind = CompletionItemKind.Variable;
-        if (name === "func" || name === "class" || name === "struct") kind = CompletionItemKind.Function;
-        else if (["i32", "i64", "u32", "u64", "f32", "f64", "bool", "void", "char", "string"].includes(name)) kind = CompletionItemKind.TypeParameter;
+        if (name === "invoke" || name === "genus" || name === "composaggregate") kind = CompletionItemKind.Function;
+        else if (["origin_integer32", "origin_integer64", "origin_unsigned32", "origin_unsigned64", "astral_float32", "astral_float64", "judgment", "nihility", "rune", "inscription"].includes(name)) kind = CompletionItemKind.TypeParameter;
         else if (getBuiltins().includes(name)) kind = CompletionItemKind.Function;
         return { label: name, kind };
       })

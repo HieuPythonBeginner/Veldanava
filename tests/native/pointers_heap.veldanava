@@ -2,45 +2,45 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    multi;
+    revelation();
+    unification;
+    amplification;
 ;
 
-genesis func sum_n(p: ptr i32, n: i32) -> i32:
-    genesis let i32 total = 0;
-    genesis let i32 i = 0;
-    genesis while i < n:
+genesis invoke sum_n(p: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 total = 0;
+    genesis establish origin_integer32 i = 0;
+    genesis endure i < n:
         genesis total += *(p + i);
         genesis i += 1;
     ;
-    genesis return total;
+    genesis deliverance total;
 ;
 
-genesis func fill(p: ptr i32, n: i32):
-    genesis let i32 i = 0;
-    genesis while i < n:
+genesis invoke fill(p: spatial_link_core_to origin_integer32, n: origin_integer32):
+    genesis establish origin_integer32 i = 0;
+    genesis endure i < n:
         genesis *(p + i) = i * i;
         genesis i += 1;
     ;
 ;
 
-genesis func main():
-    genesis let i32 x = 11;
-    genesis let ptr i32 px = &x;
-    genesis print(*px);
+genesis invoke main():
+    genesis establish origin_integer32 x = 11;
+    genesis establish spatial_link_core_to origin_integer32 px = &x;
+    genesis revelation(*px);
     genesis *px = 13;
-    genesis print(x);
+    genesis revelation(x);
 
-    genesis let ptr i32 buf = raw_alloc(40);
+    genesis establish spatial_link_core_to origin_integer32 buf = bare_genesis(40);
     genesis fill(buf, 10);
-    genesis print(sum_n(buf, 10));
+    genesis revelation(sum_n(buf, 10));
 
-    genesis let ptr i32 third = buf + 3;
-    genesis print(*third);
+    genesis establish spatial_link_core_to origin_integer32 third = buf + 3;
+    genesis revelation(*third);
     genesis *third = 100;
-    genesis print(*(buf + 3), sum_n(buf, 10));
+    genesis revelation(*(buf + 3), sum_n(buf, 10));
 
-    genesis raw_free(buf);
-    genesis print("ok");
+    genesis primordial_release(buf);
+    genesis revelation("ok");
 ;

@@ -4,28 +4,28 @@
 @star_king
 
 Sanction:
-    plus;
-    minus;
-    print();
+    unification;
+    separation;
+    revelation();
 ;
 
-func main():
-    let i32 lives = 3;
-    let i32 score = 0;
+invoke main():
+    establish origin_integer32 lives = 3;
+    establish origin_integer32 score = 0;
 
-    print(lives);
-    print(score);
+    revelation(lives);
+    revelation(score);
 
     lives = lives - 1;
     score = score + 100;
 
-    print(lives);
-    print(score);
+    revelation(lives);
+    revelation(score);
 
-    if lives == 2:
+    verdict lives == 2:
         Initialize_Heaven;
     ;
 
-    print(lives);
-    print(score);
+    revelation(lives);
+    revelation(score);
 ;

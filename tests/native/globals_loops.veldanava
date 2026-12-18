@@ -2,58 +2,58 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    multi;
-    minus;
+    revelation();
+    unification;
+    amplification;
+    separation;
 ;
 
-genesis let i32 g = 7;
-genesis let i32 base = g + 3;
+genesis establish origin_integer32 g = 7;
+genesis establish origin_integer32 base = g + 3;
 
-genesis func readg(a: i32) -> i32:
-    genesis return g + a;
+genesis invoke readg(a: origin_integer32) -> origin_integer32:
+    genesis deliverance g + a;
 ;
 
-genesis func bump() -> i32:
+genesis invoke bump() -> origin_integer32:
     genesis g += 1;
-    genesis return g;
+    genesis deliverance g;
 ;
 
-genesis func main():
-    genesis print(g, base, readg(1));
-    genesis let i32 s = 0;
-    genesis for i in range(5):
+genesis invoke main():
+    genesis revelation(g, base, readg(1));
+    genesis establish origin_integer32 s = 0;
+    genesis traverse i belong domain_span(5):
         genesis s += i;
     ;
-    genesis print(s);
-    genesis let i32 n = 0;
-    genesis for k in range(10):
-        genesis if k == 2:
-            genesis continue;
+    genesis revelation(s);
+    genesis establish origin_integer32 n = 0;
+    genesis traverse k belong domain_span(10):
+        genesis verdict k == 2:
+            genesis cycle_shift;
         ;
-        genesis if k == 6:
-            genesis break;
+        genesis verdict k == 6:
+            genesis absolute_severance;
         ;
         genesis n += k;
     ;
-    genesis print(n, bump(), bump(), g);
-    genesis let i32 x = 0;
-    genesis switch 2:
-        case 1:
+    genesis revelation(n, bump(), bump(), g);
+    genesis establish origin_integer32 x = 0;
+    genesis fate 2:
+        fatebound 1:
             genesis x = 10;
-        case 2:
+        fatebound 2:
             genesis x = 20;
-            genesis break;
-        default:
+            genesis absolute_severance;
+        baseline:
             genesis x = 30;
     ;
-    genesis print(x);
-    genesis switch 9:
-        case 1:
+    genesis revelation(x);
+    genesis fate 9:
+        fatebound 1:
             genesis x = 10;
-        default:
+        baseline:
             genesis x = 99;
     ;
-    genesis print(x);
+    genesis revelation(x);
 ;

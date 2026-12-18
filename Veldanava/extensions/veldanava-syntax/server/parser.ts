@@ -698,7 +698,7 @@ class Parser {
         kind: NodeKind.GenesisDecl,
         line: name.line,
         col: name.col,
-        inner_kind: "func",
+        inner_kind: "invoke",
         name: name.lexeme,
         params: [],
         return_type: null,
@@ -721,7 +721,7 @@ class Parser {
         decl.return_type = this.expect(TokenType.Ident, "Expected return type").lexeme;
       }
       decl.body = this.parseBlock();
-      this.expect(TokenType.RightBrace, "Expected '}' to close genesis func");
+      this.expect(TokenType.RightBrace, "Expected '}' to close genesis invoke");
       return decl;
     }
 
@@ -730,7 +730,7 @@ class Parser {
       if (!this.check(TokenType.Ident)) { this.error("Expected type name"); return { kind: NodeKind.BreakStmt, line: this.peek().line, col: this.peek().col }; }
       const name = this.advance();
       const body = this.parseBlock();
-      this.expect(TokenType.RightBrace, "Expected '}' to close genesis class/struct");
+      this.expect(TokenType.RightBrace, "Expected '}' to close genesis genus/composaggregate");
       return { kind: NodeKind.GenesisDecl, line: name.line, col: name.col, inner_kind: kw.lexeme, name: name.lexeme, params: [], return_type: null, body } as GenesisDeclNode;
     }
 
@@ -1000,15 +1000,15 @@ class Parser {
     }
     if (this.match(TokenType.String)) {
       const t = this.tokens[this.pos - 1];
-      return { kind: NodeKind.Literal, line: t.line, col: t.col, literal_type: "string", value: t.lexeme } as LiteralNode;
+      return { kind: NodeKind.Literal, line: t.line, col: t.col, literal_type: "inscription", value: t.lexeme } as LiteralNode;
     }
     if (this.match(TokenType.Char)) {
       const t = this.tokens[this.pos - 1];
-      return { kind: NodeKind.Literal, line: t.line, col: t.col, literal_type: "char", value: t.lexeme } as LiteralNode;
+      return { kind: NodeKind.Literal, line: t.line, col: t.col, literal_type: "rune", value: t.lexeme } as LiteralNode;
     }
     if (this.match(TokenType.Bool)) {
       const t = this.tokens[this.pos - 1];
-      return { kind: NodeKind.Literal, line: t.line, col: t.col, literal_type: "bool", value: t.lexeme } as LiteralNode;
+      return { kind: NodeKind.Literal, line: t.line, col: t.col, literal_type: "judgment", value: t.lexeme } as LiteralNode;
     }
     if (this.match(TokenType.Ident)) {
       const name = this.tokens[this.pos - 1];

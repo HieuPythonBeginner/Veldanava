@@ -1,6 +1,6 @@
 #Pre_Descent Primordial_Regalia
 @star_king
-Sanction: print(); ;
-func main():
+Sanction: revelation(); ;
+invoke main():
     Initialize_Heaven;
 ;

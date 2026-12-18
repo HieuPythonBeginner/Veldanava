@@ -2,12 +2,12 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
+    revelation();
+    unification;
 ;
 
-genesis func main():
-    genesis let heap h = malloc(2);
-    genesis mem_set(h, 2, 1);
-    genesis free(h);
+genesis invoke main():
+    genesis establish heap h = genesis_memory(2);
+    genesis akashic_write(h, 2, 1);
+    genesis manifest(h);
 ;

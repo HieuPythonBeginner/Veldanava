@@ -1,6 +1,6 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-genesis func main():
-    genesis print("bad without genesis is rejected");
+genesis invoke main():
+    genesis revelation("bad without genesis is rejected");
 ;

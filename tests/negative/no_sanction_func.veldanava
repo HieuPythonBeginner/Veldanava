@@ -1,5 +1,5 @@
 #Pre_Descent Primordial_Regalia
 
-genesis func main():
+genesis invoke main():
     genesis myfunc();
 ;

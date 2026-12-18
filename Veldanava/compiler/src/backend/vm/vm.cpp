@@ -197,20 +197,20 @@ Value VirtualMachine::get_class_field(const std::string& class_name, const std::
 
 void VirtualMachine::register_sanction(const std::string& type, const std::string& name) {
     if (type == "operator") {
-        sanctioned_operators_["default"].insert(name);
-    } else if (type == "func") {
-        sanctioned_funcs_["default"].insert(name);
+        sanctioned_operators_["baseline"].insert(name);
+    } else if (type == "invoke") {
+        sanctioned_funcs_["baseline"].insert(name);
     }
 }
 
 bool VirtualMachine::is_sanctioned(const std::string& type, const std::string& name) const {
     if (type == "operator") {
-        auto it = sanctioned_operators_.find("default");
+        auto it = sanctioned_operators_.find("baseline");
         if (it != sanctioned_operators_.end()) {
             return it->second.find(name) != it->second.end();
         }
-    } else if (type == "func") {
-        auto it = sanctioned_funcs_.find("default");
+    } else if (type == "invoke") {
+        auto it = sanctioned_funcs_.find("baseline");
         if (it != sanctioned_funcs_.end()) {
             return it->second.find(name) != it->second.end();
         }
@@ -583,7 +583,7 @@ void VirtualMachine::run(int max_instructions) {
                     if (check_type == 0) {
                         sanctioned = is_sanctioned("operator", name);
                     } else if (check_type == 1) {
-                        sanctioned = is_sanctioned("func", name);
+                        sanctioned = is_sanctioned("invoke", name);
                     }
                     if (!sanctioned) {
                         std::string type_str = (check_type == 0) ? "operator" : "call";

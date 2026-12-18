@@ -2,12 +2,12 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
+    revelation();
+    unification;
 ;
 
-genesis func main():
-    genesis let i64 big = 5000000000;
-    genesis let i32 x = big;
-    genesis print(x);
+genesis invoke main():
+    genesis establish origin_integer64 big = 5000000000;
+    genesis establish origin_integer32 x = big;
+    genesis revelation(x);
 ;

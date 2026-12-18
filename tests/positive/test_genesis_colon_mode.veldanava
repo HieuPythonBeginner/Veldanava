@@ -4,26 +4,26 @@
 // Colon mode: khai báo keyword MỘT LẦN trong Genesis: block
 // → sau đó viết trần không cần prefix lại (thiết kế nấc 2).
 genesis:
-    func;
-    let;
-    if;
-    else;
+    invoke;
+    establish;
+    verdict;
+    otherwise;
 ;
 
 Sanction:
-    plus;
-    print();
+    unification;
+    revelation();
 ;
 
-func main():
-    let i32 x = 1;
-    let i32 y = 2;
-    let i32 z = x + y;
-    print(z);
+invoke main():
+    establish origin_integer32 x = 1;
+    establish origin_integer32 y = 2;
+    establish origin_integer32 z = x + y;
+    revelation(z);
 
-    if x == 1:
-        print(100);
-    else:
-        print(300);
+    verdict x == 1:
+        revelation(100);
+    otherwise:
+        revelation(300);
     ;
 ;

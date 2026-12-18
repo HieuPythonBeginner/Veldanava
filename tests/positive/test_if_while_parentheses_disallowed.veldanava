@@ -1,8 +1,8 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-genesis func main():
-    genesis if true:
-        genesis print(1);
+genesis invoke main():
+    genesis verdict veracious:
+        genesis revelation(1);
     ;
 ;

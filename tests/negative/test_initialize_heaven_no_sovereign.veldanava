@@ -2,10 +2,10 @@
 #Beginning_Eden
 
 Sanction:
-    plus;
-    print();
+    unification;
+    revelation();
 ;
 
-func main():
+invoke main():
     Initialize_Heaven;
 ;

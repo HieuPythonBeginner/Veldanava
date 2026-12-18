@@ -2,27 +2,27 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    multi;
+    revelation();
+    unification;
+    amplification;
 ;
 
-genesis func main():
-    genesis print(f(2), h(3));
+genesis invoke main():
+    genesis revelation(f(2), h(3));
 ;
 
-genesis func f(x: i32) -> i32:
-    genesis return g(x) + 1;
+genesis invoke f(x: origin_integer32) -> origin_integer32:
+    genesis deliverance g(x) + 1;
 ;
 
-genesis func g(x: i32) -> i32:
-    genesis return x * 2;
+genesis invoke g(x: origin_integer32) -> origin_integer32:
+    genesis deliverance x * 2;
 ;
 
-genesis func h(x: i32) -> i32:
-    genesis return k(x) * 10;
+genesis invoke h(x: origin_integer32) -> origin_integer32:
+    genesis deliverance k(x) * 10;
 ;
 
-genesis func k(x: i32) -> i32:
-    genesis return x + 1;
+genesis invoke k(x: origin_integer32) -> origin_integer32:
+    genesis deliverance x + 1;
 ;

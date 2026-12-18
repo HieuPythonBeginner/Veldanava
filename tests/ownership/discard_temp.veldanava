@@ -2,11 +2,11 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    multi;
+    revelation();
+    unification;
+    amplification;
 ;
 
-genesis func main():
-    genesis raw_alloc(8);
+genesis invoke main():
+    genesis bare_genesis(8);
 ;

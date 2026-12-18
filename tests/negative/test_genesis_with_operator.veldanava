@@ -2,9 +2,9 @@
 #Beginning_Eden
 
 Genesis:
-    print;
+    revelation;
 ;
 
-func main():
-    print(1);
+invoke main():
+    revelation(1);
 ;

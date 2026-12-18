@@ -2,45 +2,45 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    minus;
-    multi;
+    revelation();
+    unification;
+    separation;
+    amplification;
 ;
 
-genesis let i32[] g = [7, 8, 9];
+genesis establish origin_integer32[] g = [7, 8, 9];
 
-genesis func sum(a: i32[]) -> i32:
-    genesis let i32 t = 0;
-    genesis for i in range(len(a)):
+genesis invoke sum(a: origin_integer32[]) -> origin_integer32:
+    genesis establish origin_integer32 t = 0;
+    genesis traverse i belong domain_span(cardinality(a)):
         genesis t += a[i];
     ;
-    genesis return t;
+    genesis deliverance t;
 ;
 
-genesis func bump(a: i32[], k: i32):
-    genesis for i in range(len(a)):
+genesis invoke bump(a: origin_integer32[], k: origin_integer32):
+    genesis traverse i belong domain_span(cardinality(a)):
         genesis a[i] += k;
     ;
 ;
 
-genesis func second(a: i32[], b: i32[]) -> i32:
-    genesis return a[1] * 100 + len(b) * 10 + b[0];
+genesis invoke second(a: origin_integer32[], b: origin_integer32[]) -> origin_integer32:
+    genesis deliverance a[1] * 100 + cardinality(b) * 10 + b[0];
 ;
 
-genesis func main():
-    genesis let i32[] a = [1, 2, 3, 4];
-    genesis let ptr i32 p = &a[1];
+genesis invoke main():
+    genesis establish origin_integer32[] a = [1, 2, 3, 4];
+    genesis establish spatial_link_core_to origin_integer32 p = &a[1];
     genesis *p = 50;
-    genesis print(a[1], *(p + 1), *(p - 1));
+    genesis revelation(a[1], *(p + 1), *(p - 1));
     genesis p = p + 2;
-    genesis print(*p, len(a), sum(a));
+    genesis revelation(*p, cardinality(a), sum(a));
     genesis bump(a, 10);
-    genesis print(a[0], a[3], sum(a));
-    genesis print(sum(g), second(g, a));
+    genesis revelation(a[0], a[3], sum(a));
+    genesis revelation(sum(g), second(g, a));
     genesis g[2] = 100;
-    genesis let ptr i32 q = &g[2];
-    genesis print(*q, sum(g), g[0]);
-    genesis let ptr i32 r = &g[1];
-    genesis print(*r - *q);
+    genesis establish spatial_link_core_to origin_integer32 q = &g[2];
+    genesis revelation(*q, sum(g), g[0]);
+    genesis establish spatial_link_core_to origin_integer32 r = &g[1];
+    genesis revelation(*r - *q);
 ;

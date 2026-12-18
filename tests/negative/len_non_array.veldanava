@@ -2,9 +2,9 @@
 #Beginning_Eden
 
 Sanction:
-    plus;
+    unification;
 ;
 
-genesis func main():
-    genesis print(len(5));
+genesis invoke main():
+    genesis revelation(cardinality(5));
 ;

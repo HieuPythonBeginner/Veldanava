@@ -2,20 +2,20 @@
 #Beginning_Eden
 
 Sanction:
-    plus;
+    unification;
 ;
 
-genesis func main():
-    genesis for i in range(20):
-        genesis print("Hello World");
+genesis invoke main():
+    genesis traverse i belong domain_span(20):
+        genesis revelation("Hello World");
     ;
-    genesis let i32 n = 0;
-    genesis while n < 10:
-        genesis let i32 n = n + 1;
+    genesis establish origin_integer32 n = 0;
+    genesis endure n < 10:
+        genesis establish origin_integer32 n = n + 1;
     ;
 ;
-genesis func test():
-    genesis let i32 n = 0;
-    genesis while n < 10:
-        genesis let i32 n = n + 1;
+genesis invoke test():
+    genesis establish origin_integer32 n = 0;
+    genesis endure n < 10:
+        genesis establish origin_integer32 n = n + 1;
     ;

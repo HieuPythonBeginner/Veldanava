@@ -2,16 +2,16 @@
 #Beginning_Eden
 
 Sanction:
-    print();
+    revelation();
 ;
 
-genesis let i32[] g = [5, 6];
+genesis establish origin_integer32[] g = [5, 6];
 
-genesis func pick() -> ptr i32:
-    genesis return &g[1];
+genesis invoke pick() -> spatial_link_core_to origin_integer32:
+    genesis deliverance &g[1];
 ;
 
-genesis func main():
-    genesis let ptr i32 p = pick();
-    genesis print(*p);
+genesis invoke main():
+    genesis establish spatial_link_core_to origin_integer32 p = pick();
+    genesis revelation(*p);
 ;

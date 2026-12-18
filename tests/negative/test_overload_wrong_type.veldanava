@@ -2,13 +2,13 @@
 #Beginning_Eden
 
 Sanction:
-    print();
+    revelation();
 ;
 
-genesis func flag_only(b: bool):
-    genesis print(1);
+genesis invoke flag_only(b: judgment):
+    genesis revelation(1);
 ;
 
-genesis func main():
+genesis invoke main():
     genesis flag_only(5);
 ;
