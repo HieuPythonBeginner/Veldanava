@@ -1,5 +1,7 @@
 # Veldanava Developer Prompt
 
+> **Lưu ý:** tài liệu này là ghi chú nội bộ/kế hoạch cũ, có thể dùng cú pháp cũ (đã có bảng đổi tên Veldanava). Tên từ khóa hiện tại: [KEYWORDS.md](../../docs/KEYWORDS.md).
+
 ## Quy tắc làm việc
 - **Output ngắn gọn**: ≤20 dòng mỗi message
 - **Đọc file trước khi sửa**: Luôn dùng `read()` tool trước `edit()`

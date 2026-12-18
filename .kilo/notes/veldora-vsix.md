@@ -1,5 +1,7 @@
 # Extension Release Notes
 
+> **Lưu ý:** tài liệu này là ghi chú nội bộ/kế hoạch cũ, có thể dùng cú pháp cũ (đã có bảng đổi tên Veldanava). Tên từ khóa hiện tại: [KEYWORDS.md](../../docs/KEYWORDS.md).
+
 ## Always delete old VSIX before packaging new version
 
 When updating any VS Code extension in this repo, **always remove old `.vsix` files** before running `vsce package`.

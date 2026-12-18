@@ -1,5 +1,7 @@
 # Implement Veldora Language Server (LSP) + Semantic Tokens
 
+> **Lưu ý:** tài liệu này là ghi chú nội bộ/kế hoạch cũ, có thể dùng cú pháp cũ (đã có bảng đổi tên Veldanava). Tên từ khóa hiện tại: [KEYWORDS.md](../../docs/KEYWORDS.md).
+
 ## Context
 Project Veldanava has 4 True Dragon languages. **Veldora** already has:
 - A working compiler/interpreter at `Veldanava/Veldora/`

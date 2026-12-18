@@ -1,5 +1,7 @@
 # Veldanava Rebuild Instructions
 
+> **Lưu ý:** tài liệu này là ghi chú nội bộ/kế hoạch cũ, có thể dùng cú pháp cũ (đã có bảng đổi tên Veldanava). Tên từ khóa hiện tại: [KEYWORDS.md](../../docs/KEYWORDS.md).
+
 ## Mục đích
 Hướng dẫn rebuild toàn bộ extensions từ source code khi cần thiết (máy mới, rebuild VSIX...).
 

@@ -1,5 +1,7 @@
 # Plan: Permission-Based Feature Gating for Veldanava
 
+> **Lưu ý:** tài liệu này là ghi chú nội bộ/kế hoạch cũ, có thể dùng cú pháp cũ (đã có bảng đổi tên Veldanava). Tên từ khóa hiện tại: [KEYWORDS.md](../../docs/KEYWORDS.md).
+
 ## Status
 
 This document is an obsolete historical proposal. It described an earlier `manifest` / `grant` permission design that is not the active Veldanava syntax.

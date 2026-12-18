@@ -1,5 +1,7 @@
 # Plan: Permission-based Keywords System
 
+> **Lưu ý:** tài liệu này là ghi chú nội bộ/kế hoạch cũ, có thể dùng cú pháp cũ (đã có bảng đổi tên Veldanava). Tên từ khóa hiện tại: [KEYWORDS.md](../../docs/KEYWORDS.md).
+
 ## Current status (2026-06-16)
 
 - Git working tree clean, latest commit: `0a96345 feat: enforce sanctions and migrate syntax tests`
