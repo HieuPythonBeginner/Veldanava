@@ -428,6 +428,7 @@ void VirtualMachine::run(int max_instructions) {
                 }
                 break;
             case Opcode::HLT:
+                halt_value_ = registers_[0];
                 pc_ = memory_.size();
                 break;
             case Opcode::SNAPSHOT:

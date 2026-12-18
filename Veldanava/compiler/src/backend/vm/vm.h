@@ -65,6 +65,11 @@ public:
     // Mảng nội bộ (Option/Result cũng là mảng 2 phần tử [tag, value]).
     int new_array(const std::vector<Value>& elems);
     std::vector<Value>* array_data(int id);
+    // Giá trị r0 lúc HLT: với `main -> origin_integer32` đây là mã thoát của chương trình.
+    Value halt_value() const { return halt_value_; }
+    // Đối số dòng lệnh của chương trình (veldanc <file> -- <args...>), cho argc()/argv(i).
+    void set_program_args(const std::vector<std::string>& args) { program_args_ = args; }
+    const std::vector<std::string>& program_args() const { return program_args_; }
     // Ô nhớ mà con trỏ phần tử p trỏ tới (kiểm tra mảng còn sống và chỉ số trong biên).
     Value* elem_ref_slot(Value p);
 
@@ -95,6 +100,8 @@ private:
     int next_array_id_;
     std::unordered_map<std::string, int> function_call_counts_;
     int last_instruction_count_ = 0;
+    Value halt_value_ = 0;
+    std::vector<std::string> program_args_;
     // Call stack cho opcode CALL/RET: cặp (return_pc, return_reg).
     std::vector<std::pair<int, int>> call_stack_;
     // Snapshot register window cho từng activation — hỗ trợ đệ quy:

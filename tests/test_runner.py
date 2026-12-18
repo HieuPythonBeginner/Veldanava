@@ -11,18 +11,27 @@ VELDANC = Path(os.environ.get("VELDANC", Path(__file__).parent.parent / "build" 
 
 def run_test(filepath, expect_success=True):
     """Run a single test file and check if result matches expectation."""
+    # Tùy chọn cạnh test positive:
+    #   <tên>.args     : đối số chương trình (một dòng, cách nhau bằng khoảng trắng), truyền sau "--".
+    #   <tên>.exitcode : mã thoát mong đợi (mặc định 0).
+    args_path = filepath.with_suffix(".args")
+    exit_path = filepath.with_suffix(".exitcode")
+    prog_args = args_path.read_text(encoding="utf-8").split() if args_path.exists() else []
+    cmd = [str(VELDANC), str(filepath)] + (["--"] + prog_args if prog_args else [])
+    want_rc = int(exit_path.read_text(encoding="utf-8").strip()) if exit_path.exists() else 0
     try:
         result = subprocess.run(
-            [str(VELDANC), str(filepath)],
+            cmd,
             capture_output=True,
             text=True,
             timeout=10
         )
-        success = result.returncode == 0
+        # Positive: rc phải bằng mã mong đợi. Negative: rc phải khác 0 (chương trình bị từ chối).
+        passed = (result.returncode == want_rc) if expect_success else (result.returncode != 0)
 
         # Nếu có <tên>.expected cạnh test positive: so stdout (bỏ dòng "[OK]") để bắt sai âm thầm.
         expected_path = filepath.with_suffix(".expected")
-        if success and expect_success and expected_path.exists():
+        if passed and expect_success and expected_path.exists():
             got = [l for l in result.stdout.splitlines() if not l.startswith("[OK]")]
             want = expected_path.read_text(encoding="utf-8").splitlines()
             if got != want:
@@ -31,15 +40,12 @@ def run_test(filepath, expect_success=True):
                 print(f"       expected: {want}")
                 return False
 
-        if success == expect_success:
-            status = "PASS"
-        else:
-            status = "FAIL"
+        status = "PASS" if passed else "FAIL"
         
         marker = "[OK]" if expect_success else "[ERROR]"
         print(f"  {marker} {filepath.name}")
         if status == "FAIL":
-            print(f"       Expected {'success' if expect_success else 'failure'}, got {'success' if success else 'failure'}")
+            print(f"       Expected {'success' if expect_success else 'failure'}, got rc={result.returncode}")
             if result.stderr:
                 print(f"       stderr: {result.stderr.strip()[:200]}")
         
