@@ -11,10 +11,36 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Bộ phân tích từ vựng (`lexer.cpp`) | Xong: `selfhost/lexer/lexer.veldanava` |
-| 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Chưa bắt đầu |
+| 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction) |
 | 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Chưa bắt đầu |
 | 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Chưa bắt đầu |
 | 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Chưa bắt đầu |
+
+## Giai đoạn 2: bộ phân tích cú pháp và AST
+
+- `parser/parser.veldanava`: port của `parser.cpp` (cùng ngữ pháp, cùng cây AST của `ast.h`),
+  gồm cả `validate_sanctions` và `parse_source`. Biên dịch native bằng `veldanc`. Chạy
+  `./ast <tệp>` để in cây theo định dạng số nguyên.
+- `parser/dump_ast.cpp`: trình in cây chuẩn, dựng từ `parser.cpp` và `lexer.cpp` của C++.
+  Gọi `validate_sanctions` sau khi phân tích, như `main.cpp`.
+- `parser/check.py`: biên dịch cả hai, so đầu ra trên mọi tệp trong `tests/positive`,
+  `tests/negative`, `tests/native`, `tests/native_errors`, `tests/ownership`, `tests/demo`.
+  Đã nối vào ctest (`selfhost_parser_suite`).
+
+Mã thoát: 2 = lỗi cú pháp, 1 = lỗi Sanction (khớp `main.cpp`). Khi cả hai bên cùng
+lỗi thì mã phải trùng nhau.
+
+Khác biệt đã biết:
+- Tên được băm (`h = (h*31 + byte) mod 1000003`), nên hai tên khác nhau có thể trùng băm.
+  Đối chiếu hiện tại không gặp trường hợp này.
+- Parser C++ không đánh số dòng/cột cho nút AST, nên bản Veldanava cũng không.
+- Thân hàm `genesis invoke` (FuncDef) không được `validate_sanctions` duyệt, cả C++ lẫn
+  Veldanava. Lỗi Sanction chỉ xét các câu lệnh cấp chương trình. Lỗi toán tử trong
+  thân hàm do typechecker báo (`TYPE ERROR`).
+
+Chạy đối chiếu thủ công (từ gốc repo):
+
+    VELDANC=/đường/veldanc python3 selfhost/parser/check.py
 
 ## Giai đoạn 1: bộ phân tích từ vựng
 

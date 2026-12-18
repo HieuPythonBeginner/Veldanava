@@ -152,5 +152,6 @@ A positive test may have companion files next to it:
 - Program arguments (`argc`, `argv`) and `io::write_bytes` are available on the
   VM only.
 - Veldora is frozen; it is not built by default.
-- Self-hosting (compiling Veldanava with Veldanava) is in progress. Stage 1 (the
-  lexer, `selfhost/lexer/`) is done; see `selfhost/README.md`.
+- Self-hosting (compiling Veldanava with Veldanava) is in progress. Stages 1 (the
+  lexer, `selfhost/lexer/`) and 2 (the parser and sanction check,
+  `selfhost/parser/`) are done; see `selfhost/README.md`.

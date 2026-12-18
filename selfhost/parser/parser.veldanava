@@ -1,0 +1,3331 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+// Bộ phân tích cú pháp Veldanava (self-host, bước 2): port của frontend/parser/parser.cpp.
+// Gồm bộ tách chữ (giống selfhost/lexer) và phần phân tích cú pháp. Cây AST in ra theo đúng
+// định dạng của selfhost/parser/dump_ast.cpp, để đối chiếu với parser C++ (selfhost/parser/check.py).
+// Biên dịch: veldanc parser.veldanava --native -o ast ; ./ast <tệp>
+// Lỗi cú pháp: in -1 và thoát với mã 2. Lỗi Sanction: in -1 và thoát với mã 1 (khớp main.cpp).
+
+Incorporate io;
+Incorporate string;
+
+Sanction:
+    io::read_file();
+    string::str_len();
+    string::char_at();
+    string::substr();
+    revelation();
+    bare_genesis();
+    primordial_release();
+    unification;
+    separation;
+    amplification;
+    fragmentation;
+    modulusesidue;
+    multiplication;
+;
+
+// Bố cục bộ nhớ (một vùng i32 duy nhất, cấp trong main):
+//   token i: [4i]=loại, [4i+1]=băm lexeme, [4i+2]=đầu, [4i+3]=cuối (trong chuỗi nguồn)
+//   nút i:   NB + 10i + k, với k: 0 loại, 1 op, 2 H1, 3 H2, 4 H3, 5 con đầu, 6 con cuối,
+//            7 anh em kế, 8 đầu danh sách phụ, 9 số phần tử danh sách phụ
+//   KB: danh sách từ khóa Genesis (băm), không trùng.
+genesis establish origin_integer32 NB = 800000;
+genesis establish origin_integer32 KB = 2800000;
+genesis establish origin_integer32 TMAX = 200000;
+genesis establish origin_integer32 NMAX = 200000;
+genesis establish origin_integer32 KMAX = 512;
+genesis establish origin_integer32 POOL = 2800512;
+
+genesis establish origin_integer32 ntk = 0;
+genesis establish origin_integer32 tp = 0;
+genesis establish origin_integer32 nn = 0;
+genesis establish origin_integer32 nkw = 0;
+genesis establish origin_integer32 perr = 0;
+genesis establish origin_integer32 god = 0;
+genesis establish origin_integer32 basic = 0;
+genesis establish origin_integer32 sovereign = 0;
+genesis establish origin_integer32 tylen = 0;
+genesis establish origin_integer32 pdepth = 0;
+
+// Loại nút nội bộ (không trùng với NodeKind của C++).
+genesis establish origin_integer32 KSTR = 100;
+genesis establish origin_integer32 KPARAM = 101;
+genesis establish origin_integer32 KCASE = 102;
+genesis establish origin_integer32 KITEM = 103;
+
+
+// Hằng số sinh từ token.h và ast.h (không sửa tay). Tên TK_/NK_/BO_/UO_/LK_ theo enum C++.
+genesis establish origin_integer32 TK_Eof = 0;
+genesis establish origin_integer32 TK_Error = 1;
+genesis establish origin_integer32 TK_IntLit = 2;
+genesis establish origin_integer32 TK_FloatLit = 3;
+genesis establish origin_integer32 TK_BoolLit = 4;
+genesis establish origin_integer32 TK_StringLit = 5;
+genesis establish origin_integer32 TK_CharLit = 6;
+genesis establish origin_integer32 TK_Ident = 7;
+genesis establish origin_integer32 TK_FStringLit = 8;
+genesis establish origin_integer32 TK_Add = 9;
+genesis establish origin_integer32 TK_Sub = 10;
+genesis establish origin_integer32 TK_Mul = 11;
+genesis establish origin_integer32 TK_Div = 12;
+genesis establish origin_integer32 TK_Mod = 13;
+genesis establish origin_integer32 TK_Assign = 14;
+genesis establish origin_integer32 TK_Eq = 15;
+genesis establish origin_integer32 TK_Ne = 16;
+genesis establish origin_integer32 TK_Lt = 17;
+genesis establish origin_integer32 TK_Gt = 18;
+genesis establish origin_integer32 TK_Le = 19;
+genesis establish origin_integer32 TK_Ge = 20;
+genesis establish origin_integer32 TK_AndKw = 21;
+genesis establish origin_integer32 TK_OrKw = 22;
+genesis establish origin_integer32 TK_NotKw = 23;
+genesis establish origin_integer32 TK_BitAnd = 24;
+genesis establish origin_integer32 TK_BitOr = 25;
+genesis establish origin_integer32 TK_BitXor = 26;
+genesis establish origin_integer32 TK_BitNot = 27;
+genesis establish origin_integer32 TK_Shl = 28;
+genesis establish origin_integer32 TK_Shr = 29;
+genesis establish origin_integer32 TK_AddAssign = 30;
+genesis establish origin_integer32 TK_SubAssign = 31;
+genesis establish origin_integer32 TK_MulAssign = 32;
+genesis establish origin_integer32 TK_DivAssign = 33;
+genesis establish origin_integer32 TK_ModAssign = 34;
+genesis establish origin_integer32 TK_Inc = 35;
+genesis establish origin_integer32 TK_Dec = 36;
+genesis establish origin_integer32 TK_RArrow = 37;
+genesis establish origin_integer32 TK_LParen = 38;
+genesis establish origin_integer32 TK_RParen = 39;
+genesis establish origin_integer32 TK_LBrace = 40;
+genesis establish origin_integer32 TK_RBrace = 41;
+genesis establish origin_integer32 TK_LBracket = 42;
+genesis establish origin_integer32 TK_RBracket = 43;
+genesis establish origin_integer32 TK_Comma = 44;
+genesis establish origin_integer32 TK_Semi = 45;
+genesis establish origin_integer32 TK_Colon = 46;
+genesis establish origin_integer32 TK_Dot = 47;
+genesis establish origin_integer32 TK_If = 48;
+genesis establish origin_integer32 TK_Else = 49;
+genesis establish origin_integer32 TK_Elif = 50;
+genesis establish origin_integer32 TK_While = 51;
+genesis establish origin_integer32 TK_For = 52;
+genesis establish origin_integer32 TK_Return = 53;
+genesis establish origin_integer32 TK_Break = 54;
+genesis establish origin_integer32 TK_Continue = 55;
+genesis establish origin_integer32 TK_In = 56;
+genesis establish origin_integer32 TK_Let = 57;
+genesis establish origin_integer32 TK_Const = 58;
+genesis establish origin_integer32 TK_Var = 59;
+genesis establish origin_integer32 TK_Func = 60;
+genesis establish origin_integer32 TK_Class = 61;
+genesis establish origin_integer32 TK_Struct = 62;
+genesis establish origin_integer32 TK_Ptr = 63;
+genesis establish origin_integer32 TK_Ref = 64;
+genesis establish origin_integer32 TK_Genesis = 65;
+genesis establish origin_integer32 TK_GenesisBlock = 66;
+genesis establish origin_integer32 TK_Incorporate = 67;
+genesis establish origin_integer32 TK_Sanction = 68;
+genesis establish origin_integer32 TK_Primordial_Regalia = 69;
+genesis establish origin_integer32 TK_Pre_Descent = 70;
+genesis establish origin_integer32 TK_Beginning_Eden = 71;
+genesis establish origin_integer32 TK_I32 = 72;
+genesis establish origin_integer32 TK_I64 = 73;
+genesis establish origin_integer32 TK_U32 = 74;
+genesis establish origin_integer32 TK_U64 = 75;
+genesis establish origin_integer32 TK_F32 = 76;
+genesis establish origin_integer32 TK_F64 = 77;
+genesis establish origin_integer32 TK_Bool = 78;
+genesis establish origin_integer32 TK_Void = 79;
+genesis establish origin_integer32 TK_String = 80;
+genesis establish origin_integer32 TK_Char = 81;
+genesis establish origin_integer32 TK_Indent = 82;
+genesis establish origin_integer32 TK_Dedent = 83;
+genesis establish origin_integer32 TK_Switch = 84;
+genesis establish origin_integer32 TK_Match = 85;
+genesis establish origin_integer32 TK_Default = 86;
+genesis establish origin_integer32 TK_Case = 87;
+genesis establish origin_integer32 TK_Initialize_Heaven = 88;
+genesis establish origin_integer32 TK_Namespace = 89;
+genesis establish origin_integer32 TK_Export = 90;
+genesis establish origin_integer32 TK_Extern = 91;
+genesis establish origin_integer32 TK_DoubleColon = 92;
+genesis establish origin_integer32 TK_Only = 93;
+genesis establish origin_integer32 TK_Annotation = 94;
+genesis establish origin_integer32 NK_Program = 0;
+genesis establish origin_integer32 NK_Block = 1;
+genesis establish origin_integer32 NK_VarDecl = 2;
+genesis establish origin_integer32 NK_ConstDecl = 3;
+genesis establish origin_integer32 NK_Assign = 4;
+genesis establish origin_integer32 NK_BinaryExpr = 5;
+genesis establish origin_integer32 NK_UnaryExpr = 6;
+genesis establish origin_integer32 NK_Identifier = 7;
+genesis establish origin_integer32 NK_MemberExpr = 8;
+genesis establish origin_integer32 NK_AddressOfExpr = 9;
+genesis establish origin_integer32 NK_DerefExpr = 10;
+genesis establish origin_integer32 NK_Literal = 11;
+genesis establish origin_integer32 NK_ArrayLit = 12;
+genesis establish origin_integer32 NK_IndexExpr = 13;
+genesis establish origin_integer32 NK_IfStmt = 14;
+genesis establish origin_integer32 NK_WhileStmt = 15;
+genesis establish origin_integer32 NK_ForStmt = 16;
+genesis establish origin_integer32 NK_ReturnStmt = 17;
+genesis establish origin_integer32 NK_FuncDef = 18;
+genesis establish origin_integer32 NK_FuncCall = 19;
+genesis establish origin_integer32 NK_BreakStmt = 20;
+genesis establish origin_integer32 NK_ContinueStmt = 21;
+genesis establish origin_integer32 NK_ExprStmt = 22;
+genesis establish origin_integer32 NK_GenesisDecl = 23;
+genesis establish origin_integer32 NK_IncorporateStmt = 24;
+genesis establish origin_integer32 NK_SanctionBlock = 25;
+genesis establish origin_integer32 NK_GenesisKeywordBlock = 26;
+genesis establish origin_integer32 NK_FormatString = 27;
+genesis establish origin_integer32 NK_SwitchStmt = 28;
+genesis establish origin_integer32 NK_InitializeHeavenStmt = 29;
+genesis establish origin_integer32 NK_NamespaceDecl = 30;
+genesis establish origin_integer32 NK_ExportDecl = 31;
+genesis establish origin_integer32 BO_Add = 0;
+genesis establish origin_integer32 BO_Sub = 1;
+genesis establish origin_integer32 BO_Mul = 2;
+genesis establish origin_integer32 BO_Div = 3;
+genesis establish origin_integer32 BO_Mod = 4;
+genesis establish origin_integer32 BO_AddAssign = 5;
+genesis establish origin_integer32 BO_SubAssign = 6;
+genesis establish origin_integer32 BO_MulAssign = 7;
+genesis establish origin_integer32 BO_DivAssign = 8;
+genesis establish origin_integer32 BO_ModAssign = 9;
+genesis establish origin_integer32 BO_Lt = 10;
+genesis establish origin_integer32 BO_Gt = 11;
+genesis establish origin_integer32 BO_Le = 12;
+genesis establish origin_integer32 BO_Ge = 13;
+genesis establish origin_integer32 BO_Eq = 14;
+genesis establish origin_integer32 BO_Ne = 15;
+genesis establish origin_integer32 BO_Shl = 16;
+genesis establish origin_integer32 BO_Shr = 17;
+genesis establish origin_integer32 BO_BitAnd = 18;
+genesis establish origin_integer32 BO_BitOr = 19;
+genesis establish origin_integer32 BO_BitXor = 20;
+genesis establish origin_integer32 BO_And = 21;
+genesis establish origin_integer32 BO_Or = 22;
+genesis establish origin_integer32 BO_Assign = 23;
+genesis establish origin_integer32 UO_Neg = 0;
+genesis establish origin_integer32 UO_Not = 1;
+genesis establish origin_integer32 UO_BitNot = 2;
+genesis establish origin_integer32 UO_AddressOf = 3;
+genesis establish origin_integer32 UO_Deref = 4;
+genesis establish origin_integer32 UO_Inc = 5;
+genesis establish origin_integer32 UO_Dec = 6;
+genesis establish origin_integer32 LK_Int = 0;
+genesis establish origin_integer32 LK_Float = 1;
+genesis establish origin_integer32 LK_Bool = 2;
+genesis establish origin_integer32 LK_String = 3;
+genesis establish origin_integer32 LK_Char = 4;
+
+genesis establish origin_integer32 pos = 0;
+genesis establish origin_integer32 line = 1;
+genesis establish origin_integer32 col = 0;
+genesis establish origin_integer32 at_start = 1;
+genesis establish origin_integer32 dedents = 0;
+genesis establish origin_integer32 depth = 1;
+genesis establish origin_integer32 sl = 1;
+genesis establish origin_integer32 sc = 1;
+genesis establish origin_integer32 tl = 0;
+genesis establish origin_integer32 tc = 0;
+genesis establish origin_integer32 ts = 0;
+genesis establish origin_integer32[] ind = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+// Ký tự tại p+k, 0 nếu ngoài phạm vi (mọi so sánh dùng hằng khác 0).
+
+// ---------- băm và chuỗi ----------
+// h = (h*31 + byte) mod 1000003 — cùng công thức với dump_ast.cpp.
+genesis invoke hsh(src: inscription, s: origin_integer32, e: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 h = 0;
+    genesis establish origin_integer32 i = s;
+    genesis endure i < e:
+        genesis h = (h * 31 + string::char_at(src, i)) % 1000003;
+        genesis i = i + 1;
+    ;
+    genesis deliverance h;
+;
+
+// Băm một chuỗi hằng (tham số viết trong mã nguồn Veldanava).
+genesis invoke hlit(s: inscription) -> origin_integer32:
+    genesis establish origin_integer32 h = 0;
+    genesis establish origin_integer32 i = 0;
+    genesis establish origin_integer32 n = string::str_len(s);
+    genesis endure i < n:
+        genesis h = (h * 31 + string::char_at(s, i)) % 1000003;
+        genesis i = i + 1;
+    ;
+    genesis deliverance h;
+;
+
+genesis invoke llit(s: inscription) -> origin_integer32:
+    genesis deliverance string::str_len(s);
+;
+
+// Băm của xâu A ghép với xâu B (B có độ dài l2 và băm h2): dịch A đi l2 vị trí rồi cộng B.
+genesis invoke shift31(h1: origin_integer32, l2: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 r = h1;
+    genesis establish origin_integer32 i = 0;
+    genesis endure i < l2:
+        genesis r = (r * 31) % 1000003;
+        genesis i = i + 1;
+    ;
+    genesis deliverance r;
+;
+
+genesis invoke hcat(h1: origin_integer32, h2: origin_integer32, l2: origin_integer32) -> origin_integer32:
+    genesis deliverance (shift31(h1, l2) + h2) % 1000003;
+;
+
+// ---------- bộ tách chữ: ghi token vào pool ----------
+// Quét toàn bộ src vào pool bắt đầu từ ntk. Trả 0 nếu ổn, -1 nếu lỗi lexer.
+genesis invoke lex_all(src: inscription, n: origin_integer32, m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 stop = 0;
+    genesis endure stop == 0:
+        genesis establish origin_integer32 t = scan(src, n);
+        genesis verdict t == 0 - 1:
+            genesis deliverance 0 - 1;
+        ;
+        genesis verdict ntk >= TMAX:
+            genesis deliverance 0 - 1;
+        ;
+        genesis establish origin_integer32 hs0 = ts;
+        genesis establish origin_integer32 he0 = pos;
+        genesis establish origin_integer32 hh = 0;
+        genesis verdict t == 5:
+            genesis hh = hsh(src, hs0 + 1, he0 - 1);
+        ;
+        genesis verdict t == 6:
+            genesis hh = hsh(src, hs0 + 1, he0 - 1);
+        ;
+        genesis verdict t == 8:
+            genesis hh = hsh(src, hs0 + 2, he0 - 1);
+        ;
+        genesis verdict t == 2:
+            genesis hh = hsh(src, hs0, he0);
+        ;
+        genesis verdict t == 3:
+            genesis hh = hsh(src, hs0, he0);
+        ;
+        genesis verdict t == 4:
+            genesis hh = hsh(src, hs0, he0);
+        ;
+        genesis verdict t == 7:
+            genesis hh = hsh(src, hs0, he0);
+        ;
+        genesis verdict t == 94:
+            genesis hh = hsh(src, hs0, he0);
+        ;
+        genesis verdict t >= 9:
+            genesis hh = hsh(src, hs0, he0);
+        ;
+        genesis *(m + 4 * ntk) = t;
+        genesis *(m + 4 * ntk + 1) = hh;
+        genesis *(m + 4 * ntk + 2) = hs0;
+        genesis *(m + 4 * ntk + 3) = he0;
+        genesis ntk = ntk + 1;
+        genesis verdict t == 0:
+            genesis stop = 1;
+        ;
+        genesis verdict t == 1:
+            genesis deliverance 0 - 1;
+        ;
+    ;
+    genesis deliverance 0;
+;
+
+// Đưa trạng thái bộ tách chữ về ban đầu (dùng cho đoạn con của f-string).
+genesis invoke lex_reset():
+    genesis pos = 0;
+    genesis line = 1;
+    genesis col = 0;
+    genesis at_start = 1;
+    genesis dedents = 0;
+    genesis depth = 1;
+    genesis sl = 1;
+    genesis sc = 1;
+    genesis tl = 0;
+    genesis tc = 0;
+    genesis establish origin_integer32 k = 0;
+    genesis endure k < 512:
+        genesis ind[k] = 0;
+        genesis k += 1;
+    ;
+;
+
+genesis invoke peek(src: inscription, n: origin_integer32, p: origin_integer32, k: origin_integer32) -> origin_integer32:
+    genesis verdict p + k < n:
+        genesis deliverance string::char_at(src, p + k);
+    ;
+    genesis deliverance 0;
+;
+
+genesis invoke isdig(c: origin_integer32) -> origin_integer32:
+    genesis verdict c >= 48:
+        genesis verdict c <= 57:
+            genesis deliverance 1;
+        ;
+    ;
+    genesis deliverance 0;
+;
+
+// Chữ cái ASCII hoặc '_' (đầu định danh).
+genesis invoke isid0(c: origin_integer32) -> origin_integer32:
+    genesis verdict c == 95:
+        genesis deliverance 1;
+    ;
+    genesis verdict c >= 65:
+        genesis verdict c <= 90:
+            genesis deliverance 1;
+        ;
+    ;
+    genesis verdict c >= 97:
+        genesis verdict c <= 122:
+            genesis deliverance 1;
+        ;
+    ;
+    genesis deliverance 0;
+;
+
+// Chữ cái, chữ số hoặc '_' (phần sau của định danh và chỉ thị).
+genesis invoke isword(c: origin_integer32) -> origin_integer32:
+    genesis verdict isdig(c) == 1:
+        genesis deliverance 1;
+    ;
+    genesis deliverance isid0(c);
+;
+
+genesis invoke is_ws(c: origin_integer32) -> origin_integer32:
+    genesis verdict c == 32:
+        genesis deliverance 1;
+    ;
+    genesis verdict c == 9:
+        genesis deliverance 1;
+    ;
+    genesis verdict c == 13:
+        genesis deliverance 1;
+    ;
+    genesis deliverance 0;
+;
+
+// So khớp [s, e) với chuỗi kw (đủ độ dài và đúng từng ký tự).
+genesis invoke kw_is(src: inscription, s: origin_integer32, e: origin_integer32, kw: inscription) -> origin_integer32:
+    genesis establish origin_integer32 m = string::str_len(kw);
+    genesis verdict m != e - s:
+        genesis deliverance 0;
+    ;
+    genesis establish origin_integer32 k = 0;
+    genesis endure k < m:
+        genesis verdict string::char_at(src, s + k) != string::char_at(kw, k):
+            genesis deliverance 0;
+        ;
+        genesis k = k + 1;
+    ;
+    genesis deliverance 1;
+;
+
+// Từ khóa -> mã enum (bảng lấy từ keyword_table.h); không phải từ khóa thì là Ident.
+genesis invoke kw_kind(src: inscription, s: origin_integer32, e: origin_integer32) -> origin_integer32:
+    genesis verdict kw_is(src, s, e, "verdict") == 1:
+        genesis deliverance 48;
+    ;
+    genesis verdict kw_is(src, s, e, "otherwise") == 1:
+        genesis deliverance 49;
+    ;
+    genesis verdict kw_is(src, s, e, "nextlaw") == 1:
+        genesis deliverance 50;
+    ;
+    genesis verdict kw_is(src, s, e, "endure") == 1:
+        genesis deliverance 51;
+    ;
+    genesis verdict kw_is(src, s, e, "traverse") == 1:
+        genesis deliverance 52;
+    ;
+    genesis verdict kw_is(src, s, e, "belong") == 1:
+        genesis deliverance 56;
+    ;
+    genesis verdict kw_is(src, s, e, "absolute_severance") == 1:
+        genesis deliverance 54;
+    ;
+    genesis verdict kw_is(src, s, e, "cycle_shift") == 1:
+        genesis deliverance 55;
+    ;
+    genesis verdict kw_is(src, s, e, "deliverance") == 1:
+        genesis deliverance 53;
+    ;
+    genesis verdict kw_is(src, s, e, "establish") == 1:
+        genesis deliverance 57;
+    ;
+    genesis verdict kw_is(src, s, e, "immutable") == 1:
+        genesis deliverance 58;
+    ;
+    genesis verdict kw_is(src, s, e, "vessel_of_creation") == 1:
+        genesis deliverance 59;
+    ;
+    genesis verdict kw_is(src, s, e, "invoke") == 1:
+        genesis deliverance 60;
+    ;
+    genesis verdict kw_is(src, s, e, "genus") == 1:
+        genesis deliverance 61;
+    ;
+    genesis verdict kw_is(src, s, e, "composaggregate") == 1:
+        genesis deliverance 62;
+    ;
+    genesis verdict kw_is(src, s, e, "spatial_link_core_to") == 1:
+        genesis deliverance 63;
+    ;
+    genesis verdict kw_is(src, s, e, "bond") == 1:
+        genesis deliverance 64;
+    ;
+    genesis verdict kw_is(src, s, e, "genesis") == 1:
+        genesis deliverance 65;
+    ;
+    genesis verdict kw_is(src, s, e, "Genesis") == 1:
+        genesis deliverance 66;
+    ;
+    genesis verdict kw_is(src, s, e, "Incorporate") == 1:
+        genesis deliverance 67;
+    ;
+    genesis verdict kw_is(src, s, e, "Sanction") == 1:
+        genesis deliverance 68;
+    ;
+    genesis verdict kw_is(src, s, e, "Primordial_Regalia") == 1:
+        genesis deliverance 69;
+    ;
+    genesis verdict kw_is(src, s, e, "origin_integer32") == 1:
+        genesis deliverance 72;
+    ;
+    genesis verdict kw_is(src, s, e, "origin_integer64") == 1:
+        genesis deliverance 73;
+    ;
+    genesis verdict kw_is(src, s, e, "origin_unsigned32") == 1:
+        genesis deliverance 74;
+    ;
+    genesis verdict kw_is(src, s, e, "origin_unsigned64") == 1:
+        genesis deliverance 75;
+    ;
+    genesis verdict kw_is(src, s, e, "astral_float32") == 1:
+        genesis deliverance 76;
+    ;
+    genesis verdict kw_is(src, s, e, "astral_float64") == 1:
+        genesis deliverance 77;
+    ;
+    genesis verdict kw_is(src, s, e, "judgment") == 1:
+        genesis deliverance 78;
+    ;
+    genesis verdict kw_is(src, s, e, "veracious") == 1:
+        genesis deliverance 4;
+    ;
+    genesis verdict kw_is(src, s, e, "fallacious") == 1:
+        genesis deliverance 4;
+    ;
+    genesis verdict kw_is(src, s, e, "inscription") == 1:
+        genesis deliverance 80;
+    ;
+    genesis verdict kw_is(src, s, e, "rune") == 1:
+        genesis deliverance 81;
+    ;
+    genesis verdict kw_is(src, s, e, "nihility") == 1:
+        genesis deliverance 79;
+    ;
+    genesis verdict kw_is(src, s, e, "conjunction") == 1:
+        genesis deliverance 21;
+    ;
+    genesis verdict kw_is(src, s, e, "alternity") == 1:
+        genesis deliverance 22;
+    ;
+    genesis verdict kw_is(src, s, e, "antithesis") == 1:
+        genesis deliverance 23;
+    ;
+    genesis verdict kw_is(src, s, e, "fate") == 1:
+        genesis deliverance 84;
+    ;
+    genesis verdict kw_is(src, s, e, "recognition") == 1:
+        genesis deliverance 85;
+    ;
+    genesis verdict kw_is(src, s, e, "baseline") == 1:
+        genesis deliverance 86;
+    ;
+    genesis verdict kw_is(src, s, e, "fatebound") == 1:
+        genesis deliverance 87;
+    ;
+    genesis verdict kw_is(src, s, e, "Initialize_Heaven") == 1:
+        genesis deliverance 88;
+    ;
+    genesis verdict kw_is(src, s, e, "realm") == 1:
+        genesis deliverance 89;
+    ;
+    genesis verdict kw_is(src, s, e, "proclaim") == 1:
+        genesis deliverance 90;
+    ;
+    genesis verdict kw_is(src, s, e, "foreign") == 1:
+        genesis deliverance 91;
+    ;
+    genesis verdict kw_is(src, s, e, "sanctioned_only") == 1:
+        genesis deliverance 93;
+    ;
+    genesis deliverance 7;
+;
+
+// Tiêu thụ `adv` ký tự và trả về token không có vị trí riêng: vị trí là điểm bắt đầu.
+genesis invoke emit_fill(t: origin_integer32, adv: origin_integer32) -> origin_integer32:
+    genesis pos = pos + adv;
+    genesis col = col + adv;
+    genesis tl = sl;
+    genesis tc = sc;
+    genesis deliverance t;
+;
+
+genesis invoke skip_line(src: inscription, n: origin_integer32):
+    genesis endure pos < n:
+        genesis verdict string::char_at(src, pos) == 10:
+            genesis absolute_severance;
+        ;
+        genesis pos = pos + 1;
+        genesis col = col + 1;
+    ;
+    genesis verdict pos < n:
+        genesis pos = pos + 1;
+        genesis line = line + 1;
+        genesis col = 0;
+    ;
+    genesis at_start = 1;
+;
+
+// Chuỗi "..." hoặc '...'. Lưu ý: escape chỉ tăng cột một lần (đúng như C++).
+genesis invoke scan_str(src: inscription, n: origin_integer32, q: origin_integer32) -> origin_integer32:
+    genesis pos = pos + 1;
+    genesis col = col + 1;
+    genesis endure pos < n:
+        genesis verdict string::char_at(src, pos) == q:
+            genesis absolute_severance;
+        ;
+        genesis verdict string::char_at(src, pos) == 92:
+            genesis pos = pos + 1;
+        ;
+        genesis pos = pos + 1;
+        genesis col = col + 1;
+    ;
+    genesis verdict pos < n:
+        genesis pos = pos + 1;
+        genesis col = col + 1;
+    ;
+    genesis tl = line;
+    genesis tc = col;
+    genesis verdict q == 39:
+        genesis deliverance 6;
+    ;
+    genesis deliverance 5;
+;
+
+// f"..." hoặc f'...': phần trong {} được bỏ qua như C++.
+genesis invoke scan_fstr(src: inscription, n: origin_integer32, q: origin_integer32) -> origin_integer32:
+    genesis pos = pos + 1;
+    genesis col = col + 1;
+    genesis endure pos < n:
+        genesis verdict string::char_at(src, pos) == q:
+            genesis absolute_severance;
+        ;
+        genesis verdict string::char_at(src, pos) == 123:
+            genesis pos = pos + 1;
+            genesis col = col + 1;
+            genesis endure pos < n:
+                genesis verdict string::char_at(src, pos) == 125:
+                    genesis absolute_severance;
+                ;
+                genesis verdict string::char_at(src, pos) == 92:
+                    genesis pos = pos + 1;
+                ;
+                genesis pos = pos + 1;
+                genesis col = col + 1;
+            ;
+            genesis verdict pos < n:
+                genesis pos = pos + 1;
+                genesis col = col + 1;
+            ;
+        ;
+        nextlaw string::char_at(src, pos) == 92:
+            genesis pos = pos + 2;
+            genesis col = col + 2;
+        ;
+        otherwise:
+            genesis pos = pos + 1;
+            genesis col = col + 1;
+        ;
+    ;
+    genesis verdict pos < n:
+        genesis pos = pos + 1;
+        genesis col = col + 1;
+    ;
+    genesis tl = line;
+    genesis tc = col;
+    genesis deliverance 8;
+;
+
+// Số: có '.' thì là FloatLit (cả dấu '.' cũng được tính vào số, như C++).
+genesis invoke scan_number(src: inscription, n: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 isf = 0;
+    genesis endure pos < n:
+        genesis establish origin_integer32 d = string::char_at(src, pos);
+        genesis verdict d == 46:
+            genesis isf = 1;
+        ;
+        genesis verdict d != 46:
+            genesis verdict isdig(d) == 0:
+                genesis absolute_severance;
+            ;
+        ;
+        genesis pos = pos + 1;
+        genesis col = col + 1;
+    ;
+    genesis tl = line;
+    genesis tc = col;
+    genesis verdict isf == 1:
+        genesis deliverance 3;
+    ;
+    genesis deliverance 2;
+;
+
+genesis invoke scan_ident(src: inscription, n: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 st = pos;
+    genesis endure pos < n:
+        genesis verdict isword(string::char_at(src, pos)) == 0:
+            genesis absolute_severance;
+        ;
+        genesis pos = pos + 1;
+        genesis col = col + 1;
+    ;
+    genesis tl = line;
+    genesis tc = col;
+    genesis deliverance kw_kind(src, st, pos);
+;
+
+// Chỉ thị #...: #Pre_Descent và #Beginning_Eden có vị trí sau khi quét; chỉ thị khác là Error.
+genesis invoke scan_directive(src: inscription, n: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 st = pos;
+    genesis pos = pos + 1;
+    genesis col = col + 1;
+    genesis endure pos < n:
+        genesis verdict isword(string::char_at(src, pos)) == 0:
+            genesis absolute_severance;
+        ;
+        genesis pos = pos + 1;
+        genesis col = col + 1;
+    ;
+    genesis verdict kw_is(src, st, pos, "#Pre_Descent") == 1:
+        genesis tl = line;
+        genesis tc = col;
+        genesis deliverance 70;
+    ;
+    genesis verdict kw_is(src, st, pos, "#Beginning_Eden") == 1:
+        genesis skip_line(src, n);
+        genesis tl = line;
+        genesis tc = col;
+        genesis deliverance 71;
+    ;
+    genesis skip_line(src, n);
+    genesis tl = sl;
+    genesis tc = sc;
+    genesis deliverance 1;
+;
+
+genesis invoke scan_annot(src: inscription, n: origin_integer32) -> origin_integer32:
+    genesis pos = pos + 1;
+    genesis col = col + 1;
+    genesis endure pos < n:
+        genesis verdict isword(string::char_at(src, pos)) == 0:
+            genesis absolute_severance;
+        ;
+        genesis pos = pos + 1;
+        genesis col = col + 1;
+    ;
+    genesis tl = line;
+    genesis tc = col;
+    genesis deliverance 94;
+;
+
+// Quét một token (scan_token của C++). Kết quả: mã loại; vị trí ở tl, tc.
+// Trả -1 khi thụt lề không nhất quán (C++ ném ngoại lệ).
+genesis invoke scan(src: inscription, n: origin_integer32) -> origin_integer32:
+    genesis endure 1 == 1:
+        genesis verdict dedents > 0:
+            genesis dedents = dedents - 1;
+            genesis tl = line;
+            genesis tc = col;
+            genesis deliverance 83;
+        ;
+        genesis verdict pos >= n:
+            genesis tl = line;
+            genesis tc = col;
+            genesis deliverance 0;
+        ;
+        genesis verdict string::char_at(src, pos) == 10:
+            genesis line = line + 1;
+            genesis col = 0;
+            genesis pos = pos + 1;
+            genesis at_start = 1;
+            genesis cycle_shift;
+        ;
+        genesis verdict at_start == 1:
+            genesis establish origin_integer32 ci = 0;
+            genesis endure pos < n:
+                genesis establish origin_integer32 d = string::char_at(src, pos);
+                genesis verdict d == 32:
+                    genesis ci = ci + 1;
+                    genesis pos = pos + 1;
+                ;
+                nextlaw d == 9:
+                    genesis ci = ci + 4;
+                    genesis pos = pos + 1;
+                ;
+                nextlaw d == 10:
+                    genesis line = line + 1;
+                    genesis col = 0;
+                    genesis pos = pos + 1;
+                    genesis ci = 0;
+                ;
+                otherwise:
+                    genesis absolute_severance;
+                ;
+            ;
+            genesis establish origin_integer32 prev = ind[depth - 1];
+            genesis verdict ci > prev:
+                genesis ind[depth] = ci;
+                genesis depth = depth + 1;
+                genesis col = ci;
+                genesis at_start = 0;
+                genesis tl = line;
+                genesis tc = col;
+                genesis deliverance 82;
+            ;
+            genesis verdict ci < prev:
+                genesis establish origin_integer32 levels = 0;
+                genesis establish origin_integer32 go = 1;
+                genesis endure go == 1:
+                    genesis go = 0;
+                    genesis verdict depth > 0:
+                        genesis verdict ci < ind[depth - 1]:
+                            genesis depth = depth - 1;
+                            genesis levels = levels + 1;
+                            genesis go = 1;
+                        ;
+                    ;
+                ;
+                genesis verdict depth > 0:
+                    genesis verdict ci != ind[depth - 1]:
+                        genesis deliverance 0 - 1;
+                    ;
+                ;
+                genesis dedents = levels - 1;
+                genesis col = 0;
+                genesis at_start = 0;
+                genesis tl = line;
+                genesis tc = col;
+                genesis deliverance 83;
+            ;
+            genesis col = ci;
+            genesis at_start = 0;
+            genesis verdict pos >= n:
+                genesis tl = line;
+                genesis tc = col;
+                genesis deliverance 0;
+            ;
+        ;
+        genesis verdict string::char_at(src, pos) == 47:
+            genesis verdict peek(src, n, pos, 1) == 47:
+                genesis skip_line(src, n);
+                genesis cycle_shift;
+            ;
+        ;
+        genesis ts = pos;
+        genesis verdict string::char_at(src, pos) == 35:
+            genesis deliverance scan_directive(src, n);
+        ;
+        genesis verdict is_ws(string::char_at(src, pos)) == 1:
+            genesis col = col + 1;
+            genesis pos = pos + 1;
+            genesis cycle_shift;
+        ;
+        genesis absolute_severance;
+    ;
+    genesis sl = line;
+    genesis sc = col + 1;
+    genesis ts = pos;
+    genesis establish origin_integer32 k = string::char_at(src, pos);
+    genesis verdict k == 102:
+        genesis verdict peek(src, n, pos, 1) == 34:
+            genesis pos = pos + 1;
+            genesis col = col + 1;
+            genesis deliverance scan_fstr(src, n, 34);
+        ;
+        genesis verdict peek(src, n, pos, 1) == 39:
+            genesis pos = pos + 1;
+            genesis col = col + 1;
+            genesis deliverance scan_fstr(src, n, 39);
+        ;
+    ;
+    genesis verdict isdig(k) == 1:
+        genesis deliverance scan_number(src, n);
+    ;
+    genesis verdict isid0(k) == 1:
+        genesis deliverance scan_ident(src, n);
+    ;
+    genesis verdict k == 43:
+        genesis verdict peek(src, n, pos, 1) == 43:
+            genesis deliverance emit_fill(35, 2);
+        ;
+        genesis verdict peek(src, n, pos, 1) == 61:
+            genesis deliverance emit_fill(30, 2);
+        ;
+        genesis deliverance emit_fill(9, 1);
+    ;
+    genesis verdict k == 42:
+        genesis verdict peek(src, n, pos, 1) == 61:
+            genesis deliverance emit_fill(32, 2);
+        ;
+        genesis deliverance emit_fill(11, 1);
+    ;
+    genesis verdict k == 47:
+        genesis verdict peek(src, n, pos, 1) == 61:
+            genesis deliverance emit_fill(33, 2);
+        ;
+        genesis deliverance emit_fill(12, 1);
+    ;
+    genesis verdict k == 37:
+        genesis verdict peek(src, n, pos, 1) == 61:
+            genesis deliverance emit_fill(34, 2);
+        ;
+        genesis deliverance emit_fill(13, 1);
+    ;
+    genesis verdict k == 61:
+        genesis verdict peek(src, n, pos, 1) == 61:
+            genesis deliverance emit_fill(15, 2);
+        ;
+        genesis deliverance emit_fill(14, 1);
+    ;
+    genesis verdict k == 33:
+        genesis verdict peek(src, n, pos, 1) == 61:
+            genesis deliverance emit_fill(16, 2);
+        ;
+        genesis deliverance emit_fill(1, 1);
+    ;
+    genesis verdict k == 60:
+        genesis verdict peek(src, n, pos, 1) == 60:
+            genesis deliverance emit_fill(28, 2);
+        ;
+        genesis verdict peek(src, n, pos, 1) == 61:
+            genesis deliverance emit_fill(19, 2);
+        ;
+        genesis deliverance emit_fill(17, 1);
+    ;
+    genesis verdict k == 62:
+        genesis verdict peek(src, n, pos, 1) == 62:
+            genesis deliverance emit_fill(29, 2);
+        ;
+        genesis verdict peek(src, n, pos, 1) == 61:
+            genesis deliverance emit_fill(20, 2);
+        ;
+        genesis deliverance emit_fill(18, 1);
+    ;
+    genesis verdict k == 38:
+        genesis deliverance emit_fill(24, 1);
+    ;
+    genesis verdict k == 124:
+        genesis deliverance emit_fill(25, 1);
+    ;
+    genesis verdict k == 94:
+        genesis deliverance emit_fill(26, 1);
+    ;
+    genesis verdict k == 126:
+        genesis deliverance emit_fill(27, 1);
+    ;
+    genesis verdict k == 40:
+        genesis deliverance emit_fill(38, 1);
+    ;
+    genesis verdict k == 41:
+        genesis deliverance emit_fill(39, 1);
+    ;
+    genesis verdict k == 123:
+        genesis deliverance emit_fill(40, 1);
+    ;
+    genesis verdict k == 125:
+        genesis deliverance emit_fill(41, 1);
+    ;
+    genesis verdict k == 91:
+        genesis deliverance emit_fill(42, 1);
+    ;
+    genesis verdict k == 93:
+        genesis deliverance emit_fill(43, 1);
+    ;
+    genesis verdict k == 44:
+        genesis deliverance emit_fill(44, 1);
+    ;
+    genesis verdict k == 59:
+        genesis deliverance emit_fill(45, 1);
+    ;
+    genesis verdict k == 58:
+        genesis verdict peek(src, n, pos, 1) == 58:
+            genesis deliverance emit_fill(92, 2);
+        ;
+        genesis deliverance emit_fill(46, 1);
+    ;
+    genesis verdict k == 46:
+        genesis deliverance emit_fill(47, 1);
+    ;
+    genesis verdict k == 64:
+        genesis deliverance scan_annot(src, n);
+    ;
+    genesis verdict k == 45:
+        genesis verdict peek(src, n, pos, 1) == 45:
+            genesis deliverance emit_fill(36, 2);
+        ;
+        genesis verdict peek(src, n, pos, 1) == 61:
+            genesis deliverance emit_fill(31, 2);
+        ;
+        genesis verdict peek(src, n, pos, 1) == 62:
+            genesis deliverance emit_fill(37, 2);
+        ;
+        genesis deliverance emit_fill(10, 1);
+    ;
+    genesis verdict k == 34:
+        genesis deliverance scan_str(src, n, 34);
+    ;
+    genesis verdict k == 39:
+        genesis deliverance scan_str(src, n, 39);
+    ;
+    genesis deliverance emit_fill(1, 1);
+;
+
+
+
+// ---------- trạng thái token và lỗi ----------
+// Lỗi: ghi mã đầu tiên và đưa con trỏ về cuối để mọi vòng lặp kết thúc (như throw của C++).
+genesis invoke perr_set(code: origin_integer32):
+    genesis verdict perr == 0:
+        genesis perr = code;
+    ;
+    genesis tp = ntk;
+;
+
+genesis invoke tty(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis verdict tp >= ntk:
+        genesis deliverance 0;
+    ;
+    genesis deliverance *(m + 4 * tp);
+;
+
+genesis invoke thh(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis verdict tp >= ntk:
+        genesis deliverance 0;
+    ;
+    genesis deliverance *(m + 4 * tp + 1);
+;
+
+genesis invoke tlen(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis verdict tp >= ntk:
+        genesis deliverance 0;
+    ;
+    genesis deliverance *(m + 4 * tp + 3) - *(m + 4 * tp + 2);
+;
+
+// Tiêu thụ token nếu đúng loại ty (trả 1), không thì trả 0.
+genesis invoke accept(m: spatial_link_core_to origin_integer32, ty: origin_integer32) -> origin_integer32:
+    genesis verdict tty(m) == ty:
+        genesis tp = tp + 1;
+        genesis deliverance 1;
+    ;
+    genesis deliverance 0;
+;
+
+// Tên kiểu hợp lệ (is_type_name_token của C++).
+genesis invoke is_tname(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 t = tty(m);
+    genesis verdict t == TK_I32:
+        genesis deliverance 1;
+    ;
+    genesis verdict t == TK_I64:
+        genesis deliverance 1;
+    ;
+    genesis verdict t == TK_U32:
+        genesis deliverance 1;
+    ;
+    genesis verdict t == TK_U64:
+        genesis deliverance 1;
+    ;
+    genesis verdict t == TK_F32:
+        genesis deliverance 1;
+    ;
+    genesis verdict t == TK_F64:
+        genesis deliverance 1;
+    ;
+    genesis verdict t == TK_Bool:
+        genesis deliverance 1;
+    ;
+    genesis verdict t == TK_String:
+        genesis deliverance 1;
+    ;
+    genesis verdict t == TK_Char:
+        genesis deliverance 1;
+    ;
+    genesis verdict t == TK_Void:
+        genesis deliverance 1;
+    ;
+    genesis verdict t == TK_Ident:
+        genesis deliverance 1;
+    ;
+    genesis verdict t == TK_Ptr:
+        genesis deliverance 1;
+    ;
+    genesis verdict t == TK_Ref:
+        genesis deliverance 1;
+    ;
+    genesis verdict t == TK_BitAnd:
+        genesis deliverance 1;
+    ;
+    genesis verdict t == TK_Mul:
+        genesis deliverance 1;
+    ;
+    genesis deliverance 0;
+;
+
+// ---------- nút AST ----------
+// Trả chỉ số nút mới. Hết chỗ: báo lỗi 4 và trả 0 (nút 0 vẫn hợp lệ, không ghi ra ngoài vùng).
+genesis invoke mk(m: spatial_link_core_to origin_integer32, kind: origin_integer32, op: origin_integer32, h1: origin_integer32) -> origin_integer32:
+    genesis verdict nn >= NMAX:
+        genesis perr_set(4);
+        genesis deliverance 0;
+    ;
+    genesis establish origin_integer32 id = nn;
+    genesis nn = nn + 1;
+    genesis *(m + NB + 10 * id) = kind;
+    genesis *(m + NB + 10 * id + 1) = op;
+    genesis *(m + NB + 10 * id + 2) = h1;
+    genesis *(m + NB + 10 * id + 3) = 0;
+    genesis *(m + NB + 10 * id + 4) = 0;
+    genesis *(m + NB + 10 * id + 5) = 0 - 1;
+    genesis *(m + NB + 10 * id + 6) = 0 - 1;
+    genesis *(m + NB + 10 * id + 7) = 0 - 1;
+    genesis *(m + NB + 10 * id + 8) = 0 - 1;
+    genesis *(m + NB + 10 * id + 9) = 0;
+    genesis deliverance id;
+;
+
+genesis invoke nget(m: spatial_link_core_to origin_integer32, id: origin_integer32, k: origin_integer32) -> origin_integer32:
+    genesis deliverance *(m + NB + 10 * id + k);
+;
+
+genesis invoke nset(m: spatial_link_core_to origin_integer32, id: origin_integer32, k: origin_integer32, v: origin_integer32):
+    genesis *(m + NB + 10 * id + k) = v;
+;
+
+// Gắn c vào cuối danh sách con của p.
+genesis invoke addchild(m: spatial_link_core_to origin_integer32, p: origin_integer32, c: origin_integer32):
+    genesis establish origin_integer32 first = 0;
+    genesis verdict nget(m, p, 5) == 0 - 1:
+        genesis first = 1;
+    ;
+    genesis verdict first == 1:
+        genesis nset(m, p, 5, c);
+        genesis nset(m, p, 6, c);
+    ;
+    genesis verdict first == 0:
+        genesis nset(m, nget(m, p, 6), 7, c);
+        genesis nset(m, p, 6, c);
+    ;
+;
+
+// Gắn c vào cuối danh sách phụ của p (chuỗi, tham số, mục...).
+genesis invoke addaux(m: spatial_link_core_to origin_integer32, p: origin_integer32, c: origin_integer32):
+    genesis establish origin_integer32 empty = 0;
+    genesis verdict nget(m, p, 8) == 0 - 1:
+        genesis empty = 1;
+    ;
+    genesis verdict empty == 1:
+        genesis nset(m, p, 8, c);
+        genesis nset(m, p, 9, 1);
+    ;
+    genesis verdict empty == 0:
+        genesis establish origin_integer32 last = nget(m, p, 8);
+        genesis endure nget(m, last, 7) != 0 - 1:
+            genesis last = nget(m, last, 7);
+        ;
+        genesis nset(m, last, 7, c);
+        genesis nset(m, p, 9, nget(m, p, 9) + 1);
+    ;
+;
+
+genesis invoke mkbin(m: spatial_link_core_to origin_integer32, l: origin_integer32, op: origin_integer32, r: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 b = mk(m, NK_BinaryExpr, op, 0);
+    genesis addchild(m, b, l);
+    genesis addchild(m, b, r);
+    genesis deliverance b;
+;
+
+genesis invoke mkun(m: spatial_link_core_to origin_integer32, op: origin_integer32, s: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 u = mk(m, NK_UnaryExpr, op, 0);
+    genesis addchild(m, u, s);
+    genesis deliverance u;
+;
+
+// Toán tử nhị phân của tầng lvl (0 = or ... 8 = nhân/chia), -1 nếu không khớp.
+genesis invoke level_op(lvl: origin_integer32, ty: origin_integer32) -> origin_integer32:
+    genesis verdict lvl == 0:
+        genesis verdict ty == TK_OrKw:
+            genesis deliverance BO_Or;
+        ;
+    ;
+    genesis verdict lvl == 1:
+        genesis verdict ty == TK_AndKw:
+            genesis deliverance BO_And;
+        ;
+    ;
+    genesis verdict lvl == 2:
+        genesis verdict ty == TK_BitOr:
+            genesis deliverance BO_BitOr;
+        ;
+    ;
+    genesis verdict lvl == 3:
+        genesis verdict ty == TK_BitXor:
+            genesis deliverance BO_BitXor;
+        ;
+    ;
+    genesis verdict lvl == 4:
+        genesis verdict ty == TK_BitAnd:
+            genesis deliverance BO_BitAnd;
+        ;
+    ;
+    genesis verdict lvl == 5:
+        genesis verdict ty == TK_Shl:
+            genesis deliverance BO_Shl;
+        ;
+        genesis verdict ty == TK_Shr:
+            genesis deliverance BO_Shr;
+        ;
+    ;
+    genesis verdict lvl == 6:
+        genesis verdict ty == TK_Lt:
+            genesis deliverance BO_Lt;
+        ;
+        genesis verdict ty == TK_Gt:
+            genesis deliverance BO_Gt;
+        ;
+        genesis verdict ty == TK_Le:
+            genesis deliverance BO_Le;
+        ;
+        genesis verdict ty == TK_Ge:
+            genesis deliverance BO_Ge;
+        ;
+        genesis verdict ty == TK_Eq:
+            genesis deliverance BO_Eq;
+        ;
+        genesis verdict ty == TK_Ne:
+            genesis deliverance BO_Ne;
+        ;
+    ;
+    genesis verdict lvl == 7:
+        genesis verdict ty == TK_Add:
+            genesis deliverance BO_Add;
+        ;
+        genesis verdict ty == TK_Sub:
+            genesis deliverance BO_Sub;
+        ;
+    ;
+    genesis verdict lvl == 8:
+        genesis verdict ty == TK_Mul:
+            genesis deliverance BO_Mul;
+        ;
+        genesis verdict ty == TK_Div:
+            genesis deliverance BO_Div;
+        ;
+        genesis verdict ty == TK_Mod:
+            genesis deliverance BO_Mod;
+        ;
+    ;
+    genesis deliverance 0 - 1;
+;
+
+// Toán tử gán: = += -= *= /= %=, -1 nếu không phải.
+genesis invoke assign_op(ty: origin_integer32) -> origin_integer32:
+    genesis verdict ty == TK_Assign:
+        genesis deliverance BO_Assign;
+    ;
+    genesis verdict ty == TK_AddAssign:
+        genesis deliverance BO_AddAssign;
+    ;
+    genesis verdict ty == TK_SubAssign:
+        genesis deliverance BO_SubAssign;
+    ;
+    genesis verdict ty == TK_MulAssign:
+        genesis deliverance BO_MulAssign;
+    ;
+    genesis verdict ty == TK_DivAssign:
+        genesis deliverance BO_DivAssign;
+    ;
+    genesis verdict ty == TK_ModAssign:
+        genesis deliverance BO_ModAssign;
+    ;
+    genesis deliverance 0 - 1;
+;
+
+// Vế trái hợp lệ: *p, tên, a.b, a[i] (is_lvalue của C++).
+genesis invoke is_lvalue(m: spatial_link_core_to origin_integer32, idx: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 k = nget(m, idx, 0);
+    genesis verdict k == NK_UnaryExpr:
+        genesis verdict nget(m, idx, 1) == UO_Deref:
+            genesis deliverance 1;
+        ;
+        genesis deliverance 0;
+    ;
+    genesis verdict k == NK_Identifier:
+        genesis deliverance 1;
+    ;
+    genesis verdict k == NK_MemberExpr:
+        genesis deliverance 1;
+    ;
+    genesis verdict k == NK_IndexExpr:
+        genesis deliverance 1;
+    ;
+    genesis deliverance 0;
+;
+
+// ---------- biểu thức ----------
+genesis invoke p_expression(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis deliverance p_assignment(src, m);
+;
+
+genesis invoke p_assignment(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 left = p_level(src, m, 0);
+    genesis verdict is_lvalue(m, left) == 1:
+        genesis establish origin_integer32 aop = assign_op(tty(m));
+        genesis verdict aop >= 0:
+            genesis tp = tp + 1;
+            genesis establish origin_integer32 rr = p_assignment(src, m);
+            genesis deliverance mkbin(m, left, aop, rr);
+        ;
+    ;
+    genesis deliverance left;
+;
+
+// Tầng nhị phân trái kết hợp: 0 or, 1 and, 2 |, 3 ^, 4 &, 5 << >>, 6 so sánh, 7 + -, 8 * / %; 9 là unary.
+genesis invoke p_level(src: inscription, m: spatial_link_core_to origin_integer32, lvl: origin_integer32) -> origin_integer32:
+    genesis verdict lvl == 9:
+        genesis deliverance p_unary(src, m);
+    ;
+    genesis establish origin_integer32 left = p_level(src, m, lvl + 1);
+    genesis establish origin_integer32 go = 1;
+    genesis endure go == 1:
+        genesis establish origin_integer32 op = level_op(lvl, tty(m));
+        genesis verdict op < 0:
+            genesis go = 0;
+        ;
+        genesis verdict op >= 0:
+            genesis tp = tp + 1;
+            genesis establish origin_integer32 r = p_level(src, m, lvl + 1);
+            genesis left = mkbin(m, left, op, r);
+        ;
+    ;
+    genesis deliverance left;
+;
+
+genesis invoke p_unary(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis verdict accept(m, TK_Sub) == 1:
+        genesis deliverance mkun(m, UO_Neg, p_unary(src, m));
+    ;
+    genesis verdict accept(m, TK_NotKw) == 1:
+        genesis deliverance mkun(m, UO_Not, p_unary(src, m));
+    ;
+    genesis verdict accept(m, TK_BitNot) == 1:
+        genesis deliverance mkun(m, UO_BitNot, p_unary(src, m));
+    ;
+    genesis verdict accept(m, TK_BitAnd) == 1:
+        genesis deliverance mkun(m, UO_AddressOf, p_unary(src, m));
+    ;
+    genesis verdict accept(m, TK_Mul) == 1:
+        genesis deliverance mkun(m, UO_Deref, p_unary(src, m));
+    ;
+    genesis verdict accept(m, TK_Inc) == 1:
+        genesis deliverance mkun(m, UO_Inc, p_unary(src, m));
+    ;
+    genesis verdict accept(m, TK_Dec) == 1:
+        genesis deliverance mkun(m, UO_Dec, p_unary(src, m));
+    ;
+    genesis deliverance p_postfix(src, m, p_primary(src, m));
+;
+
+// Đối số cuộc gọi đến ')', thêm vào call như con.
+genesis invoke p_call_args(src: inscription, m: spatial_link_core_to origin_integer32, call: origin_integer32):
+    genesis endure 1 == 1:
+        genesis verdict tty(m) == TK_RParen:
+            genesis absolute_severance;
+        ;
+        genesis verdict tty(m) == TK_Eof:
+            genesis absolute_severance;
+        ;
+        genesis establish origin_integer32 a = p_expression(src, m);
+        genesis addchild(m, call, a);
+        genesis verdict accept(m, TK_Comma) == 1:
+            genesis cycle_shift;
+        ;
+        genesis absolute_severance;
+    ;
+    genesis verdict accept(m, TK_RParen) == 0:
+        genesis perr_set(2);
+    ;
+;
+
+// Mảng literal [ ... ] (đã tiêu thụ '[').
+genesis invoke p_arraylit(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 arr = mk(m, NK_ArrayLit, 0, 0);
+    genesis endure 1 == 1:
+        genesis verdict tty(m) == TK_RBracket:
+            genesis absolute_severance;
+        ;
+        genesis verdict tty(m) == TK_Eof:
+            genesis absolute_severance;
+        ;
+        genesis establish origin_integer32 e = p_expression(src, m);
+        genesis addchild(m, arr, e);
+        genesis verdict accept(m, TK_Comma) == 1:
+            genesis cycle_shift;
+        ;
+        genesis absolute_severance;
+    ;
+    genesis verdict accept(m, TK_RBracket) == 0:
+        genesis perr_set(2);
+    ;
+    genesis deliverance arr;
+;
+
+// Primary: literal, mảng, ngoặc, f-string, tên hoặc lời gọi.
+genesis invoke p_primary(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis verdict tty(m) == TK_IntLit:
+        genesis establish origin_integer32 hh = thh(m);
+        genesis tp = tp + 1;
+        genesis deliverance mk(m, NK_Literal, LK_Int, hh);
+    ;
+    genesis verdict tty(m) == TK_FloatLit:
+        genesis establish origin_integer32 hh = thh(m);
+        genesis tp = tp + 1;
+        genesis deliverance mk(m, NK_Literal, LK_Float, hh);
+    ;
+    genesis verdict tty(m) == TK_BoolLit:
+        genesis establish origin_integer32 hh = thh(m);
+        genesis tp = tp + 1;
+        genesis deliverance mk(m, NK_Literal, LK_Bool, hh);
+    ;
+    genesis verdict tty(m) == TK_CharLit:
+        genesis establish origin_integer32 hh = thh(m);
+        genesis tp = tp + 1;
+        genesis deliverance mk(m, NK_Literal, LK_Char, hh);
+    ;
+    genesis verdict tty(m) == TK_StringLit:
+        genesis establish origin_integer32 hh = thh(m);
+        genesis tp = tp + 1;
+        genesis deliverance mk(m, NK_Literal, LK_String, hh);
+    ;
+    genesis verdict tty(m) == TK_FStringLit:
+        genesis establish origin_integer32 fs = p_fstring(src, m);
+        genesis deliverance fs;
+    ;
+    genesis verdict accept(m, TK_LBracket) == 1:
+        genesis deliverance p_arraylit(src, m);
+    ;
+    genesis verdict accept(m, TK_LParen) == 1:
+        genesis establish origin_integer32 inner = p_expression(src, m);
+        genesis verdict accept(m, TK_RParen) == 0:
+            genesis perr_set(2);
+        ;
+        genesis deliverance inner;
+    ;
+    genesis verdict is_tname(m) == 1:
+        genesis establish origin_integer32 h = thh(m);
+        genesis tp = tp + 1;
+        genesis verdict accept(m, TK_LParen) == 1:
+            genesis establish origin_integer32 call = mk(m, NK_FuncCall, 0, h);
+            genesis p_call_args(src, m, call);
+            genesis deliverance p_postfix(src, m, call);
+        ;
+        genesis establish origin_integer32 idn = mk(m, NK_Identifier, 0, h);
+        genesis deliverance p_postfix(src, m, idn);
+    ;
+    genesis perr_set(2);
+    genesis deliverance 0;
+;
+
+// Hậu tố: (. | ::) tên [ (args) ], rồi [ ] lặp, rồi ++ / --.
+genesis invoke p_postfix(src: inscription, m: spatial_link_core_to origin_integer32, e0: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 e = e0;
+    genesis endure 1 == 1:
+        genesis establish origin_integer32 dotted = 0;
+        genesis establish origin_integer32 qual = 0;
+        genesis verdict accept(m, TK_Dot) == 1:
+            genesis dotted = 1;
+        ;
+        genesis verdict dotted == 0:
+            genesis verdict accept(m, TK_DoubleColon) == 1:
+                genesis dotted = 2;
+            ;
+        ;
+        genesis verdict dotted == 0:
+            genesis absolute_severance;
+        ;
+        genesis verdict is_tname(m) == 0:
+            genesis perr_set(2);
+            genesis absolute_severance;
+        ;
+        genesis establish origin_integer32 h = thh(m);
+        genesis establish origin_integer32 hl = tlen(m);
+        genesis tp = tp + 1;
+        genesis establish origin_integer32 is_call = accept(m, TK_LParen);
+        genesis verdict is_call == 1:
+            genesis establish origin_integer32 call = mk(m, NK_FuncCall, 1, h);
+            genesis addchild(m, call, e);
+            genesis verdict dotted == 2:
+                genesis verdict nget(m, e, 0) == NK_Identifier:
+                    genesis qual = hcat(hcat(nget(m, e, 2), hlit("::"), 2), h, hl);
+                ;
+                genesis verdict nget(m, e, 0) != NK_Identifier:
+                    genesis qual = h;
+                ;
+                genesis nset(m, call, 3, qual);
+            ;
+            genesis p_call_args(src, m, call);
+            genesis e = call;
+        ;
+        genesis verdict is_call == 0:
+            genesis establish origin_integer32 mem = mk(m, NK_MemberExpr, 0, h);
+            genesis addchild(m, mem, e);
+            genesis e = mem;
+        ;
+    ;
+    genesis endure 1 == 1:
+        genesis verdict accept(m, TK_LBracket) == 0:
+            genesis absolute_severance;
+        ;
+        genesis establish origin_integer32 ix = mk(m, NK_IndexExpr, 0, 0);
+        genesis addchild(m, ix, e);
+        genesis establish origin_integer32 sub = p_expression(src, m);
+        genesis addchild(m, ix, sub);
+        genesis verdict accept(m, TK_RBracket) == 0:
+            genesis perr_set(2);
+        ;
+        genesis e = ix;
+    ;
+    genesis verdict accept(m, TK_Inc) == 1:
+        genesis deliverance mkun(m, UO_Inc, e);
+    ;
+    genesis verdict accept(m, TK_Dec) == 1:
+        genesis deliverance mkun(m, UO_Dec, e);
+    ;
+    genesis deliverance e;
+;
+
+// ---------- f-string: "rune_fusion(văn bản, biểu thức, ...)" ----------
+// Đoạn con {biểu thức} được tokenize lại trên hậu tố của src (giới hạn độ dài), rồi phân tích.
+genesis invoke p_sub_expr(src: inscription, m: spatial_link_core_to origin_integer32, a: origin_integer32, b: origin_integer32) -> origin_integer32:
+    genesis establish inscription rest = string::substr(src, a);
+    genesis establish origin_integer32 outer_tp = tp;
+    genesis establish origin_integer32 outer_ntk = ntk;
+    lex_reset();
+    genesis establish origin_integer32 lx = lex_all(rest, b - a, m);
+    genesis verdict lx < 0:
+        genesis perr_set(2);
+        genesis ntk = outer_ntk;
+        genesis tp = outer_tp;
+        genesis deliverance 0;
+    ;
+    genesis tp = outer_ntk;
+    genesis establish origin_integer32 r = p_expression(rest, m);
+    genesis tp = outer_tp;
+    genesis ntk = outer_ntk;
+    genesis deliverance r;
+;
+
+genesis invoke p_fstring(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    // Token hiện tại là FStringLit (chưa tiêu thụ). Nội dung nằm sau 'f"' và trước '"' cuối.
+    genesis establish origin_integer32 cs = *(m + 4 * tp + 2) + 2;
+    genesis establish origin_integer32 ce = *(m + 4 * tp + 3) - 1;
+    genesis tp = tp + 1;
+    genesis establish origin_integer32 call = mk(m, NK_FuncCall, 0, hlit("rune_fusion"));
+    genesis establish origin_integer32 i = cs;
+    genesis endure i < ce:
+        genesis establish origin_integer32 brace = i;
+        genesis establish origin_integer32 found = 0;
+        genesis endure brace < ce:
+            genesis verdict string::char_at(src, brace) == 123:
+                genesis found = 1;
+                genesis absolute_severance;
+            ;
+            genesis brace = brace + 1;
+        ;
+        genesis verdict found == 0:
+            genesis addchild(m, call, mk_strlit(m, src, i, ce));
+            genesis absolute_severance;
+        ;
+        genesis verdict brace > i:
+            genesis addchild(m, call, mk_strlit(m, src, i, brace));
+        ;
+        genesis establish origin_integer32 depth = 1;
+        genesis establish origin_integer32 en = brace + 1;
+        genesis endure en < ce:
+            genesis verdict depth == 0:
+                genesis absolute_severance;
+            ;
+            genesis verdict string::char_at(src, en) == 123:
+                genesis depth = depth + 1;
+            ;
+            genesis verdict string::char_at(src, en) == 125:
+                genesis depth = depth - 1;
+            ;
+            genesis en = en + 1;
+        ;
+        genesis verdict depth != 0:
+            genesis perr_set(2);
+            genesis absolute_severance;
+        ;
+        // Biểu thức nằm trong (brace+1 .. en-1) với '}' cuối tại en-1.
+        genesis addchild(m, call, p_sub_expr(src, m, brace + 1, en - 1));
+        genesis i = en;
+    ;
+    genesis deliverance call;
+;
+
+// Literal chuỗi từ src[a..b).
+genesis invoke mk_strlit(m: spatial_link_core_to origin_integer32, src: inscription, a: origin_integer32, b: origin_integer32) -> origin_integer32:
+    genesis deliverance mk(m, NK_Literal, LK_String, hsh(src, a, b));
+;
+
+
+// ---------- hỗ trợ chung ----------
+genesis invoke tnext(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis verdict tp + 1 >= ntk:
+        genesis deliverance 0;
+    ;
+    genesis deliverance *(m + 4 * (tp + 1));
+;
+
+// Băm của token vừa tiêu thụ (tp-1).
+genesis invoke pthh(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis deliverance *(m + 4 * (tp - 1) + 1);
+;
+
+genesis invoke need_god(m: spatial_link_core_to origin_integer32):
+    genesis verdict god == 0:
+        genesis perr_set(2);
+    ;
+;
+
+genesis invoke need_basic(m: spatial_link_core_to origin_integer32):
+    genesis verdict basic == 0:
+        genesis perr_set(2);
+    ;
+;
+
+// Từ khóa Genesis đã khai báo? (danh sách KB, không trùng)
+genesis invoke kw_has(m: spatial_link_core_to origin_integer32, h: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 i = 0;
+    genesis endure i < nkw:
+        genesis verdict *(m + KB + i) == h:
+            genesis deliverance 1;
+        ;
+        genesis i = i + 1;
+    ;
+    genesis deliverance 0;
+;
+
+genesis invoke kw_add(m: spatial_link_core_to origin_integer32, h: origin_integer32):
+    genesis establish origin_integer32 dup = kw_has(m, h);
+    genesis verdict dup == 0:
+        genesis verdict nkw >= KMAX:
+            genesis perr_set(4);
+        ;
+        genesis verdict nkw < KMAX:
+            genesis *(m + KB + nkw) = h;
+            genesis nkw = nkw + 1;
+        ;
+    ;
+;
+
+// Tên keyword cần tiền tố 'genesis' ứng với loại token (-1 nếu không cần).
+genesis invoke need_kw_hash(ty: origin_integer32) -> origin_integer32:
+    genesis verdict ty == TK_Let:
+        genesis deliverance hlit("establish");
+    ;
+    genesis verdict ty == TK_Const:
+        genesis deliverance hlit("immutable");
+    ;
+    genesis verdict ty == TK_Var:
+        genesis deliverance hlit("vessel_of_creation");
+    ;
+    genesis verdict ty == TK_If:
+        genesis deliverance hlit("verdict");
+    ;
+    genesis verdict ty == TK_While:
+        genesis deliverance hlit("endure");
+    ;
+    genesis verdict ty == TK_For:
+        genesis deliverance hlit("traverse");
+    ;
+    genesis verdict ty == TK_Return:
+        genesis deliverance hlit("deliverance");
+    ;
+    genesis verdict ty == TK_Func:
+        genesis deliverance hlit("invoke");
+    ;
+    genesis verdict ty == TK_Extern:
+        genesis deliverance hlit("foreign");
+    ;
+    genesis verdict ty == TK_Class:
+        genesis deliverance hlit("genus");
+    ;
+    genesis verdict ty == TK_Struct:
+        genesis deliverance hlit("composaggregate");
+    ;
+    genesis verdict ty == TK_Switch:
+        genesis deliverance hlit("fate");
+    ;
+    genesis verdict ty == TK_Match:
+        genesis deliverance hlit("recognition");
+    ;
+    genesis deliverance 0 - 1;
+;
+
+// Cần tiền tố genesis? (structural_keyword_needs_prefix của C++). Trả 1 nếu lỗi.
+genesis invoke prefix_missing(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 kw = need_kw_hash(tty(m));
+    genesis verdict kw < 0:
+        genesis deliverance 0;
+    ;
+    genesis verdict sovereign == 1:
+        genesis deliverance 0;
+    ;
+    genesis verdict kw_has(m, kw) == 1:
+        genesis deliverance 0;
+    ;
+    genesis deliverance 1;
+;
+
+// Kiểu: tiền tố (*, &, ~ -> con trỏ; ref -> bond), tên cơ sở, generic, hậu tố [].
+// Trả băm của chuỗi kiểu; độ dài đặt vào tylen.
+genesis invoke p_type(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 pk = tty(m);
+    genesis establish origin_integer32 has_pfx = 0;
+    genesis establish origin_integer32 ph = 0;
+    genesis establish origin_integer32 pl = 0;
+    genesis verdict pk == TK_Ptr:
+        genesis has_pfx = 1;
+        genesis ph = hlit("spatial_link_core_to ");
+        genesis pl = llit("spatial_link_core_to ");
+    ;
+    genesis verdict pk == TK_BitAnd:
+        genesis has_pfx = 1;
+        genesis ph = hlit("spatial_link_core_to ");
+        genesis pl = llit("spatial_link_core_to ");
+    ;
+    genesis verdict pk == TK_Mul:
+        genesis has_pfx = 1;
+        genesis ph = hlit("spatial_link_core_to ");
+        genesis pl = llit("spatial_link_core_to ");
+    ;
+    genesis verdict pk == TK_Ref:
+        genesis has_pfx = 1;
+        genesis ph = hlit("bond ");
+        genesis pl = llit("bond ");
+    ;
+    genesis verdict has_pfx == 1:
+        genesis tp = tp + 1;
+    ;
+    genesis verdict is_tname(m) == 0:
+        genesis perr_set(2);
+        genesis tylen = 0;
+        genesis deliverance 0;
+    ;
+    genesis establish origin_integer32 bh = thh(m);
+    genesis establish origin_integer32 bl = tlen(m);
+    genesis tp = tp + 1;
+    genesis establish origin_integer32 h = bh;
+    genesis establish origin_integer32 l = bl;
+    genesis verdict has_pfx == 1:
+        genesis h = hcat(ph, bh, bl);
+        genesis l = pl + bl;
+    ;
+    // Kiểu generic: uncertainty<T>, causality<T,U> (chỉ khi không có tiền tố).
+    genesis verdict has_pfx == 0:
+        genesis verdict bl == 11:
+            genesis verdict bh == hlit("uncertainty"):
+                genesis verdict tty(m) == TK_Lt:
+                    genesis tp = tp + 1;
+                    genesis establish origin_integer32 f1 = p_type(m);
+                    genesis establish origin_integer32 fl = tylen;
+                    genesis verdict accept(m, TK_Gt) == 0:
+                        genesis perr_set(2);
+                    ;
+                    genesis h = hcat(hcat(hlit("uncertainty<"), f1, fl), hlit(">"), 1);
+                    genesis l = llit("uncertainty<") + fl + 1;
+                ;
+            ;
+        ;
+        genesis verdict bl == 9:
+            genesis verdict bh == hlit("causality"):
+                genesis verdict tty(m) == TK_Lt:
+                    genesis tp = tp + 1;
+                    genesis establish origin_integer32 g1 = p_type(m);
+                    genesis establish origin_integer32 g1l = tylen;
+                    genesis verdict accept(m, TK_Comma) == 0:
+                        genesis perr_set(2);
+                    ;
+                    genesis establish origin_integer32 g2 = p_type(m);
+                    genesis establish origin_integer32 g2l = tylen;
+                    genesis verdict accept(m, TK_Gt) == 0:
+                        genesis perr_set(2);
+                    ;
+                    genesis h = hcat(hcat(hcat(hcat(hlit("causality<"), g1, g1l), hlit(","), 1), g2, g2l), hlit(">"), 1);
+                    genesis l = llit("causality<") + g1l + 1 + g2l + 1;
+                ;
+            ;
+        ;
+    ;
+    genesis tylen = l;
+    // Hậu tố mảng: T[] -> array[T]
+    genesis endure 1 == 1:
+        genesis verdict tty(m) != TK_LBracket:
+            genesis absolute_severance;
+        ;
+        genesis verdict tnext(m) != TK_RBracket:
+            genesis absolute_severance;
+        ;
+        genesis tp = tp + 2;
+        genesis h = hcat(hlit("array["), h, l);
+        genesis l = llit("array[") + l;
+        genesis h = hcat(h, hlit("]"), 1);
+        genesis l = l + 1;
+    ;
+    genesis tylen = l;
+    genesis deliverance h;
+;
+
+
+// ---------- incorporate, namespace, sanction, khối keyword Genesis ----------
+genesis invoke p_incorporate(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 inc = mk(m, NK_IncorporateStmt, 0, 0);
+    genesis establish origin_integer32 item = mk(m, KITEM, 0, 0);
+    genesis verdict is_tname(m) == 0:
+        genesis perr_set(2);
+    ;
+    genesis nset(m, item, 2, thh(m));
+    genesis tp = tp + 1;
+    genesis verdict accept(m, TK_Only) == 1:
+        genesis nset(m, item, 1, 1);
+        genesis establish origin_integer32 more = 1;
+        genesis endure more == 1:
+            genesis verdict is_tname(m) == 0:
+                genesis perr_set(2);
+                genesis absolute_severance;
+            ;
+            genesis addaux(m, item, mk(m, KSTR, 0, thh(m)));
+            genesis tp = tp + 1;
+            genesis verdict accept(m, TK_Comma) == 0:
+                genesis more = 0;
+            ;
+        ;
+    ;
+    genesis addaux(m, inc, item);
+    genesis verdict accept(m, TK_Semi) == 0:
+        genesis perr_set(2);
+    ;
+    genesis deliverance inc;
+;
+
+genesis invoke p_namespace(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis need_god(m);
+    genesis verdict is_tname(m) == 0:
+        genesis perr_set(2);
+    ;
+    genesis establish origin_integer32 ns = mk(m, NK_NamespaceDecl, 0, thh(m));
+    genesis tp = tp + 1;
+    genesis verdict accept(m, TK_Colon) == 0:
+        genesis perr_set(2);
+    ;
+    genesis verdict accept(m, TK_Indent) == 0:
+        genesis perr_set(2);
+    ;
+    genesis endure 1 == 1:
+        genesis verdict tty(m) == TK_Dedent:
+            genesis absolute_severance;
+        ;
+        genesis verdict tty(m) == TK_Eof:
+            genesis absolute_severance;
+        ;
+        genesis verdict accept(m, TK_Semi) == 1:
+            genesis cycle_shift;
+        ;
+        genesis addchild(m, ns, p_decl(src, m));
+    ;
+    genesis endure tty(m) == TK_Dedent:
+        genesis tp = tp + 1;
+    ;
+    genesis verdict accept(m, TK_Semi) == 0:
+        genesis perr_set(2);
+    ;
+    genesis deliverance ns;
+;
+
+// Đã có mục trùng (cùng loại: toán tử hoặc hàm) trong danh sách sanction?
+genesis invoke san_dup(m: spatial_link_core_to origin_integer32, san: origin_integer32, h: origin_integer32, op: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 cur = nget(m, san, 8);
+    genesis endure cur != 0 - 1:
+        genesis verdict nget(m, cur, 1) == op:
+            genesis verdict nget(m, cur, 2) == h:
+                genesis deliverance 1;
+            ;
+        ;
+        genesis cur = nget(m, cur, 7);
+    ;
+    genesis deliverance 0;
+;
+
+genesis invoke p_sanction(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis need_god(m);
+    genesis establish origin_integer32 san = mk(m, NK_SanctionBlock, 0, 0);
+    genesis verdict accept(m, TK_Colon) == 0:
+        genesis verdict accept(m, TK_Sanction) == 0:
+            genesis perr_set(2);
+        ;
+        genesis verdict accept(m, TK_Colon) == 0:
+            genesis perr_set(2);
+        ;
+    ;
+    genesis verdict accept(m, TK_Indent) == 0:
+        genesis perr_set(2);
+    ;
+    genesis endure 1 == 1:
+        genesis verdict tty(m) == TK_Dedent:
+            genesis absolute_severance;
+        ;
+        genesis verdict tty(m) == TK_Semi:
+            genesis absolute_severance;
+        ;
+        genesis verdict tty(m) == TK_Eof:
+            genesis absolute_severance;
+        ;
+        genesis verdict is_tname(m) == 0:
+            genesis perr_set(2);
+            genesis absolute_severance;
+        ;
+        genesis establish origin_integer32 nh = thh(m);
+        genesis establish origin_integer32 nl = tlen(m);
+        genesis tp = tp + 1;
+        genesis verdict accept(m, TK_DoubleColon) == 1:
+            genesis verdict tty(m) != TK_Ident:
+                genesis perr_set(2);
+                genesis absolute_severance;
+            ;
+            genesis nh = hcat(hcat(nh, hlit("::"), 2), thh(m), tlen(m));
+            genesis nl = nl + 2 + tlen(m);
+            genesis tp = tp + 1;
+        ;
+        genesis establish origin_integer32 isf = accept(m, TK_LParen);
+        genesis verdict isf == 1:
+            genesis verdict accept(m, TK_RParen) == 0:
+                genesis perr_set(2);
+                genesis absolute_severance;
+            ;
+            genesis verdict san_dup(m, san, nh, 1) == 1:
+                genesis perr_set(2);
+                genesis absolute_severance;
+            ;
+            genesis addaux(m, san, mk(m, KSTR, 1, nh));
+        ;
+        genesis verdict isf == 0:
+            genesis verdict san_dup(m, san, nh, 0) == 1:
+                genesis perr_set(2);
+                genesis absolute_severance;
+            ;
+            genesis addaux(m, san, mk(m, KSTR, 0, nh));
+        ;
+        genesis verdict accept(m, TK_Semi) == 0:
+            genesis perr_set(2);
+            genesis absolute_severance;
+        ;
+    ;
+    genesis endure tty(m) == TK_Dedent:
+        genesis tp = tp + 1;
+    ;
+    genesis verdict accept(m, TK_Semi) == 0:
+        genesis perr_set(2);
+    ;
+    genesis deliverance san;
+;
+
+// Khối "Genesis:" khai báo keyword. Mỗi mục phải là một từ khóa thật của ngôn ngữ.
+genesis invoke p_kwblock(src: inscription, m: spatial_link_core_to origin_integer32):
+    genesis need_god(m);
+    genesis verdict accept(m, TK_Indent) == 0:
+        genesis perr_set(2);
+    ;
+    genesis endure 1 == 1:
+        genesis verdict tty(m) == TK_Dedent:
+            genesis absolute_severance;
+        ;
+        genesis verdict tty(m) == TK_Semi:
+            genesis absolute_severance;
+        ;
+        genesis verdict tty(m) == TK_Eof:
+            genesis absolute_severance;
+        ;
+        genesis verdict kw_kind(src, *(m + 4 * tp + 2), *(m + 4 * tp + 3)) == 7:
+            genesis perr_set(2);
+            genesis absolute_severance;
+        ;
+        genesis kw_add(m, thh(m));
+        genesis tp = tp + 1;
+        genesis verdict accept(m, TK_Semi) == 0:
+            genesis perr_set(2);
+            genesis absolute_severance;
+        ;
+    ;
+    genesis endure tty(m) == TK_Dedent:
+        genesis tp = tp + 1;
+    ;
+    genesis verdict accept(m, TK_Semi) == 0:
+        genesis perr_set(2);
+    ;
+;
+
+// ---------- khai báo (genesis_declaration) ----------
+genesis invoke p_decl(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 isx = accept(m, TK_Extern);
+    genesis establish origin_integer32 expo = accept(m, TK_Export);
+    genesis verdict isx == 1:
+        genesis verdict tty(m) != TK_Func:
+            genesis perr_set(2);
+        ;
+    ;
+    genesis verdict accept(m, TK_Func) == 1:
+        genesis establish origin_integer32 f = mk(m, NK_FuncDef, expo * 2 + isx, 0);
+        genesis verdict tty(m) != TK_Ident:
+            genesis perr_set(2);
+        ;
+        genesis nset(m, f, 2, thh(m));
+        genesis tp = tp + 1;
+        genesis verdict accept(m, TK_LParen) == 1:
+            genesis endure 1 == 1:
+                genesis verdict tty(m) == TK_RParen:
+                    genesis absolute_severance;
+                ;
+                genesis verdict tty(m) == TK_Eof:
+                    genesis absolute_severance;
+                ;
+                genesis verdict tty(m) != TK_Ident:
+                    genesis perr_set(2);
+                    genesis absolute_severance;
+                ;
+                genesis establish origin_integer32 pname = thh(m);
+                genesis tp = tp + 1;
+                genesis verdict accept(m, TK_Colon) == 0:
+                    genesis perr_set(2);
+                ;
+                genesis establish origin_integer32 pty = p_type(m);
+                genesis establish origin_integer32 prm = mk(m, KPARAM, 0, pname);
+                genesis nset(m, prm, 3, pty);
+                genesis addaux(m, f, prm);
+                genesis verdict accept(m, TK_Comma) == 1:
+                    genesis cycle_shift;
+                ;
+                genesis absolute_severance;
+            ;
+            genesis verdict accept(m, TK_RParen) == 0:
+                genesis perr_set(2);
+            ;
+        ;
+        genesis verdict accept(m, TK_RArrow) == 1:
+            genesis nset(m, f, 3, p_type(m));
+        ;
+        genesis verdict isx == 1:
+            genesis verdict accept(m, TK_Semi) == 0:
+                genesis perr_set(2);
+            ;
+            genesis deliverance f;
+        ;
+        genesis verdict accept(m, TK_Colon) == 0:
+            genesis perr_set(2);
+        ;
+        genesis verdict tty(m) != TK_Indent:
+            genesis perr_set(2);
+        ;
+        genesis tp = tp + 1;
+        genesis addchild(m, f, p_block(src, m, 0));
+        genesis deliverance f;
+    ;
+    genesis verdict accept(m, TK_Class) == 1:
+        genesis establish origin_integer32 cg = mk(m, NK_GenesisDecl, 0, 0);
+        genesis nset(m, cg, 2, hlit("genus"));
+        genesis verdict tty(m) != TK_Ident:
+            genesis perr_set(2);
+        ;
+        genesis nset(m, cg, 3, thh(m));
+        genesis tp = tp + 1;
+        genesis verdict accept(m, TK_Colon) == 0:
+            genesis perr_set(2);
+        ;
+        genesis verdict tty(m) != TK_Indent:
+            genesis perr_set(2);
+        ;
+        genesis tp = tp + 1;
+        genesis addchild(m, cg, p_block(src, m, 0));
+        genesis deliverance cg;
+    ;
+    genesis verdict accept(m, TK_Struct) == 1:
+        genesis establish origin_integer32 sg = mk(m, NK_GenesisDecl, 0, 0);
+        genesis nset(m, sg, 2, hlit("composaggregate"));
+        genesis verdict tty(m) != TK_Ident:
+            genesis perr_set(2);
+        ;
+        genesis nset(m, sg, 3, thh(m));
+        genesis tp = tp + 1;
+        genesis verdict accept(m, TK_Colon) == 0:
+            genesis perr_set(2);
+        ;
+        genesis verdict tty(m) != TK_Indent:
+            genesis perr_set(2);
+        ;
+        genesis tp = tp + 1;
+        genesis addchild(m, sg, p_block(src, m, 0));
+        genesis deliverance sg;
+    ;
+    genesis verdict accept(m, TK_Var) == 1:
+        genesis establish origin_integer32 vg = mk(m, NK_GenesisDecl, 0, 0);
+        genesis nset(m, vg, 2, hlit("vessel_of_creation"));
+        genesis verdict is_tname(m) == 0:
+            genesis perr_set(2);
+        ;
+        genesis nset(m, vg, 4, p_type(m));
+        genesis verdict tty(m) != TK_Ident:
+            genesis perr_set(2);
+        ;
+        genesis nset(m, vg, 3, thh(m));
+        genesis tp = tp + 1;
+        genesis verdict accept(m, TK_Assign) == 1:
+            genesis addchild(m, vg, p_expression(src, m));
+        ;
+        genesis verdict accept(m, TK_Semi) == 0:
+            genesis perr_set(2);
+        ;
+        genesis deliverance vg;
+    ;
+    genesis verdict accept(m, TK_Incorporate) == 1:
+        genesis deliverance p_incorporate(m);
+    ;
+    genesis perr_set(2);
+    genesis deliverance 0;
+;
+
+// ---------- khối và câu lệnh (genesis_block_body, genesis_statement) ----------
+genesis invoke p_block(src: inscription, m: spatial_link_core_to origin_integer32, req: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 blk = mk(m, NK_Block, 0, 0);
+    genesis endure 1 == 1:
+        genesis verdict tty(m) == TK_Dedent:
+            genesis absolute_severance;
+        ;
+        genesis verdict tty(m) == TK_Eof:
+            genesis absolute_severance;
+        ;
+        genesis verdict accept(m, TK_Genesis) == 1:
+            genesis addchild(m, blk, p_statement(src, m));
+            genesis cycle_shift;
+        ;
+        genesis verdict prefix_missing(m) == 1:
+            genesis perr_set(2);
+            genesis absolute_severance;
+        ;
+        genesis addchild(m, blk, p_statement(src, m));
+    ;
+    genesis endure tty(m) == TK_Dedent:
+        genesis tp = tp + 1;
+    ;
+    genesis verdict req == 1:
+        genesis verdict accept(m, TK_Semi) == 0:
+            genesis perr_set(2);
+        ;
+        genesis deliverance blk;
+    ;
+    genesis verdict accept(m, TK_Semi) == 0:
+        genesis verdict tty(m) != TK_Elif:
+            genesis verdict tty(m) != TK_Else:
+                genesis verdict tty(m) != TK_Eof:
+                    genesis perr_set(2);
+                ;
+            ;
+        ;
+    ;
+    genesis deliverance blk;
+;
+
+// Khai báo biến let/const (không gồm tiền tố chú thích; caller đã tiêu thụ từ khóa).
+genesis invoke p_vardecl(src: inscription, m: spatial_link_core_to origin_integer32, mut: origin_integer32, dragon: origin_integer32, holder: origin_integer32, nann: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 decl = mk(m, NK_VarDecl, mut + 2 * dragon, 0);
+    genesis verdict nann > 0:
+        genesis nset(m, decl, 8, nget(m, holder, 8));
+        genesis nset(m, decl, 9, nann);
+    ;
+    genesis verdict is_tname(m) == 0:
+        genesis perr_set(2);
+    ;
+    genesis nset(m, decl, 3, p_type(m));
+    genesis verdict tty(m) != TK_Ident:
+        genesis perr_set(2);
+    ;
+    genesis nset(m, decl, 2, thh(m));
+    genesis tp = tp + 1;
+    genesis verdict accept(m, TK_Assign) == 1:
+        genesis addchild(m, decl, p_expression(src, m));
+    ;
+    genesis verdict accept(m, TK_Semi) == 0:
+        genesis perr_set(2);
+    ;
+    genesis deliverance decl;
+;
+
+genesis invoke p_statement(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    // (1) Chú thích @...
+    genesis establish origin_integer32 holder = mk(m, KSTR, 0, 0);
+    genesis establish origin_integer32 nann = 0;
+    genesis endure 1 == 1:
+        genesis verdict accept(m, TK_Annotation) == 0:
+            genesis absolute_severance;
+        ;
+        genesis addaux(m, holder, mk(m, KSTR, 0, pthh(m)));
+        genesis nann = nann + 1;
+    ;
+    genesis verdict nann > 0:
+        genesis verdict tty(m) == TK_Let:
+            genesis establish origin_integer32 dg1 = ann_flags(m, holder, 1);
+            genesis tp = tp + 1;
+            genesis deliverance p_vardecl(src, m, 1, dg1, holder, nann);
+        ;
+        genesis verdict tty(m) == TK_Const:
+            genesis establish origin_integer32 dg2 = ann_flags(m, holder, 1);
+            genesis tp = tp + 1;
+            genesis deliverance p_vardecl(src, m, 0, dg2, holder, nann);
+        ;
+        // Chỉ có chú thích, không có let/const: mỗi chú thích khác đóng bằng ';' và trả câu lệnh rỗng.
+        genesis establish origin_integer32 cur = nget(m, holder, 8);
+        genesis endure cur != 0 - 1:
+            genesis establish origin_integer32 ah = nget(m, cur, 2);
+            genesis verdict ah == hlit("@star_king"):
+                genesis need_god(m);
+                genesis sovereign = 1;
+            ;
+            genesis verdict ah == hlit("@dragonoid"):
+                genesis need_basic(m);
+            ;
+            genesis verdict ah != hlit("@star_king"):
+                genesis verdict ah != hlit("@dragonoid"):
+                    genesis verdict accept(m, TK_Semi) == 0:
+                        genesis perr_set(2);
+                    ;
+                    genesis deliverance mk(m, NK_ExprStmt, 0, 0);
+                ;
+            ;
+            genesis cur = nget(m, cur, 7);
+        ;
+        genesis verdict accept(m, TK_Semi) == 0:
+            genesis perr_set(2);
+        ;
+        genesis deliverance mk(m, NK_ExprStmt, 0, 0);
+    ;
+    // (2) Initialize_Heaven
+    genesis verdict accept(m, TK_Initialize_Heaven) == 1:
+        genesis verdict sovereign == 0:
+            genesis perr_set(2);
+        ;
+        genesis need_basic(m);
+        genesis verdict accept(m, TK_Semi) == 0:
+            genesis perr_set(2);
+        ;
+        genesis deliverance mk(m, NK_InitializeHeavenStmt, 0, 0);
+    ;
+    // (3) Sanction
+    genesis verdict accept(m, TK_Sanction) == 1:
+        genesis deliverance p_sanction(m);
+    ;
+    // (4) let / const
+    genesis verdict accept(m, TK_Let) == 1:
+        genesis deliverance p_vardecl(src, m, 1, 0, holder, 0);
+    ;
+    genesis verdict accept(m, TK_Const) == 1:
+        genesis deliverance p_vardecl(src, m, 0, 0, holder, 0);
+    ;
+    // (5) verdict
+    genesis verdict accept(m, TK_If) == 1:
+        genesis need_basic(m);
+        genesis establish origin_integer32 ifn = mk(m, NK_IfStmt, 0, 0);
+        genesis verdict tty(m) == TK_LParen:
+            genesis perr_set(2);
+        ;
+        genesis addchild(m, ifn, p_expression(src, m));
+        genesis verdict accept(m, TK_Colon) == 0:
+            genesis perr_set(2);
+        ;
+        genesis verdict tty(m) != TK_Indent:
+            genesis perr_set(2);
+        ;
+        genesis tp = tp + 1;
+        genesis addchild(m, ifn, p_block(src, m, 1));
+        genesis endure 1 == 1:
+            genesis verdict accept(m, TK_Elif) == 0:
+                genesis absolute_severance;
+            ;
+            genesis addchild(m, ifn, p_expression(src, m));
+            genesis verdict accept(m, TK_Colon) == 0:
+                genesis perr_set(2);
+            ;
+            genesis verdict tty(m) != TK_Indent:
+                genesis perr_set(2);
+            ;
+            genesis tp = tp + 1;
+            genesis addchild(m, ifn, p_block(src, m, 1));
+        ;
+        genesis verdict accept(m, TK_Else) == 1:
+            genesis verdict accept(m, TK_Colon) == 0:
+                genesis perr_set(2);
+            ;
+            genesis verdict tty(m) != TK_Indent:
+                genesis perr_set(2);
+            ;
+            genesis tp = tp + 1;
+            genesis addchild(m, ifn, p_block(src, m, 1));
+        ;
+        genesis deliverance ifn;
+    ;
+    // (6) endure (while)
+    genesis verdict accept(m, TK_While) == 1:
+        genesis need_basic(m);
+        genesis establish origin_integer32 wn = mk(m, NK_WhileStmt, 0, 0);
+        genesis verdict tty(m) == TK_LParen:
+            genesis perr_set(2);
+        ;
+        genesis addchild(m, wn, p_expression(src, m));
+        genesis verdict accept(m, TK_Colon) == 0:
+            genesis perr_set(2);
+        ;
+        genesis verdict tty(m) != TK_Indent:
+            genesis perr_set(2);
+        ;
+        genesis tp = tp + 1;
+        genesis addchild(m, wn, p_block(src, m, 0));
+        genesis deliverance wn;
+    ;
+    // (7) traverse (for)
+    genesis verdict accept(m, TK_For) == 1:
+        genesis need_basic(m);
+        genesis verdict tty(m) != TK_Ident:
+            genesis perr_set(2);
+        ;
+        genesis establish origin_integer32 fn = mk(m, NK_ForStmt, 0, thh(m));
+        genesis tp = tp + 1;
+        genesis verdict accept(m, TK_In) == 1:
+            genesis addchild(m, fn, p_expression(src, m));
+        ;
+        genesis verdict accept(m, TK_Colon) == 0:
+            genesis perr_set(2);
+        ;
+        genesis verdict tty(m) != TK_Indent:
+            genesis perr_set(2);
+        ;
+        genesis tp = tp + 1;
+        genesis addchild(m, fn, p_block(src, m, 0));
+        genesis deliverance fn;
+    ;
+    // (8) fate / recognition
+    genesis verdict accept(m, TK_Switch) == 1:
+        genesis need_basic(m);
+        genesis deliverance p_switch(src, m);
+    ;
+    genesis verdict accept(m, TK_Match) == 1:
+        genesis need_basic(m);
+        genesis deliverance p_recognition(src, m);
+    ;
+    // (9) deliverance / absolute_severance / cycle_shift
+    genesis verdict accept(m, TK_Return) == 1:
+        genesis establish origin_integer32 rn = mk(m, NK_ReturnStmt, 0, 0);
+        genesis addchild(m, rn, p_expression(src, m));
+        genesis verdict accept(m, TK_Semi) == 0:
+            genesis perr_set(2);
+        ;
+        genesis deliverance rn;
+    ;
+    genesis verdict accept(m, TK_Break) == 1:
+        genesis verdict accept(m, TK_Semi) == 0:
+            genesis perr_set(2);
+        ;
+        genesis deliverance mk(m, NK_BreakStmt, 0, 0);
+    ;
+    genesis verdict accept(m, TK_Continue) == 1:
+        genesis verdict accept(m, TK_Semi) == 0:
+            genesis perr_set(2);
+        ;
+        genesis deliverance mk(m, NK_ContinueStmt, 0, 0);
+    ;
+    // (10) khai báo
+    genesis verdict tty(m) == TK_Func:
+        genesis deliverance p_decl(src, m);
+    ;
+    genesis verdict tty(m) == TK_Extern:
+        genesis deliverance p_decl(src, m);
+    ;
+    genesis verdict tty(m) == TK_Class:
+        genesis deliverance p_decl(src, m);
+    ;
+    genesis verdict tty(m) == TK_Struct:
+        genesis deliverance p_decl(src, m);
+    ;
+    genesis verdict tty(m) == TK_Var:
+        genesis deliverance p_decl(src, m);
+    ;
+    genesis verdict accept(m, TK_Incorporate) == 1:
+        genesis deliverance p_incorporate(m);
+    ;
+    // (11) câu lệnh biểu thức
+    genesis establish origin_integer32 ex = p_assignment(src, m);
+    genesis verdict accept(m, TK_Semi) == 0:
+        genesis perr_set(2);
+    ;
+    genesis establish origin_integer32 es = mk(m, NK_ExprStmt, 0, 0);
+    genesis addchild(m, es, ex);
+    genesis deliverance es;
+;
+
+// Cờ của chú thích thứ ... (1 = @dragonoid có, 0 = không). Kiểm tra quyền như C++.
+genesis invoke ann_flags(m: spatial_link_core_to origin_integer32, holder: origin_integer32, unused: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 cur = nget(m, holder, 8);
+    genesis establish origin_integer32 dragon = 0;
+    genesis endure cur != 0 - 1:
+        genesis verdict nget(m, cur, 2) == hlit("@star_king"):
+            genesis need_god(m);
+            genesis sovereign = 1;
+        ;
+        genesis verdict nget(m, cur, 2) == hlit("@dragonoid"):
+            genesis need_basic(m);
+            genesis dragon = 1;
+        ;
+        genesis cur = nget(m, cur, 7);
+    ;
+    genesis deliverance dragon;
+;
+
+
+// ---------- fate / recognition ----------
+// Thân nhánh: câu lệnh đến Case/Default/Dedent; đóng bằng ';' cùng mức thụt.
+genesis invoke p_case_body(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 blk = mk(m, NK_Block, 0, 0);
+    genesis endure 1 == 1:
+        genesis verdict tty(m) == TK_Dedent:
+            genesis absolute_severance;
+        ;
+        genesis verdict tty(m) == TK_Eof:
+            genesis absolute_severance;
+        ;
+        genesis verdict tty(m) == TK_Case:
+            genesis absolute_severance;
+        ;
+        genesis verdict tty(m) == TK_Default:
+            genesis absolute_severance;
+        ;
+        genesis establish origin_integer32 gg = accept(m, TK_Genesis);
+        genesis verdict prefix_missing(m) == 1:
+            genesis perr_set(2);
+            genesis absolute_severance;
+        ;
+        genesis addchild(m, blk, p_statement(src, m));
+    ;
+    genesis verdict tty(m) != TK_Dedent:
+        genesis perr_set(2);
+        genesis deliverance blk;
+    ;
+    genesis tp = tp + 1;
+    genesis verdict accept(m, TK_Semi) == 0:
+        genesis perr_set(2);
+    ;
+    genesis deliverance blk;
+;
+
+// Nút nhánh (KCASE): op = bit0 mặc định, bit1 có mẫu, bit2 có thân. H1 = tên mẫu, H2 = biến gán.
+genesis invoke p_switch(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 sw = mk(m, NK_SwitchStmt, 0, 0);
+    genesis addchild(m, sw, p_expression(src, m));
+    genesis verdict accept(m, TK_Colon) == 0:
+        genesis perr_set(2);
+    ;
+    genesis verdict accept(m, TK_Indent) == 0:
+        genesis perr_set(2);
+    ;
+    genesis endure 1 == 1:
+        genesis verdict tty(m) == TK_Dedent:
+            genesis establish origin_integer32 save = tp;
+            genesis tp = tp + 1;
+            genesis verdict tty(m) == TK_Case:
+                genesis cycle_shift;
+            ;
+            genesis verdict tty(m) == TK_Default:
+                genesis cycle_shift;
+            ;
+            genesis tp = save;
+            genesis absolute_severance;
+        ;
+        genesis verdict tty(m) == TK_Eof:
+            genesis absolute_severance;
+        ;
+        genesis verdict accept(m, TK_Default) == 1:
+            genesis verdict accept(m, TK_Colon) == 0:
+                genesis perr_set(2);
+            ;
+            genesis verdict accept(m, TK_Indent) == 0:
+                genesis perr_set(2);
+            ;
+            genesis establish origin_integer32 dc = mk(m, KCASE, 1, 0);
+            genesis addchild(m, dc, p_case_body(src, m));
+            genesis addaux(m, sw, dc);
+            genesis cycle_shift;
+        ;
+        genesis verdict accept(m, TK_Case) == 1:
+            genesis establish origin_integer32 pat = p_expression(src, m);
+            genesis verdict accept(m, TK_Colon) == 0:
+                genesis perr_set(2);
+            ;
+            genesis verdict accept(m, TK_Indent) == 0:
+                genesis perr_set(2);
+            ;
+            genesis establish origin_integer32 cc = mk(m, KCASE, 0, 0);
+            genesis addchild(m, cc, pat);
+            genesis addchild(m, cc, p_case_body(src, m));
+            genesis addaux(m, sw, cc);
+            genesis cycle_shift;
+        ;
+        genesis perr_set(2);
+        genesis absolute_severance;
+    ;
+    genesis endure tty(m) == TK_Dedent:
+        genesis tp = tp + 1;
+    ;
+    genesis verdict accept(m, TK_Semi) == 0:
+        genesis perr_set(2);
+    ;
+    genesis deliverance sw;
+;
+
+genesis invoke p_recognition(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 sw = mk(m, NK_SwitchStmt, 1, 0);
+    genesis addchild(m, sw, p_expression(src, m));
+    genesis verdict accept(m, TK_Colon) == 0:
+        genesis perr_set(2);
+    ;
+    genesis verdict accept(m, TK_Indent) == 0:
+        genesis perr_set(2);
+    ;
+    genesis endure 1 == 1:
+        genesis verdict tty(m) == TK_Dedent:
+            genesis establish origin_integer32 save = tp;
+            genesis tp = tp + 1;
+            genesis verdict tty(m) == TK_Ident:
+                genesis cycle_shift;
+            ;
+            genesis verdict tty(m) == TK_Default:
+                genesis cycle_shift;
+            ;
+            genesis tp = save;
+            genesis absolute_severance;
+        ;
+        genesis verdict tty(m) == TK_Eof:
+            genesis absolute_severance;
+        ;
+        genesis establish origin_integer32 cl = mk(m, KCASE, 0, 0);
+        genesis establish origin_integer32 isdef = accept(m, TK_Default);
+        genesis verdict isdef == 1:
+            genesis nset(m, cl, 1, 1);
+        ;
+        genesis verdict isdef == 0:
+            genesis verdict tty(m) != TK_Ident:
+                genesis perr_set(2);
+                genesis absolute_severance;
+            ;
+            genesis establish origin_integer32 ctor = thh(m);
+            genesis tp = tp + 1;
+            genesis establish origin_integer32 okc = 0;
+            genesis verdict ctor == hlit("existent"):
+                genesis okc = 1;
+            ;
+            genesis verdict ctor == hlit("void"):
+                genesis okc = 1;
+            ;
+            genesis verdict ctor == hlit("fulfilled"):
+                genesis okc = 1;
+            ;
+            genesis verdict ctor == hlit("breached"):
+                genesis okc = 1;
+            ;
+            genesis verdict okc == 0:
+                genesis perr_set(2);
+                genesis absolute_severance;
+            ;
+            genesis nset(m, cl, 2, ctor);
+            genesis verdict accept(m, TK_LParen) == 0:
+                genesis perr_set(2);
+                genesis absolute_severance;
+            ;
+            genesis verdict ctor == hlit("void"):
+                genesis verdict accept(m, TK_RParen) == 0:
+                    genesis perr_set(2);
+                ;
+            ;
+            genesis verdict ctor != hlit("void"):
+                genesis verdict tty(m) != TK_Ident:
+                    genesis perr_set(2);
+                    genesis absolute_severance;
+                ;
+                genesis nset(m, cl, 3, thh(m));
+                genesis tp = tp + 1;
+                genesis verdict accept(m, TK_RParen) == 0:
+                    genesis perr_set(2);
+                ;
+            ;
+        ;
+        genesis verdict accept(m, TK_Colon) == 0:
+            genesis perr_set(2);
+            genesis absolute_severance;
+        ;
+        genesis verdict accept(m, TK_Indent) == 0:
+            genesis perr_set(2);
+            genesis absolute_severance;
+        ;
+        genesis addchild(m, cl, p_case_body(src, m));
+        genesis addaux(m, sw, cl);
+    ;
+    genesis endure tty(m) == TK_Dedent:
+        genesis tp = tp + 1;
+    ;
+    genesis verdict accept(m, TK_Semi) == 0:
+        genesis perr_set(2);
+    ;
+    genesis deliverance sw;
+;
+
+// ---------- chương trình ----------
+// Vòng lặp cấp cao nhất (NodeKind Program), giống Parser::parse().
+genesis invoke p_program(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 prog = mk(m, NK_Program, 0, 0);
+    genesis endure tty(m) != TK_Eof:
+        genesis verdict accept(m, TK_Semi) == 1:
+            genesis cycle_shift;
+        ;
+        genesis verdict tty(m) == TK_Error:
+            genesis perr_set(2);
+            genesis absolute_severance;
+        ;
+        genesis verdict accept(m, TK_Pre_Descent) == 1:
+            genesis verdict accept(m, TK_Primordial_Regalia) == 1:
+                genesis god = 1;
+            ;
+            genesis cycle_shift;
+        ;
+        genesis verdict accept(m, TK_Beginning_Eden) == 1:
+            genesis need_god(m);
+            genesis basic = 1;
+            genesis cycle_shift;
+        ;
+        genesis verdict accept(m, TK_Annotation) == 1:
+            genesis establish origin_integer32 ah = pthh(m);
+            genesis establish origin_integer32 dup = 0;
+            genesis establish origin_integer32 cur = nget(m, prog, 8);
+            genesis endure cur != 0 - 1:
+                genesis verdict nget(m, cur, 2) == ah:
+                    genesis dup = 1;
+                ;
+                genesis cur = nget(m, cur, 7);
+            ;
+            genesis verdict dup == 1:
+                genesis perr_set(2);
+                genesis absolute_severance;
+            ;
+            genesis addaux(m, prog, mk(m, KSTR, 0, ah));
+            genesis verdict ah == hlit("@star_king"):
+                genesis need_god(m);
+                genesis sovereign = 1;
+            ;
+            genesis cycle_shift;
+        ;
+        genesis establish origin_integer32 gen = accept(m, TK_Genesis);
+        genesis verdict gen == 0:
+            genesis gen = accept(m, TK_GenesisBlock);
+        ;
+        genesis verdict gen == 1:
+            genesis verdict accept(m, TK_Colon) == 1:
+                genesis p_kwblock(src, m);
+                genesis cycle_shift;
+            ;
+            genesis verdict accept(m, TK_Semi) == 1:
+                genesis sovereign = 1;
+                genesis cycle_shift;
+            ;
+            genesis need_god(m);
+            genesis addchild(m, prog, p_statement(src, m));
+            genesis cycle_shift;
+        ;
+        genesis verdict accept(m, TK_Sanction) == 1:
+            genesis addchild(m, prog, p_sanction(m));
+            genesis cycle_shift;
+        ;
+        genesis verdict accept(m, TK_Namespace) == 1:
+            genesis addchild(m, prog, p_namespace(src, m));
+            genesis cycle_shift;
+        ;
+        genesis verdict accept(m, TK_Incorporate) == 1:
+            genesis addchild(m, prog, p_incorporate(m));
+            genesis cycle_shift;
+        ;
+        genesis need_god(m);
+        genesis verdict prefix_missing(m) == 1:
+            genesis perr_set(2);
+            genesis absolute_severance;
+        ;
+        genesis addchild(m, prog, p_statement(src, m));
+    ;
+    genesis deliverance prog;
+;
+
+// ---------- trình in cây (cùng định dạng với selfhost/parser/dump_ast.cpp) ----------
+genesis invoke chlen(m: spatial_link_core_to origin_integer32, idx: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 c = 0;
+    genesis establish origin_integer32 x = nget(m, idx, 5);
+    genesis endure x != 0 - 1:
+        genesis c = c + 1;
+        genesis x = nget(m, x, 7);
+    ;
+    genesis deliverance c;
+;
+
+genesis invoke auxlen(m: spatial_link_core_to origin_integer32, idx: origin_integer32) -> origin_integer32:
+    genesis deliverance nget(m, idx, 9);
+;
+
+// In tất cả con (chuỗi chain) của idx theo thứ tự.
+genesis invoke dchain(m: spatial_link_core_to origin_integer32, idx: origin_integer32):
+    genesis establish origin_integer32 x = nget(m, idx, 5);
+    genesis endure x != 0 - 1:
+        genesis dump(m, x);
+        genesis x = nget(m, x, 7);
+    ;
+;
+
+// In danh sách phụ: mỗi phần tử là hằng số (chuỗi băm) của nút KSTR.
+genesis invoke daux_h1(m: spatial_link_core_to origin_integer32, idx: origin_integer32):
+    genesis establish origin_integer32 x = nget(m, idx, 8);
+    genesis endure x != 0 - 1:
+        revelation(nget(m, x, 2));
+        genesis x = nget(m, x, 7);
+    ;
+;
+
+// In một khối: tiêu đề kind op nstr nch rồi các chuỗi (trừ danh sách con, do caller in).
+genesis invoke hdr(kind: origin_integer32, op: origin_integer32, nstr: origin_integer32, nch: origin_integer32):
+    revelation(kind);
+    revelation(op);
+    revelation(nstr);
+    revelation(nch);
+;
+
+genesis invoke dump(m: spatial_link_core_to origin_integer32, idx: origin_integer32):
+    genesis establish origin_integer32 k = nget(m, idx, 0);
+    genesis establish origin_integer32 nc = chlen(m, idx);
+    genesis verdict k == NK_Program:
+        genesis establish origin_integer32 kwsum = 0;
+        genesis establish origin_integer32 q = 0;
+        genesis endure q < nkw:
+            genesis kwsum = (kwsum + *(m + KB + q)) % 1000003;
+            genesis q = q + 1;
+        ;
+        hdr(k, nget(m, idx, 1), 3 + auxlen(m, idx), nc);
+        revelation(auxlen(m, idx));
+        daux_h1(m, idx);
+        revelation(nkw);
+        revelation(kwsum);
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_Block:
+        hdr(k, 0, 0, nc);
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_VarDecl:
+        hdr(k, nget(m, idx, 1) + 4 * (nc > 0), 3 + auxlen(m, idx), nc);
+        revelation(nget(m, idx, 2));
+        revelation(nget(m, idx, 3));
+        revelation(auxlen(m, idx));
+        daux_h1(m, idx);
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_BinaryExpr:
+        hdr(k, nget(m, idx, 1), 0, nc);
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_UnaryExpr:
+        hdr(k, nget(m, idx, 1), 0, nc);
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_Identifier:
+        hdr(k, 0, 1, 0);
+        revelation(nget(m, idx, 2));
+    ;
+    genesis verdict k == NK_MemberExpr:
+        hdr(k, 0, 1, nc);
+        revelation(nget(m, idx, 2));
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_Literal:
+        hdr(k, nget(m, idx, 1), 1, 0);
+        revelation(nget(m, idx, 2));
+    ;
+    genesis verdict k == NK_ArrayLit:
+        hdr(k, 0, 0, nc);
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_IndexExpr:
+        hdr(k, 0, 0, nc);
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_IfStmt:
+        hdr(k, 2 * ((nc - 2) / 2) + (nc - 2) % 2, 0, nc);
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_WhileStmt:
+        hdr(k, 0, 0, nc);
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_ForStmt:
+        hdr(k, nc - 1, 1, nc);
+        revelation(nget(m, idx, 2));
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_ReturnStmt:
+        hdr(k, 0, 0, nc);
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_FuncDef:
+        hdr(k, nget(m, idx, 1) + 4 * (nc > 0), 3 + 2 * auxlen(m, idx), nc);
+        revelation(nget(m, idx, 2));
+        revelation(nget(m, idx, 3));
+        revelation(auxlen(m, idx));
+        genesis dump_params(m, idx);
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_FuncCall:
+        hdr(k, nget(m, idx, 1), 2, nc);
+        revelation(nget(m, idx, 2));
+        revelation(nget(m, idx, 3));
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_BreakStmt:
+        hdr(k, 0, 0, 0);
+    ;
+    genesis verdict k == NK_ContinueStmt:
+        hdr(k, 0, 0, 0);
+    ;
+    genesis verdict k == NK_ExprStmt:
+        hdr(k, nc, 0, nc);
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_SwitchStmt:
+        genesis dump_switch(m, idx);
+    ;
+    genesis verdict k == NK_GenesisDecl:
+        hdr(k, nc, 4 + 2 * auxlen(m, idx), nc);
+        revelation(nget(m, idx, 2));
+        revelation(nget(m, idx, 3));
+        revelation(nget(m, idx, 4));
+        revelation(auxlen(m, idx));
+        genesis dump_params(m, idx);
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_IncorporateStmt:
+        genesis dump_incorporate(m, idx);
+    ;
+    genesis verdict k == NK_SanctionBlock:
+        genesis dump_sanction(m, idx);
+    ;
+    genesis verdict k == NK_NamespaceDecl:
+        hdr(k, 0, 1, nc);
+        revelation(nget(m, idx, 2));
+        dchain(m, idx);
+    ;
+    genesis verdict k == NK_InitializeHeavenStmt:
+        hdr(k, 0, 0, 0);
+    ;
+;
+
+// Tham số (KPARAM: H1 tên, H2 kiểu) theo thứ tự: tên, kiểu.
+genesis invoke dump_params(m: spatial_link_core_to origin_integer32, idx: origin_integer32):
+    genesis establish origin_integer32 x = nget(m, idx, 8);
+    genesis endure x != 0 - 1:
+        revelation(nget(m, x, 2));
+        revelation(nget(m, x, 3));
+        genesis x = nget(m, x, 7);
+    ;
+;
+
+genesis invoke dump_switch(m: spatial_link_core_to origin_integer32, idx: origin_integer32):
+    genesis establish origin_integer32 ncase = auxlen(m, idx);
+    // Tổng số con: điều kiện + (mẫu nếu có) + thân của mỗi nhánh.
+    genesis establish origin_integer32 tot = 1;
+    genesis establish origin_integer32 x = nget(m, idx, 8);
+    genesis endure x != 0 - 1:
+        genesis tot = tot + chlen(m, x);
+        genesis x = nget(m, x, 7);
+    ;
+    hdr(NK_SwitchStmt, nget(m, idx, 1), 1 + 5 * ncase, tot);
+    revelation(ncase);
+    genesis x = nget(m, idx, 8);
+    genesis endure x != 0 - 1:
+        revelation(nget(m, x, 1));
+        genesis establish origin_integer32 hp = 0;
+        genesis verdict chlen(m, x) == 2:
+            genesis hp = 1;
+        ;
+        revelation(hp);
+        revelation(1);
+        revelation(nget(m, x, 2));
+        revelation(nget(m, x, 3));
+        genesis x = nget(m, x, 7);
+    ;
+    dchain(m, idx);
+    genesis x = nget(m, idx, 8);
+    genesis endure x != 0 - 1:
+        dchain(m, x);
+        genesis x = nget(m, x, 7);
+    ;
+;
+
+genesis invoke dump_incorporate(m: spatial_link_core_to origin_integer32, idx: origin_integer32):
+    genesis establish origin_integer32 total = 1;
+    genesis establish origin_integer32 x = nget(m, idx, 8);
+    genesis endure x != 0 - 1:
+        genesis total = total + 3 + nget(m, x, 9);
+        genesis x = nget(m, x, 7);
+    ;
+    hdr(NK_IncorporateStmt, 0, total, 0);
+    revelation(auxlen(m, idx));
+    genesis x = nget(m, idx, 8);
+    genesis endure x != 0 - 1:
+        revelation(nget(m, x, 2));
+        revelation(nget(m, x, 1));
+        revelation(nget(m, x, 9));
+        genesis daux_h1(m, x);
+        genesis x = nget(m, x, 7);
+    ;
+;
+
+genesis invoke dump_sanction(m: spatial_link_core_to origin_integer32, idx: origin_integer32):
+    genesis establish origin_integer32 nops = 0;
+    genesis establish origin_integer32 nfn = 0;
+    genesis establish origin_integer32 x = nget(m, idx, 8);
+    genesis endure x != 0 - 1:
+        genesis verdict nget(m, x, 1) == 0:
+            genesis nops = nops + 1;
+        ;
+        genesis verdict nget(m, x, 1) == 1:
+            genesis nfn = nfn + 1;
+        ;
+        genesis x = nget(m, x, 7);
+    ;
+    hdr(NK_SanctionBlock, 0, 2 + nops + nfn, 0);
+    revelation(nops);
+    genesis x = nget(m, idx, 8);
+    genesis endure x != 0 - 1:
+        genesis verdict nget(m, x, 1) == 0:
+            revelation(nget(m, x, 2));
+        ;
+        genesis x = nget(m, x, 7);
+    ;
+    revelation(nfn);
+    genesis x = nget(m, idx, 8);
+    genesis endure x != 0 - 1:
+        genesis verdict nget(m, x, 1) == 1:
+            revelation(nget(m, x, 2));
+        ;
+        genesis x = nget(m, x, 7);
+    ;
+;
+
+// ---------- kiểm tra Sanction (validate_sanctions, C++ parser.cpp 1239–1407) ----------
+// Tên operator và tên hàm được lưu thành danh sách KSTR gắn vào nút đầu sv_ops / sv_fns.
+// Lỗi: sv_bad = 1; mọi hàm kiểm tra bỏ qua phần còn lại (như throw của C++).
+genesis establish origin_integer32 sv_ops = 0;
+genesis establish origin_integer32 sv_fns = 0;
+genesis establish origin_integer32 sv_bad = 0;
+
+genesis invoke sv_has(m: spatial_link_core_to origin_integer32, st: origin_integer32, h: origin_integer32) -> origin_integer32:
+    genesis establish origin_integer32 x = nget(m, st, 8);
+    genesis endure x != 0 - 1:
+        genesis verdict nget(m, x, 2) == h:
+            genesis deliverance 1;
+        ;
+        genesis x = nget(m, x, 7);
+    ;
+    genesis deliverance 0;
+;
+
+// Tên sanction của toán tử nhị phân (băm), -1 nếu không cần kiểm tra. Khớp operator_sanction_name.
+genesis invoke sv_opname(op: origin_integer32) -> origin_integer32:
+    genesis verdict op == BO_Add:
+        genesis deliverance hlit("unification");
+    ;
+    genesis verdict op == BO_AddAssign:
+        genesis deliverance hlit("unification");
+    ;
+    genesis verdict op == BO_Sub:
+        genesis deliverance hlit("separation");
+    ;
+    genesis verdict op == BO_SubAssign:
+        genesis deliverance hlit("separation");
+    ;
+    genesis verdict op == BO_Mul:
+        genesis deliverance hlit("amplification");
+    ;
+    genesis verdict op == BO_MulAssign:
+        genesis deliverance hlit("amplification");
+    ;
+    genesis verdict op == BO_Div:
+        genesis deliverance hlit("fragmentation");
+    ;
+    genesis verdict op == BO_DivAssign:
+        genesis deliverance hlit("fragmentation");
+    ;
+    genesis verdict op == BO_Mod:
+        genesis deliverance hlit("modulusesidue");
+    ;
+    genesis verdict op == BO_ModAssign:
+        genesis deliverance hlit("modulusesidue");
+    ;
+    genesis verdict op == BO_BitAnd:
+        genesis deliverance hlit("metatron_and");
+    ;
+    genesis verdict op == BO_BitOr:
+        genesis deliverance hlit("uriel_or");
+    ;
+    genesis verdict op == BO_BitXor:
+        genesis deliverance hlit("sariel_xor");
+    ;
+    genesis verdict op == BO_Shl:
+        genesis deliverance hlit("celestial_shift");
+    ;
+    genesis verdict op == BO_Shr:
+        genesis deliverance hlit("inverse_shift");
+    ;
+    genesis deliverance 0 - 1;
+;
+
+// Hàm dựng sẵn không cần Sanction (is_builtin_function trong C++).
+genesis invoke sv_builtin(h: origin_integer32) -> origin_integer32:
+    genesis verdict h == hlit("revelation"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("domain_span"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("akashic_record"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("rune_fusion"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("genesis_memory"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("manifest"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("cardinality"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("cataclysm_of_fatality"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("akashic_read"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("akashic_write"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("spatial_measure"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("existent"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("void"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("has_essence"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("is_void"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("unseal"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("fallback_extract"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("fulfilled"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("breached"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("is_sanctioned"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("is_breached"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("unseal_virtue"):
+        genesis deliverance 1;
+    ;
+    genesis verdict h == hlit("unseal_error"):
+        genesis deliverance 1;
+    ;
+    genesis deliverance 0;
+;
+
+// Bước 1: gom mọi Sanction trong cây (qua Program, Block, If, While, For, Switch, GenesisDecl).
+genesis invoke sv_collect(m: spatial_link_core_to origin_integer32, nd: origin_integer32):
+    genesis verdict nd != 0 - 1:
+        genesis establish origin_integer32 k = nget(m, nd, 0);
+        genesis verdict k == NK_SanctionBlock:
+            genesis establish origin_integer32 x = nget(m, nd, 8);
+            genesis endure x != 0 - 1:
+                genesis verdict nget(m, x, 1) == 0:
+                    genesis addaux(m, sv_ops, mk(m, KSTR, 0, nget(m, x, 2)));
+                ;
+                genesis verdict nget(m, x, 1) == 1:
+                    genesis addaux(m, sv_fns, mk(m, KSTR, 0, nget(m, x, 2)));
+                ;
+                genesis x = nget(m, x, 7);
+            ;
+        ;
+        genesis establish origin_integer32 isrec = 0;
+        genesis verdict k == NK_Program:
+            genesis isrec = 1;
+        ;
+        genesis verdict k == NK_Block:
+            genesis isrec = 1;
+        ;
+        genesis verdict k == NK_IfStmt:
+            genesis isrec = 1;
+        ;
+        genesis verdict k == NK_WhileStmt:
+            genesis isrec = 1;
+        ;
+        genesis verdict k == NK_ForStmt:
+            genesis isrec = 1;
+        ;
+        genesis verdict k == NK_SwitchStmt:
+            genesis isrec = 1;
+        ;
+        genesis verdict k == NK_GenesisDecl:
+            genesis isrec = 1;
+        ;
+        genesis verdict k == KCASE:
+            genesis isrec = 1;
+        ;
+        genesis verdict isrec == 1:
+            genesis establish origin_integer32 c = nget(m, nd, 5);
+            genesis endure c != 0 - 1:
+                genesis sv_collect(m, c);
+                genesis c = nget(m, c, 7);
+            ;
+            genesis establish origin_integer32 y = nget(m, nd, 8);
+            genesis endure y != 0 - 1:
+                genesis sv_collect(m, y);
+                genesis y = nget(m, y, 7);
+            ;
+        ;
+    ;
+;
+
+// Kiểm tra biểu thức (validate_expression).
+genesis invoke sv_expr(m: spatial_link_core_to origin_integer32, e: origin_integer32):
+    genesis verdict e != 0 - 1:
+        genesis verdict sv_bad == 0:
+            genesis establish origin_integer32 k = nget(m, e, 0);
+            genesis verdict k == NK_BinaryExpr:
+                genesis establish origin_integer32 l = nget(m, e, 5);
+                genesis sv_expr(m, l);
+                genesis sv_expr(m, nget(m, l, 7));
+                genesis establish origin_integer32 opn = sv_opname(nget(m, e, 1));
+                genesis verdict opn != 0 - 1:
+                    genesis verdict sv_has(m, sv_ops, opn) == 0:
+                        genesis sv_bad = 1;
+                    ;
+                ;
+            ;
+            genesis verdict k == NK_UnaryExpr:
+                genesis sv_expr(m, nget(m, e, 5));
+            ;
+            genesis verdict k == NK_MemberExpr:
+                genesis sv_expr(m, nget(m, e, 5));
+            ;
+            genesis verdict k == NK_FuncCall:
+                genesis establish origin_integer32 c = nget(m, e, 5);
+                genesis verdict nget(m, e, 1) == 1:
+                    genesis sv_expr(m, c);
+                    genesis c = nget(m, c, 7);
+                ;
+                genesis establish origin_integer32 eff = nget(m, e, 2);
+                genesis verdict nget(m, e, 3) != 0:
+                    genesis eff = nget(m, e, 3);
+                ;
+                genesis verdict sv_builtin(nget(m, e, 2)) == 0:
+                    genesis verdict sv_has(m, sv_fns, eff) == 0:
+                        genesis sv_bad = 1;
+                    ;
+                ;
+                genesis endure c != 0 - 1:
+                    genesis sv_expr(m, c);
+                    genesis c = nget(m, c, 7);
+                ;
+            ;
+        ;
+    ;
+;
+
+genesis invoke sv_kids(m: spatial_link_core_to origin_integer32, s: origin_integer32):
+    genesis establish origin_integer32 c = nget(m, s, 5);
+    genesis endure c != 0 - 1:
+        genesis sv_stmt(m, c);
+        genesis c = nget(m, c, 7);
+    ;
+;
+
+// Kiểm tra câu lệnh (validate_statement). Nút biểu thức được chuyển cho sv_expr.
+genesis invoke sv_stmt(m: spatial_link_core_to origin_integer32, s: origin_integer32):
+    genesis verdict s != 0 - 1:
+        genesis verdict sv_bad == 0:
+            genesis establish origin_integer32 k = nget(m, s, 0);
+            genesis verdict k == NK_Program:
+                genesis sv_kids(m, s);
+            ;
+            genesis verdict k == NK_Block:
+                genesis sv_kids(m, s);
+            ;
+            genesis verdict k == NK_VarDecl:
+                genesis sv_expr(m, nget(m, s, 5));
+            ;
+            genesis verdict k == NK_ReturnStmt:
+                genesis sv_expr(m, nget(m, s, 5));
+            ;
+            genesis verdict k == NK_ExprStmt:
+                genesis sv_stmt(m, nget(m, s, 5));
+            ;
+            genesis verdict k == NK_FuncCall:
+                genesis sv_expr(m, s);
+            ;
+            genesis verdict k == NK_Identifier:
+                genesis sv_expr(m, s);
+            ;
+            genesis verdict k == NK_MemberExpr:
+                genesis sv_expr(m, s);
+            ;
+            genesis verdict k == NK_BinaryExpr:
+                genesis sv_expr(m, s);
+            ;
+            genesis verdict k == NK_UnaryExpr:
+                genesis sv_expr(m, s);
+            ;
+            genesis verdict k == NK_IfStmt:
+                genesis establish origin_integer32 c = nget(m, s, 5);
+                genesis sv_expr(m, c);
+                genesis c = nget(m, c, 7);
+                genesis sv_stmt(m, c);
+                genesis c = nget(m, c, 7);
+                genesis endure c != 0 - 1:
+                    genesis establish origin_integer32 nx = nget(m, c, 7);
+                    genesis verdict nx == 0 - 1:
+                        genesis sv_stmt(m, c);
+                        genesis c = 0 - 1;
+                    ;
+                    genesis verdict nx != 0 - 1:
+                        genesis sv_expr(m, c);
+                        genesis sv_stmt(m, nx);
+                        genesis c = nget(m, nx, 7);
+                    ;
+                ;
+            ;
+            genesis verdict k == NK_WhileStmt:
+                genesis sv_expr(m, nget(m, s, 5));
+                genesis sv_stmt(m, nget(m, nget(m, s, 5), 7));
+            ;
+            genesis verdict k == NK_ForStmt:
+                genesis verdict chlen(m, s) == 2:
+                    genesis sv_expr(m, nget(m, s, 5));
+                ;
+                genesis sv_stmt(m, nget(m, s, 6));
+            ;
+            genesis verdict k == NK_SwitchStmt:
+                genesis sv_expr(m, nget(m, s, 5));
+                genesis establish origin_integer32 x = nget(m, s, 8);
+                genesis endure x != 0 - 1:
+                    genesis verdict chlen(m, x) == 2:
+                        genesis sv_expr(m, nget(m, x, 5));
+                    ;
+                    genesis sv_stmt(m, nget(m, x, 6));
+                    genesis x = nget(m, x, 7);
+                ;
+            ;
+            genesis verdict k == NK_GenesisDecl:
+                genesis sv_stmt(m, nget(m, s, 5));
+            ;
+        ;
+    ;
+;
+
+// Điểm vào: trả 1 nếu có lỗi Sanction (tương ứng SANCTION ERROR của main.cpp).
+genesis invoke validate_sanctions(m: spatial_link_core_to origin_integer32, root: origin_integer32) -> origin_integer32:
+    genesis sv_ops = mk(m, KSTR, 0, 0);
+    genesis sv_fns = mk(m, KSTR, 0, 0);
+    genesis sv_bad = 0;
+    genesis sv_collect(m, root);
+    genesis sv_stmt(m, root);
+    genesis deliverance sv_bad;
+;
+
+// ---------- main ----------
+genesis invoke main() -> origin_integer32:
+    genesis establish inscription src = io::read_file(argv(0));
+    genesis establish origin_integer32 n = string::str_len(src);
+    genesis establish spatial_link_core_to origin_integer32 m = bare_genesis(POOL * 4);
+    genesis establish origin_integer32 lx = lex_all(src, n, m);
+    genesis verdict lx < 0:
+        genesis revelation(0 - 1);
+        genesis primordial_release(m);
+        genesis deliverance 2;
+    ;
+    genesis establish origin_integer32 root = p_program(src, m);
+    genesis verdict perr != 0:
+        genesis revelation(0 - 1);
+        genesis primordial_release(m);
+        genesis deliverance 2;
+    ;
+    genesis establish origin_integer32 sv = validate_sanctions(m, root);
+    genesis verdict sv == 1:
+        genesis revelation(0 - 1);
+        genesis primordial_release(m);
+        genesis deliverance 1;
+    ;
+    genesis verdict sovereign == 1:
+        genesis nset(m, root, 1, 1);
+    ;
+    genesis dump(m, root);
+    genesis primordial_release(m);
+    genesis deliverance 0;
+;

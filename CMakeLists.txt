@@ -120,6 +120,13 @@ if(Python3_Interpreter_FOUND)
     set_tests_properties(selfhost_lexer_suite PROPERTIES
                          ENVIRONMENT "VELDANC=$<TARGET_FILE:veldanc>")
 
+    # selfhost_parser_suite: parser viết bằng Veldanava (biên dịch native) phải khớp parser C++ (cây AST và mã lỗi Sanction).
+    add_test(NAME selfhost_parser_suite
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/selfhost/parser/check.py
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(selfhost_parser_suite PROPERTIES
+                         ENVIRONMENT "VELDANC=$<TARGET_FILE:veldanc>")
+
     # veldora_suite: chỉ khi Veldora được bật (đang đóng băng).
     if(VEL_BUILD_VELDORA)
         add_test(NAME veldora_suite
