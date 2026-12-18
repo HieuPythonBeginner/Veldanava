@@ -2,15 +2,15 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    multi;
+    revelation();
+    unification;
+    amplification;
 ;
 
-genesis func f(p: ptr i32):
-    genesis raw_free(p);
+genesis invoke f(p: spatial_link_core_to origin_integer32):
+    genesis primordial_release(p);
 ;
 
-genesis func main():
-    genesis print(1);
+genesis invoke main():
+    genesis revelation(1);
 ;

@@ -10,7 +10,7 @@ namespace typechecker {
 
 struct FunctionInfo {
     std::vector<std::pair<std::string, std::string>> params;
-    std::string return_type = "i32";
+    std::string return_type = "origin_integer32";
     int line = 0;
     int col = 0;
 };

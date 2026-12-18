@@ -2,19 +2,19 @@
 #Beginning_Eden
 
 Sanction:
-    plus;
+    unification;
 ;
 
-genesis func main():
-    genesis let bool flag = true;
-    genesis let string name = "veldanava";
-    genesis let i32 i = 0;
-    genesis while i < 3:
-        genesis print(i);
-        genesis let i32 i = i + 1;
+genesis invoke main():
+    genesis establish judgment flag = veracious;
+    genesis establish inscription name = "veldanava";
+    genesis establish origin_integer32 i = 0;
+    genesis endure i < 3:
+        genesis revelation(i);
+        genesis establish origin_integer32 i = i + 1;
     ;
-    genesis for j in range(3):
-        genesis print(j);
+    genesis traverse j belong domain_span(3):
+        genesis revelation(j);
     ;
-    genesis print(name);
+    genesis revelation(name);
 ;

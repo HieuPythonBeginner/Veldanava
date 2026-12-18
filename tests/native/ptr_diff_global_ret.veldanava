@@ -2,40 +2,40 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    minus;
+    revelation();
+    unification;
+    separation;
 ;
 
-genesis let i32[] g = [5, 6, 7];
-genesis let ptr i32 gp = &g[1];
+genesis establish origin_integer32[] g = [5, 6, 7];
+genesis establish spatial_link_core_to origin_integer32 gp = &g[1];
 
-genesis func getg() -> i32[]:
-    genesis return g;
+genesis invoke getg() -> origin_integer32[]:
+    genesis deliverance g;
 ;
 
-genesis func sum(a: i32[]) -> i32:
-    genesis let i32 t = 0;
-    genesis for i in range(len(a)):
+genesis invoke sum(a: origin_integer32[]) -> origin_integer32:
+    genesis establish origin_integer32 t = 0;
+    genesis traverse i belong domain_span(cardinality(a)):
         genesis t += a[i];
     ;
-    genesis return t;
+    genesis deliverance t;
 ;
 
-genesis func main():
-    genesis let i32[] a = [1, 2, 3, 4];
-    genesis let ptr i32 p = &a[3];
-    genesis let ptr i32 q = &a[1];
-    genesis print(p - q, q - p);
+genesis invoke main():
+    genesis establish origin_integer32[] a = [1, 2, 3, 4];
+    genesis establish spatial_link_core_to origin_integer32 p = &a[3];
+    genesis establish spatial_link_core_to origin_integer32 q = &a[1];
+    genesis revelation(p - q, q - p);
 
-    genesis print(*gp);
+    genesis revelation(*gp);
     genesis gp = &g[2];
-    genesis print(*gp, *(gp - 1));
+    genesis revelation(*gp, *(gp - 1));
     genesis *gp = 9;
-    genesis print(g[2], *(gp - 2));
+    genesis revelation(g[2], *(gp - 2));
 
-    genesis let i32[] b = getg();
-    genesis print(len(b), b[0], b[2], sum(b));
+    genesis establish origin_integer32[] b = getg();
+    genesis revelation(cardinality(b), b[0], b[2], sum(b));
     genesis b[1] = 10;
-    genesis print(g[1], *gp);
+    genesis revelation(g[1], *gp);
 ;

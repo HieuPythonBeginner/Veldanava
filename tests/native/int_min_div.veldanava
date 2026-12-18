@@ -2,12 +2,12 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    div;
+    revelation();
+    fragmentation;
 ;
 
-genesis func main():
-    genesis let i32 a = -2147483648;
-    genesis let i32 b = -1;
-    genesis print(a / b);
+genesis invoke main():
+    genesis establish origin_integer32 a = -2147483648;
+    genesis establish origin_integer32 b = -1;
+    genesis revelation(a / b);
 ;

@@ -74,13 +74,13 @@ function walkStmt(node: any, scope: ScopeInfo) {
     }
     case NodeKind.GenesisDecl: {
       const n = node as GenesisDeclNode;
-      if (n.inner_kind === "func") {
+      if (n.inner_kind === "invoke") {
         scope.functions.set(n.name, { line: n.line, col: n.col });
         const fnScope = createScope();
         for (const k of scope.variables.keys()) fnScope.variables.set(k, scope.variables.get(k)!);
         for (const p of n.params) fnScope.parameters.set(p.name, { line: n.line, col: n.col });
         if (n.body) walkBlock(n.body, fnScope);
-      } else if (n.inner_kind === "class" || n.inner_kind === "struct") {
+      } else if (n.inner_kind === "genus" || n.inner_kind === "composaggregate") {
         scope.types.set(n.name, { line: n.line, col: n.col });
         if (n.body) {
           for (const s of n.body.statements || []) walkStmt(s, scope);

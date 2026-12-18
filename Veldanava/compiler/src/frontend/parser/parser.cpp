@@ -82,18 +82,19 @@ void Parser::consume_genesis_if_present() {
 bool Parser::structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out) {
     kw_out.clear();
     switch (type) {
-        case lexer::TokenType::Let:    kw_out = "let";    break;
-        case lexer::TokenType::Const:  kw_out = "const";  break;
-        case lexer::TokenType::Var:    kw_out = "var";    break;
-        case lexer::TokenType::If:     kw_out = "if";     break;
-        case lexer::TokenType::While:  kw_out = "while";  break;
-        case lexer::TokenType::For:    kw_out = "for";    break;
-        case lexer::TokenType::Return: kw_out = "return"; break;
-        case lexer::TokenType::Func:   kw_out = "func";   break;
-        case lexer::TokenType::Extern: kw_out = "extern"; break;
-        case lexer::TokenType::Class:  kw_out = "class";  break;
-        case lexer::TokenType::Struct: kw_out = "struct"; break;
-        case lexer::TokenType::Switch: kw_out = "switch"; break;
+        case lexer::TokenType::Let:    kw_out = "establish";    break;
+        case lexer::TokenType::Const:  kw_out = "immutable";  break;
+        case lexer::TokenType::Var:    kw_out = "vessel_of_creation";    break;
+        case lexer::TokenType::If:     kw_out = "verdict";     break;
+        case lexer::TokenType::While:  kw_out = "endure";  break;
+        case lexer::TokenType::For:    kw_out = "traverse";    break;
+        case lexer::TokenType::Return: kw_out = "deliverance"; break;
+        case lexer::TokenType::Func:   kw_out = "invoke";   break;
+        case lexer::TokenType::Extern: kw_out = "foreign"; break;
+        case lexer::TokenType::Class:  kw_out = "genus";  break;
+        case lexer::TokenType::Struct: kw_out = "composaggregate"; break;
+        case lexer::TokenType::Switch: kw_out = "fate"; break;
+        case lexer::TokenType::Match:  kw_out = "recognition"; break;
         default:
             // elif/else/break/continue/case/default là "continuation" của
             // statement cha (if/while/for/switch) — theo quyền của cha.
@@ -209,12 +210,6 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
             unexpected();
         }
 
-        if (match(lexer::TokenType::Import)) {
-            auto imp = parse_import();
-            if (imp) program->statements.push_back(std::move(imp));
-            continue;
-        }
-
         if (match(lexer::TokenType::Namespace)) {
             auto ns = parse_namespace();
             if (ns) program->statements.push_back(std::move(ns));
@@ -248,13 +243,13 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
 std::string Parser::parse_type_name() {
     std::string prefix;
     if (match(lexer::TokenType::Ptr)) {
-        prefix = "ptr ";
+        prefix = "spatial_link_core_to ";
     } else if (match(lexer::TokenType::Ref)) {
-        prefix = "ref ";
+        prefix = "bond ";
     } else if (match(lexer::TokenType::BitAnd)) {
-        prefix = "ptr ";
+        prefix = "spatial_link_core_to ";
     } else if (match(lexer::TokenType::Mul)) {
-        prefix = "ptr ";
+        prefix = "spatial_link_core_to ";
     }
 
     if (!is_type_name_token(peek())) {
@@ -262,16 +257,16 @@ std::string Parser::parse_type_name() {
     }
     std::string base = prefix + advance().lexeme;
     // Kiểu generic: Option<T>, Result<T,E>. Tên nội bộ: "Option<T>", "Result<T,E>".
-    if (prefix.empty() && (base == "Option" || base == "Result") && match(lexer::TokenType::Lt)) {
+    if (prefix.empty() && (base == "uncertainty" || base == "causality") && match(lexer::TokenType::Lt)) {
         std::string first = parse_type_name();
-        if (base == "Option") {
+        if (base == "uncertainty") {
             if (!match(lexer::TokenType::Gt)) unexpected();
-            base = "Option<" + first + ">";
+            base = "uncertainty<" + first + ">";
         } else {
             if (!match(lexer::TokenType::Comma)) unexpected();
             std::string second = parse_type_name();
             if (!match(lexer::TokenType::Gt)) unexpected();
-            base = "Result<" + first + "," + second + ">";
+            base = "causality<" + first + "," + second + ">";
         }
     }
     // Hậu tố mảng: T[] -> array[T] (cùng tên nội bộ mà typechecker dùng).
@@ -331,7 +326,7 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
 
     if (match(lexer::TokenType::Class)) {
         auto cls = std::make_unique<ast::GenesisDeclNode>();
-        cls->kind = "class";
+        cls->kind = "genus";
         if (!check(lexer::TokenType::Ident)) unexpected();
         cls->name = advance().lexeme;
         if (match(lexer::TokenType::Colon)) {
@@ -348,7 +343,7 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
 
     if (match(lexer::TokenType::Struct)) {
         auto st = std::make_unique<ast::GenesisDeclNode>();
-        st->kind = "struct";
+        st->kind = "composaggregate";
         if (!check(lexer::TokenType::Ident)) unexpected();
         st->name = advance().lexeme;
         if (match(lexer::TokenType::Colon)) {
@@ -365,12 +360,12 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
 
     if (match(lexer::TokenType::Var)) {
         auto var = std::make_unique<ast::GenesisDeclNode>();
-        var->kind = "var";
+        var->kind = "vessel_of_creation";
+        // Cú pháp giống establish/immutable: vessel_of_creation <kiểu> <tên> [= expr];
+        if (!is_type_name_token(peek())) unexpected();
+        var->return_type = parse_type_name();
         if (!check(lexer::TokenType::Ident)) unexpected();
         var->name = advance().lexeme;
-        if (is_type_name_token(peek())) {
-            var->return_type = parse_type_name();
-        }
         if (match(lexer::TokenType::Assign)) {
             var->body = expression();
         }
@@ -421,35 +416,8 @@ std::unique_ptr<ast::Node> Parser::parse_incorporate() {
     return inc;
 }
 
-std::unique_ptr<ast::Node> Parser::parse_import() {
-    check_permission("import");
-    auto imp = std::make_unique<ast::ImportStmtNode>();
-    if (!is_type_name_token(peek())) {
-        unexpected();
-    }
-    imp->module_name = advance().lexeme;
-    if (match(lexer::TokenType::As)) {
-        if (!check(lexer::TokenType::Ident)) unexpected();
-        imp->alias = advance().lexeme;
-    }
-    if (match(lexer::TokenType::LBrace)) {
-        imp->import_all = false;
-        while (!check(lexer::TokenType::RBrace) && !check(lexer::TokenType::Eof)) {
-            if (!check(lexer::TokenType::Ident)) unexpected();
-            imp->symbols.push_back(advance().lexeme);
-            if (match(lexer::TokenType::Comma)) continue;
-            break;
-        }
-        if (!match(lexer::TokenType::RBrace)) unexpected();
-    }
-    if (!match(lexer::TokenType::Semi)) {
-        unexpected();
-    }
-    return imp;
-}
-
 std::unique_ptr<ast::Node> Parser::parse_namespace() {
-    check_permission("namespace");
+    check_permission("realm");
     if (!check(lexer::TokenType::Ident) && !is_type_name_token(peek())) throw std::runtime_error("parse_namespace: expected ident");
     auto ns = std::make_unique<ast::NamespaceDeclNode>();
     ns->name = advance().lexeme;
@@ -656,7 +624,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
     }
 
     if (match(lexer::TokenType::If)) {
-        require_basic_features("if");
+        require_basic_features("verdict");
         auto ifstmt = std::make_unique<ast::IfStmtNode>();
         if (check(lexer::TokenType::LParen)) {
             unexpected();
@@ -665,7 +633,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         if (!match(lexer::TokenType::Colon)) unexpected();
         if (!check(lexer::TokenType::Indent)) unexpected();
         advance();
-        ifstmt->then_block = genesis_block_body();
+        ifstmt->then_block = genesis_block_body(true);
 
         while (check(lexer::TokenType::Elif)) {
             advance();
@@ -673,7 +641,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
             if (!match(lexer::TokenType::Colon)) unexpected();
             if (!check(lexer::TokenType::Indent)) unexpected();
             advance();
-            auto elif_body = genesis_block_body();
+            auto elif_body = genesis_block_body(true);
             ifstmt->elif_chain.push_back({std::move(elif_cond), std::move(elif_body)});
         }
 
@@ -681,13 +649,13 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
             if (!match(lexer::TokenType::Colon)) unexpected();
             if (!check(lexer::TokenType::Indent)) unexpected();
             advance();
-            ifstmt->else_block = genesis_block_body();
+            ifstmt->else_block = genesis_block_body(true);
         }
         return ifstmt;
     }
 
     if (match(lexer::TokenType::While)) {
-        require_basic_features("while");
+        require_basic_features("endure");
         auto whilestmt = std::make_unique<ast::WhileStmtNode>();
         if (check(lexer::TokenType::LParen)) {
             unexpected();
@@ -701,7 +669,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
     }
 
     if (match(lexer::TokenType::For)) {
-        require_basic_features("for");
+        require_basic_features("traverse");
 
         auto forstmt = std::make_unique<ast::ForStmtNode>();
         if (!check(lexer::TokenType::Ident)) unexpected();
@@ -716,8 +684,12 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         return forstmt;
     }
     if (match(lexer::TokenType::Switch)) {
-        require_basic_features("switch");
+        require_basic_features("fate");
         return parse_switch();
+    }
+    if (match(lexer::TokenType::Match)) {
+        require_basic_features("recognition");
+        return parse_recognition();
     }
     if (match(lexer::TokenType::Return)) {
         auto ret = std::make_unique<ast::ReturnStmtNode>();
@@ -755,7 +727,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
     return stmt;
 }
 
-std::unique_ptr<ast::Node> Parser::genesis_block_body() {
+std::unique_ptr<ast::Node> Parser::genesis_block_body(bool require_semi) {
     auto block = std::make_unique<ast::BlockNode>();
     while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof)) {
         if (check(lexer::TokenType::Sanction)) {
@@ -787,6 +759,15 @@ std::unique_ptr<ast::Node> Parser::genesis_block_body() {
 
     while (check(lexer::TokenType::Dedent)) {
         match(lexer::TokenType::Dedent);
+    }
+    if (require_semi) {
+        // Nhánh verdict/elif/otherwise: mỗi nhánh phải đóng bằng ';' đúng mức thụt của tiêu đề.
+        if (!match(lexer::TokenType::Semi)) {
+            throw std::runtime_error(
+                "missing ';' to close this verdict branch: every verdict/elif/otherwise branch "
+                "must end with ';' at the same indentation as its header");
+        }
+        return block;
     }
     if (check(lexer::TokenType::Semi)) {
         match(lexer::TokenType::Semi);
@@ -1168,7 +1149,7 @@ std::unique_ptr<ast::Node> Parser::postfix(std::unique_ptr<ast::Node> expr) {
 std::unique_ptr<ast::Node> Parser::parse_fstring() {
     std::string content = prev().lexeme;
     auto call = std::make_unique<ast::FuncCallNode>();
-    call->name = "strcat";
+    call->name = "rune_fusion";
 
     size_t i = 0;
     while (i < content.size()) {
@@ -1224,35 +1205,35 @@ std::vector<std::unique_ptr<ast::Node>> Parser::parse_call_args() {
 
 static std::string operator_sanction_name(ast::BinaryOp op) {
     switch (op) {
-        case ast::BinaryOp::Add: return "plus";
-        case ast::BinaryOp::Sub: return "minus";
-        case ast::BinaryOp::Mul: return "multi";
-        case ast::BinaryOp::Div: return "div";
-        case ast::BinaryOp::Mod: return "mod";
-        case ast::BinaryOp::BitAnd: return "band";
-        case ast::BinaryOp::BitOr: return "bor";
-        case ast::BinaryOp::BitXor: return "bxor";
-        case ast::BinaryOp::Shl: return "shl";
-        case ast::BinaryOp::Shr: return "shr";
-        case ast::BinaryOp::AddAssign: return "plus";
-        case ast::BinaryOp::SubAssign: return "minus";
-        case ast::BinaryOp::MulAssign: return "multi";
-        case ast::BinaryOp::DivAssign: return "div";
-        case ast::BinaryOp::ModAssign: return "mod";
+        case ast::BinaryOp::Add: return "unification";
+        case ast::BinaryOp::Sub: return "separation";
+        case ast::BinaryOp::Mul: return "amplification";
+        case ast::BinaryOp::Div: return "fragmentation";
+        case ast::BinaryOp::Mod: return "modulusesidue";
+        case ast::BinaryOp::BitAnd: return "metatron_and";
+        case ast::BinaryOp::BitOr: return "uriel_or";
+        case ast::BinaryOp::BitXor: return "sariel_xor";
+        case ast::BinaryOp::Shl: return "celestial_shift";
+        case ast::BinaryOp::Shr: return "inverse_shift";
+        case ast::BinaryOp::AddAssign: return "unification";
+        case ast::BinaryOp::SubAssign: return "separation";
+        case ast::BinaryOp::MulAssign: return "amplification";
+        case ast::BinaryOp::DivAssign: return "fragmentation";
+        case ast::BinaryOp::ModAssign: return "modulusesidue";
         default: return "";
     }
 }
 
 static bool is_enum_builtin_name(const std::string& name) {
-    return name == "some" || name == "none" || name == "is_some" || name == "is_none" ||
-           name == "unwrap" || name == "unwrap_or" || name == "ok" || name == "err" ||
-           name == "is_ok" || name == "is_err" || name == "unwrap_ok" || name == "unwrap_err";
+    return name == "existent" || name == "void" || name == "has_essence" || name == "is_void" ||
+           name == "unseal" || name == "fallback_extract" || name == "fulfilled" || name == "breached" ||
+           name == "is_sanctioned" || name == "is_breached" || name == "unseal_virtue" || name == "unseal_error";
 }
 
 static bool is_builtin_function(const std::string& name) {
-    return name == "print" || name == "range" || name == "scribe" || name == "strcat" ||
-           name == "malloc" || name == "free" || name == "len" || name == "panic" ||
-           name == "mem_get" || name == "mem_set" || name == "mem_len" ||
+    return name == "revelation" || name == "domain_span" || name == "akashic_record" || name == "rune_fusion" ||
+           name == "genesis_memory" || name == "manifest" || name == "cardinality" || name == "cataclysm_of_fatality" ||
+           name == "akashic_read" || name == "akashic_write" || name == "spatial_measure" ||
            is_enum_builtin_name(name);
 }
 
@@ -1436,7 +1417,7 @@ void validate_sanctions(ast::ProgramNode* program) {
 }
 
 std::unique_ptr<ast::Node> Parser::parse_switch() {
-    check_permission("switch");
+    check_permission("fate");
     auto sw = std::make_unique<ast::SwitchStmtNode>();
     sw->condition = expression();
     if (!match(lexer::TokenType::Colon)) unexpected();
@@ -1463,15 +1444,7 @@ std::unique_ptr<ast::Node> Parser::parse_switch() {
             advance();
             auto sw_case = std::make_unique<ast::SwitchStmtNode::CaseClause>();
             sw_case->is_default = true;
-            auto block = std::make_unique<ast::BlockNode>();
-            while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof) && !check(lexer::TokenType::Case) && !check(lexer::TokenType::Default)) {
-                if (!match(lexer::TokenType::Genesis)) {
-                    unexpected();
-                }
-                auto stmt = genesis_statement();
-                if (stmt) block->statements.push_back(std::move(stmt));
-            }
-            sw_case->body = std::move(block);
+            sw_case->body = parse_case_body();
             sw->cases.push_back(std::move(*sw_case));
             continue;
         }
@@ -1482,19 +1455,94 @@ std::unique_ptr<ast::Node> Parser::parse_switch() {
             advance();
             auto sw_case = std::make_unique<ast::SwitchStmtNode::CaseClause>();
             sw_case->pattern = std::move(pattern);
-            auto block = std::make_unique<ast::BlockNode>();
-            while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof) && !check(lexer::TokenType::Case) && !check(lexer::TokenType::Default)) {
-                if (!match(lexer::TokenType::Genesis)) {
-                    unexpected();
-                }
-                auto stmt = genesis_statement();
-                if (stmt) block->statements.push_back(std::move(stmt));
-            }
-            sw_case->body = std::move(block);
+            sw_case->body = parse_case_body();
             sw->cases.push_back(std::move(*sw_case));
             continue;
         }
         unexpected();
+    }
+
+    while (check(lexer::TokenType::Dedent)) {
+        match(lexer::TokenType::Dedent);
+    }
+    if (!match(lexer::TokenType::Semi)) unexpected();
+    return sw;
+}
+
+std::unique_ptr<ast::Node> Parser::parse_case_body() {
+    // Thân fate/recognition: tiền tố genesis là TÙY CHỌN. Keyword cấu trúc vẫn phải
+    // được khai báo trong Genesis: block (hoặc @star_king), giống thân verdict.
+    auto block = std::make_unique<ast::BlockNode>();
+    while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof) &&
+           !check(lexer::TokenType::Case) && !check(lexer::TokenType::Default)) {
+        match(lexer::TokenType::Genesis);
+        std::string need_kw;
+        if (structural_keyword_needs_prefix(peek().type, need_kw)) {
+            throw std::runtime_error(
+                "genesis prefix required for '" + need_kw + "': declare '" + need_kw +
+                ";' in a Genesis: block, enable @star_king / genesis;, or write 'genesis " +
+                need_kw + " ...'");
+        }
+        auto stmt = genesis_statement();
+        if (stmt) block->statements.push_back(std::move(stmt));
+    }
+    // Mỗi nhánh phải đóng bằng ';' đặt đúng mức thụt của tiêu đề nhánh
+    // (giống mọi block khác). Thiếu ';' là lỗi cú pháp.
+    if (!check(lexer::TokenType::Dedent)) unexpected();
+    advance();
+    if (!match(lexer::TokenType::Semi)) {
+        throw std::runtime_error(
+            "missing ';' to close this fate/recognition branch: every branch must end with ';' "
+            "at the same indentation as its header");
+    }
+    return block;
+}
+
+std::unique_ptr<ast::Node> Parser::parse_recognition() {
+    check_permission("recognition");
+    auto sw = std::make_unique<ast::SwitchStmtNode>();
+    sw->is_recognition = true;
+    sw->condition = expression();
+    if (!match(lexer::TokenType::Colon)) unexpected();
+    if (!check(lexer::TokenType::Indent)) unexpected();
+    advance();
+
+    while (true) {
+        if (check(lexer::TokenType::Dedent)) {
+            size_t save = pos_;
+            advance();
+            if (check(lexer::TokenType::Ident) || check(lexer::TokenType::Default)) continue;
+            pos_ = save;
+            break;
+        }
+        if (check(lexer::TokenType::Eof)) break;
+
+        auto clause = std::make_unique<ast::SwitchStmtNode::CaseClause>();
+        if (match(lexer::TokenType::Default)) {
+            clause->is_default = true;   // baseline:
+        } else {
+            // existent(v): / void(): / fulfilled(v): / breached(e):
+            if (!check(lexer::TokenType::Ident)) unexpected();
+            std::string ctor = advance().lexeme;
+            if (ctor != "existent" && ctor != "void" && ctor != "fulfilled" && ctor != "breached") {
+                throw std::runtime_error("recognition: mẫu '" + ctor +
+                    "' không hợp lệ (dùng existent, void, fulfilled, breached hoặc baseline)");
+            }
+            clause->recog_ctor = ctor;
+            if (!match(lexer::TokenType::LParen)) unexpected();
+            if (ctor == "void") {
+                if (!match(lexer::TokenType::RParen)) unexpected();
+            } else {
+                if (!check(lexer::TokenType::Ident)) unexpected();
+                clause->recog_bind = advance().lexeme;
+                if (!match(lexer::TokenType::RParen)) unexpected();
+            }
+        }
+        if (!match(lexer::TokenType::Colon)) unexpected();
+        if (!check(lexer::TokenType::Indent)) unexpected();
+        advance();
+        clause->body = parse_case_body();
+        sw->cases.push_back(std::move(*clause));
     }
 
     while (check(lexer::TokenType::Dedent)) {

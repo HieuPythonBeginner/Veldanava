@@ -63,46 +63,46 @@ static void test_initialize_heaven() {
 static void test_heap() {
     VirtualMachine m;
     vm::register_runtime_natives(m);
-    int h = call(m, "malloc", {4});
+    int h = call(m, "genesis_memory", {4});
     CHECK(h > 0);
-    CHECK(call(m, "mem_len", {h}) == 4);
-    call(m, "mem_set", {h, 1, 9});
-    CHECK(call(m, "mem_get", {h, 1}) == 9);
-    CHECK(call(m, "mem_get", {h, 0}) == 0);  // malloc zero-initializes
-    CHECK(throws_with([&] { call(m, "mem_get", {h, 4}); }, "out of bounds"));
-    CHECK(throws_with([&] { call(m, "mem_set", {h, -1, 1}); }, "out of bounds"));
-    call(m, "free", {h});
+    CHECK(call(m, "spatial_measure", {h}) == 4);
+    call(m, "akashic_write", {h, 1, 9});
+    CHECK(call(m, "akashic_read", {h, 1}) == 9);
+    CHECK(call(m, "akashic_read", {h, 0}) == 0);  // malloc zero-initializes
+    CHECK(throws_with([&] { call(m, "akashic_read", {h, 4}); }, "out of bounds"));
+    CHECK(throws_with([&] { call(m, "akashic_write", {h, -1, 1}); }, "out of bounds"));
+    call(m, "manifest", {h});
     CHECK(m.block_state(h) == VirtualMachine::BlockState::Freed);
-    CHECK(throws_with([&] { call(m, "free", {h}); }, "double free"));
-    CHECK(throws_with([&] { call(m, "mem_get", {h, 0}); }, "use after free"));
-    CHECK(throws_with([&] { call(m, "free", {12345}); }, "invalid heap handle"));
-    CHECK(throws_with([&] { call(m, "malloc", {0}); }, "non-positive"));
+    CHECK(throws_with([&] { call(m, "manifest", {h}); }, "double free"));
+    CHECK(throws_with([&] { call(m, "akashic_read", {h, 0}); }, "use after free"));
+    CHECK(throws_with([&] { call(m, "manifest", {12345}); }, "invalid heap handle"));
+    CHECK(throws_with([&] { call(m, "genesis_memory", {0}); }, "non-positive"));
 }
 
 static void test_option_result() {
     VirtualMachine m;
     vm::register_runtime_natives(m);
-    int s = call(m, "some", {5});
-    CHECK(call(m, "is_some", {s}) == 1);
-    CHECK(call(m, "is_none", {s}) == 0);
-    CHECK(call(m, "unwrap", {s}) == 5);
-    CHECK(call(m, "unwrap_or", {s, 99}) == 5);
+    int s = call(m, "existent", {5});
+    CHECK(call(m, "has_essence", {s}) == 1);
+    CHECK(call(m, "is_void", {s}) == 0);
+    CHECK(call(m, "unseal", {s}) == 5);
+    CHECK(call(m, "fallback_extract", {s, 99}) == 5);
 
-    int n = call(m, "none", {});
-    CHECK(call(m, "is_none", {n}) == 1);
-    CHECK(call(m, "unwrap_or", {n, 99}) == 99);
-    CHECK(throws_with([&] { call(m, "unwrap", {n}); }, "unwrap() called on None"));
+    int n = call(m, "void", {});
+    CHECK(call(m, "is_void", {n}) == 1);
+    CHECK(call(m, "fallback_extract", {n, 99}) == 99);
+    CHECK(throws_with([&] { call(m, "unseal", {n}); }, "unwrap() called on None"));
 
-    int ok = call(m, "ok", {7});
-    CHECK(call(m, "is_ok", {ok}) == 1);
-    CHECK(call(m, "unwrap_ok", {ok}) == 7);
-    CHECK(throws_with([&] { call(m, "unwrap_err", {ok}); }, "unwrap_err() called on Ok"));
+    int ok = call(m, "fulfilled", {7});
+    CHECK(call(m, "is_sanctioned", {ok}) == 1);
+    CHECK(call(m, "unseal_virtue", {ok}) == 7);
+    CHECK(throws_with([&] { call(m, "unseal_error", {ok}); }, "unwrap_err() called on Ok"));
 
-    int er = call(m, "err", {3});
-    CHECK(call(m, "is_err", {er}) == 1);
-    CHECK(call(m, "unwrap_err", {er}) == 3);
-    CHECK(throws_with([&] { call(m, "unwrap_ok", {er}); }, "unwrap_ok() called on Err(3)"));
-    CHECK(throws_with([&] { call(m, "is_some", {12345}); }, "not an Option/Result"));
+    int er = call(m, "breached", {3});
+    CHECK(call(m, "is_breached", {er}) == 1);
+    CHECK(call(m, "unseal_error", {er}) == 3);
+    CHECK(throws_with([&] { call(m, "unseal_virtue", {er}); }, "unwrap_ok() called on Err(3)"));
+    CHECK(throws_with([&] { call(m, "has_essence", {12345}); }, "not an Option/Result"));
 }
 
 // Chạy bytecode thật: gọi hàm C `labs` qua cơ chế extern.
@@ -110,7 +110,7 @@ static void test_extern_call() {
 #ifndef _WIN32
     VirtualMachine m;
     m.set_strings({"labs"});
-    m.register_extern("labs", "i32", 1);
+    m.register_extern("labs", "origin_integer32", 1);
     CHECK(m.has_extern("labs"));
     // r1 = -5 ; r2 = labs(r1)   (target = tham chiếu chuỗi tới string_pool[0] = "labs")
     m.load({Instruction(Opcode::IMM, 1, -5, 0),
@@ -119,9 +119,9 @@ static void test_extern_call() {
     CHECK(m.get_register(2) == 5);
 
     // Hàm không tồn tại trong tiến trình: báo lỗi rõ, không gọi bừa.
-    CHECK(throws_with([&] { m.register_extern("no_such_symbol_xyz", "i32", 0); }, "symbol not found"));
+    CHECK(throws_with([&] { m.register_extern("no_such_symbol_xyz", "origin_integer32", 0); }, "symbol not found"));
     // Quá 6 tham số: từ chối.
-    CHECK(throws_with([&] { m.register_extern("labs", "i32", 7); }, "at most 6"));
+    CHECK(throws_with([&] { m.register_extern("labs", "origin_integer32", 7); }, "at most 6"));
 #endif
 }
 

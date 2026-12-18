@@ -2,20 +2,20 @@
 #Beginning_Eden
 
 Sanction:
-    plus;
+    unification;
 ;
 
-genesis func main():
-    genesis print("for-loop Veldanava");
-    genesis print("------");
-    genesis for i in range(5):
-        genesis print("for-loop");
+genesis invoke main():
+    genesis revelation("for-loop Veldanava");
+    genesis revelation("------");
+    genesis traverse i belong domain_span(5):
+        genesis revelation("for-loop");
     ;
-    genesis print("while-loop Veldanava");
-    genesis print("------");
-    genesis let i32 n = 0;
-    genesis while n < 5:
-        genesis print("while-loop");
-        genesis let i32 n = n + 1;
+    genesis revelation("while-loop Veldanava");
+    genesis revelation("------");
+    genesis establish origin_integer32 n = 0;
+    genesis endure n < 5:
+        genesis revelation("while-loop");
+        genesis establish origin_integer32 n = n + 1;
     ;
 ;

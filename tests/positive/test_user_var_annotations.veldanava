@@ -4,23 +4,23 @@
 @star_king
 
 genesis:
-    if;
-    let;
-    func;
+    verdict;
+    establish;
+    invoke;
     Initialize_Heaven;
 ;
 
 Sanction:
-    plus;
-    minus;
-    print();
+    unification;
+    separation;
+    revelation();
 ;
 
-func main():
-    @my_var_annotation let i32 x = 1;
-    @another_var let i32 y = 2;
-    @dragonoid let i32 z = 99;
-    print(x);
-    print(y);
-    print(z);
+invoke main():
+    @my_var_annotation establish origin_integer32 x = 1;
+    @another_var establish origin_integer32 y = 2;
+    @dragonoid establish origin_integer32 z = 99;
+    revelation(x);
+    revelation(y);
+    revelation(z);
 ;

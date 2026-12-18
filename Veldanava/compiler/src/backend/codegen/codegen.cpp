@@ -26,6 +26,21 @@ void CodeGenerator::incorporate_module(const std::string& module) {
     incorporated_modules_.insert(module);
 }
 
+// Mẫu recognition -> hàm native kiểm tra tag và hàm lấy giá trị ra.
+// Option: existent / void. Result: fulfilled / breached.
+static std::string recognition_test_fn(const std::string& ctor) {
+    if (ctor == "existent") return "has_essence";
+    if (ctor == "void") return "is_void";
+    if (ctor == "fulfilled") return "is_sanctioned";
+    return "is_breached";  // breached
+}
+
+static std::string recognition_unwrap_fn(const std::string& ctor) {
+    if (ctor == "fulfilled") return "unseal_virtue";
+    if (ctor == "breached") return "unseal_error";
+    return "unseal";  // existent
+}
+
 bool CodeGenerator::is_module_function_available(const std::string& name) const {
     std::string module = required_module_for_function(name);
     if (module.empty()) return true;
@@ -42,14 +57,14 @@ static bool starts_with(const std::string& value, const std::string& prefix) {
 
 static std::string base_type(const std::string& type) {
     std::string current = type;
-    while (starts_with(current, "ptr ") || starts_with(current, "ref ")) {
-        current = current.substr(4);
+    while (starts_with(current, "spatial_link_core_to ") || starts_with(current, "bond ")) {
+        current = current.substr(starts_with(current, "spatial_link_core_to ") ? 21 : 5);
     }
     return current;
 }
 
 static std::string plain_type(const std::string& t);
-static bool is_i64_array(const std::string& t) { return t == "i64[]" || t == "array[i64]"; }
+static bool is_i64_array(const std::string& t) { return t == "origin_integer64[]" || t == "array[origin_integer64]"; }
 
 std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) {
     auto reset_pass_state = [&]() {
@@ -98,7 +113,7 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
             func_param_types_[f->name] = pts;
         } else if (stmt->kind == ast::NodeKind::GenesisDecl) {
             auto* d = static_cast<ast::GenesisDeclNode*>(stmt.get());
-            if (d->kind != "func") continue;
+            if (d->kind != "invoke") continue;
             func_ret_type_[d->name] = plain_type(d->return_type);
             std::vector<std::string> pts;
             for (auto& p : d->params) pts.push_back(plain_type(p.second));
@@ -114,7 +129,7 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
             bool is_global_var = (stmt->kind == ast::NodeKind::VarDecl);
             if (!is_global_var && stmt->kind == ast::NodeKind::GenesisDecl) {
                 auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
-                is_global_var = (decl->kind == "var");
+                is_global_var = (decl->kind == "vessel_of_creation");
             }
             if (is_global_var) {
                 declaring_global_ = true;
@@ -141,7 +156,7 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
                 is_global_var = true;
             } else if (stmt->kind == ast::NodeKind::GenesisDecl) {
                 auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
-                is_global_var = (decl->kind == "var");
+                is_global_var = (decl->kind == "vessel_of_creation");
             }
             if (is_global_var) continue;
             gen_stmt(stmt.get());
@@ -154,7 +169,7 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
     for (auto& stmt : program->statements) {
         if (stmt->kind == ast::NodeKind::GenesisDecl) {
             auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
-            if (decl->kind == "class" || decl->kind == "struct") {
+            if (decl->kind == "genus" || decl->kind == "composaggregate") {
                 collect_class_decl(decl);
             }
         }
@@ -163,16 +178,16 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
     for (auto& stmt : program->statements) {
         if (stmt->kind == ast::NodeKind::GenesisDecl) {
             auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
-            if (decl->kind == "func") {
+            if (decl->kind == "invoke") {
                 known_user_functions_.insert(decl->name);
-            } else if ((decl->kind == "class" || decl->kind == "struct") &&
+            } else if ((decl->kind == "genus" || decl->kind == "composaggregate") &&
                        decl->body && decl->body->kind == ast::NodeKind::Block) {
                 auto* block = static_cast<ast::BlockNode*>(decl->body.get());
                 for (auto& m : block->statements) {
                     if (m->kind == ast::NodeKind::FuncDef) {
                         known_user_functions_.insert(method_key(decl->name, static_cast<ast::FuncDefNode*>(m.get())->name));
                     } else if (m->kind == ast::NodeKind::GenesisDecl &&
-                               static_cast<ast::GenesisDeclNode*>(m.get())->kind == "func") {
+                               static_cast<ast::GenesisDeclNode*>(m.get())->kind == "invoke") {
                         known_user_functions_.insert(method_key(decl->name, static_cast<ast::GenesisDeclNode*>(m.get())->name));
                     }
                 }
@@ -249,7 +264,7 @@ static std::string required_module_for_function(const std::string& name) {
     if (name == "str_len" || name == "str_concat" || name == "str_eq" ||
         name == "substr" || name == "index_of" || name == "char_at" ||
         name == "int_to_str") {
-        return "string";
+        return "inscription";
     }
     return "";
 }
@@ -321,7 +336,7 @@ void CodeGenerator::pop_scope() {
 }
 
 static std::string plain_type(const std::string& t) {
-    return t.compare(0, 4, "ref ") == 0 ? t.substr(4) : t;
+    return t.compare(0, 5, "bond ") == 0 ? t.substr(5) : t;
 }
 
 // Biểu thức có độ rộng i64 không? Dựa trên: literal ngoài dải i32, biến kiểu i64,
@@ -374,7 +389,7 @@ bool CodeGenerator::is_wide(ast::Node* n) {
         case ast::NodeKind::FuncCall: {
             auto* c = static_cast<ast::FuncCallNode*>(n);
             auto it = func_ret_type_.find(c->name);
-            return it != func_ret_type_.end() && it->second == "i64";
+            return it != func_ret_type_.end() && it->second == "origin_integer64";
         }
         default:
             return false;
@@ -486,7 +501,7 @@ int CodeGenerator::get_local_var_reg(const std::string& name) {
 }
 
 void CodeGenerator::collect_class_decl(ast::GenesisDeclNode* decl) {
-    if (!decl || (decl->kind != "class" && decl->kind != "struct")) return;
+    if (!decl || (decl->kind != "genus" && decl->kind != "composaggregate")) return;
     class_names_.insert(decl->name);
     class_fields_[decl->name].clear();
     field_indices_[decl->name].clear();
@@ -496,7 +511,7 @@ void CodeGenerator::collect_class_decl(ast::GenesisDeclNode* decl) {
     for (auto& stmt : block->statements) {
         if (stmt->kind == ast::NodeKind::VarDecl) {
             auto* field = static_cast<ast::VarDeclNode*>(stmt.get());
-            std::string type = field->type.empty() ? "i32" : field->type;
+            std::string type = field->type.empty() ? "origin_integer32" : field->type;
             class_fields_[decl->name].push_back({field->name, type});
             field_indices_[decl->name][field->name] = index++;
         }
@@ -519,7 +534,7 @@ void CodeGenerator::generate_function(ast::Node* node) {
         body = func->body.get();
     } else if (node->kind == ast::NodeKind::GenesisDecl) {
         auto* decl = static_cast<ast::GenesisDeclNode*>(node);
-        if (decl->kind != "func") return;
+        if (decl->kind != "invoke") return;
         name = decl->name;
         params = decl->params;
         ret_type = decl->return_type;
@@ -540,16 +555,16 @@ void CodeGenerator::generate_function(ast::Node* node) {
     push_scope();
     next_reg_ = frame_base_;
     var_high_water_ = frame_base_;
-    cur_ret_wide_ = plain_type(ret_type) == "i64";
-    cur_ret_narrow_ = plain_type(ret_type) == "i32";
+    cur_ret_wide_ = plain_type(ret_type) == "origin_integer64";
+    cur_ret_narrow_ = plain_type(ret_type) == "origin_integer32";
     std::vector<int> param_regs;
     for (size_t i = 0; i < params.size(); i++) {
         int preg = declare_var(params[i].first);
         param_regs.push_back(preg);
         if (is_i64_array(plain_type(params[i].second))) wide_arr_regs_.insert(preg);
-        if (plain_type(params[i].second) == "i64") wide_regs_.insert(preg);
-        else if (plain_type(params[i].second) == "i32") narrow_regs_.insert(preg);
-        if (params[i].second.compare(0, 4, "ref ") == 0) ref_regs_.insert(preg);
+        if (plain_type(params[i].second) == "origin_integer64") wide_regs_.insert(preg);
+        else if (plain_type(params[i].second) == "origin_integer32") narrow_regs_.insert(preg);
+        if (params[i].second.compare(0, 5, "bond ") == 0) ref_regs_.insert(preg);
     }
     function_param_regs_[name] = param_regs;
     if (body) gen_stmt(body);
@@ -589,16 +604,16 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             if (init_depth >= 0) stack_ptr_regs_[reg] = init_depth;
             else stack_ptr_regs_.erase(reg);
             std::string vt = plain_type(decl->type);
-            bool decl_wide = vt == "i64";
+            bool decl_wide = vt == "origin_integer64";
             if (vt.empty() && decl->initializer) decl_wide = is_wide(decl->initializer.get());
-            if (vt == "i32" && decl->initializer && is_wide(decl->initializer.get())) {
-                throw std::runtime_error("không gán được kiểu i64 cho '" + decl->name + "' kiểu i32");
+            if (vt == "origin_integer32" && decl->initializer && is_wide(decl->initializer.get())) {
+                throw std::runtime_error("không gán được kiểu origin_integer64 cho '" + decl->name + "' kiểu origin_integer32");
             }
             if (decl_wide) wide_regs_.insert(reg); else wide_regs_.erase(reg);
             bool decl_wide_arr = is_i64_array(vt);
             if (decl_wide_arr) wide_arr_regs_.insert(reg); else wide_arr_regs_.erase(reg);
-            if (vt == "i32") narrow_regs_.insert(reg); else narrow_regs_.erase(reg);
-            bool is_ref_decl = decl->type.compare(0, 4, "ref ") == 0;
+            if (vt == "origin_integer32") narrow_regs_.insert(reg); else narrow_regs_.erase(reg);
+            bool is_ref_decl = decl->type.compare(0, 5, "bond ") == 0;
             if (decl->initializer) {
                 int init_reg;
                 int src_reg = -1;
@@ -638,7 +653,7 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
                 throw std::runtime_error("không được trả về con trỏ tới biến cục bộ hoặc phần tử mảng cục bộ");
             }
             if (cur_ret_narrow_ && is_wide(ret->value.get())) {
-                throw std::runtime_error("không trả về giá trị i64 từ hàm kiểu i32");
+                throw std::runtime_error("không trả về giá trị origin_integer64 từ hàm kiểu origin_integer32");
             }
             if (cur_ret_wide_) ++wide_ctx_;
             int reg = gen_expr(ret->value.get());
@@ -688,7 +703,7 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             int bound_reg = -1;
             if (forstmt->bound && forstmt->bound->kind == ast::NodeKind::FuncCall) {
                 auto* call = static_cast<ast::FuncCallNode*>(forstmt->bound.get());
-                if (call->name == "range" && !call->args.empty()) {
+                if (call->name == "domain_span" && !call->args.empty()) {
                     bound_reg = gen_expr(call->args[0].get());
                 }
             }
@@ -745,8 +760,35 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             break_patches_.clear();
             ++switch_depth_;
 
+            // recognition: gọi hàm native kiểm tra tag rồi (nếu khớp) gán giá trị vào biến.
+            auto emit_native_call = [&](const std::string& fn, int arg_reg, int dst) {
+                int fidx = add_string(fn);
+                instructions_.emplace_back(vm::Opcode::MOV, 1, arg_reg, 0);
+                instructions_.emplace_back(vm::Opcode::CALL, dst, -1 - fidx, 1);
+            };
             for (auto& sw_case : sw->cases) {
                 check_starts.push_back(current_pos());
+                if (sw->is_recognition) {
+                    if (!sw_case.is_default) {
+                        int test_reg = next_reg_++;
+                        emit_native_call(recognition_test_fn(sw_case.recog_ctor), cond_reg, test_reg);
+                        int one_reg = next_reg_++;
+                        emit(vm::Opcode::IMM, one_reg, 1, 0);
+                        emit(vm::Opcode::CMP, test_reg, one_reg, 0);
+                        mismatch_jumps.push_back(emit_jmp(vm::Opcode::JNE, 0));
+                    } else {
+                        mismatch_jumps.push_back(-1);
+                    }
+                    push_scope();
+                    if (!sw_case.is_default && !sw_case.recog_bind.empty()) {
+                        int bind_reg = declare_var(sw_case.recog_bind);
+                        emit_native_call(recognition_unwrap_fn(sw_case.recog_ctor), cond_reg, bind_reg);
+                    }
+                    gen_stmt(sw_case.body.get());
+                    pop_scope();
+                    exit_jumps.push_back(emit_jmp(vm::Opcode::JMP, 0));
+                    continue;
+                }
                 if (!sw_case.is_default) {
                     int pattern_reg = gen_expr(sw_case.pattern.get());
                     emit(vm::Opcode::CMP, cond_reg, pattern_reg, 0);
@@ -800,22 +842,22 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             break;
         case ast::NodeKind::GenesisDecl: {
             auto* decl = static_cast<ast::GenesisDeclNode*>(node);
-            if (decl->kind == "func") {
+            if (decl->kind == "invoke") {
                 generate_function(decl);
-            } else if (decl->kind == "var") {
+            } else if (decl->kind == "vessel_of_creation") {
                 int existing = get_local_var_reg(decl->name);
                 int reg = (existing >= 0) ? existing : declare_var(decl->name);
                 if (decl->body) {
                     int init_reg = gen_expr(decl->body.get());
                     instructions_.emplace_back(vm::Opcode::MOV, reg, init_reg, 0);
                 }
-            } else if (decl->kind == "class" || decl->kind == "struct") {
+            } else if (decl->kind == "genus" || decl->kind == "composaggregate") {
                 collect_class_decl(decl);
                 if (decl->body && decl->body->kind == ast::NodeKind::Block) {
                     auto* block = static_cast<ast::BlockNode*>(decl->body.get());
                     for (auto& stmt : block->statements) {
                         if (stmt->kind == ast::NodeKind::FuncDef ||
-                            (stmt->kind == ast::NodeKind::GenesisDecl && static_cast<ast::GenesisDeclNode*>(stmt.get())->kind == "func")) {
+                            (stmt->kind == ast::NodeKind::GenesisDecl && static_cast<ast::GenesisDeclNode*>(stmt.get())->kind == "invoke")) {
                             std::string method_name = stmt->kind == ast::NodeKind::FuncDef
                                 ? static_cast<ast::FuncDefNode*>(stmt.get())->name
                                 : static_cast<ast::GenesisDeclNode*>(stmt.get())->name;
@@ -831,19 +873,10 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             }
             break;
         }
-        case ast::NodeKind::IncorporateStmt:
-        case ast::NodeKind::ImportStmt: {
+        case ast::NodeKind::IncorporateStmt: {
             std::vector<ast::IncorporateItem> items;
-            if (node->kind == ast::NodeKind::IncorporateStmt) {
-                auto* inc = static_cast<ast::IncorporateNode*>(node);
-                items = inc->items;
-            } else {
-                auto* imp = static_cast<ast::ImportStmtNode*>(node);
-                ast::IncorporateItem it;
-                it.module = imp->module_name;
-                it.mode = ast::IncorporateMode::Whole;
-                items.push_back(it);
-            }
+            auto* inc = static_cast<ast::IncorporateNode*>(node);
+            items = inc->items;
             for (const auto& item : items) {
                 const std::string& module = item.module;
                 incorporate_module(module);
@@ -877,7 +910,7 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
                 for (auto& stmt : mod_ast->statements) {
                     if (stmt->kind == ast::NodeKind::GenesisDecl) {
                         auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
-                        if (decl->kind == "func") {
+                        if (decl->kind == "invoke") {
                             std::string original_name = decl->name;
                             decl->name = module + "::" + original_name;
                             if (item.mode == ast::IncorporateMode::Selective) {
@@ -1010,7 +1043,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 // Literal i32: 2147483648 chỉ hợp lệ ngay dưới dấu trừ (INT_MIN), như backend native.
                 long long v = std::stoll(lit->value);
                 if (v > 2147483648LL && wide_ctx_ == 0) {
-                    throw std::runtime_error("literal '" + lit->value + "' vượt quá dải i32");
+                    throw std::runtime_error("literal '" + lit->value + "' vượt quá dải origin_integer32");
                 }
                 if (v > 2147483647LL && (v != 2147483648LL || wide_ctx_ > 0)) {
                     // Hằng 64 bit: nửa cao (có dấu) và nửa thấp (32 bit không dấu).
@@ -1020,7 +1053,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     instructions_.emplace_back(vm::Opcode::IMM, reg, static_cast<int>(static_cast<unsigned int>(v)), 0);
                 }
             } else if (lit->kind == ast::LiteralKind::Bool) {
-                instructions_.emplace_back(vm::Opcode::IMM, reg, lit->value == "true" ? 1 : 0, 0);
+                instructions_.emplace_back(vm::Opcode::IMM, reg, lit->value == "veracious" ? 1 : 0, 0);
             } else if (lit->kind == ast::LiteralKind::String) {
                 int str_idx = add_string(lit->value);
                 instructions_.emplace_back(vm::Opcode::SIMM, reg, str_idx, 0);
@@ -1040,7 +1073,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     dst_reg = -2;  // phần tử i64: ngữ cảnh i64 cho vế phải (không kiểm tra kiểu biến)
                 }
                 if (dst_reg >= 0 && narrow_regs_.count(dst_reg) && is_wide(bin->right.get())) {
-                    throw std::runtime_error("không gán được kiểu i64 cho biến i32");
+                    throw std::runtime_error("không gán được kiểu origin_integer64 cho biến origin_integer32");
                 }
                 bool dst_wide = (dst_reg >= 0 && wide_regs_.count(dst_reg) > 0) || dst_reg == -2;
                 if (dst_wide) ++wide_ctx_;
@@ -1142,7 +1175,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                         auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
                         int var_reg = get_var_reg(left->name);
                         if (narrow_regs_.count(var_reg) && is_wide(bin->right.get())) {
-                            throw std::runtime_error("không gán được kiểu i64 cho biến i32");
+                            throw std::runtime_error("không gán được kiểu origin_integer64 cho biến origin_integer32");
                         }
                         bool wide_c = wide_regs_.count(var_reg) > 0 || is_wide(bin->right.get());
                         if (wide_c) ++wide_ctx_;
@@ -1176,7 +1209,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                         auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
                         int var_reg = get_var_reg(left->name);
                         if (narrow_regs_.count(var_reg) && is_wide(bin->right.get())) {
-                            throw std::runtime_error("không gán được kiểu i64 cho biến i32");
+                            throw std::runtime_error("không gán được kiểu origin_integer64 cho biến origin_integer32");
                         }
                         bool wide_c = wide_regs_.count(var_reg) > 0 || is_wide(bin->right.get());
                         if (wide_c) ++wide_ctx_;
@@ -1210,7 +1243,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                         auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
                         int var_reg = get_var_reg(left->name);
                         if (narrow_regs_.count(var_reg) && is_wide(bin->right.get())) {
-                            throw std::runtime_error("không gán được kiểu i64 cho biến i32");
+                            throw std::runtime_error("không gán được kiểu origin_integer64 cho biến origin_integer32");
                         }
                         bool wide_c = wide_regs_.count(var_reg) > 0 || is_wide(bin->right.get());
                         if (wide_c) ++wide_ctx_;
@@ -1244,7 +1277,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                         auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
                         int var_reg = get_var_reg(left->name);
                         if (narrow_regs_.count(var_reg) && is_wide(bin->right.get())) {
-                            throw std::runtime_error("không gán được kiểu i64 cho biến i32");
+                            throw std::runtime_error("không gán được kiểu origin_integer64 cho biến origin_integer32");
                         }
                         bool wide_c = wide_regs_.count(var_reg) > 0 || is_wide(bin->right.get());
                         if (wide_c) ++wide_ctx_;
@@ -1278,7 +1311,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                         auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
                         int var_reg = get_var_reg(left->name);
                         if (narrow_regs_.count(var_reg) && is_wide(bin->right.get())) {
-                            throw std::runtime_error("không gán được kiểu i64 cho biến i32");
+                            throw std::runtime_error("không gán được kiểu origin_integer64 cho biến origin_integer32");
                         }
                         bool wide_c = wide_regs_.count(var_reg) > 0 || is_wide(bin->right.get());
                         if (wide_c) ++wide_ctx_;
@@ -1609,9 +1642,14 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                             instructions_.emplace_back(vm::Opcode::MOV, dst, arg_reg, 0);
                         }
                     } else {
+                        // Hai pha: đánh giá hết đối số trước (lời gọi lồng nhau ghi đè r1..),
+                        // rồi mới MOV vào r1.. ngay trước CALL.
+                        std::vector<int> arg_regs;
                         for (size_t i = 0; i < call->args.size() && i < 15; i++) {
-                            int arg_reg = gen_expr(call->args[i].get());
-                            instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 1), arg_reg, 0);
+                            arg_regs.push_back(gen_expr(call->args[i].get()));
+                        }
+                        for (size_t i = 0; i < arg_regs.size(); i++) {
+                            instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 1), arg_regs[i], 0);
                         }
                     }
                     instructions_.emplace_back(vm::Opcode::CALL, result_reg, target, static_cast<int>(call->args.size()));
@@ -1619,7 +1657,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 return result_reg;
             }
 
-            if (call->name == "len" && call->args.size() == 1) {
+            if (call->name == "cardinality" && call->args.size() == 1) {
                 int arr_reg = gen_expr(call->args[0].get());
                 int result_reg = next_reg_++;
                 emit(vm::Opcode::ARR_LEN, arr_reg, 0, result_reg);
@@ -1664,20 +1702,28 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 auto pit = function_param_regs_.find(call->name);
                 auto tit = function_table_.find(call->name);
                 int target = tit != function_table_.end() ? tit->second : 0;  // pass A: chưa biết, pass B sẽ đúng
+                // Hai pha: đối số lồng nhau (lời gọi con) không được ghi đè param đã xếp.
+                std::vector<int> arg_regs;
                 for (size_t i = 0; i < call->args.size(); i++) {
-                    int arg_reg = gen_expr(call->args[i].get());
+                    arg_regs.push_back(gen_expr(call->args[i].get()));
+                }
+                for (size_t i = 0; i < arg_regs.size(); i++) {
                     int dst = (pit != function_param_regs_.end() && i < pit->second.size())
                                   ? pit->second[i]
                                   : static_cast<int>(i + 1);
-                    instructions_.emplace_back(vm::Opcode::MOV, dst, arg_reg, 0);
+                    instructions_.emplace_back(vm::Opcode::MOV, dst, arg_regs[i], 0);
                 }
                 instructions_.emplace_back(vm::Opcode::CALL, result_reg, target, static_cast<int>(call->args.size()));
             } else {
                 // Native (print/range/math::*...): đối số vào r1.. như convention VM.
                 int func_idx = add_string(call->name);
+                // Hai pha: đối số lồng nhau như akashic_read(h, spatial_measure(h)) không được ghi đè r1..
+                std::vector<int> arg_regs;
                 for (size_t i = 0; i < call->args.size() && i < 15; i++) {
-                    int arg_reg = gen_expr(call->args[i].get());
-                    instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 1), arg_reg, 0);
+                    arg_regs.push_back(gen_expr(call->args[i].get()));
+                }
+                for (size_t i = 0; i < arg_regs.size(); i++) {
+                    instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 1), arg_regs[i], 0);
                 }
                 instructions_.emplace_back(vm::Opcode::CALL, result_reg, -1 - func_idx, static_cast<int>(call->args.size()));
             }

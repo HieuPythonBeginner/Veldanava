@@ -1,12 +1,12 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-genesis func main():
-    genesis if true:
+genesis invoke main():
+    genesis verdict veracious:
         Sanction:
-            plus;
-            minus;
-            print();
+            unification;
+            separation;
+            revelation();
             myfunc();
             MyClass();
         ;

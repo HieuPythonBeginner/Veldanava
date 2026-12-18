@@ -38,6 +38,8 @@ static std::string lookup_variable(const TypeContext& ctx, const std::string& na
     return {};
 }
 
+static bool is_enum_builtin(const std::string& name);
+
 static void declare_variable(TypeContext& ctx, const std::string& name, const std::string& type, bool is_mutable) {
     if (ctx.variable_scopes.empty()) {
         ctx.variable_scopes.emplace_back();
@@ -76,16 +78,16 @@ static bool starts_with(const std::string& value, const std::string& prefix) {
 }
 
 static bool is_pointer_type(const std::string& type) {
-    return starts_with(type, "ptr ");
+    return starts_with(type, "spatial_link_core_to ");
 }
 
 static bool is_reference_type(const std::string& type) {
-    return starts_with(type, "ref ");
+    return starts_with(type, "bond ");
 }
 
 static std::string pointee_type(const std::string& type) {
     if (is_pointer_type(type) || is_reference_type(type)) {
-        return type.substr(4);
+        return type.substr(is_pointer_type(type) ? 21 : 5);
     }
     return "";
 }
@@ -99,14 +101,14 @@ static std::string base_type(const std::string& type) {
 }
 
 static bool is_primitive_type(const std::string& type) {
-    return type == "i32" || type == "i64" || type == "u32" || type == "u64" ||
-           type == "f32" || type == "f64" || type == "bool" || type == "string" ||
-           type == "char" || type == "void";
+    return type == "origin_integer32" || type == "origin_integer64" || type == "origin_unsigned32" || type == "origin_unsigned64" ||
+           type == "astral_float32" || type == "astral_float64" || type == "judgment" || type == "inscription" ||
+           type == "rune" || type == "nihility";
 }
 
 static bool is_numeric_type(const std::string& type) {
-    return type == "i32" || type == "i64" || type == "u32" || type == "u64" ||
-           type == "f32" || type == "f64";
+    return type == "origin_integer32" || type == "origin_integer64" || type == "origin_unsigned32" || type == "origin_unsigned64" ||
+           type == "astral_float32" || type == "astral_float64";
 }
 
 
@@ -150,7 +152,7 @@ static bool is_known_type(const TypeContext& ctx, const std::string& type) {
     }
     // Option<T>, Result<T,E>
     std::string ctor = type_ctor(type);
-    if (ctor == "Option" || ctor == "Result") {
+    if (ctor == "uncertainty" || ctor == "causality") {
         for (const auto& a : type_args(type)) {
             if (!is_known_type(ctx, a)) return false;
         }
@@ -161,7 +163,7 @@ static bool is_known_type(const TypeContext& ctx, const std::string& type) {
 
 static bool is_compatible(const std::string& expected, const std::string& actual) {
     if (expected == actual) return true;
-    if (expected.empty() || actual == "void") return true;
+    if (expected.empty() || actual == "nihility") return true;
     if (expected == "?" || actual == "?") return true;
     {
         std::string ec = type_ctor(expected), ac = type_ctor(actual);
@@ -182,7 +184,7 @@ static bool is_compatible(const std::string& expected, const std::string& actual
     // The string module functions (str_concat, substr, read_line, etc.) return i32 with the
     // high bit set (>= 1000) indicating it's a string reference. Let users write
     // `let string s = read_line()` instead of forcing `let i32 s = read_line()`.
-    if (expected == "string" && actual == "i32") return true;
+    if (expected == "inscription" && actual == "origin_integer32") return true;
     return false;
 }
 
@@ -196,7 +198,7 @@ static void collect_class_body(TypeContext& ctx, const std::string& class_name, 
     for (auto& stmt : block->statements) {
         if (stmt->kind == ast::NodeKind::VarDecl) {
             auto* decl = static_cast<ast::VarDeclNode*>(stmt.get());
-            std::string field_type = decl->type.empty() ? "i32" : decl->type;
+            std::string field_type = decl->type.empty() ? "origin_integer32" : decl->type;
             ctx.class_field_order[class_name].push_back({decl->name, field_type});
             ctx.class_fields[class_name + "." + decl->name] = field_type;
         } else if (stmt->kind == ast::NodeKind::FuncDef) {
@@ -208,14 +210,14 @@ static void collect_class_body(TypeContext& ctx, const std::string& class_name, 
             auto* fn = static_cast<ast::FuncDefNode*>(stmt.get());
             FunctionInfo info;
             info.params = fn->params;
-            info.return_type = fn->return_type.empty() ? "i32" : fn->return_type;
+            info.return_type = fn->return_type.empty() ? "origin_integer32" : fn->return_type;
             ctx.class_methods[class_name][fn->name] = info;
         } else if (stmt->kind == ast::NodeKind::GenesisDecl) {
             auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
-            if (decl->kind == "func") {
+            if (decl->kind == "invoke") {
                 FunctionInfo info;
                 info.params = decl->params;
-                info.return_type = decl->return_type.empty() ? "i32" : decl->return_type;
+                info.return_type = decl->return_type.empty() ? "origin_integer32" : decl->return_type;
                 ctx.class_methods[class_name][decl->name] = info;
             }
         }
@@ -227,14 +229,14 @@ static void collect_declarations(ast::ProgramNode* program, TypeContext& ctx) {
     for (auto& stmt : program->statements) {
         if (stmt->kind == ast::NodeKind::GenesisDecl) {
             auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
-            if (decl->kind == "func") {
+            if (decl->kind == "invoke") {
                 FunctionInfo info;
                 info.params = decl->params;
-                info.return_type = decl->return_type.empty() ? "i32" : decl->return_type;
+                info.return_type = decl->return_type.empty() ? "origin_integer32" : decl->return_type;
                 info.line = decl->line;
                 info.col = decl->col;
                 ctx.functions[decl->name].push_back(info);
-            } else if (decl->kind == "class" || decl->kind == "struct") {
+            } else if (decl->kind == "genus" || decl->kind == "composaggregate") {
                 ctx.class_names.insert(decl->name);
                 collect_class_body(ctx, decl->name, decl->body.get());
             }
@@ -242,7 +244,7 @@ static void collect_declarations(ast::ProgramNode* program, TypeContext& ctx) {
             auto* func = static_cast<ast::FuncDefNode*>(stmt.get());
             FunctionInfo info;
             info.params = func->params;
-            info.return_type = func->return_type.empty() ? "i32" : func->return_type;
+            info.return_type = func->return_type.empty() ? "origin_integer32" : func->return_type;
             info.line = func->line;
             info.col = func->col;
             ctx.functions[func->name].push_back(info);
@@ -253,7 +255,7 @@ static void collect_declarations(ast::ProgramNode* program, TypeContext& ctx) {
                     auto* func = static_cast<ast::FuncDefNode*>(child.get());
                     FunctionInfo info;
                     info.params = func->params;
-                    info.return_type = func->return_type.empty() ? "i32" : func->return_type;
+                    info.return_type = func->return_type.empty() ? "origin_integer32" : func->return_type;
                     info.line = func->line;
                     info.col = func->col;
                     ctx.functions[ns->name + "::" + func->name].push_back(info);
@@ -273,12 +275,44 @@ static std::string format_error(const std::string& msg, ast::Node* node) {
     return msg;
 }
 
+// Tên biến/tham số không được trùng builtin (hàm dựng sẵn VM/native hoặc Option/Result).
+// Lý do: `f(x)` và `f` cùng tên gây nhầm lẫn giữa lời gọi builtin và biến.
+static void check_var_name(TypeContext& ctx, const std::string& name, ast::Node* site) {
+    if (g_native_registry.count(name) || is_enum_builtin(name)) {
+        ctx.errors.push_back(format_error("tên '" + name + "' trùng hàm dựng sẵn (builtin), không dùng làm tên biến hoặc tham số", site));
+    }
+}
+
 static std::string infer_type(ast::Node* node, TypeContext& ctx);
+// Lấy kiểu giá trị bên trong của uncertainty<T> (existent) hoặc causality<T,E> (fulfilled -> T, breached -> E).
+static std::string recognition_payload_type(const std::string& subject, const std::string& ctor) {
+    auto lt = subject.find('<');
+    if (lt == std::string::npos || subject.back() != '>') return "";
+    std::string head = subject.substr(0, lt);
+    std::string body = subject.substr(lt + 1, subject.size() - lt - 2);
+    // Tách theo dấu phẩy ở cấp ngoài cùng (causality có hai tham số).
+    std::vector<std::string> parts;
+    int depth = 0; std::string cur;
+    for (char c : body) {
+        if (c == '<') depth++;
+        if (c == '>') depth--;
+        if (c == ',' && depth == 0) { parts.push_back(cur); cur.clear(); }
+        else cur += c;
+    }
+    parts.push_back(cur);
+    if (head == "uncertainty" && ctor == "existent" && parts.size() == 1) return parts[0];
+    if (head == "causality" && parts.size() == 2) {
+        if (ctor == "fulfilled") return parts[0];
+        if (ctor == "breached") return parts[1];
+    }
+    return "";
+}
+
 
 // ---- FFI: chữ ký của `extern func` ------------------------------------------
 // Chỉ hỗ trợ kiểu nguyên (đi qua thanh ghi integer của C ABI), tối đa 6 tham số.
 static bool is_ffi_integer_type(const std::string& t) {
-    return t == "i32" || t == "i64" || t == "u32" || t == "u64" || t == "bool";
+    return t == "origin_integer32" || t == "origin_integer64" || t == "origin_unsigned32" || t == "origin_unsigned64" || t == "judgment";
 }
 
 static void check_extern_signature(ast::FuncDefNode* func, TypeContext& ctx) {
@@ -291,11 +325,11 @@ static void check_extern_signature(ast::FuncDefNode* func, TypeContext& ctx) {
     for (const auto& [pname, ptype] : func->params) {
         if (!is_ffi_integer_type(ptype)) {
             ctx.errors.push_back(format_error("extern func '" + func->name + "': parameter '" + pname +
-                "' has type " + ptype + "; FFI supports only i32, i64, u32, u64, bool", func));
+                "' has type " + ptype + "; FFI supports only origin_integer32, origin_integer64, origin_unsigned32, origin_unsigned64, bool", func));
         }
     }
     const std::string& rt = func->return_type;
-    if (!rt.empty() && rt != "void" && !is_ffi_integer_type(rt)) {
+    if (!rt.empty() && rt != "nihility" && !is_ffi_integer_type(rt)) {
         ctx.errors.push_back(format_error("extern func '" + func->name + "': return type " + rt +
             " is not supported by FFI", func));
     }
@@ -303,9 +337,9 @@ static void check_extern_signature(ast::FuncDefNode* func, TypeContext& ctx) {
 
 // ---- Builtin Option / Result / bộ nhớ ----------------------------------------
 static bool is_enum_builtin(const std::string& name) {
-    return name == "some" || name == "none" || name == "is_some" || name == "is_none" ||
-           name == "unwrap" || name == "unwrap_or" || name == "ok" || name == "err" ||
-           name == "is_ok" || name == "is_err" || name == "unwrap_ok" || name == "unwrap_err";
+    return name == "existent" || name == "void" || name == "has_essence" || name == "is_void" ||
+           name == "unseal" || name == "fallback_extract" || name == "fulfilled" || name == "breached" ||
+           name == "is_sanctioned" || name == "is_breached" || name == "unseal_virtue" || name == "unseal_error";
 }
 
 // Suy kiểu trả về của builtin Option/Result theo kiểu đối số. Trả "?" khi không suy được.
@@ -327,23 +361,23 @@ static std::string type_enum_builtin(ast::FuncCallNode* call, TypeContext& ctx) 
         return false;
     };
 
-    if (name == "some") { if (!arity(1)) return "Option<?>"; return "Option<" + arg(0) + ">"; }
-    if (name == "none") { arity(0); return "Option<?>"; }
-    if (name == "ok")   { if (!arity(1)) return "Result<?,?>"; return "Result<" + arg(0) + ",?>"; }
-    if (name == "err")  { if (!arity(1)) return "Result<?,?>"; return "Result<?," + arg(0) + ">"; }
-    if (name == "is_some" || name == "is_none") {
-        if (arity(1)) expect_ctor(arg(0), "Option");
-        return "bool";
+    if (name == "existent") { if (!arity(1)) return "uncertainty<?>"; return "uncertainty<" + arg(0) + ">"; }
+    if (name == "void") { arity(0); return "uncertainty<?>"; }
+    if (name == "fulfilled")   { if (!arity(1)) return "causality<?,?>"; return "causality<" + arg(0) + ",?>"; }
+    if (name == "breached")  { if (!arity(1)) return "causality<?,?>"; return "causality<?," + arg(0) + ">"; }
+    if (name == "has_essence" || name == "is_void") {
+        if (arity(1)) expect_ctor(arg(0), "uncertainty");
+        return "judgment";
     }
-    if (name == "is_ok" || name == "is_err") {
-        if (arity(1)) expect_ctor(arg(0), "Result");
-        return "bool";
+    if (name == "is_sanctioned" || name == "is_breached") {
+        if (arity(1)) expect_ctor(arg(0), "causality");
+        return "judgment";
     }
-    if (name == "unwrap" || name == "unwrap_or") {
-        size_t want = name == "unwrap" ? 1 : 2;
+    if (name == "unseal" || name == "fallback_extract") {
+        size_t want = name == "unseal" ? 1 : 2;
         if (!arity(want)) return "?";
         std::string t = arg(0);
-        if (!expect_ctor(t, "Option")) return "?";
+        if (!expect_ctor(t, "uncertainty")) return "?";
         std::string inner = t == "?" ? "?" : type_args(t)[0];
         if (want == 2) {
             std::string def = arg(1);
@@ -353,13 +387,13 @@ static std::string type_enum_builtin(ast::FuncCallNode* call, TypeContext& ctx) 
         }
         return inner;
     }
-    if (name == "unwrap_ok" || name == "unwrap_err") {
+    if (name == "unseal_virtue" || name == "unseal_error") {
         if (!arity(1)) return "?";
         std::string t = arg(0);
-        if (!expect_ctor(t, "Result")) return "?";
+        if (!expect_ctor(t, "causality")) return "?";
         if (t == "?") return "?";
         auto parts = type_args(t);
-        return name == "unwrap_ok" ? parts[0] : parts[1];
+        return name == "unseal_virtue" ? parts[0] : parts[1];
     }
     return "?";
 }
@@ -427,16 +461,16 @@ static std::string overload_mismatch_message(TypeContext& ctx, const std::string
 
 static std::string operator_sanction_name(ast::BinaryOp op) {
     switch (op) {
-        case ast::BinaryOp::Add: return "plus";
-        case ast::BinaryOp::Sub: return "minus";
-        case ast::BinaryOp::Mul: return "multi";
-        case ast::BinaryOp::Div: return "div";
-        case ast::BinaryOp::Mod: return "mod";
-        case ast::BinaryOp::BitAnd: return "bit_and";
-        case ast::BinaryOp::BitOr: return "bit_or";
-        case ast::BinaryOp::BitXor: return "bit_xor";
-        case ast::BinaryOp::Shl: return "shl";
-        case ast::BinaryOp::Shr: return "shr";
+        case ast::BinaryOp::Add: return "unification";
+        case ast::BinaryOp::Sub: return "separation";
+        case ast::BinaryOp::Mul: return "amplification";
+        case ast::BinaryOp::Div: return "fragmentation";
+        case ast::BinaryOp::Mod: return "modulusesidue";
+        case ast::BinaryOp::BitAnd: return "metatron_and";
+        case ast::BinaryOp::BitOr: return "uriel_or";
+        case ast::BinaryOp::BitXor: return "sariel_xor";
+        case ast::BinaryOp::Shl: return "celestial_shift";
+        case ast::BinaryOp::Shr: return "inverse_shift";
         default: return "";
     }
 }
@@ -497,16 +531,16 @@ static void validate_expression(ast::Node* node, TypeContext& ctx) {
 }
 
 static std::string infer_type(ast::Node* node, TypeContext& ctx) {
-    if (!node) return "void";
+    if (!node) return "nihility";
     switch (node->kind) {
         case ast::NodeKind::Literal: {
             auto* lit = static_cast<ast::LiteralNode*>(node);
             switch (lit->kind) {
-                case ast::LiteralKind::Int: return "i32";
-                case ast::LiteralKind::Bool: return "bool";
-                case ast::LiteralKind::String: return "string";
-                case ast::LiteralKind::Float: return "f32";
-                case ast::LiteralKind::Char: return "char";
+                case ast::LiteralKind::Int: return "origin_integer32";
+                case ast::LiteralKind::Bool: return "judgment";
+                case ast::LiteralKind::String: return "inscription";
+                case ast::LiteralKind::Float: return "astral_float32";
+                case ast::LiteralKind::Char: return "rune";
             }
             break;
         }
@@ -518,7 +552,7 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                     return "module<" + id->name + ">";
                 }
                 ctx.errors.push_back(format_error("Unknown identifier '" + id->name + "'", id));
-                return "void";
+                return "nihility";
             }
             return type;
         }
@@ -539,7 +573,7 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
              auto field_it = ctx.class_fields.find(base + "." + member->field);
              if (field_it == ctx.class_fields.end()) {
                  ctx.errors.push_back(format_error("Unknown field '" + member->field + "' on type " + base, member));
-                 return "void";
+                 return "nihility";
              }
             member->field_type = field_it->second;
             int index = 0;
@@ -568,7 +602,7 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                 }
                 return "array[" + elem_type + "]";
             }
-            return "array[i32]";
+            return "array[origin_integer32]";
         }
         case ast::NodeKind::IndexExpr: {
             auto* idx = static_cast<ast::IndexExprNode*>(node);
@@ -576,24 +610,24 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
             std::string base = base_type(object_type);
             if (!starts_with(base, "array[")) {
                 ctx.errors.push_back(format_error("Index expression requires array type, got " + object_type, idx));
-                return "void";
+                return "nihility";
             }
             std::string elem_type = base.substr(6, base.size() - 7);
             std::string index_type = infer_type(idx->index.get(), ctx);
-            if (!is_compatible("i32", index_type)) {
-                ctx.errors.push_back(format_error("Array index must be i32, got " + index_type, idx));
+            if (!is_compatible("origin_integer32", index_type)) {
+                ctx.errors.push_back(format_error("Array index must be origin_integer32, got " + index_type, idx));
             }
             idx->result_type = elem_type;
             return elem_type;
         }
         case ast::NodeKind::FormatString: {
-            return "string";
+            return "inscription";
         }
         case ast::NodeKind::UnaryExpr: {
             auto* unary = static_cast<ast::UnaryExprNode*>(node);
             if (unary->op == ast::UnaryOp::AddressOf) {
                 std::string operand_type = infer_type(unary->operand.get(), ctx);
-                return "ptr " + operand_type;
+                return "spatial_link_core_to " + operand_type;
             }
             if (unary->op == ast::UnaryOp::Deref) {
                 std::string operand_type = infer_type(unary->operand.get(), ctx);
@@ -601,7 +635,7 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                     return pointee_type(operand_type);
                 }
                 ctx.errors.push_back("Deref requires pointer or reference, got " + operand_type);
-                return "void";
+                return "nihility";
             }
             if (unary->op == ast::UnaryOp::Neg ||
                 unary->op == ast::UnaryOp::BitNot ||
@@ -615,10 +649,10 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
             }
             if (unary->op == ast::UnaryOp::Not) {
                 std::string operand_type = infer_type(unary->operand.get(), ctx);
-                if (operand_type != "bool") {
+                if (operand_type != "judgment") {
                     ctx.errors.push_back("Logical not requires bool, got " + operand_type);
                 }
-                return "bool";
+                return "judgment";
             }
             break;
         }
@@ -636,30 +670,30 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                  case ast::BinaryOp::Ne:
                  case ast::BinaryOp::And:
                  case ast::BinaryOp::Or:
-                     return "bool";
+                     return "judgment";
                  case ast::BinaryOp::Add:
-                     if (left == "string" || right == "string") return "string";
+                     if (left == "inscription" || right == "inscription") return "inscription";
                      // Số học con trỏ: ptr ± int giữ kiểu con trỏ (đơn vị là phần tử).
                      if (is_pointer_type(left) && is_numeric_type(right)) return left;
                      if (is_numeric_type(left) && is_pointer_type(right)) return right;
-                     if (is_numeric_type(left) && is_numeric_type(right)) return "i64";
-                     return "i32";
+                     if (is_numeric_type(left) && is_numeric_type(right)) return "origin_integer64";
+                     return "origin_integer32";
                  case ast::BinaryOp::Sub:
                      if (is_pointer_type(left) && is_numeric_type(right)) return left;
-                     if (is_numeric_type(left) && is_numeric_type(right)) return "i64";
-                     return "i32";
+                     if (is_numeric_type(left) && is_numeric_type(right)) return "origin_integer64";
+                     return "origin_integer32";
                  case ast::BinaryOp::Mul:
                  case ast::BinaryOp::Div:
                  case ast::BinaryOp::Mod:
-                     if (is_numeric_type(left) && is_numeric_type(right)) return "i64";
-                     return "i32";
+                     if (is_numeric_type(left) && is_numeric_type(right)) return "origin_integer64";
+                     return "origin_integer32";
                  case ast::BinaryOp::BitAnd:
                  case ast::BinaryOp::BitOr:
                  case ast::BinaryOp::BitXor:
                  case ast::BinaryOp::Shl:
                  case ast::BinaryOp::Shr:
-                     if (is_numeric_type(left) && is_numeric_type(right)) return "i64";
-                     return "i32";
+                     if (is_numeric_type(left) && is_numeric_type(right)) return "origin_integer64";
+                     return "origin_integer32";
                  case ast::BinaryOp::AddAssign:
                  case ast::BinaryOp::SubAssign:
                  case ast::BinaryOp::MulAssign:
@@ -700,12 +734,12 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                   auto class_it = ctx.class_methods.find(base);
                   if (class_it == ctx.class_methods.end()) {
                       ctx.errors.push_back(format_error("Method call on non-class type " + base, call));
-                      return "void";
+                      return "nihility";
                   }
                   auto method_it = class_it->second.find(call->name);
                   if (method_it == class_it->second.end()) {
                       ctx.errors.push_back(format_error("Unknown method '" + call->name + "' on type " + base, call));
-                      return "void";
+                      return "nihility";
                   }
                   const FunctionInfo& method = method_it->second;
                   int expected_args = static_cast<int>(method.params.size()) - 1;
@@ -718,7 +752,7 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                   }
                   for (size_t i = 0; i < call->args.size(); i++) {
                       std::string arg_type = infer_type(call->args[i].get(), ctx);
-                      std::string expected = i + 1 < method.params.size() ? method.params[i + 1].second : "void";
+                      std::string expected = i + 1 < method.params.size() ? method.params[i + 1].second : "nihility";
                       if (!is_compatible(expected, arg_type)) {
                           ctx.errors.push_back(format_error("Method argument type mismatch: expected " + expected + ", got " + arg_type, call));
                       }
@@ -754,7 +788,7 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                    const FunctionInfo* fn = resolve_overload(ctx, resolved_name, call->args);
                    if (!fn) {
                        ctx.errors.push_back(format_error(overload_mismatch_message(ctx, resolved_name, call->name, call->args), call));
-                       return "i32";
+                       return "origin_integer32";
                    }
                    for (size_t i = 0; i < call->args.size() && i < fn->params.size(); i++) {
                        std::string expected = fn->params[i].second;
@@ -791,12 +825,12 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
               }
               
               ctx.errors.push_back(format_error("Unknown function '" + call->name + "'", call));
-              return "void";
+              return "nihility";
          }
         default:
             break;
     }
-    return "void";
+    return "nihility";
 }
 
 static void mark_mutation(ast::Node* node, TypeContext& ctx) {
@@ -838,7 +872,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
                     ctx.errors.push_back(format_error("Unknown type: " + declared_type, decl));
                 }
             }
-            std::string inferred_type = "void";
+            std::string inferred_type = "nihility";
             if (decl->initializer) {
                 validate_expression(decl->initializer.get(), ctx);
                 inferred_type = infer_type(decl->initializer.get(), ctx);
@@ -852,6 +886,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
             if (decl->initializer && !is_compatible(declared_type, inferred_type)) {
                 ctx.errors.push_back(format_error("Type mismatch: cannot assign " + inferred_type + " to " + declared_type, decl));
             }
+            check_var_name(ctx, decl->name, decl);
             declare_variable(ctx, decl->name, declared_type, decl->is_mutable);
             break;
         }
@@ -884,7 +919,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
             for (auto& [cond, body] : stmt->elif_chain) {
                 validate_expression(cond.get(), ctx);
                 std::string elif_type = infer_type(cond.get(), ctx);
-                if (elif_type != "bool") {
+                if (elif_type != "judgment") {
                     ctx.errors.push_back(format_error("Elif condition must be bool, got " + elif_type, cond.get()));
                 }
                 validate_statement(body.get(), ctx);
@@ -904,7 +939,8 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
              auto* stmt = static_cast<ast::ForStmtNode*>(node);
              validate_expression(stmt->bound.get(), ctx);
              push_scope(ctx);
-             declare_variable(ctx, stmt->iterator, "i32", true);
+             check_var_name(ctx, stmt->iterator, stmt);
+             declare_variable(ctx, stmt->iterator, "origin_integer32", true);
              validate_statement(stmt->body.get(), ctx);
              pop_scope(ctx);
              break;
@@ -912,6 +948,26 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
           case ast::NodeKind::SwitchStmt: {
               auto* sw = static_cast<ast::SwitchStmtNode*>(node);
               validate_expression(sw->condition.get(), ctx);
+              if (sw->is_recognition) {
+                  // recognition: biến bind có kiểu lấy từ uncertainty<T> / causality<T,E>.
+                  std::string subject = infer_type(sw->condition.get(), ctx);
+                  for (auto& sw_case : sw->cases) {
+                      push_scope(ctx);
+                      if (!sw_case.is_default && !sw_case.recog_bind.empty()) {
+                          std::string inner = recognition_payload_type(subject, sw_case.recog_ctor);
+                          if (inner.empty()) {
+                              ctx.errors.push_back(format_error("recognition: '" + sw_case.recog_ctor +
+                                  "' không khớp với kiểu '" + subject + "'", sw));
+                              inner = "?";
+                          }
+                          check_var_name(ctx, sw_case.recog_bind, sw);
+                          declare_variable(ctx, sw_case.recog_bind, inner, true);
+                      }
+                      validate_statement(sw_case.body.get(), ctx);
+                      pop_scope(ctx);
+                  }
+                  break;
+              }
               for (auto& sw_case : sw->cases) {
                   if (sw_case.pattern) {
                       validate_expression(sw_case.pattern.get(), ctx);
@@ -924,11 +980,12 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
                auto* func = static_cast<ast::FuncDefNode*>(node);
                if (func->is_extern) check_extern_signature(func, ctx);
                push_scope(ctx);
-               ctx.current_function_return_type = func->return_type.empty() ? "i32" : func->return_type;
+               ctx.current_function_return_type = func->return_type.empty() ? "origin_integer32" : func->return_type;
                for (const auto& [name, type] : func->params) {
                    if (!is_known_type(ctx, type)) {
                        ctx.errors.push_back(format_error("Unknown parameter type: " + type, func));
                    }
+                   check_var_name(ctx, name, func);
                    declare_variable(ctx, name, type, true);
                }
                if (func->body) {
@@ -940,29 +997,30 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
            }
            case ast::NodeKind::GenesisDecl: {
                auto* decl = static_cast<ast::GenesisDeclNode*>(node);
-               if (decl->kind == "class" || decl->kind == "struct") {
+               if (decl->kind == "genus" || decl->kind == "composaggregate") {
                    if (decl->body && decl->body->kind == ast::NodeKind::Block) {
                        auto* block = static_cast<ast::BlockNode*>(decl->body.get());
                        for (auto& stmt : block->statements) {
                            if (stmt->kind == ast::NodeKind::FuncDef ||
-                               (stmt->kind == ast::NodeKind::GenesisDecl && static_cast<ast::GenesisDeclNode*>(stmt.get())->kind == "func")) {
+                               (stmt->kind == ast::NodeKind::GenesisDecl && static_cast<ast::GenesisDeclNode*>(stmt.get())->kind == "invoke")) {
                                 push_scope(ctx);
-                                std::string method_return = "i32";
+                                std::string method_return = "origin_integer32";
                                 std::vector<std::pair<std::string, std::string>> params;
                                 ast::Node* body = nullptr;
                                 if (stmt->kind == ast::NodeKind::FuncDef) {
                                     auto* func = static_cast<ast::FuncDefNode*>(stmt.get());
-                                    method_return = func->return_type.empty() ? "i32" : func->return_type;
+                                    method_return = func->return_type.empty() ? "origin_integer32" : func->return_type;
                                     params = func->params;
                                     body = func->body.get();
                                 } else {
                                     auto* func = static_cast<ast::GenesisDeclNode*>(stmt.get());
-                                    method_return = func->return_type.empty() ? "i32" : func->return_type;
+                                    method_return = func->return_type.empty() ? "origin_integer32" : func->return_type;
                                     params = func->params;
                                     body = func->body.get();
                                 }
                                 ctx.current_function_return_type = method_return;
                                 for (const auto& [name, type] : params) {
+                                    check_var_name(ctx, name, stmt.get());
                                     declare_variable(ctx, name, type, true);
                                 }
                                 if (body) validate_statement(body, ctx);
@@ -973,13 +1031,33 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
                    }
                    break;
                }
-               if (decl->kind == "func") {
+               if (decl->kind == "vessel_of_creation") {
+                   // vessel_of_creation <kiểu> <tên> [= expr]: biến có thể gán lại.
+                   std::string declared_type = decl->return_type;
+                   std::string inferred_type = "nihility";
+                   if (decl->body) {
+                       validate_expression(decl->body.get(), ctx);
+                       inferred_type = infer_type(decl->body.get(), ctx);
+                   }
+                   if (!declared_type.empty() && !is_known_type(ctx, declared_type)) {
+                       ctx.errors.push_back(format_error("Unknown type: " + declared_type, decl));
+                   }
+                   if (declared_type.empty()) declared_type = inferred_type;
+                   if (decl->body && !is_compatible(declared_type, inferred_type)) {
+                       ctx.errors.push_back(format_error("Type mismatch: cannot assign " + inferred_type + " to " + declared_type, decl));
+                   }
+                   check_var_name(ctx, decl->name, decl);
+                   declare_variable(ctx, decl->name, declared_type, true);
+                   break;
+               }
+               if (decl->kind == "invoke") {
                    push_scope(ctx);
-                   ctx.current_function_return_type = decl->return_type.empty() ? "i32" : decl->return_type;
+                   ctx.current_function_return_type = decl->return_type.empty() ? "origin_integer32" : decl->return_type;
                    for (const auto& [name, type] : decl->params) {
                        if (!is_known_type(ctx, type)) {
                            ctx.errors.push_back(format_error("Unknown parameter type: " + type, decl));
                        }
+                       check_var_name(ctx, name, decl);
                        declare_variable(ctx, name, type, true);
                    }
                    if (decl->body) {
@@ -995,8 +1073,8 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
             if (ret->value) {
                 validate_expression(ret->value.get(), ctx);
             }
-            if (!ctx.current_function_return_type.empty() && ctx.current_function_return_type != "void") {
-                std::string ret_type = ret->value ? infer_type(ret->value.get(), ctx) : "void";
+            if (!ctx.current_function_return_type.empty() && ctx.current_function_return_type != "nihility") {
+                std::string ret_type = ret->value ? infer_type(ret->value.get(), ctx) : "nihility";
                 if (!is_compatible(ctx.current_function_return_type, ret_type)) {
                     ctx.errors.push_back(format_error("Return type mismatch: expected " + ctx.current_function_return_type + ", got " + ret_type, ret));
                 }
@@ -1018,7 +1096,6 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
             break;
         }
         case ast::NodeKind::IncorporateStmt:
-        case ast::NodeKind::ImportStmt:
         case ast::NodeKind::GenesisKeywordBlock:
             break;
         case ast::NodeKind::FormatString: {
@@ -1035,7 +1112,8 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
             if (decl->initializer) {
                 validate_expression(decl->initializer.get(), ctx);
             }
-            declare_variable(ctx, decl->name, decl->type.empty() ? "i32" : decl->type, false);
+            check_var_name(ctx, decl->name, decl);
+            declare_variable(ctx, decl->name, decl->type.empty() ? "origin_integer32" : decl->type, false);
             break;
         }
         case ast::NodeKind::FuncCall:
@@ -1055,24 +1133,7 @@ std::vector<std::string> type_check(ast::ProgramNode* program) {
     push_scope(ctx);
     collect_declarations(program, ctx);
     for (auto& stmt : program->statements) {
-        if (stmt->kind == ast::NodeKind::ImportStmt) {
-            auto* imp = static_cast<ast::ImportStmtNode*>(stmt.get());
-            ctx.imports[imp->module_name] = imp->alias.empty() ? imp->module_name : imp->alias;
-            for (const auto& sym : imp->symbols) {
-                ctx.imports[sym] = imp->module_name + "::" + sym;
-            }
-            if (module::ModuleLoader::instance().load_module(imp->module_name)) {
-                for (const auto& func : module::ModuleLoader::instance().get_functions(imp->module_name)) {
-                    FunctionInfo info;
-                    info.params.clear();
-                    for (const auto& pt : func.param_types) {
-                        info.params.push_back({pt, pt});
-                    }
-                    info.return_type = func.return_type;
-                    ctx.functions[func.qualified_name].push_back(info);
-                }
-            }
-        } else if (stmt->kind == ast::NodeKind::IncorporateStmt) {
+        if (stmt->kind == ast::NodeKind::IncorporateStmt) {
             auto* inc = static_cast<ast::IncorporateNode*>(stmt.get());
             for (const auto& item : inc->items) {
                 ctx.imports[item.module] = item.module;

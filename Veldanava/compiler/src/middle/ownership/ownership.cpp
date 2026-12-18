@@ -55,12 +55,12 @@ static bool starts_with(const std::string& value, const std::string& prefix) {
     return value.size() >= prefix.size() && value.compare(0, prefix.size(), prefix) == 0;
 }
 
-static bool is_pointer_type(const std::string& type) { return starts_with(type, "ptr "); }
-static bool is_reference_type(const std::string& type) { return starts_with(type, "ref "); }
+static bool is_pointer_type(const std::string& type) { return starts_with(type, "spatial_link_core_to "); }
+static bool is_reference_type(const std::string& type) { return starts_with(type, "bond "); }
 
 static std::string pointee_type(const std::string& type) {
     if (is_pointer_type(type) || is_reference_type(type)) {
-        return type.substr(4);
+        return type.substr(is_pointer_type(type) ? 21 : 5);
     }
     return type;
 }
@@ -112,12 +112,12 @@ static void pop_frame() {
 }
 
 static std::string type_of(ast::Node* node) {
-    if (!node) return "void";
+    if (!node) return "nihility";
     switch (node->kind) {
         case ast::NodeKind::Identifier: {
             auto* id = static_cast<ast::IdentifierNode*>(node);
             VarInfo* info = lookup(id->name);
-            return info ? info->type : "void";
+            return info ? info->type : "nihility";
         }
         case ast::NodeKind::UnaryExpr: {
             auto* unary = static_cast<ast::UnaryExprNode*>(node);
@@ -125,12 +125,12 @@ static std::string type_of(ast::Node* node) {
                 return type_of(unary->operand.get());
             }
             if (unary->op == ast::UnaryOp::AddressOf) {
-                return "ptr " + type_of(unary->operand.get());
+                return "spatial_link_core_to " + type_of(unary->operand.get());
             }
             if (unary->op == ast::UnaryOp::Deref) {
                 return pointee_type(type_of(unary->operand.get()));
             }
-            return "void";
+            return "nihility";
         }
         case ast::NodeKind::BinaryExpr: {
             auto* bin = static_cast<ast::BinaryExprNode*>(node);
@@ -142,16 +142,16 @@ static std::string type_of(ast::Node* node) {
                 bin->op == ast::BinaryOp::ModAssign) {
                 return type_of(bin->right.get());
             }
-            return "i32";
+            return "origin_integer32";
         }
         case ast::NodeKind::FuncCall: {
             auto* call = static_cast<ast::FuncCallNode*>(node);
             auto it = g_func_return_types.find(call->name);
-            if (it == g_func_return_types.end()) return "void";  // hàm không rõ/không trả về
-            return it->second.empty() ? std::string("void") : it->second;
+            if (it == g_func_return_types.end()) return "nihility";  // hàm không rõ/không trả về
+            return it->second.empty() ? std::string("nihility") : it->second;
         }
         default:
-            return "void";
+            return "nihility";
     }
 }
 
@@ -310,7 +310,7 @@ static void validate_statement(ast::Node* node) {
             auto* decl = static_cast<ast::VarDeclNode*>(node);
             if (decl->initializer) validate_expression(decl->initializer.get());
             std::string type = decl->type.empty()
-                                   ? (decl->initializer ? type_of(decl->initializer.get()) : "void")
+                                   ? (decl->initializer ? type_of(decl->initializer.get()) : "nihility")
                                    : decl->type;
             register_declaration_borrow(decl->name, type, decl->initializer.get());
             declare(decl->name, type, decl->is_mutable);
@@ -326,7 +326,7 @@ static void validate_statement(ast::Node* node) {
                     g_func_return_types[f->name] = f->return_type;
                 } else if (stmt->kind == ast::NodeKind::GenesisDecl) {
                     auto* d = static_cast<ast::GenesisDeclNode*>(stmt.get());
-                    if (d->kind == "func") g_func_return_types[d->name] = d->return_type;
+                    if (d->kind == "invoke") g_func_return_types[d->name] = d->return_type;
                 }
             }
             for (auto& stmt : program->statements) validate_statement(stmt.get());
@@ -365,7 +365,7 @@ static void validate_statement(ast::Node* node) {
             auto* stmt = static_cast<ast::ForStmtNode*>(node);
             validate_expression(stmt->bound.get());
             push_frame();
-            if (!stmt->iterator.empty()) declare(stmt->iterator, "i32", true);
+            if (!stmt->iterator.empty()) declare(stmt->iterator, "origin_integer32", true);
             validate_statement(stmt->body.get());
             pop_frame();
             break;
@@ -394,7 +394,7 @@ static void validate_statement(ast::Node* node) {
         }
         case ast::NodeKind::GenesisDecl: {
             auto* decl = static_cast<ast::GenesisDeclNode*>(node);
-            if (decl->kind == "class" || decl->kind == "struct") break;
+            if (decl->kind == "genus" || decl->kind == "composaggregate") break;
             push_frame();
             for (const auto& [name, type] : decl->params) {
                 declare(name, type, true);

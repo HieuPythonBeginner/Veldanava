@@ -1,12 +1,12 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
-Incorporate math only abs;
+Incorporate math sanctioned_only abs;
 
 Sanction:
     math::abs();
-    print();
+    revelation();
 ;
 
-genesis func main():
-    genesis print(math::max(1, 2));
+genesis invoke main():
+    genesis revelation(math::max(1, 2));
 ;

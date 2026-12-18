@@ -2,11 +2,11 @@
 #Beginning_Eden
 
 Sanction:
-    print();
+    revelation();
 ;
 
-genesis func main():
-    genesis print(1);
-    genesis break;
-    genesis print(2);
+genesis invoke main():
+    genesis revelation(1);
+    genesis absolute_severance;
+    genesis revelation(2);
 ;

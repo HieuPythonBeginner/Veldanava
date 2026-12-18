@@ -38,7 +38,6 @@ enum class NodeKind {
     SwitchStmt,
     InitializeHeavenStmt,
     NamespaceDecl,
-    ImportStmt,
     ExportDecl,
 };
 
@@ -236,8 +235,13 @@ struct SwitchStmtNode : Node {
         std::unique_ptr<Node> pattern;
         std::unique_ptr<Node> body;
         bool is_default = false;
+        // Chỉ dùng khi is_recognition: mẫu Option/Result (existent, void, fulfilled, breached).
+        std::string recog_ctor;    // tên mẫu, ví dụ "existent"
+        std::string recog_bind;    // tên biến gán giá trị ("" nếu không có)
     };
     std::vector<CaseClause> cases;
+    // recognition <biểu thức>: — khớp theo mẫu Option/Result thay vì so sánh giá trị.
+    bool is_recognition = false;
     SwitchStmtNode() : Node(NodeKind::SwitchStmt) {}
 };
 
@@ -286,14 +290,6 @@ struct NamespaceDeclNode : Node {
     std::string name;
     std::vector<std::unique_ptr<Node>> body;
     NamespaceDeclNode() : Node(NodeKind::NamespaceDecl) {}
-};
-
-struct ImportStmtNode : Node {
-    std::string module_name;
-    std::string alias;
-    std::vector<std::string> symbols;
-    bool import_all = true;
-    ImportStmtNode() : Node(NodeKind::ImportStmt) {}
 };
 
 struct ExportDeclNode : Node {

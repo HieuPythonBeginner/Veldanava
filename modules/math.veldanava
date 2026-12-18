@@ -1,75 +1,75 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-namespace math:
-    export func abs(x: i32) -> i32:
-        if x < 0:
-            return 0 - x;
+realm math:
+    proclaim invoke abs(x: origin_integer32) -> origin_integer32:
+        verdict x < 0:
+            deliverance 0 - x;
         ;
-        return x;
+        deliverance x;
     ;
 
-    export func min(x: i32, y: i32) -> i32:
-        if x < y:
-            return x;
+    proclaim invoke min(x: origin_integer32, y: origin_integer32) -> origin_integer32:
+        verdict x < y:
+            deliverance x;
         ;
-        return y;
+        deliverance y;
     ;
 
-    export func max(x: i32, y: i32) -> i32:
-        if x > y:
-            return x;
+    proclaim invoke max(x: origin_integer32, y: origin_integer32) -> origin_integer32:
+        verdict x > y:
+            deliverance x;
         ;
-        return y;
+        deliverance y;
     ;
 
-    export func floor(x: i32) -> i32:
-        return x;
+    proclaim invoke floor(x: origin_integer32) -> origin_integer32:
+        deliverance x;
     ;
 
-    export func ceil(x: i32) -> i32:
-        return x;
+    proclaim invoke ceil(x: origin_integer32) -> origin_integer32:
+        deliverance x;
     ;
 
-    export func sqrt(x: i32) -> i32:
-        if x <= 0:
-            return 0;
+    proclaim invoke sqrt(x: origin_integer32) -> origin_integer32:
+        verdict x <= 0:
+            deliverance 0;
         ;
-        let i32 result = 1;
-        let i32 prev = 0;
-        while result != prev:
+        establish origin_integer32 result = 1;
+        establish origin_integer32 prev = 0;
+        endure result != prev:
             prev = result;
             result = (result + x / result) / 2;
         ;
-        return result;
+        deliverance result;
     ;
 
-    export func pow(x: i32, y: i32) -> i32:
-        if y < 0:
-            return 0;
+    proclaim invoke pow(x: origin_integer32, y: origin_integer32) -> origin_integer32:
+        verdict y < 0:
+            deliverance 0;
         ;
-        let i32 result = 1;
-        let i32 base = x;
-        let i32 exp = y;
-        while exp > 0:
-            if exp - (exp / 2) * 2 == 1:
+        establish origin_integer32 result = 1;
+        establish origin_integer32 base = x;
+        establish origin_integer32 exp = y;
+        endure exp > 0:
+            verdict exp - (exp / 2) * 2 == 1:
                 result = result * base;
             ;
             base = base * base;
             exp = exp / 2;
         ;
-        return result;
+        deliverance result;
     ;
 
-    export func sin(x: i32) -> i32:
-        return 0;
+    proclaim invoke sin(x: origin_integer32) -> origin_integer32:
+        deliverance 0;
     ;
 
-    export func cos(x: i32) -> i32:
-        return 0;
+    proclaim invoke cos(x: origin_integer32) -> origin_integer32:
+        deliverance 0;
     ;
 
-    export func tan(x: i32) -> i32:
-        return 0;
+    proclaim invoke tan(x: origin_integer32) -> origin_integer32:
+        deliverance 0;
     ;
 ;

@@ -2,13 +2,13 @@
 #Beginning_Eden
 
 Sanction:
-    plus;
+    unification;
 ;
 
-genesis func main():
-    genesis let string a = "Hello";
-    genesis let string b = "World";
-    genesis print(a + b);
-    genesis let string c = a + " " + b;
-    genesis print(c);
+genesis invoke main():
+    genesis establish inscription a = "Hello";
+    genesis establish inscription b = "World";
+    genesis revelation(a + b);
+    genesis establish inscription c = a + " " + b;
+    genesis revelation(c);
 ;

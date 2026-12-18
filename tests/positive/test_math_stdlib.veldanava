@@ -11,18 +11,18 @@ Sanction:
     math::ceil();
     math::min();
     math::max();
-    print();
+    revelation();
 ;
 
-genesis func main():
-    genesis print(math::sqrt(16));
-    genesis print(math::sqrt(25));
-    genesis print(math::sqrt(100));
-    genesis print(math::pow(2, 10));
-    genesis print(math::abs(-7));
-    genesis print(math::abs(7));
-    genesis print(math::min(3, 5));
-    genesis print(math::max(3, 5));
-    genesis print(math::floor(42));
-    genesis print(math::ceil(42));
+genesis invoke main():
+    genesis revelation(math::sqrt(16));
+    genesis revelation(math::sqrt(25));
+    genesis revelation(math::sqrt(100));
+    genesis revelation(math::pow(2, 10));
+    genesis revelation(math::abs(-7));
+    genesis revelation(math::abs(7));
+    genesis revelation(math::min(3, 5));
+    genesis revelation(math::max(3, 5));
+    genesis revelation(math::floor(42));
+    genesis revelation(math::ceil(42));
 ;

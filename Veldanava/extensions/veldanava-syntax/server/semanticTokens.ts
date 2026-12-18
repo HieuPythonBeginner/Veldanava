@@ -18,7 +18,7 @@ import {
   LiteralNode
 } from "./parser.js";
 
-type SemanticTokenType = "variable" | "parameter" | "property" | "enumMember" | "function" | "type" | "keyword" | "operator" | "string" | "number" | "comment" | "class" | "struct";
+type SemanticTokenType = "variable" | "parameter" | "property" | "enumMember" | "function" | "type" | "keyword" | "operator" | "inscription" | "number" | "comment" | "genus" | "composaggregate";
 type SemanticTokenModifier = "readOnly" | "static" | "declaration" | "defaultLibrary" | "modification";
 
 export interface ClassifiedToken {
@@ -73,7 +73,7 @@ export function classifyProgram(ast: { statements: any[]; }): ClassifiedToken[] 
       }
       case NodeKind.GenesisDecl: {
         const decl = node as GenesisDeclNode;
-        if (decl.inner_kind === "func") {
+        if (decl.inner_kind === "invoke") {
           scope.functions.push({ name: decl.name, line: decl.line, col: decl.col });
           tokens.push({ line: decl.line, col: decl.col, length: decl.name.length, type: "function", modifiers: [] });
           const fnScope = addScope(scope);
@@ -82,9 +82,9 @@ export function classifyProgram(ast: { statements: any[]; }): ClassifiedToken[] 
             tokens.push({ line: decl.line, col: decl.col + decl.name.length + 1, length: p.name.length, type: "parameter", modifiers: [] });
           }
           if (decl.body) walkBlock(decl.body, fnScope);
-        } else if (decl.inner_kind === "class" || decl.inner_kind === "struct") {
+        } else if (decl.inner_kind === "genus" || decl.inner_kind === "composaggregate") {
           scope.types.push({ name: decl.name, line: decl.line, col: decl.col });
-          tokens.push({ line: decl.line, col: decl.col, length: decl.name.length, type: decl.inner_kind === "class" ? "class" : "struct", modifiers: [] });
+          tokens.push({ line: decl.line, col: decl.col, length: decl.name.length, type: decl.inner_kind === "genus" ? "genus" : "composaggregate", modifiers: [] });
           if (decl.body) {
             for (const s of decl.body.statements || []) {
               if (s.kind === NodeKind.VarDecl || s.kind === NodeKind.ConstDecl) {
@@ -157,7 +157,7 @@ export function classifyProgram(ast: { statements: any[]; }): ClassifiedToken[] 
         if (param) tokens.push({ line: n.line, col: n.col, length: n.name.length, type: "parameter", modifiers: [] });
         else if (var_) tokens.push({ line: n.line, col: n.col, length: n.name.length, type: "variable", modifiers: [] });
         else if (fn) tokens.push({ line: n.line, col: n.col, length: n.name.length, type: "function", modifiers: [] });
-        else if (ty) tokens.push({ line: n.line, col: n.col, length: n.name.length, type: n.name.length <= 2 ? "type" : "class", modifiers: [] });
+        else if (ty) tokens.push({ line: n.line, col: n.col, length: n.name.length, type: n.name.length <= 2 ? "type" : "genus", modifiers: [] });
         else tokens.push({ line: n.line, col: n.col, length: n.name.length, type: "variable", modifiers: ["defaultLibrary"] });
         break;
       }
@@ -189,9 +189,9 @@ export function classifyProgram(ast: { statements: any[]; }): ClassifiedToken[] 
         if (node.index) walkExpr(node.index, scope);
         break;
       case NodeKind.Literal:
-        if (node.literal_type === "string" || node.literal_type === "char") tokens.push({ line: node.line, col: node.col, length: node.value.length, type: "string", modifiers: [] });
+        if (node.literal_type === "inscription" || node.literal_type === "rune") tokens.push({ line: node.line, col: node.col, length: node.value.length, type: "inscription", modifiers: [] });
         else if (node.literal_type === "int" || node.literal_type === "float") tokens.push({ line: node.line, col: node.col, length: node.value.length, type: "number", modifiers: [] });
-        else if (node.literal_type === "bool") tokens.push({ line: node.line, col: node.col, length: node.value.length, type: "keyword", modifiers: [] });
+        else if (node.literal_type === "judgment") tokens.push({ line: node.line, col: node.col, length: node.value.length, type: "keyword", modifiers: [] });
         break;
     }
   };

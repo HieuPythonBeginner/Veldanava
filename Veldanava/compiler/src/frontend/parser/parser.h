@@ -31,7 +31,7 @@ private:
 
     std::unique_ptr<ast::Node> genesis_declaration();
     std::unique_ptr<ast::Node> genesis_statement();
-    std::unique_ptr<ast::Node> genesis_block_body();
+    std::unique_ptr<ast::Node> genesis_block_body(bool require_semi = false);
 
     std::string parse_type_name();
 
@@ -68,12 +68,13 @@ private:
     bool structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out);
 
     std::unique_ptr<ast::Node> parse_incorporate();
-    std::unique_ptr<ast::Node> parse_import();
     std::unique_ptr<ast::Node> parse_namespace();
     std::unique_ptr<ast::Node> parse_export();
     std::unique_ptr<ast::Node> parse_sanction();
     std::unique_ptr<ast::Node> parse_genesis_keyword_block();
     std::unique_ptr<ast::Node> parse_switch();
+    std::unique_ptr<ast::Node> parse_recognition();
+    std::unique_ptr<ast::Node> parse_case_body();
     std::unique_ptr<ast::Node> parse_fstring();
 };
 

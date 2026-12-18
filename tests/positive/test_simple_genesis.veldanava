@@ -1,6 +1,6 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-genesis func main():
-    genesis print(1);
+genesis invoke main():
+    genesis revelation(1);
 ;

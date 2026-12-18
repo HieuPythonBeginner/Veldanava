@@ -2,11 +2,11 @@
 #Beginning_Eden
 
 Sanction:
-    print();
+    revelation();
 ;
 
-genesis func main():
-    genesis let i32[] a = [1, 2];
-    genesis print(a[1]);
-    genesis print(a[2]);
+genesis invoke main():
+    genesis establish origin_integer32[] a = [1, 2];
+    genesis revelation(a[1]);
+    genesis revelation(a[2]);
 ;

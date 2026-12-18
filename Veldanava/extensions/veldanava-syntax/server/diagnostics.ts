@@ -1,7 +1,7 @@
 import { tokenize, TokenType } from "./parser.js";
 
-const TYPE_KEYWORDS: string[] = ["i32", "i64", "u32", "u64", "f32", "f64", "bool", "void", "char", "string"];
-const BUILTIN_IDENTS: string[] = ["print", "range", "sqrt", "len", "push", "pop", "input", "parse", "format"];
+const TYPE_KEYWORDS: string[] = ["origin_integer32", "origin_integer64", "origin_unsigned32", "origin_unsigned64", "astral_float32", "astral_float64", "judgment", "nihility", "rune", "inscription"];
+const BUILTIN_IDENTS: string[] = ["revelation", "domain_span", "sqrt", "cardinality", "push", "pop", "input", "parse", "format"];
 
 export function getDiagnostics(src: string): { message: string; line: number; col: number; severity: number }[] {
   const diagnostics: { message: string; line: number; col: number; severity: number }[] = [];

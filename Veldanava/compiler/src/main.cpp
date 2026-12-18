@@ -12,7 +12,8 @@
 #include <sstream>
 #include <string>
 
-static std::string decode_str(vm::VirtualMachine* v, int val) {
+// Nhận vm::Value (64-bit): tham chiếu chuỗi nằm ở bit cao, cắt xuống int sẽ mất nó.
+static std::string decode_str(vm::VirtualMachine* v, vm::Value val) {
     const auto& pool = v->get_string_pool();
     int idx = vm::string_ref_index(val, pool.size());
     if (idx >= 0) return pool[idx];
@@ -96,40 +97,40 @@ int main(int argc, char** argv) {
         }
         
         try {
-            typechecker::register_native_function("print", "void", 1, true, true);
-            typechecker::register_native_function("scribe", "void", 1, true, true);
-            typechecker::register_native_function("range", "i32", 1, false, false, {"i32"});
-            typechecker::register_native_function("len", "i32", 1, false, false, {"array"});
-            typechecker::register_native_function("panic", "void", 1, false, false, {"string"});
-            typechecker::register_native_function("math::sqrt", "i32", 1, false, false, {"i32"});
-            typechecker::register_native_function("math::sin", "i32", 1, false, false, {"i32"});
-            typechecker::register_native_function("math::cos", "i32", 1, false, false, {"i32"});
-            typechecker::register_native_function("math::tan", "i32", 1, false, false, {"i32"});
-            typechecker::register_native_function("math::abs", "i32", 1, false, false, {"i32"});
-            typechecker::register_native_function("math::floor", "i32", 1, false, false, {"i32"});
-            typechecker::register_native_function("math::ceil", "i32", 1, false, false, {"i32"});
-            typechecker::register_native_function("math::pow", "i32", 2, false, false, {"i32", "i32"});
-            typechecker::register_native_function("math::min", "i32", 2, false, false, {"i32", "i32"});
-            typechecker::register_native_function("math::max", "i32", 2, false, false, {"i32", "i32"});
-            typechecker::register_native_function("string::str_len", "i32", 1, false, false, {"string"});
-            typechecker::register_native_function("string::str_concat", "string", 2, false, false, {"string", "string"});
-            typechecker::register_native_function("string::str_eq", "i32", 2, false, false, {"string", "string"});
-            typechecker::register_native_function("string::substr", "string", 2, false, false, {"string", "i32"});
-            typechecker::register_native_function("string::index_of", "i32", 2, false, false, {"string", "string"});
-            typechecker::register_native_function("string::char_at", "i32", 2, false, false, {"string", "i32"});
-            typechecker::register_native_function("string::int_to_str", "string", 1, false, false, {"i32"});
-            typechecker::register_native_function("io::read_line", "string", 0, false, false, {});
-            typechecker::register_native_function("io::write_file", "i32", 2, false, false, {"string", "string"});
-            typechecker::register_native_function("io::read_file", "string", 1, false, false, {"string"});
-            typechecker::register_native_function("strcat", "string", 1, true, true);
-            typechecker::register_native_function("malloc", "heap", 1, false, false, {"i32"});
-            typechecker::register_native_function("free", "void", 1, false, false, {"heap"});
+            typechecker::register_native_function("revelation", "nihility", 1, true, true);
+            typechecker::register_native_function("akashic_record", "nihility", 1, true, true);
+            typechecker::register_native_function("domain_span", "origin_integer32", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("cardinality", "origin_integer32", 1, false, false, {"array"});
+            typechecker::register_native_function("cataclysm_of_fatality", "nihility", 1, false, false, {"inscription"});
+            typechecker::register_native_function("math::sqrt", "origin_integer32", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("math::sin", "origin_integer32", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("math::cos", "origin_integer32", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("math::tan", "origin_integer32", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("math::abs", "origin_integer32", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("math::floor", "origin_integer32", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("math::ceil", "origin_integer32", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("math::pow", "origin_integer32", 2, false, false, {"origin_integer32", "origin_integer32"});
+            typechecker::register_native_function("math::min", "origin_integer32", 2, false, false, {"origin_integer32", "origin_integer32"});
+            typechecker::register_native_function("math::max", "origin_integer32", 2, false, false, {"origin_integer32", "origin_integer32"});
+            typechecker::register_native_function("string::str_len", "origin_integer32", 1, false, false, {"inscription"});
+            typechecker::register_native_function("string::str_concat", "inscription", 2, false, false, {"inscription", "inscription"});
+            typechecker::register_native_function("string::str_eq", "origin_integer32", 2, false, false, {"inscription", "inscription"});
+            typechecker::register_native_function("string::substr", "inscription", 2, false, false, {"inscription", "origin_integer32"});
+            typechecker::register_native_function("string::index_of", "origin_integer32", 2, false, false, {"inscription", "inscription"});
+            typechecker::register_native_function("string::char_at", "origin_integer32", 2, false, false, {"inscription", "origin_integer32"});
+            typechecker::register_native_function("string::int_to_str", "inscription", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("io::read_line", "inscription", 0, false, false, {});
+            typechecker::register_native_function("io::write_file", "origin_integer32", 2, false, false, {"inscription", "inscription"});
+            typechecker::register_native_function("io::read_file", "inscription", 1, false, false, {"inscription"});
+            typechecker::register_native_function("rune_fusion", "inscription", 1, true, true);
+            typechecker::register_native_function("genesis_memory", "heap", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("manifest", "nihility", 1, false, false, {"heap"});
             // Chỉ có trong chế độ native: cấp phát/giải phóng heap bằng địa chỉ thô.
-            typechecker::register_native_function("raw_alloc", "ptr i32", 1, false, false, {"i32"});
-            typechecker::register_native_function("raw_free", "void", 1, false, false, {"ptr i32"});
-            typechecker::register_native_function("mem_get", "i32", 2, false, false, {"heap", "i32"});
-            typechecker::register_native_function("mem_set", "void", 3, false, false, {"heap", "i32", "i32"});
-            typechecker::register_native_function("mem_len", "i32", 1, false, false, {"heap"});
+            typechecker::register_native_function("bare_genesis", "spatial_link_core_to origin_integer32", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("primordial_release", "nihility", 1, false, false, {"spatial_link_core_to origin_integer32"});
+            typechecker::register_native_function("akashic_read", "origin_integer32", 2, false, false, {"heap", "origin_integer32"});
+            typechecker::register_native_function("akashic_write", "nihility", 3, false, false, {"heap", "origin_integer32", "origin_integer32"});
+            typechecker::register_native_function("spatial_measure", "origin_integer32", 1, false, false, {"heap"});
             
             auto type_errors = typechecker::type_check(program.get());
             for (const auto& err : type_errors) {
@@ -158,11 +159,11 @@ int main(int argc, char** argv) {
                 vm.mark_dragonoid(gen.get_dragonoid_regs()[i], gen.get_dragonoid_names()[i]);
             }
             
-            vm.register_function("panic", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                std::string msg = argc > 0 ? decode_str(v, argv[0]) : std::string("panic");
+            vm.register_function("cataclysm_of_fatality", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+                std::string msg = argc > 0 ? decode_str(v, argv[0]) : std::string("cataclysm_of_fatality");
                 throw std::runtime_error("panic: " + msg);
             }, 1);
-            vm.register_function("print", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("revelation", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
 
                 for (int i = 0; i < argc; i++) {
                     vm::Value val = argv[i];
@@ -177,13 +178,13 @@ int main(int argc, char** argv) {
                 return 0;
             }, 1);
             
-            for (const char* name : {"raw_alloc", "raw_free"}) {
+            for (const char* name : {"bare_genesis", "primordial_release"}) {
                 vm.register_function(name, [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                     throw std::runtime_error("raw_alloc/raw_free chỉ chạy được khi biên dịch native (--native)");
                 }, 1);
             }
 
-            vm.register_function("range", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("domain_span", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 return argc > 0 ? argv[0] : 0;
             }, 1);
             
@@ -296,7 +297,7 @@ int main(int argc, char** argv) {
                 return vm::make_string_ref(v->add_string(ss.str()));
             }, 1);
 
-            vm.register_function("scribe", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("akashic_record", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 for (int i = 0; i < argc; i++) {
                     vm::Value val = argv[i];
                     if (vm::string_ref_index(val, v->get_string_pool().size()) >= 0) {
@@ -309,7 +310,7 @@ int main(int argc, char** argv) {
                 return 0;
             }, 1);
             
-             vm.register_function("strcat", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+             vm.register_function("rune_fusion", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                  std::string result;
                  for (int i = 0; i < argc; i++) {
                      vm::Value val = argv[i];
@@ -329,7 +330,7 @@ int main(int argc, char** argv) {
                  if (stmt->kind != ast::NodeKind::FuncDef) continue;
                  auto* fn = static_cast<ast::FuncDefNode*>(stmt.get());
                  if (!fn->is_extern) continue;
-                 vm.register_extern(fn->name, fn->return_type.empty() ? "i32" : fn->return_type,
+                 vm.register_extern(fn->name, fn->return_type.empty() ? "origin_integer32" : fn->return_type,
                                     static_cast<int>(fn->params.size()));
              }
              

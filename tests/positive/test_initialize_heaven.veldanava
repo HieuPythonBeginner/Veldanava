@@ -4,23 +4,23 @@
 @star_king
 
 Sanction:
-    plus;
-    minus;
-    print();
+    unification;
+    separation;
+    revelation();
 ;
 
-func main():
-    @dragonoid let i32 lives = 3;
-    let i32 score = 0;
+invoke main():
+    @dragonoid establish origin_integer32 lives = 3;
+    establish origin_integer32 score = 0;
 
-    print(lives);
-    print(score);
+    revelation(lives);
+    revelation(score);
 
     lives = lives - 1;
     score = score + 100;
 
-    print(lives);
-    print(score);
+    revelation(lives);
+    revelation(score);
 
     Initialize_Heaven;
 ;

@@ -7,16 +7,16 @@
 @star_king
 
 Sanction:
-    plus;
-    print();
+    unification;
+    revelation();
 ;
 
-func main():
-    @deprecated let i32 x = 1;
-    @internal let i32 y = 2;
-    @dragonoid let i32 z = 99;
+invoke main():
+    @deprecated establish origin_integer32 x = 1;
+    @internal establish origin_integer32 y = 2;
+    @dragonoid establish origin_integer32 z = 99;
 
-    print(x);
-    print(y);
-    print(z);
+    revelation(x);
+    revelation(y);
+    revelation(z);
 ;

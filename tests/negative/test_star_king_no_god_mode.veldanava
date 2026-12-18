@@ -1,5 +1,5 @@
 @star_king
-Sanction: print(); ;
-func main():
-    print(1);
+Sanction: revelation(); ;
+invoke main():
+    revelation(1);
 ;

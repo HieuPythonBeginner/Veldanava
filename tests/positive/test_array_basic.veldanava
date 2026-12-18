@@ -2,19 +2,19 @@
 #Beginning_Eden
 
 Sanction:
-    plus;
+    unification;
 ;
 
-genesis func main():
-    genesis let i32[] arr = [10, 20, 30];
-    genesis print(len(arr));
-    genesis print(arr[1]);
-    genesis print(arr[0] + arr[2]);
+genesis invoke main():
+    genesis establish origin_integer32[] arr = [10, 20, 30];
+    genesis revelation(cardinality(arr));
+    genesis revelation(arr[1]);
+    genesis revelation(arr[0] + arr[2]);
     genesis arr[1] = 99;
-    genesis print(arr[1]);
-    genesis let i32 k = 2;
+    genesis revelation(arr[1]);
+    genesis establish origin_integer32 k = 2;
     genesis arr[k] = arr[0] + 5;
-    genesis print(arr[2]);
-    genesis let i32[] empty = [];
-    genesis print(len(empty));
+    genesis revelation(arr[2]);
+    genesis establish origin_integer32[] empty = [];
+    genesis revelation(cardinality(empty));
 ;

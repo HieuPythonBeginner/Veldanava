@@ -25,8 +25,8 @@ enum class TokenType {
     Indent, Dedent,
     Switch, Match, Default, Case,
     Initialize_Heaven,
-    Namespace, Export, Import, Extern,
-    DoubleColon, As, Only,
+    Namespace, Export, Extern,
+    DoubleColon, Only,
     Annotation,
 };
 

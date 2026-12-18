@@ -30,12 +30,12 @@
         { "name": "keyword.permission.sanction", "match": "\\bSanction\\b" },
         { "name": "keyword.permission.incorporate", "match": "\\bIncorporate\\b" },
         { "name": "keyword.permission.primordial", "match": "\\bPrimordial_Regalia\\b" },
-        { "name": "keyword.control", "match": "\\b(if|else|elif|while|for|break|continue|return|in)\\b" },
-        { "name": "keyword.variable", "match": "\\b(let|const|var)\\b" },
-        { "name": "keyword.function", "match": "\\b(func|class|struct)\\b" },
-        { "name": "keyword.type", "match": "\\b(i32|i64|u32|u64|f32|f64|bool|string|char|void)\\b" },
-        { "name": "keyword.operator.word", "match": "\\b(and|or|not)\\b" },
-        { "name": "support.function.builtin", "match": "\\b(print|range|strcat)\\b" }
+        { "name": "keyword.control", "match": "\\b(verdict|otherwise|nextlaw|endure|traverse|absolute_severance|cycle_shift|deliverance|belong)\\b" },
+        { "name": "keyword.variable", "match": "\\b(establish|immutable|vessel_of_creation)\\b" },
+        { "name": "keyword.function", "match": "\\b(invoke|genus|composaggregate)\\b" },
+        { "name": "keyword.type", "match": "\\b(origin_integer32|origin_integer64|origin_unsigned32|origin_unsigned64|astral_float32|astral_float64|judgment|inscription|rune|nihility)\\b" },
+        { "name": "keyword.operator.word", "match": "\\b(conjunction|alternity|antithesis)\\b" },
+        { "name": "support.function.builtin", "match": "\\b(revelation|domain_span|rune_fusion)\\b" }
       ]
     },
     "strings": {

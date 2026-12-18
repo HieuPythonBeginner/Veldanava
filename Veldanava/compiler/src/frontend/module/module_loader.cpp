@@ -41,7 +41,7 @@ static void collect_namespace_functions(ast::Node* node, const std::string& ns, 
                 for (auto& param : func->params) {
                     sig.param_types.push_back(param.second);
                 }
-                sig.return_type = func->return_type.empty() ? "i32" : func->return_type;
+                sig.return_type = func->return_type.empty() ? "origin_integer32" : func->return_type;
                 funcs.push_back(sig);
                 func_to_module[sig.qualified_name] = current_ns;
             }
@@ -76,9 +76,9 @@ bool ModuleLoader::load_module(const std::string& name) {
     // vì check_permission cần god mode; với module có sẵn header, chèn sau
     // dòng gate cuối cùng.
     const std::string auto_genesis_block =
-        "Genesis:\n    func;\n    if;\n    elif;\n    else;\n    while;\n"
-        "    for;\n    let;\n    const;\n    var;\n    return;\n"
-        "    break;\n    continue;\n    class;\n    struct;\n    switch;\n;\n\n";
+        "Genesis:\n    invoke;\n    verdict;\n    nextlaw;\n    otherwise;\n    endure;\n"
+        "    traverse;\n    establish;\n    immutable;\n    vessel_of_creation;\n    deliverance;\n"
+        "    absolute_severance;\n    cycle_shift;\n    genus;\n    composaggregate;\n    fate;\n;\n\n";
 
     std::string transformed;
     if (!has_gates) {
@@ -112,7 +112,7 @@ bool ModuleLoader::load_module(const std::string& name) {
                 for (auto& param : decl->params) {
                     sig.param_types.push_back(param.second);
                 }
-                sig.return_type = decl->return_type.empty() ? "i32" : decl->return_type;
+                sig.return_type = decl->return_type.empty() ? "origin_integer32" : decl->return_type;
                 funcs.push_back(sig);
                 function_to_module_[sig.qualified_name] = name;
             } else if (stmt->kind == ast::NodeKind::NamespaceDecl) {

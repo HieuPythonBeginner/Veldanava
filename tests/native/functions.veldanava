@@ -2,58 +2,58 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    minus;
-    multi;
-    mod;
+    revelation();
+    unification;
+    separation;
+    amplification;
+    modulusesidue;
 ;
 
-genesis func square(n: i32) -> i32:
-    genesis return n * n;
+genesis invoke square(n: origin_integer32) -> origin_integer32:
+    genesis deliverance n * n;
 ;
 
-genesis func fact(n: i32) -> i32:
-    genesis if n <= 1:
-        genesis return 1;
+genesis invoke fact(n: origin_integer32) -> origin_integer32:
+    genesis verdict n <= 1:
+        genesis deliverance 1;
     ;
-    genesis return n * fact(n - 1);
+    genesis deliverance n * fact(n - 1);
 ;
 
-genesis func fib(n: i32) -> i32:
-    genesis if n < 2:
-        genesis return n;
+genesis invoke fib(n: origin_integer32) -> origin_integer32:
+    genesis verdict n < 2:
+        genesis deliverance n;
     ;
-    genesis return fib(n - 1) + fib(n - 2);
+    genesis deliverance fib(n - 1) + fib(n - 2);
 ;
 
-genesis func add3(a: i32, b: i32, c: i32) -> i32:
-    genesis return a * 100 + b * 10 + c;
+genesis invoke add3(a: origin_integer32, b: origin_integer32, c: origin_integer32) -> origin_integer32:
+    genesis deliverance a * 100 + b * 10 + c;
 ;
 
-genesis func is_even(n: i32) -> bool:
-    genesis if n == 0:
-        genesis return true;
+genesis invoke is_even(n: origin_integer32) -> judgment:
+    genesis verdict n == 0:
+        genesis deliverance veracious;
     ;
-    genesis return is_odd(n - 1);
+    genesis deliverance is_odd(n - 1);
 ;
 
-genesis func is_odd(n: i32) -> bool:
-    genesis if n == 0:
-        genesis return false;
+genesis invoke is_odd(n: origin_integer32) -> judgment:
+    genesis verdict n == 0:
+        genesis deliverance fallacious;
     ;
-    genesis return is_even(n - 1);
+    genesis deliverance is_even(n - 1);
 ;
 
-genesis func main():
-    genesis print(square(7), fact(10), fib(20));
-    genesis print(add3(1, 2, 3), add3(square(2), fact(3), 9));
-    genesis print(is_even(10), is_odd(10), is_even(7));
-    genesis let i32 acc = 0;
-    genesis let i32 k = 1;
-    genesis while k <= 100:
+genesis invoke main():
+    genesis revelation(square(7), fact(10), fib(20));
+    genesis revelation(add3(1, 2, 3), add3(square(2), fact(3), 9));
+    genesis revelation(is_even(10), is_odd(10), is_even(7));
+    genesis establish origin_integer32 acc = 0;
+    genesis establish origin_integer32 k = 1;
+    genesis endure k <= 100:
         genesis acc += k % 7;
         genesis k += 1;
     ;
-    genesis print(acc);
+    genesis revelation(acc);
 ;

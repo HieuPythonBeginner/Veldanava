@@ -2,29 +2,29 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
-    minus;
-    multi;
-    div;
-    mod;
+    revelation();
+    unification;
+    separation;
+    amplification;
+    fragmentation;
+    modulusesidue;
 ;
 
-genesis func twice(x: i64) -> i64:
-    genesis return x * 2;
+genesis invoke twice(x: origin_integer64) -> origin_integer64:
+    genesis deliverance x * 2;
 ;
 
-genesis func main():
-    genesis let i64 a = 5;
-    genesis let i64 big = 5000000000;
-    genesis print(a, big, big + a);
-    genesis let i64 m = big * 3;
-    genesis print(m / 7, m % 7);
-    genesis let i32 s = 2000000000;
-    genesis let i64 wrapped = s + s;
-    genesis let i64 wide_sum = s + big;
-    genesis print(wrapped, wide_sum);
-    genesis print(-big, big > s, big == 5000000000);
-    genesis let i64 q = big / -1;
-    genesis print(q, twice(big), twice(3));
+genesis invoke main():
+    genesis establish origin_integer64 a = 5;
+    genesis establish origin_integer64 big = 5000000000;
+    genesis revelation(a, big, big + a);
+    genesis establish origin_integer64 m = big * 3;
+    genesis revelation(m / 7, m % 7);
+    genesis establish origin_integer32 s = 2000000000;
+    genesis establish origin_integer64 wrapped = s + s;
+    genesis establish origin_integer64 wide_sum = s + big;
+    genesis revelation(wrapped, wide_sum);
+    genesis revelation(-big, big > s, big == 5000000000);
+    genesis establish origin_integer64 q = big / -1;
+    genesis revelation(q, twice(big), twice(3));
 ;

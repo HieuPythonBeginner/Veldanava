@@ -2,18 +2,21 @@
 #Beginning_Eden
 
 Sanction:
-    plus;
+    unification;
 ;
 
-genesis func main():
-    genesis let i32 x = 1;
-    genesis if x == 1:
-        genesis print(100);
-    elif x == 2:
-        genesis print(200);
-    elif x == 3:
-        genesis print(300);
-    else:
-        genesis print(999);
+genesis invoke main():
+    genesis establish origin_integer32 x = 1;
+    genesis verdict x == 1:
+        genesis revelation(100);
+    ;
+    nextlaw x == 2:
+        genesis revelation(200);
+    ;
+    nextlaw x == 3:
+        genesis revelation(300);
+    ;
+    otherwise:
+        genesis revelation(999);
     ;
 ;

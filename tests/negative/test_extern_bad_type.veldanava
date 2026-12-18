@@ -2,12 +2,12 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
+    revelation();
+    unification;
 ;
 
-genesis extern func bad(v: f64) -> i32;
+genesis foreign invoke bad(v: astral_float64) -> origin_integer32;
 
-genesis func main():
-    genesis print(bad(1));
+genesis invoke main():
+    genesis revelation(bad(1));
 ;

@@ -2,20 +2,20 @@
 #Beginning_Eden
 
 Sanction:
-    print();
-    plus;
+    revelation();
+    unification;
 ;
 
-genesis func main():
-    genesis let Option<i32> s = some(5);
-    genesis print(is_some(s));
-    genesis print(unwrap(s));
-    genesis let Option<i32> n = none();
-    genesis print(is_none(n));
-    genesis print(unwrap_or(n, 99));
-    genesis let Result<i32, i32> o = ok(8);
-    genesis print(unwrap_ok(o));
-    genesis let Result<i32, i32> e = err(3);
-    genesis print(is_err(e));
-    genesis print(unwrap_err(e));
+genesis invoke main():
+    genesis establish uncertainty<origin_integer32> s = existent(5);
+    genesis revelation(has_essence(s));
+    genesis revelation(unseal(s));
+    genesis establish uncertainty<origin_integer32> n = void();
+    genesis revelation(is_void(n));
+    genesis revelation(fallback_extract(n, 99));
+    genesis establish causality<origin_integer32, origin_integer32> o = fulfilled(8);
+    genesis revelation(unseal_virtue(o));
+    genesis establish causality<origin_integer32, origin_integer32> e = breached(3);
+    genesis revelation(is_breached(e));
+    genesis revelation(unseal_error(e));
 ;

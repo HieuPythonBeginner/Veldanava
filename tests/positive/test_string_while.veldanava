@@ -2,13 +2,13 @@
 #Beginning_Eden
 
 Sanction:
-    plus;
+    unification;
 ;
 
-genesis func main():
-    genesis let i32 i = 0;
-    genesis while i < 3:
-        genesis print("hello");
-        genesis let i32 i = i + 1;
+genesis invoke main():
+    genesis establish origin_integer32 i = 0;
+    genesis endure i < 3:
+        genesis revelation("hello");
+        genesis establish origin_integer32 i = i + 1;
     ;
 ;

@@ -2,13 +2,13 @@
 #Beginning_Eden
 
 Sanction:
-    plus;
-    minus;
-    print();
+    unification;
+    separation;
+    revelation();
     myfunc();
     MyClass();
 ;
 
-genesis func main():
-    genesis print("Sanction lowercase parsed");
+genesis invoke main():
+    genesis revelation("Sanction lowercase parsed");
 ;

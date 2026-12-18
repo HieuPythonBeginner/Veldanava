@@ -3,6 +3,6 @@
 Incorporate math;
 Incorporate io;
 
-genesis func main():
-    genesis print("Incorporate test passed");
+genesis invoke main():
+    genesis revelation("Incorporate test passed");
 ;
