@@ -289,7 +289,14 @@ int CodeGenerator::gen_compound_read(ast::Node* left, int& obj_reg, int& index_r
 }
 
 int CodeGenerator::emit_condition_jump(ast::Node* condition) {
-    if (condition->kind == ast::NodeKind::BinaryExpr) {
+    // Chỉ toán tử so sánh được sinh CMP + nhảy trực tiếp. Toán tử khác (and/or, số học)
+    // phải đánh giá cả biểu thức rồi so với 0; xử lý từng vế riêng sẽ bỏ qua toán tử.
+    auto is_comparison = [](ast::BinaryOp op) {
+        return op == ast::BinaryOp::Lt || op == ast::BinaryOp::Gt || op == ast::BinaryOp::Le ||
+               op == ast::BinaryOp::Ge || op == ast::BinaryOp::Eq || op == ast::BinaryOp::Ne;
+    };
+    if (condition->kind == ast::NodeKind::BinaryExpr &&
+        is_comparison(static_cast<ast::BinaryExprNode*>(condition)->op)) {
         auto* bin = static_cast<ast::BinaryExprNode*>(condition);
         bool wide_cond = is_wide(bin->left.get()) || is_wide(bin->right.get());
         if (wide_cond) ++wide_ctx_;
@@ -316,12 +323,8 @@ int CodeGenerator::emit_condition_jump(ast::Node* condition) {
             case ast::BinaryOp::Ne:
                 emit(vm::Opcode::CMP, left_reg, right_reg, 0);
                 return emit_jmp(vm::Opcode::JEQ, 0);
-            default: {
-                int zero_reg = next_reg_++;
-                emit(vm::Opcode::IMM, zero_reg, 0, 0);
-                emit(vm::Opcode::CMP, left_reg, zero_reg, 0);
-                return emit_jmp(vm::Opcode::JEQ, 0);
-            }
+            default:
+                break;  // không xảy ra: đã lọc toán tử so sánh ở trên
         }
     }
 
