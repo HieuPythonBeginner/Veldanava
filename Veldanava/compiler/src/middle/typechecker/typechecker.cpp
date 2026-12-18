@@ -475,6 +475,11 @@ static std::string operator_sanction_name(ast::BinaryOp op) {
         case ast::BinaryOp::BitXor: return "sariel_xor";
         case ast::BinaryOp::Shl: return "celestial_shift";
         case ast::BinaryOp::Shr: return "inverse_shift";
+        case ast::BinaryOp::AddAssign: return "unification";
+        case ast::BinaryOp::SubAssign: return "separation";
+        case ast::BinaryOp::MulAssign: return "amplification";
+        case ast::BinaryOp::DivAssign: return "fragmentation";
+        case ast::BinaryOp::ModAssign: return "modulusesidue";
         default: return "";
     }
 }
