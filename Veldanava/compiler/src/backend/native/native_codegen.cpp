@@ -285,8 +285,15 @@ public:
         L_str_concat_ = a_.new_label();
         L_int_to_str_ = a_.new_label();
         L_str_index_ = a_.new_label();
+        L_cstr_ = a_.new_label();
+        L_pack_ = a_.new_label();
+        L_write_all_ = a_.new_label();
+        entry_off_ = bss_next_;  // ô lưu rsp lúc vào, cấp trước các biến toàn cục
+        bss_next_ += 8;
+        bss_size_ = bss_next_;
 
-        // 2. Điểm vào _start: khởi tạo biến toàn cục, gọi main rồi thoát với mã 0.
+        // 2. Điểm vào _start: lưu rsp (argc/argv), khởi tạo biến toàn cục, gọi main rồi thoát.
+        a_.rip_bss({0x48, 0x89, 0x25}, static_cast<std::size_t>(entry_off_));  // mov [rip+entry], rsp
         scopes_.assign(1, {});
         for (ast::Node* g : global_decls_) emit_global_init(g);
         scopes_.clear();
@@ -313,6 +320,9 @@ public:
         emit_str_concat();
         emit_int_to_str();
         emit_str_index();
+        emit_cstr();
+        emit_pack();
+        emit_write_all();
 
         a_.finish();
         return a_.code;
@@ -359,7 +369,8 @@ private:
     std::string cur_ret_;
     int cur_line_ = 0;
 
-    int L_print_int_ = -1, L_raw_alloc_ = -1, L_raw_free_ = -1, L_die_ = -1, L_str_concat_ = -1, L_int_to_str_ = -1, L_str_index_ = -1;
+    int L_print_int_ = -1, L_raw_alloc_ = -1, L_raw_free_ = -1, L_die_ = -1, L_str_concat_ = -1, L_int_to_str_ = -1, L_str_index_ = -1, L_cstr_ = -1, L_pack_ = -1, L_write_all_ = -1;
+    long entry_off_ = 0;  // BSS: rsp lúc vào _start (argc ở [rsp], argv ở [rsp+8...])
     std::map<const ast::Node*, std::string> qual_names_;  // hàm module -> tên module::fn
 
     // ---------------------------------------------------------- tiện ích ----
@@ -1784,6 +1795,7 @@ private:
         std::string opt_result;
         if (option_builtin(c, opt_result)) return opt_result;
         if (heap_builtin(c, opt_result)) return opt_result;
+        if (io_intrinsic(c, opt_result)) return opt_result;
         if (string_intrinsic(c, opt_result)) return opt_result;
         if (c->name == "bare_genesis") {
             if (c->args.size() != 1) fail(c, "raw_alloc cần đúng 1 đối số");
@@ -2049,6 +2061,200 @@ private:
         a_.bind(zero);
         bytes({0x31, 0xC0});            // xor eax, eax
         a_.bind(done);
+        out = "origin_integer32";
+        return true;
+    }
+
+    // argc/argv/labs và io::*: khớp VM. argc/argv không tính tên chương trình (giống program_args).
+    // labs: C symbol trong VM; native có sẵn abs 64-bit tại chỗ vì không có libc.
+    bool io_intrinsic(ast::FuncCallNode* c, std::string& out) {
+        const std::string nm = c->qualified_name.empty() ? c->name : c->qualified_name;
+        if (c->qualified_name.empty() && funcs_.count(c->name)) return false;  // hàm người dùng
+        static const std::set<std::string> names = {"argc", "argv", "labs", "io::read_file", "io::write_file", "io::write_bytes"};
+        if (!names.count(nm)) return false;
+        auto need = [&](std::size_t k) {
+            if (c->args.size() != k) fail(c, "'" + nm + "' cần " + std::to_string(k) + " đối số, nhận " + std::to_string(c->args.size()));
+        };
+        if (nm == "argc") {
+            need(0);
+            a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(entry_off_));  // mov rax, [rip+entry]
+            bytes({0x48, 0x8B, 0x00});        // mov rax, [rax]        (argc thật)
+            bytes({0x48, 0x83, 0xE8, 0x01});  // sub rax, 1            (bỏ tên chương trình)
+            out = "origin_integer32";
+            return true;
+        }
+        if (nm == "argv") {
+            need(1);
+            std::string t = expr(c->args[0].get());
+            if (!is_int(t)) fail(c, "argv cần số nguyên, nhận '" + t + "'");
+            if (t == "origin_integer32") movsxd_eax();
+            bytes({0x48, 0x89, 0xC1});        // mov rcx, rax          (i)
+            a_.rip_bss({0x48, 0x8B, 0x35}, static_cast<std::size_t>(entry_off_));  // mov rsi, [rip+entry]
+            bytes({0x48, 0x8B, 0x3E});        // mov rdi, [rsi]        (argc thật)
+            bytes({0x48, 0x83, 0xEF, 0x01});  // sub rdi, 1            (số đối số người dùng)
+            int empty = a_.new_label(), scan = a_.new_label(), done = a_.new_label(), end = a_.new_label();
+            bytes({0x48, 0x39, 0xF9});        // cmp rcx, rdi
+            a_.jcc(0x83, empty);              // jae: i < 0 (không dấu) hoặc i >= số đối số
+            bytes({0x48, 0x8B, 0x44, 0xCE, 0x10});  // mov rax, [rsi+rcx*8+16]  (argv[i+1])
+            bytes({0x48, 0x89, 0xC7});        // mov rdi, rax
+            bytes({0x31, 0xD2});              // xor edx, edx
+            a_.bind(scan);
+            bytes({0x80, 0x3C, 0x17, 0x00});  // cmp byte [rdi+rdx], 0
+            a_.jcc(0x84, done);               // je
+            bytes({0x48, 0xFF, 0xC2});        // inc rdx
+            a_.jmp(scan);
+            a_.bind(done);
+            bytes({0x48, 0x89, 0xF8});        // mov rax, rdi
+            a_.jmp(end);
+            a_.bind(empty);
+            bytes({0x31, 0xC0, 0x31, 0xD2});  // xor eax, eax; xor edx, edx
+            a_.bind(end);
+            out = "inscription";
+            return true;
+        }
+        if (nm == "labs") {
+            need(1);
+            std::string t = expr(c->args[0].get());
+            if (!is_int(t)) fail(c, "labs cần số nguyên, nhận '" + t + "'");
+            if (t == "origin_integer32") movsxd_eax();
+            int pos = a_.new_label();
+            bytes({0x48, 0x85, 0xC0});        // test rax, rax
+            a_.jcc(0x89, pos);                // jns
+            bytes({0x48, 0xF7, 0xD8});        // neg rax
+            a_.bind(pos);
+            out = "origin_integer32";
+            return true;
+        }
+        if (nm == "io::read_file") {
+            need(1);
+            std::string t = expr(c->args[0].get());
+            if (!is_str(t)) fail(c, "io::read_file cần inscription, nhận '" + t + "'");
+            bytes({0x48, 0x89, 0xC6});        // mov rsi, rax
+            bytes({0x48, 0x89, 0xD1});        // mov rcx, rdx
+            a_.call(L_cstr_);                 // rax = đường dẫn NUL-terminated
+            bytes({0x48, 0x89, 0xC7});        // mov rdi, rax
+            bytes({0x31, 0xF6});              // xor esi, esi (O_RDONLY)
+            bytes({0x31, 0xD2});              // xor edx, edx
+            bytes({0xB8, 0x02, 0x00, 0x00, 0x00});  // mov eax, 2 (open)
+            bytes({0x0F, 0x05});
+            int nofile = a_.new_label(), sz_ok = a_.new_label(), loop = a_.new_label(), rd_done = a_.new_label(), after = a_.new_label();
+            bytes({0x48, 0x85, 0xC0});        // test rax, rax
+            a_.jcc(0x88, nofile);             // js: không mở được -> chuỗi rỗng
+            bytes({0x49, 0x89, 0xC0});        // mov r8, rax (fd)
+            bytes({0x4C, 0x89, 0xC7});        // mov rdi, r8
+            bytes({0x31, 0xF6});              // xor esi, esi
+            bytes({0xBA, 0x02, 0x00, 0x00, 0x00});  // mov edx, 2 (SEEK_END)
+            bytes({0xB8, 0x08, 0x00, 0x00, 0x00});  // mov eax, 8 (lseek)
+            bytes({0x0F, 0x05});
+            bytes({0x49, 0x89, 0xC1});        // mov r9, rax (kích thước)
+            bytes({0x4C, 0x89, 0xC7});        // mov rdi, r8
+            bytes({0x31, 0xF6});              // xor esi, esi
+            bytes({0x31, 0xD2});              // xor edx, edx (SEEK_SET)
+            bytes({0xB8, 0x08, 0x00, 0x00, 0x00});
+            bytes({0x0F, 0x05});
+            bytes({0x4D, 0x85, 0xC9});        // test r9, r9
+            a_.jcc(0x89, sz_ok);              // jns
+            bytes({0x45, 0x31, 0xC9});        // xor r9d, r9d
+            a_.bind(sz_ok);
+            bytes({0x41, 0x51});              // push r9
+            bytes({0x41, 0x50});              // push r8
+            bytes({0x49, 0x8D, 0x41, 0x01});  // lea rax, [r9+1]
+            a_.call(L_raw_alloc_);
+            bytes({0x41, 0x58});              // pop r8
+            bytes({0x41, 0x59});              // pop r9
+            bytes({0x49, 0x89, 0xC2});        // mov r10, rax (con trỏ ghi)
+            bytes({0x50});                    // push rax (buf)
+            bytes({0x41, 0x51});              // push r9  (kích thước)
+            a_.bind(loop);
+            bytes({0x4D, 0x85, 0xC9});        // test r9, r9
+            a_.jcc(0x84, rd_done);            // jz
+            bytes({0x4C, 0x89, 0xC7});        // mov rdi, r8
+            bytes({0x4C, 0x89, 0xD6});        // mov rsi, r10
+            bytes({0x4C, 0x89, 0xCA});        // mov rdx, r9
+            bytes({0x31, 0xC0});              // xor eax, eax (read)
+            bytes({0x0F, 0x05});
+            bytes({0x48, 0x85, 0xC0});        // test rax, rax
+            a_.jcc(0x8E, rd_done);            // jle: EOF hoặc lỗi
+            bytes({0x49, 0x01, 0xC2});        // add r10, rax
+            bytes({0x49, 0x29, 0xC1});        // sub r9, rax
+            a_.jmp(loop);
+            a_.bind(rd_done);
+            bytes({0x59});                    // pop rcx (kích thước)
+            bytes({0x4C, 0x29, 0xC9});        // sub rcx, r9 (số byte đã đọc)
+            bytes({0x58});                    // pop rax (buf)
+            bytes({0x48, 0x89, 0xCA});        // mov rdx, rcx
+            bytes({0x50, 0x52});              // push rax; push rdx
+            bytes({0x4C, 0x89, 0xC7});        // mov rdi, r8
+            bytes({0xB8, 0x03, 0x00, 0x00, 0x00});  // mov eax, 3 (close)
+            bytes({0x0F, 0x05});
+            bytes({0x5A, 0x58});              // pop rdx; pop rax
+            a_.jmp(after);
+            a_.bind(nofile);
+            bytes({0x31, 0xC0, 0x31, 0xD2});  // xor eax, eax; xor edx, edx
+            a_.bind(after);
+            out = "inscription";
+            return true;
+        }
+        // io::write_file(path, content) và io::write_bytes(path, arr): trả 1 nếu ghi đủ, 0 nếu lỗi.
+        // Ngăn xếp khi vào emit_open_write: [len][buf][plen][paddr].
+        auto emit_open_write = [&]() {
+            int bad = a_.new_label(), end = a_.new_label();
+            bytes({0x48, 0x8B, 0x74, 0x24, 0x18});  // mov rsi, [rsp+24]
+            bytes({0x48, 0x8B, 0x4C, 0x24, 0x10});  // mov rcx, [rsp+16]
+            a_.call(L_cstr_);                       // rax = đường dẫn NUL-terminated
+            bytes({0x48, 0x89, 0xC7});              // mov rdi, rax
+            bytes({0xBE, 0x41, 0x02, 0x00, 0x00});  // mov esi, 0x241 (O_WRONLY|O_CREAT|O_TRUNC)
+            bytes({0xBA, 0xA4, 0x01, 0x00, 0x00});  // mov edx, 0644
+            bytes({0xB8, 0x02, 0x00, 0x00, 0x00});  // mov eax, 2 (open)
+            bytes({0x0F, 0x05});
+            bytes({0x48, 0x85, 0xC0});              // test rax, rax
+            a_.jcc(0x88, bad);                      // js
+            bytes({0x49, 0x89, 0xC0});              // mov r8, rax (fd)
+            bytes({0x4C, 0x8B, 0x54, 0x24, 0x08});  // mov r10, [rsp+8] (buf)
+            bytes({0x4C, 0x8B, 0x0C, 0x24});        // mov r9, [rsp]    (len)
+            a_.call(L_write_all_);
+            bytes({0x50});                          // push rax
+            bytes({0x4C, 0x89, 0xC7});              // mov rdi, r8
+            bytes({0xB8, 0x03, 0x00, 0x00, 0x00});  // mov eax, 3 (close)
+            bytes({0x0F, 0x05});
+            bytes({0x58});                          // pop rax
+            bytes({0x48, 0x83, 0xC4, 0x20});        // add rsp, 32
+            a_.jmp(end);
+            a_.bind(bad);
+            bytes({0x31, 0xC0});                    // xor eax, eax
+            bytes({0x48, 0x83, 0xC4, 0x20});        // add rsp, 32
+            a_.bind(end);
+        };
+        if (nm == "io::write_file") {
+            need(2);
+            std::string t0 = expr(c->args[0].get());
+            if (!is_str(t0)) fail(c, "io::write_file cần inscription ở đối số 1, nhận '" + t0 + "'");
+            bytes({0x50, 0x52});                    // push rax; push rdx (đường dẫn)
+            std::string t1 = expr(c->args[1].get());
+            if (!is_str(t1)) fail(c, "io::write_file cần inscription ở đối số 2, nhận '" + t1 + "'");
+            bytes({0x50, 0x52});                    // push rax; push rdx (nội dung)
+            emit_open_write();
+            out = "origin_integer32";
+            return true;
+        }
+        // io::write_bytes
+        need(2);
+        std::string t0 = expr(c->args[0].get());
+        if (!is_str(t0)) fail(c, "io::write_bytes cần inscription ở đối số 1, nhận '" + t0 + "'");
+        bytes({0x50, 0x52});                        // push rax; push rdx (đường dẫn)
+        push_array_arg(c, 1);                       // push base; push len
+        bytes({0x59, 0x5E});                        // pop rcx (len); pop rsi (base)
+        a_.call(L_pack_);                           // rax = buf byte, rdx = 1 nếu mọi phần tử 0..255
+        int bad16 = a_.new_label(), end = a_.new_label();
+        bytes({0x48, 0x85, 0xD2});                  // test rdx, rdx
+        a_.jcc(0x84, bad16);                        // jz: có phần tử ngoài 0..255 -> không ghi gì
+        bytes({0x50, 0x51});                        // push rax (buf); push rcx (len)
+        emit_open_write();
+        a_.jmp(end);
+        a_.bind(bad16);
+        bytes({0x48, 0x83, 0xC4, 0x10});            // add rsp, 16
+        bytes({0x31, 0xC0});                        // xor eax, eax
+        a_.bind(end);
         out = "origin_integer32";
         return true;
     }
@@ -2337,6 +2543,71 @@ private:
         bytes({0x4C, 0x89, 0xD0});          // mov rax, r10
         bytes({0x4B, 0x8D, 0x14, 0x08});    // lea rdx, [r8+r9]
         bytes({0xC3});                      // ret
+    }
+
+    void emit_cstr() {
+        a_.bind(L_cstr_);
+        bytes({0x56, 0x51});                    // push rsi; push rcx
+        bytes({0x48, 0x8D, 0x41, 0x01});        // lea rax, [rcx+1]
+        a_.call(L_raw_alloc_);
+        bytes({0x59, 0x5E});                    // pop rcx; pop rsi
+        bytes({0x50});                          // push rax (buf)
+        bytes({0x48, 0x89, 0xC7});              // mov rdi, rax
+        bytes({0xF3, 0xA4});                    // rep movsb
+        bytes({0xC6, 0x07, 0x00});              // mov byte [rdi], 0
+        bytes({0x58});                          // pop rax
+        bytes({0xC3});
+    }
+
+    // Routine: pack mảng i32 -> byte. Vào rsi = base, rcx = len. Ra rax = buf, rdx = 1 nếu đủ 0..255.
+    void emit_pack() {
+        a_.bind(L_pack_);
+        int loop = a_.new_label(), ok = a_.new_label(), bad = a_.new_label();
+        bytes({0x56, 0x51});                    // push rsi; push rcx
+        bytes({0x48, 0x8D, 0x41, 0x01});        // lea rax, [rcx+1]
+        a_.call(L_raw_alloc_);
+        bytes({0x59, 0x5E});                    // pop rcx; pop rsi
+        bytes({0x45, 0x31, 0xC0});              // xor r8d, r8d
+        a_.bind(loop);
+        bytes({0x49, 0x39, 0xC8});              // cmp r8, rcx
+        a_.jcc(0x83, ok);                       // jae
+        bytes({0x46, 0x8B, 0x0C, 0x86});        // mov r9d, [rsi+r8*4]
+        bytes({0x41, 0x81, 0xF9, 0xFF, 0x00, 0x00, 0x00});  // cmp r9d, 255
+        a_.jcc(0x87, bad);                      // ja: âm hoặc > 255 (không dấu)
+        bytes({0x46, 0x88, 0x0C, 0x00});        // mov [rax+r8], r9b
+        bytes({0x49, 0xFF, 0xC0});              // inc r8
+        a_.jmp(loop);
+        a_.bind(ok);
+        bytes({0xBA, 0x01, 0x00, 0x00, 0x00});  // mov edx, 1
+        bytes({0xC3});
+        a_.bind(bad);
+        bytes({0x31, 0xD2});                    // xor edx, edx
+        bytes({0xC3});
+    }
+
+    // Routine: ghi đủ dữ liệu. Vào r8 = fd, r9 = độ dài còn lại, r10 = con trỏ. Ra rax = 1 hoặc 0.
+    void emit_write_all() {
+        a_.bind(L_write_all_);
+        int loop = a_.new_label(), ok = a_.new_label(), bad = a_.new_label();
+        a_.bind(loop);
+        bytes({0x4D, 0x85, 0xC9});              // test r9, r9
+        a_.jcc(0x84, ok);                       // jz
+        bytes({0x4C, 0x89, 0xC7});              // mov rdi, r8
+        bytes({0x4C, 0x89, 0xD6});              // mov rsi, r10
+        bytes({0x4C, 0x89, 0xCA});              // mov rdx, r9
+        bytes({0xB8, 0x01, 0x00, 0x00, 0x00});  // mov eax, 1 (write)
+        bytes({0x0F, 0x05});
+        bytes({0x48, 0x85, 0xC0});              // test rax, rax
+        a_.jcc(0x8E, bad);                      // jle
+        bytes({0x49, 0x01, 0xC2});              // add r10, rax
+        bytes({0x49, 0x29, 0xC1});              // sub r9, rax
+        a_.jmp(loop);
+        a_.bind(ok);
+        bytes({0xB8, 0x01, 0x00, 0x00, 0x00});  // mov eax, 1
+        bytes({0xC3});
+        a_.bind(bad);
+        bytes({0x31, 0xC0});                    // xor eax, eax
+        bytes({0xC3});
     }
 
     // index_of: thử từng vị trí i, so sánh mẫu byte theo byte. r10 = i, rdx = j.
