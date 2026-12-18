@@ -21,676 +21,684 @@ Sanction:
     modulusesidue;
 ;
 
-// Trạng thái bộ quét (tương ứng các trường của LexerImpl).
-genesis establish origin_integer32 pos = 0;
-genesis establish origin_integer32 line = 1;
-genesis establish origin_integer32 col = 0;
-genesis establish origin_integer32 at_start = 1;
-genesis establish origin_integer32 dedents = 0;
-genesis establish origin_integer32 depth = 1;
-genesis establish origin_integer32 sl = 1;
-genesis establish origin_integer32 sc = 1;
-genesis establish origin_integer32 tl = 0;
-genesis establish origin_integer32 tc = 0;
-genesis establish origin_integer32[] ind = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-
-// Ký tự tại p+k, 0 nếu ngoài phạm vi (mọi so sánh dùng hằng khác 0).
-genesis invoke peek(src: inscription, n: origin_integer32, p: origin_integer32, k: origin_integer32) -> origin_integer32:
-    genesis verdict p + k < n:
-        genesis deliverance string::char_at(src, p + k);
-    ;
-    genesis deliverance 0;
+Genesis:
+    establish;
+    verdict;
+    endure;
+    deliverance;
+    invoke;
 ;
 
-genesis invoke isdig(c: origin_integer32) -> origin_integer32:
-    genesis verdict c >= 48:
-        genesis verdict c <= 57:
-            genesis deliverance 1;
+// Trạng thái bộ quét (tương ứng các trường của LexerImpl).
+establish origin_integer32 pos = 0;
+establish origin_integer32 line = 1;
+establish origin_integer32 col = 0;
+establish origin_integer32 at_start = 1;
+establish origin_integer32 dedents = 0;
+establish origin_integer32 depth = 1;
+establish origin_integer32 sl = 1;
+establish origin_integer32 sc = 1;
+establish origin_integer32 tl = 0;
+establish origin_integer32 tc = 0;
+establish origin_integer32[] ind = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+// Ký tự tại p+k, 0 nếu ngoài phạm vi (mọi so sánh dùng hằng khác 0).
+invoke peek(src: inscription, n: origin_integer32, p: origin_integer32, k: origin_integer32) -> origin_integer32:
+    verdict p + k < n:
+        deliverance string::char_at(src, p + k);
+    ;
+    deliverance 0;
+;
+
+invoke isdig(c: origin_integer32) -> origin_integer32:
+    verdict c >= 48:
+        verdict c <= 57:
+            deliverance 1;
         ;
     ;
-    genesis deliverance 0;
+    deliverance 0;
 ;
 
 // Chữ cái ASCII hoặc '_' (đầu định danh).
-genesis invoke isid0(c: origin_integer32) -> origin_integer32:
-    genesis verdict c == 95:
-        genesis deliverance 1;
+invoke isid0(c: origin_integer32) -> origin_integer32:
+    verdict c == 95:
+        deliverance 1;
     ;
-    genesis verdict c >= 65:
-        genesis verdict c <= 90:
-            genesis deliverance 1;
+    verdict c >= 65:
+        verdict c <= 90:
+            deliverance 1;
         ;
     ;
-    genesis verdict c >= 97:
-        genesis verdict c <= 122:
-            genesis deliverance 1;
+    verdict c >= 97:
+        verdict c <= 122:
+            deliverance 1;
         ;
     ;
-    genesis deliverance 0;
+    deliverance 0;
 ;
 
 // Chữ cái, chữ số hoặc '_' (phần sau của định danh và chỉ thị).
-genesis invoke isword(c: origin_integer32) -> origin_integer32:
-    genesis verdict isdig(c) == 1:
-        genesis deliverance 1;
+invoke isword(c: origin_integer32) -> origin_integer32:
+    verdict isdig(c) == 1:
+        deliverance 1;
     ;
-    genesis deliverance isid0(c);
+    deliverance isid0(c);
 ;
 
-genesis invoke is_ws(c: origin_integer32) -> origin_integer32:
-    genesis verdict c == 32:
-        genesis deliverance 1;
+invoke is_ws(c: origin_integer32) -> origin_integer32:
+    verdict c == 32:
+        deliverance 1;
     ;
-    genesis verdict c == 9:
-        genesis deliverance 1;
+    verdict c == 9:
+        deliverance 1;
     ;
-    genesis verdict c == 13:
-        genesis deliverance 1;
+    verdict c == 13:
+        deliverance 1;
     ;
-    genesis deliverance 0;
+    deliverance 0;
 ;
 
 // So khớp [s, e) với chuỗi kw (đủ độ dài và đúng từng ký tự).
-genesis invoke kw_is(src: inscription, s: origin_integer32, e: origin_integer32, kw: inscription) -> origin_integer32:
-    genesis establish origin_integer32 m = string::str_len(kw);
-    genesis verdict m != e - s:
-        genesis deliverance 0;
+invoke kw_is(src: inscription, s: origin_integer32, e: origin_integer32, kw: inscription) -> origin_integer32:
+    establish origin_integer32 m = string::str_len(kw);
+    verdict m != e - s:
+        deliverance 0;
     ;
-    genesis establish origin_integer32 k = 0;
-    genesis endure k < m:
-        genesis verdict string::char_at(src, s + k) != string::char_at(kw, k):
-            genesis deliverance 0;
+    establish origin_integer32 k = 0;
+    endure k < m:
+        verdict string::char_at(src, s + k) != string::char_at(kw, k):
+            deliverance 0;
         ;
-        genesis k = k + 1;
+        k = k + 1;
     ;
-    genesis deliverance 1;
+    deliverance 1;
 ;
 
 // Từ khóa -> mã enum (bảng lấy từ keyword_table.h); không phải từ khóa thì là Ident.
-genesis invoke kw_kind(src: inscription, s: origin_integer32, e: origin_integer32) -> origin_integer32:
-    genesis verdict kw_is(src, s, e, "verdict") == 1:
-        genesis deliverance 48;
+invoke kw_kind(src: inscription, s: origin_integer32, e: origin_integer32) -> origin_integer32:
+    verdict kw_is(src, s, e, "verdict") == 1:
+        deliverance 48;
     ;
-    genesis verdict kw_is(src, s, e, "otherwise") == 1:
-        genesis deliverance 49;
+    verdict kw_is(src, s, e, "otherwise") == 1:
+        deliverance 49;
     ;
-    genesis verdict kw_is(src, s, e, "nextlaw") == 1:
-        genesis deliverance 50;
+    verdict kw_is(src, s, e, "nextlaw") == 1:
+        deliverance 50;
     ;
-    genesis verdict kw_is(src, s, e, "endure") == 1:
-        genesis deliverance 51;
+    verdict kw_is(src, s, e, "endure") == 1:
+        deliverance 51;
     ;
-    genesis verdict kw_is(src, s, e, "traverse") == 1:
-        genesis deliverance 52;
+    verdict kw_is(src, s, e, "traverse") == 1:
+        deliverance 52;
     ;
-    genesis verdict kw_is(src, s, e, "belong") == 1:
-        genesis deliverance 56;
+    verdict kw_is(src, s, e, "belong") == 1:
+        deliverance 56;
     ;
-    genesis verdict kw_is(src, s, e, "absolute_severance") == 1:
-        genesis deliverance 54;
+    verdict kw_is(src, s, e, "absolute_severance") == 1:
+        deliverance 54;
     ;
-    genesis verdict kw_is(src, s, e, "cycle_shift") == 1:
-        genesis deliverance 55;
+    verdict kw_is(src, s, e, "cycle_shift") == 1:
+        deliverance 55;
     ;
-    genesis verdict kw_is(src, s, e, "deliverance") == 1:
-        genesis deliverance 53;
+    verdict kw_is(src, s, e, "deliverance") == 1:
+        deliverance 53;
     ;
-    genesis verdict kw_is(src, s, e, "establish") == 1:
-        genesis deliverance 57;
+    verdict kw_is(src, s, e, "establish") == 1:
+        deliverance 57;
     ;
-    genesis verdict kw_is(src, s, e, "immutable") == 1:
-        genesis deliverance 58;
+    verdict kw_is(src, s, e, "immutable") == 1:
+        deliverance 58;
     ;
-    genesis verdict kw_is(src, s, e, "vessel_of_creation") == 1:
-        genesis deliverance 59;
+    verdict kw_is(src, s, e, "vessel_of_creation") == 1:
+        deliverance 59;
     ;
-    genesis verdict kw_is(src, s, e, "invoke") == 1:
-        genesis deliverance 60;
+    verdict kw_is(src, s, e, "invoke") == 1:
+        deliverance 60;
     ;
-    genesis verdict kw_is(src, s, e, "genus") == 1:
-        genesis deliverance 61;
+    verdict kw_is(src, s, e, "genus") == 1:
+        deliverance 61;
     ;
-    genesis verdict kw_is(src, s, e, "composaggregate") == 1:
-        genesis deliverance 62;
+    verdict kw_is(src, s, e, "composaggregate") == 1:
+        deliverance 62;
     ;
-    genesis verdict kw_is(src, s, e, "spatial_link_core_to") == 1:
-        genesis deliverance 63;
+    verdict kw_is(src, s, e, "spatial_link_core_to") == 1:
+        deliverance 63;
     ;
-    genesis verdict kw_is(src, s, e, "bond") == 1:
-        genesis deliverance 64;
+    verdict kw_is(src, s, e, "bond") == 1:
+        deliverance 64;
     ;
-    genesis verdict kw_is(src, s, e, "genesis") == 1:
-        genesis deliverance 65;
+    verdict kw_is(src, s, e, "genesis") == 1:
+        deliverance 65;
     ;
-    genesis verdict kw_is(src, s, e, "Genesis") == 1:
-        genesis deliverance 66;
+    verdict kw_is(src, s, e, "Genesis") == 1:
+        deliverance 66;
     ;
-    genesis verdict kw_is(src, s, e, "Incorporate") == 1:
-        genesis deliverance 67;
+    verdict kw_is(src, s, e, "Incorporate") == 1:
+        deliverance 67;
     ;
-    genesis verdict kw_is(src, s, e, "Sanction") == 1:
-        genesis deliverance 68;
+    verdict kw_is(src, s, e, "Sanction") == 1:
+        deliverance 68;
     ;
-    genesis verdict kw_is(src, s, e, "Primordial_Regalia") == 1:
-        genesis deliverance 69;
+    verdict kw_is(src, s, e, "Primordial_Regalia") == 1:
+        deliverance 69;
     ;
-    genesis verdict kw_is(src, s, e, "origin_integer32") == 1:
-        genesis deliverance 72;
+    verdict kw_is(src, s, e, "origin_integer32") == 1:
+        deliverance 72;
     ;
-    genesis verdict kw_is(src, s, e, "origin_integer64") == 1:
-        genesis deliverance 73;
+    verdict kw_is(src, s, e, "origin_integer64") == 1:
+        deliverance 73;
     ;
-    genesis verdict kw_is(src, s, e, "origin_unsigned32") == 1:
-        genesis deliverance 74;
+    verdict kw_is(src, s, e, "origin_unsigned32") == 1:
+        deliverance 74;
     ;
-    genesis verdict kw_is(src, s, e, "origin_unsigned64") == 1:
-        genesis deliverance 75;
+    verdict kw_is(src, s, e, "origin_unsigned64") == 1:
+        deliverance 75;
     ;
-    genesis verdict kw_is(src, s, e, "astral_float32") == 1:
-        genesis deliverance 76;
+    verdict kw_is(src, s, e, "astral_float32") == 1:
+        deliverance 76;
     ;
-    genesis verdict kw_is(src, s, e, "astral_float64") == 1:
-        genesis deliverance 77;
+    verdict kw_is(src, s, e, "astral_float64") == 1:
+        deliverance 77;
     ;
-    genesis verdict kw_is(src, s, e, "judgment") == 1:
-        genesis deliverance 78;
+    verdict kw_is(src, s, e, "judgment") == 1:
+        deliverance 78;
     ;
-    genesis verdict kw_is(src, s, e, "veracious") == 1:
-        genesis deliverance 4;
+    verdict kw_is(src, s, e, "veracious") == 1:
+        deliverance 4;
     ;
-    genesis verdict kw_is(src, s, e, "fallacious") == 1:
-        genesis deliverance 4;
+    verdict kw_is(src, s, e, "fallacious") == 1:
+        deliverance 4;
     ;
-    genesis verdict kw_is(src, s, e, "inscription") == 1:
-        genesis deliverance 80;
+    verdict kw_is(src, s, e, "inscription") == 1:
+        deliverance 80;
     ;
-    genesis verdict kw_is(src, s, e, "rune") == 1:
-        genesis deliverance 81;
+    verdict kw_is(src, s, e, "rune") == 1:
+        deliverance 81;
     ;
-    genesis verdict kw_is(src, s, e, "nihility") == 1:
-        genesis deliverance 79;
+    verdict kw_is(src, s, e, "nihility") == 1:
+        deliverance 79;
     ;
-    genesis verdict kw_is(src, s, e, "conjunction") == 1:
-        genesis deliverance 21;
+    verdict kw_is(src, s, e, "conjunction") == 1:
+        deliverance 21;
     ;
-    genesis verdict kw_is(src, s, e, "alternity") == 1:
-        genesis deliverance 22;
+    verdict kw_is(src, s, e, "alternity") == 1:
+        deliverance 22;
     ;
-    genesis verdict kw_is(src, s, e, "antithesis") == 1:
-        genesis deliverance 23;
+    verdict kw_is(src, s, e, "antithesis") == 1:
+        deliverance 23;
     ;
-    genesis verdict kw_is(src, s, e, "fate") == 1:
-        genesis deliverance 84;
+    verdict kw_is(src, s, e, "fate") == 1:
+        deliverance 84;
     ;
-    genesis verdict kw_is(src, s, e, "recognition") == 1:
-        genesis deliverance 85;
+    verdict kw_is(src, s, e, "recognition") == 1:
+        deliverance 85;
     ;
-    genesis verdict kw_is(src, s, e, "baseline") == 1:
-        genesis deliverance 86;
+    verdict kw_is(src, s, e, "baseline") == 1:
+        deliverance 86;
     ;
-    genesis verdict kw_is(src, s, e, "fatebound") == 1:
-        genesis deliverance 87;
+    verdict kw_is(src, s, e, "fatebound") == 1:
+        deliverance 87;
     ;
-    genesis verdict kw_is(src, s, e, "Initialize_Heaven") == 1:
-        genesis deliverance 88;
+    verdict kw_is(src, s, e, "Initialize_Heaven") == 1:
+        deliverance 88;
     ;
-    genesis verdict kw_is(src, s, e, "realm") == 1:
-        genesis deliverance 89;
+    verdict kw_is(src, s, e, "realm") == 1:
+        deliverance 89;
     ;
-    genesis verdict kw_is(src, s, e, "proclaim") == 1:
-        genesis deliverance 90;
+    verdict kw_is(src, s, e, "proclaim") == 1:
+        deliverance 90;
     ;
-    genesis verdict kw_is(src, s, e, "foreign") == 1:
-        genesis deliverance 91;
+    verdict kw_is(src, s, e, "foreign") == 1:
+        deliverance 91;
     ;
-    genesis verdict kw_is(src, s, e, "sanctioned_only") == 1:
-        genesis deliverance 93;
+    verdict kw_is(src, s, e, "sanctioned_only") == 1:
+        deliverance 93;
     ;
-    genesis deliverance 7;
+    deliverance 7;
 ;
 
 // Tiêu thụ `adv` ký tự và trả về token không có vị trí riêng: vị trí là điểm bắt đầu.
-genesis invoke emit_fill(t: origin_integer32, adv: origin_integer32) -> origin_integer32:
-    genesis pos = pos + adv;
-    genesis col = col + adv;
-    genesis tl = sl;
-    genesis tc = sc;
-    genesis deliverance t;
+invoke emit_fill(t: origin_integer32, adv: origin_integer32) -> origin_integer32:
+    pos = pos + adv;
+    col = col + adv;
+    tl = sl;
+    tc = sc;
+    deliverance t;
 ;
 
-genesis invoke skip_line(src: inscription, n: origin_integer32):
-    genesis endure pos < n:
-        genesis verdict string::char_at(src, pos) == 10:
-            genesis absolute_severance;
+invoke skip_line(src: inscription, n: origin_integer32):
+    endure pos < n:
+        verdict string::char_at(src, pos) == 10:
+            absolute_severance;
         ;
-        genesis pos = pos + 1;
-        genesis col = col + 1;
+        pos = pos + 1;
+        col = col + 1;
     ;
-    genesis verdict pos < n:
-        genesis pos = pos + 1;
-        genesis line = line + 1;
-        genesis col = 0;
+    verdict pos < n:
+        pos = pos + 1;
+        line = line + 1;
+        col = 0;
     ;
-    genesis at_start = 1;
+    at_start = 1;
 ;
 
 // Chuỗi "..." hoặc '...'. Lưu ý: escape chỉ tăng cột một lần (đúng như C++).
-genesis invoke scan_str(src: inscription, n: origin_integer32, q: origin_integer32) -> origin_integer32:
-    genesis pos = pos + 1;
-    genesis col = col + 1;
-    genesis endure pos < n:
-        genesis verdict string::char_at(src, pos) == q:
-            genesis absolute_severance;
+invoke scan_str(src: inscription, n: origin_integer32, q: origin_integer32) -> origin_integer32:
+    pos = pos + 1;
+    col = col + 1;
+    endure pos < n:
+        verdict string::char_at(src, pos) == q:
+            absolute_severance;
         ;
-        genesis verdict string::char_at(src, pos) == 92:
-            genesis pos = pos + 1;
+        verdict string::char_at(src, pos) == 92:
+            pos = pos + 1;
         ;
-        genesis pos = pos + 1;
-        genesis col = col + 1;
+        pos = pos + 1;
+        col = col + 1;
     ;
-    genesis verdict pos < n:
-        genesis pos = pos + 1;
-        genesis col = col + 1;
+    verdict pos < n:
+        pos = pos + 1;
+        col = col + 1;
     ;
-    genesis tl = line;
-    genesis tc = col;
-    genesis verdict q == 39:
-        genesis deliverance 6;
+    tl = line;
+    tc = col;
+    verdict q == 39:
+        deliverance 6;
     ;
-    genesis deliverance 5;
+    deliverance 5;
 ;
 
 // f"..." hoặc f'...': phần trong {} được bỏ qua như C++.
-genesis invoke scan_fstr(src: inscription, n: origin_integer32, q: origin_integer32) -> origin_integer32:
-    genesis pos = pos + 1;
-    genesis col = col + 1;
-    genesis endure pos < n:
-        genesis verdict string::char_at(src, pos) == q:
-            genesis absolute_severance;
+invoke scan_fstr(src: inscription, n: origin_integer32, q: origin_integer32) -> origin_integer32:
+    pos = pos + 1;
+    col = col + 1;
+    endure pos < n:
+        verdict string::char_at(src, pos) == q:
+            absolute_severance;
         ;
-        genesis verdict string::char_at(src, pos) == 123:
-            genesis pos = pos + 1;
-            genesis col = col + 1;
-            genesis endure pos < n:
-                genesis verdict string::char_at(src, pos) == 125:
-                    genesis absolute_severance;
+        verdict string::char_at(src, pos) == 123:
+            pos = pos + 1;
+            col = col + 1;
+            endure pos < n:
+                verdict string::char_at(src, pos) == 125:
+                    absolute_severance;
                 ;
-                genesis verdict string::char_at(src, pos) == 92:
-                    genesis pos = pos + 1;
+                verdict string::char_at(src, pos) == 92:
+                    pos = pos + 1;
                 ;
-                genesis pos = pos + 1;
-                genesis col = col + 1;
+                pos = pos + 1;
+                col = col + 1;
             ;
-            genesis verdict pos < n:
-                genesis pos = pos + 1;
-                genesis col = col + 1;
+            verdict pos < n:
+                pos = pos + 1;
+                col = col + 1;
             ;
         ;
         nextlaw string::char_at(src, pos) == 92:
-            genesis pos = pos + 2;
-            genesis col = col + 2;
+            pos = pos + 2;
+            col = col + 2;
         ;
         otherwise:
-            genesis pos = pos + 1;
-            genesis col = col + 1;
+            pos = pos + 1;
+            col = col + 1;
         ;
     ;
-    genesis verdict pos < n:
-        genesis pos = pos + 1;
-        genesis col = col + 1;
+    verdict pos < n:
+        pos = pos + 1;
+        col = col + 1;
     ;
-    genesis tl = line;
-    genesis tc = col;
-    genesis deliverance 8;
+    tl = line;
+    tc = col;
+    deliverance 8;
 ;
 
 // Số: có '.' thì là FloatLit (cả dấu '.' cũng được tính vào số, như C++).
-genesis invoke scan_number(src: inscription, n: origin_integer32) -> origin_integer32:
-    genesis establish origin_integer32 isf = 0;
-    genesis endure pos < n:
-        genesis establish origin_integer32 d = string::char_at(src, pos);
-        genesis verdict d == 46:
-            genesis isf = 1;
+invoke scan_number(src: inscription, n: origin_integer32) -> origin_integer32:
+    establish origin_integer32 isf = 0;
+    endure pos < n:
+        establish origin_integer32 d = string::char_at(src, pos);
+        verdict d == 46:
+            isf = 1;
         ;
-        genesis verdict d != 46:
-            genesis verdict isdig(d) == 0:
-                genesis absolute_severance;
+        verdict d != 46:
+            verdict isdig(d) == 0:
+                absolute_severance;
             ;
         ;
-        genesis pos = pos + 1;
-        genesis col = col + 1;
+        pos = pos + 1;
+        col = col + 1;
     ;
-    genesis tl = line;
-    genesis tc = col;
-    genesis verdict isf == 1:
-        genesis deliverance 3;
+    tl = line;
+    tc = col;
+    verdict isf == 1:
+        deliverance 3;
     ;
-    genesis deliverance 2;
+    deliverance 2;
 ;
 
-genesis invoke scan_ident(src: inscription, n: origin_integer32) -> origin_integer32:
-    genesis establish origin_integer32 st = pos;
-    genesis endure pos < n:
-        genesis verdict isword(string::char_at(src, pos)) == 0:
-            genesis absolute_severance;
+invoke scan_ident(src: inscription, n: origin_integer32) -> origin_integer32:
+    establish origin_integer32 st = pos;
+    endure pos < n:
+        verdict isword(string::char_at(src, pos)) == 0:
+            absolute_severance;
         ;
-        genesis pos = pos + 1;
-        genesis col = col + 1;
+        pos = pos + 1;
+        col = col + 1;
     ;
-    genesis tl = line;
-    genesis tc = col;
-    genesis deliverance kw_kind(src, st, pos);
+    tl = line;
+    tc = col;
+    deliverance kw_kind(src, st, pos);
 ;
 
 // Chỉ thị #...: #Pre_Descent và #Beginning_Eden có vị trí sau khi quét; chỉ thị khác là Error.
-genesis invoke scan_directive(src: inscription, n: origin_integer32) -> origin_integer32:
-    genesis establish origin_integer32 st = pos;
-    genesis pos = pos + 1;
-    genesis col = col + 1;
-    genesis endure pos < n:
-        genesis verdict isword(string::char_at(src, pos)) == 0:
-            genesis absolute_severance;
+invoke scan_directive(src: inscription, n: origin_integer32) -> origin_integer32:
+    establish origin_integer32 st = pos;
+    pos = pos + 1;
+    col = col + 1;
+    endure pos < n:
+        verdict isword(string::char_at(src, pos)) == 0:
+            absolute_severance;
         ;
-        genesis pos = pos + 1;
-        genesis col = col + 1;
+        pos = pos + 1;
+        col = col + 1;
     ;
-    genesis verdict kw_is(src, st, pos, "#Pre_Descent") == 1:
-        genesis tl = line;
-        genesis tc = col;
-        genesis deliverance 70;
+    verdict kw_is(src, st, pos, "#Pre_Descent") == 1:
+        tl = line;
+        tc = col;
+        deliverance 70;
     ;
-    genesis verdict kw_is(src, st, pos, "#Beginning_Eden") == 1:
-        genesis skip_line(src, n);
-        genesis tl = line;
-        genesis tc = col;
-        genesis deliverance 71;
+    verdict kw_is(src, st, pos, "#Beginning_Eden") == 1:
+        skip_line(src, n);
+        tl = line;
+        tc = col;
+        deliverance 71;
     ;
-    genesis skip_line(src, n);
-    genesis tl = sl;
-    genesis tc = sc;
-    genesis deliverance 1;
+    skip_line(src, n);
+    tl = sl;
+    tc = sc;
+    deliverance 1;
 ;
 
-genesis invoke scan_annot(src: inscription, n: origin_integer32) -> origin_integer32:
-    genesis pos = pos + 1;
-    genesis col = col + 1;
-    genesis endure pos < n:
-        genesis verdict isword(string::char_at(src, pos)) == 0:
-            genesis absolute_severance;
+invoke scan_annot(src: inscription, n: origin_integer32) -> origin_integer32:
+    pos = pos + 1;
+    col = col + 1;
+    endure pos < n:
+        verdict isword(string::char_at(src, pos)) == 0:
+            absolute_severance;
         ;
-        genesis pos = pos + 1;
-        genesis col = col + 1;
+        pos = pos + 1;
+        col = col + 1;
     ;
-    genesis tl = line;
-    genesis tc = col;
-    genesis deliverance 94;
+    tl = line;
+    tc = col;
+    deliverance 94;
 ;
 
 // Quét một token (scan_token của C++). Kết quả: mã loại; vị trí ở tl, tc.
 // Trả -1 khi thụt lề không nhất quán (C++ ném ngoại lệ).
-genesis invoke scan(src: inscription, n: origin_integer32) -> origin_integer32:
-    genesis endure 1 == 1:
-        genesis verdict dedents > 0:
-            genesis dedents = dedents - 1;
-            genesis tl = line;
-            genesis tc = col;
-            genesis deliverance 83;
+invoke scan(src: inscription, n: origin_integer32) -> origin_integer32:
+    endure 1 == 1:
+        verdict dedents > 0:
+            dedents = dedents - 1;
+            tl = line;
+            tc = col;
+            deliverance 83;
         ;
-        genesis verdict pos >= n:
-            genesis tl = line;
-            genesis tc = col;
-            genesis deliverance 0;
+        verdict pos >= n:
+            tl = line;
+            tc = col;
+            deliverance 0;
         ;
-        genesis verdict string::char_at(src, pos) == 10:
-            genesis line = line + 1;
-            genesis col = 0;
-            genesis pos = pos + 1;
-            genesis at_start = 1;
-            genesis cycle_shift;
+        verdict string::char_at(src, pos) == 10:
+            line = line + 1;
+            col = 0;
+            pos = pos + 1;
+            at_start = 1;
+            cycle_shift;
         ;
-        genesis verdict at_start == 1:
-            genesis establish origin_integer32 ci = 0;
-            genesis endure pos < n:
-                genesis establish origin_integer32 d = string::char_at(src, pos);
-                genesis verdict d == 32:
-                    genesis ci = ci + 1;
-                    genesis pos = pos + 1;
+        verdict at_start == 1:
+            establish origin_integer32 ci = 0;
+            endure pos < n:
+                establish origin_integer32 d = string::char_at(src, pos);
+                verdict d == 32:
+                    ci = ci + 1;
+                    pos = pos + 1;
                 ;
                 nextlaw d == 9:
-                    genesis ci = ci + 4;
-                    genesis pos = pos + 1;
+                    ci = ci + 4;
+                    pos = pos + 1;
                 ;
                 nextlaw d == 10:
-                    genesis line = line + 1;
-                    genesis col = 0;
-                    genesis pos = pos + 1;
-                    genesis ci = 0;
+                    line = line + 1;
+                    col = 0;
+                    pos = pos + 1;
+                    ci = 0;
                 ;
                 otherwise:
-                    genesis absolute_severance;
+                    absolute_severance;
                 ;
             ;
-            genesis establish origin_integer32 prev = ind[depth - 1];
-            genesis verdict ci > prev:
-                genesis ind[depth] = ci;
-                genesis depth = depth + 1;
-                genesis col = ci;
-                genesis at_start = 0;
-                genesis tl = line;
-                genesis tc = col;
-                genesis deliverance 82;
+            establish origin_integer32 prev = ind[depth - 1];
+            verdict ci > prev:
+                ind[depth] = ci;
+                depth = depth + 1;
+                col = ci;
+                at_start = 0;
+                tl = line;
+                tc = col;
+                deliverance 82;
             ;
-            genesis verdict ci < prev:
-                genesis establish origin_integer32 levels = 0;
-                genesis establish origin_integer32 go = 1;
-                genesis endure go == 1:
-                    genesis go = 0;
-                    genesis verdict depth > 0:
-                        genesis verdict ci < ind[depth - 1]:
-                            genesis depth = depth - 1;
-                            genesis levels = levels + 1;
-                            genesis go = 1;
+            verdict ci < prev:
+                establish origin_integer32 levels = 0;
+                establish origin_integer32 go = 1;
+                endure go == 1:
+                    go = 0;
+                    verdict depth > 0:
+                        verdict ci < ind[depth - 1]:
+                            depth = depth - 1;
+                            levels = levels + 1;
+                            go = 1;
                         ;
                     ;
                 ;
-                genesis verdict depth > 0:
-                    genesis verdict ci != ind[depth - 1]:
-                        genesis deliverance 0 - 1;
+                verdict depth > 0:
+                    verdict ci != ind[depth - 1]:
+                        deliverance 0 - 1;
                     ;
                 ;
-                genesis dedents = levels - 1;
-                genesis col = 0;
-                genesis at_start = 0;
-                genesis tl = line;
-                genesis tc = col;
-                genesis deliverance 83;
+                dedents = levels - 1;
+                col = 0;
+                at_start = 0;
+                tl = line;
+                tc = col;
+                deliverance 83;
             ;
-            genesis col = ci;
-            genesis at_start = 0;
-            genesis verdict pos >= n:
-                genesis tl = line;
-                genesis tc = col;
-                genesis deliverance 0;
-            ;
-        ;
-        genesis verdict string::char_at(src, pos) == 47:
-            genesis verdict peek(src, n, pos, 1) == 47:
-                genesis skip_line(src, n);
-                genesis cycle_shift;
+            col = ci;
+            at_start = 0;
+            verdict pos >= n:
+                tl = line;
+                tc = col;
+                deliverance 0;
             ;
         ;
-        genesis verdict string::char_at(src, pos) == 35:
-            genesis deliverance scan_directive(src, n);
+        verdict string::char_at(src, pos) == 47:
+            verdict peek(src, n, pos, 1) == 47:
+                skip_line(src, n);
+                cycle_shift;
+            ;
         ;
-        genesis verdict is_ws(string::char_at(src, pos)) == 1:
-            genesis col = col + 1;
-            genesis pos = pos + 1;
-            genesis cycle_shift;
+        verdict string::char_at(src, pos) == 35:
+            deliverance scan_directive(src, n);
         ;
-        genesis absolute_severance;
-    ;
-    genesis sl = line;
-    genesis sc = col + 1;
-    genesis establish origin_integer32 k = string::char_at(src, pos);
-    genesis verdict k == 102:
-        genesis verdict peek(src, n, pos, 1) == 34:
-            genesis pos = pos + 1;
-            genesis col = col + 1;
-            genesis deliverance scan_fstr(src, n, 34);
+        verdict is_ws(string::char_at(src, pos)) == 1:
+            col = col + 1;
+            pos = pos + 1;
+            cycle_shift;
         ;
-        genesis verdict peek(src, n, pos, 1) == 39:
-            genesis pos = pos + 1;
-            genesis col = col + 1;
-            genesis deliverance scan_fstr(src, n, 39);
+        absolute_severance;
+    ;
+    sl = line;
+    sc = col + 1;
+    establish origin_integer32 k = string::char_at(src, pos);
+    verdict k == 102:
+        verdict peek(src, n, pos, 1) == 34:
+            pos = pos + 1;
+            col = col + 1;
+            deliverance scan_fstr(src, n, 34);
+        ;
+        verdict peek(src, n, pos, 1) == 39:
+            pos = pos + 1;
+            col = col + 1;
+            deliverance scan_fstr(src, n, 39);
         ;
     ;
-    genesis verdict isdig(k) == 1:
-        genesis deliverance scan_number(src, n);
+    verdict isdig(k) == 1:
+        deliverance scan_number(src, n);
     ;
-    genesis verdict isid0(k) == 1:
-        genesis deliverance scan_ident(src, n);
+    verdict isid0(k) == 1:
+        deliverance scan_ident(src, n);
     ;
-    genesis verdict k == 43:
-        genesis verdict peek(src, n, pos, 1) == 43:
-            genesis deliverance emit_fill(35, 2);
+    verdict k == 43:
+        verdict peek(src, n, pos, 1) == 43:
+            deliverance emit_fill(35, 2);
         ;
-        genesis verdict peek(src, n, pos, 1) == 61:
-            genesis deliverance emit_fill(30, 2);
+        verdict peek(src, n, pos, 1) == 61:
+            deliverance emit_fill(30, 2);
         ;
-        genesis deliverance emit_fill(9, 1);
+        deliverance emit_fill(9, 1);
     ;
-    genesis verdict k == 42:
-        genesis verdict peek(src, n, pos, 1) == 61:
-            genesis deliverance emit_fill(32, 2);
+    verdict k == 42:
+        verdict peek(src, n, pos, 1) == 61:
+            deliverance emit_fill(32, 2);
         ;
-        genesis deliverance emit_fill(11, 1);
+        deliverance emit_fill(11, 1);
     ;
-    genesis verdict k == 47:
-        genesis verdict peek(src, n, pos, 1) == 61:
-            genesis deliverance emit_fill(33, 2);
+    verdict k == 47:
+        verdict peek(src, n, pos, 1) == 61:
+            deliverance emit_fill(33, 2);
         ;
-        genesis deliverance emit_fill(12, 1);
+        deliverance emit_fill(12, 1);
     ;
-    genesis verdict k == 37:
-        genesis verdict peek(src, n, pos, 1) == 61:
-            genesis deliverance emit_fill(34, 2);
+    verdict k == 37:
+        verdict peek(src, n, pos, 1) == 61:
+            deliverance emit_fill(34, 2);
         ;
-        genesis deliverance emit_fill(13, 1);
+        deliverance emit_fill(13, 1);
     ;
-    genesis verdict k == 61:
-        genesis verdict peek(src, n, pos, 1) == 61:
-            genesis deliverance emit_fill(15, 2);
+    verdict k == 61:
+        verdict peek(src, n, pos, 1) == 61:
+            deliverance emit_fill(15, 2);
         ;
-        genesis deliverance emit_fill(14, 1);
+        deliverance emit_fill(14, 1);
     ;
-    genesis verdict k == 33:
-        genesis verdict peek(src, n, pos, 1) == 61:
-            genesis deliverance emit_fill(16, 2);
+    verdict k == 33:
+        verdict peek(src, n, pos, 1) == 61:
+            deliverance emit_fill(16, 2);
         ;
-        genesis deliverance emit_fill(1, 1);
+        deliverance emit_fill(1, 1);
     ;
-    genesis verdict k == 60:
-        genesis verdict peek(src, n, pos, 1) == 60:
-            genesis deliverance emit_fill(28, 2);
+    verdict k == 60:
+        verdict peek(src, n, pos, 1) == 60:
+            deliverance emit_fill(28, 2);
         ;
-        genesis verdict peek(src, n, pos, 1) == 61:
-            genesis deliverance emit_fill(19, 2);
+        verdict peek(src, n, pos, 1) == 61:
+            deliverance emit_fill(19, 2);
         ;
-        genesis deliverance emit_fill(17, 1);
+        deliverance emit_fill(17, 1);
     ;
-    genesis verdict k == 62:
-        genesis verdict peek(src, n, pos, 1) == 62:
-            genesis deliverance emit_fill(29, 2);
+    verdict k == 62:
+        verdict peek(src, n, pos, 1) == 62:
+            deliverance emit_fill(29, 2);
         ;
-        genesis verdict peek(src, n, pos, 1) == 61:
-            genesis deliverance emit_fill(20, 2);
+        verdict peek(src, n, pos, 1) == 61:
+            deliverance emit_fill(20, 2);
         ;
-        genesis deliverance emit_fill(18, 1);
+        deliverance emit_fill(18, 1);
     ;
-    genesis verdict k == 38:
-        genesis deliverance emit_fill(24, 1);
+    verdict k == 38:
+        deliverance emit_fill(24, 1);
     ;
-    genesis verdict k == 124:
-        genesis deliverance emit_fill(25, 1);
+    verdict k == 124:
+        deliverance emit_fill(25, 1);
     ;
-    genesis verdict k == 94:
-        genesis deliverance emit_fill(26, 1);
+    verdict k == 94:
+        deliverance emit_fill(26, 1);
     ;
-    genesis verdict k == 126:
-        genesis deliverance emit_fill(27, 1);
+    verdict k == 126:
+        deliverance emit_fill(27, 1);
     ;
-    genesis verdict k == 40:
-        genesis deliverance emit_fill(38, 1);
+    verdict k == 40:
+        deliverance emit_fill(38, 1);
     ;
-    genesis verdict k == 41:
-        genesis deliverance emit_fill(39, 1);
+    verdict k == 41:
+        deliverance emit_fill(39, 1);
     ;
-    genesis verdict k == 123:
-        genesis deliverance emit_fill(40, 1);
+    verdict k == 123:
+        deliverance emit_fill(40, 1);
     ;
-    genesis verdict k == 125:
-        genesis deliverance emit_fill(41, 1);
+    verdict k == 125:
+        deliverance emit_fill(41, 1);
     ;
-    genesis verdict k == 91:
-        genesis deliverance emit_fill(42, 1);
+    verdict k == 91:
+        deliverance emit_fill(42, 1);
     ;
-    genesis verdict k == 93:
-        genesis deliverance emit_fill(43, 1);
+    verdict k == 93:
+        deliverance emit_fill(43, 1);
     ;
-    genesis verdict k == 44:
-        genesis deliverance emit_fill(44, 1);
+    verdict k == 44:
+        deliverance emit_fill(44, 1);
     ;
-    genesis verdict k == 59:
-        genesis deliverance emit_fill(45, 1);
+    verdict k == 59:
+        deliverance emit_fill(45, 1);
     ;
-    genesis verdict k == 58:
-        genesis verdict peek(src, n, pos, 1) == 58:
-            genesis deliverance emit_fill(92, 2);
+    verdict k == 58:
+        verdict peek(src, n, pos, 1) == 58:
+            deliverance emit_fill(92, 2);
         ;
-        genesis deliverance emit_fill(46, 1);
+        deliverance emit_fill(46, 1);
     ;
-    genesis verdict k == 46:
-        genesis deliverance emit_fill(47, 1);
+    verdict k == 46:
+        deliverance emit_fill(47, 1);
     ;
-    genesis verdict k == 64:
-        genesis deliverance scan_annot(src, n);
+    verdict k == 64:
+        deliverance scan_annot(src, n);
     ;
-    genesis verdict k == 45:
-        genesis verdict peek(src, n, pos, 1) == 45:
-            genesis deliverance emit_fill(36, 2);
+    verdict k == 45:
+        verdict peek(src, n, pos, 1) == 45:
+            deliverance emit_fill(36, 2);
         ;
-        genesis verdict peek(src, n, pos, 1) == 61:
-            genesis deliverance emit_fill(31, 2);
+        verdict peek(src, n, pos, 1) == 61:
+            deliverance emit_fill(31, 2);
         ;
-        genesis verdict peek(src, n, pos, 1) == 62:
-            genesis deliverance emit_fill(37, 2);
+        verdict peek(src, n, pos, 1) == 62:
+            deliverance emit_fill(37, 2);
         ;
-        genesis deliverance emit_fill(10, 1);
+        deliverance emit_fill(10, 1);
     ;
-    genesis verdict k == 34:
-        genesis deliverance scan_str(src, n, 34);
+    verdict k == 34:
+        deliverance scan_str(src, n, 34);
     ;
-    genesis verdict k == 39:
-        genesis deliverance scan_str(src, n, 39);
+    verdict k == 39:
+        deliverance scan_str(src, n, 39);
     ;
-    genesis deliverance emit_fill(1, 1);
+    deliverance emit_fill(1, 1);
 ;
 
-genesis invoke main() -> origin_integer32:
-    genesis establish inscription src = io::read_file(argv(0));
-    genesis establish origin_integer32 n = string::str_len(src);
-    genesis establish origin_integer32 stop = 0;
-    genesis endure stop == 0:
-        genesis establish origin_integer32 t = scan(src, n);
-        genesis verdict t == 0 - 1:
-            genesis deliverance 2;
+invoke main() -> origin_integer32:
+    establish inscription src = io::read_file(argv(0));
+    establish origin_integer32 n = string::str_len(src);
+    establish origin_integer32 stop = 0;
+    endure stop == 0:
+        establish origin_integer32 t = scan(src, n);
+        verdict t == 0 - 1:
+            deliverance 2;
         ;
-        genesis revelation(t);
-        genesis revelation(tl);
-        genesis revelation(tc);
-        genesis verdict t < 2:
-            genesis stop = 1;
+        revelation(t);
+        revelation(tl);
+        revelation(tc);
+        verdict t < 2:
+            stop = 1;
         ;
     ;
-    genesis deliverance 0;
+    deliverance 0;
 ;
