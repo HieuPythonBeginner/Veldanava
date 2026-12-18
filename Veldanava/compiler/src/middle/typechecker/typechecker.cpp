@@ -274,6 +274,30 @@ static std::string format_error(const std::string& msg, ast::Node* node) {
 }
 
 static std::string infer_type(ast::Node* node, TypeContext& ctx);
+// Lấy kiểu giá trị bên trong của uncertainty<T> (existent) hoặc causality<T,E> (fulfilled -> T, breached -> E).
+static std::string recognition_payload_type(const std::string& subject, const std::string& ctor) {
+    auto lt = subject.find('<');
+    if (lt == std::string::npos || subject.back() != '>') return "";
+    std::string head = subject.substr(0, lt);
+    std::string body = subject.substr(lt + 1, subject.size() - lt - 2);
+    // Tách theo dấu phẩy ở cấp ngoài cùng (causality có hai tham số).
+    std::vector<std::string> parts;
+    int depth = 0; std::string cur;
+    for (char c : body) {
+        if (c == '<') depth++;
+        if (c == '>') depth--;
+        if (c == ',' && depth == 0) { parts.push_back(cur); cur.clear(); }
+        else cur += c;
+    }
+    parts.push_back(cur);
+    if (head == "uncertainty" && ctor == "existent" && parts.size() == 1) return parts[0];
+    if (head == "causality" && parts.size() == 2) {
+        if (ctor == "fulfilled") return parts[0];
+        if (ctor == "breached") return parts[1];
+    }
+    return "";
+}
+
 
 // ---- FFI: chữ ký của `extern func` ------------------------------------------
 // Chỉ hỗ trợ kiểu nguyên (đi qua thanh ghi integer của C ABI), tối đa 6 tham số.
@@ -912,6 +936,25 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
           case ast::NodeKind::SwitchStmt: {
               auto* sw = static_cast<ast::SwitchStmtNode*>(node);
               validate_expression(sw->condition.get(), ctx);
+              if (sw->is_recognition) {
+                  // recognition: biến bind có kiểu lấy từ uncertainty<T> / causality<T,E>.
+                  std::string subject = infer_type(sw->condition.get(), ctx);
+                  for (auto& sw_case : sw->cases) {
+                      push_scope(ctx);
+                      if (!sw_case.is_default && !sw_case.recog_bind.empty()) {
+                          std::string inner = recognition_payload_type(subject, sw_case.recog_ctor);
+                          if (inner.empty()) {
+                              ctx.errors.push_back(format_error("recognition: '" + sw_case.recog_ctor +
+                                  "' không khớp với kiểu '" + subject + "'", sw));
+                              inner = "?";
+                          }
+                          declare_variable(ctx, sw_case.recog_bind, inner, true);
+                      }
+                      validate_statement(sw_case.body.get(), ctx);
+                      pop_scope(ctx);
+                  }
+                  break;
+              }
               for (auto& sw_case : sw->cases) {
                   if (sw_case.pattern) {
                       validate_expression(sw_case.pattern.get(), ctx);
@@ -971,6 +1014,24 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
                            }
                        }
                    }
+                   break;
+               }
+               if (decl->kind == "vessel_of_creation") {
+                   // vessel_of_creation <kiểu> <tên> [= expr]: biến có thể gán lại.
+                   std::string declared_type = decl->return_type;
+                   std::string inferred_type = "nihility";
+                   if (decl->body) {
+                       validate_expression(decl->body.get(), ctx);
+                       inferred_type = infer_type(decl->body.get(), ctx);
+                   }
+                   if (!declared_type.empty() && !is_known_type(ctx, declared_type)) {
+                       ctx.errors.push_back(format_error("Unknown type: " + declared_type, decl));
+                   }
+                   if (declared_type.empty()) declared_type = inferred_type;
+                   if (decl->body && !is_compatible(declared_type, inferred_type)) {
+                       ctx.errors.push_back(format_error("Type mismatch: cannot assign " + inferred_type + " to " + declared_type, decl));
+                   }
+                   declare_variable(ctx, decl->name, declared_type, true);
                    break;
                }
                if (decl->kind == "invoke") {

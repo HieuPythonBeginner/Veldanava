@@ -1,0 +1,31 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    revelation();
+;
+
+Genesis:
+    invoke;
+    recognition;
+    establish;
+    deliverance;
+;
+
+invoke main():
+    establish uncertainty<origin_integer32> a = existent(5);
+    establish uncertainty<origin_integer32> b = void();
+    recognition a:
+        existent(v):
+            revelation(v);
+        void():
+            revelation(0);
+    ;
+    recognition b:
+        existent(w):
+            revelation(w);
+        void():
+            revelation(99);
+    ;
+    deliverance 0;
+;

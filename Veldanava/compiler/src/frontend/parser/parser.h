@@ -73,6 +73,8 @@ private:
     std::unique_ptr<ast::Node> parse_sanction();
     std::unique_ptr<ast::Node> parse_genesis_keyword_block();
     std::unique_ptr<ast::Node> parse_switch();
+    std::unique_ptr<ast::Node> parse_recognition();
+    std::unique_ptr<ast::Node> parse_case_body();
     std::unique_ptr<ast::Node> parse_fstring();
 };
 

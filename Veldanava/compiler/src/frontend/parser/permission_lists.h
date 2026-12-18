@@ -19,7 +19,7 @@ inline const std::unordered_set<std::string>& get_language_keywords() {
 inline const std::unordered_set<std::string>& get_builtin_operators() {
     static const std::unordered_set<std::string> ops = {
         "revelation", "println",
-        "unification", "separation", "mul", "fragmentation", "modulusesidue",
+        "unification", "separation", "amplification", "fragmentation", "modulusesidue",
         "eq", "ne", "lt", "gt", "le", "ge",
         "conjunction", "alternity", "antithesis",
         "sin", "cos", "tan", "sqrt", "pow",

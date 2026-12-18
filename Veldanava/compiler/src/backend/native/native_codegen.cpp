@@ -937,6 +937,7 @@ private:
     // switch: so sánh tuần tự, không fallthrough; default chỉ chạy khi không case nào khớp.
     // break thoát switch; continue vẫn áp dụng cho vòng lặp bao ngoài.
     void switch_stmt(ast::SwitchStmtNode* sw) {
+        if (sw->is_recognition) fail(sw, "recognition chưa hỗ trợ ở native (Option/Result chưa có); dùng VM");
         scopes_.emplace_back();
         std::string ct = expr(sw->condition.get());
         if (!is_int(ct)) fail(sw, "switch cần số nguyên, nhận '" + ct + "'");

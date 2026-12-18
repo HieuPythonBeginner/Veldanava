@@ -26,6 +26,21 @@ void CodeGenerator::incorporate_module(const std::string& module) {
     incorporated_modules_.insert(module);
 }
 
+// Mẫu recognition -> hàm native kiểm tra tag và hàm lấy giá trị ra.
+// Option: existent / void. Result: fulfilled / breached.
+static std::string recognition_test_fn(const std::string& ctor) {
+    if (ctor == "existent") return "has_essence";
+    if (ctor == "void") return "is_void";
+    if (ctor == "fulfilled") return "is_sanctioned";
+    return "is_breached";  // breached
+}
+
+static std::string recognition_unwrap_fn(const std::string& ctor) {
+    if (ctor == "fulfilled") return "unseal_virtue";
+    if (ctor == "breached") return "unseal_error";
+    return "unseal";  // existent
+}
+
 bool CodeGenerator::is_module_function_available(const std::string& name) const {
     std::string module = required_module_for_function(name);
     if (module.empty()) return true;
@@ -745,8 +760,35 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             break_patches_.clear();
             ++switch_depth_;
 
+            // recognition: gọi hàm native kiểm tra tag rồi (nếu khớp) gán giá trị vào biến.
+            auto emit_native_call = [&](const std::string& fn, int arg_reg, int dst) {
+                int fidx = add_string(fn);
+                instructions_.emplace_back(vm::Opcode::MOV, 1, arg_reg, 0);
+                instructions_.emplace_back(vm::Opcode::CALL, dst, -1 - fidx, 1);
+            };
             for (auto& sw_case : sw->cases) {
                 check_starts.push_back(current_pos());
+                if (sw->is_recognition) {
+                    if (!sw_case.is_default) {
+                        int test_reg = next_reg_++;
+                        emit_native_call(recognition_test_fn(sw_case.recog_ctor), cond_reg, test_reg);
+                        int one_reg = next_reg_++;
+                        emit(vm::Opcode::IMM, one_reg, 1, 0);
+                        emit(vm::Opcode::CMP, test_reg, one_reg, 0);
+                        mismatch_jumps.push_back(emit_jmp(vm::Opcode::JNE, 0));
+                    } else {
+                        mismatch_jumps.push_back(-1);
+                    }
+                    push_scope();
+                    if (!sw_case.is_default && !sw_case.recog_bind.empty()) {
+                        int bind_reg = declare_var(sw_case.recog_bind);
+                        emit_native_call(recognition_unwrap_fn(sw_case.recog_ctor), cond_reg, bind_reg);
+                    }
+                    gen_stmt(sw_case.body.get());
+                    pop_scope();
+                    exit_jumps.push_back(emit_jmp(vm::Opcode::JMP, 0));
+                    continue;
+                }
                 if (!sw_case.is_default) {
                     int pattern_reg = gen_expr(sw_case.pattern.get());
                     emit(vm::Opcode::CMP, cond_reg, pattern_reg, 0);
@@ -1600,9 +1642,14 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                             instructions_.emplace_back(vm::Opcode::MOV, dst, arg_reg, 0);
                         }
                     } else {
+                        // Hai pha: đánh giá hết đối số trước (lời gọi lồng nhau ghi đè r1..),
+                        // rồi mới MOV vào r1.. ngay trước CALL.
+                        std::vector<int> arg_regs;
                         for (size_t i = 0; i < call->args.size() && i < 15; i++) {
-                            int arg_reg = gen_expr(call->args[i].get());
-                            instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 1), arg_reg, 0);
+                            arg_regs.push_back(gen_expr(call->args[i].get()));
+                        }
+                        for (size_t i = 0; i < arg_regs.size(); i++) {
+                            instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 1), arg_regs[i], 0);
                         }
                     }
                     instructions_.emplace_back(vm::Opcode::CALL, result_reg, target, static_cast<int>(call->args.size()));
@@ -1655,20 +1702,28 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 auto pit = function_param_regs_.find(call->name);
                 auto tit = function_table_.find(call->name);
                 int target = tit != function_table_.end() ? tit->second : 0;  // pass A: chưa biết, pass B sẽ đúng
+                // Hai pha: đối số lồng nhau (lời gọi con) không được ghi đè param đã xếp.
+                std::vector<int> arg_regs;
                 for (size_t i = 0; i < call->args.size(); i++) {
-                    int arg_reg = gen_expr(call->args[i].get());
+                    arg_regs.push_back(gen_expr(call->args[i].get()));
+                }
+                for (size_t i = 0; i < arg_regs.size(); i++) {
                     int dst = (pit != function_param_regs_.end() && i < pit->second.size())
                                   ? pit->second[i]
                                   : static_cast<int>(i + 1);
-                    instructions_.emplace_back(vm::Opcode::MOV, dst, arg_reg, 0);
+                    instructions_.emplace_back(vm::Opcode::MOV, dst, arg_regs[i], 0);
                 }
                 instructions_.emplace_back(vm::Opcode::CALL, result_reg, target, static_cast<int>(call->args.size()));
             } else {
                 // Native (print/range/math::*...): đối số vào r1.. như convention VM.
                 int func_idx = add_string(call->name);
+                // Hai pha: đối số lồng nhau như akashic_read(h, spatial_measure(h)) không được ghi đè r1..
+                std::vector<int> arg_regs;
                 for (size_t i = 0; i < call->args.size() && i < 15; i++) {
-                    int arg_reg = gen_expr(call->args[i].get());
-                    instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 1), arg_reg, 0);
+                    arg_regs.push_back(gen_expr(call->args[i].get()));
+                }
+                for (size_t i = 0; i < arg_regs.size(); i++) {
+                    instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 1), arg_regs[i], 0);
                 }
                 instructions_.emplace_back(vm::Opcode::CALL, result_reg, -1 - func_idx, static_cast<int>(call->args.size()));
             }

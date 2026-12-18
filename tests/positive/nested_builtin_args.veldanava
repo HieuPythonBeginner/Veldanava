@@ -1,0 +1,19 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    revelation();
+;
+
+genesis invoke main():
+    genesis establish uncertainty<origin_integer32> n = void();
+    genesis establish uncertainty<origin_integer32> s = existent(5);
+    genesis establish judgment a = has_essence(n);
+    genesis establish judgment b = is_void(n);
+    genesis establish judgment c = has_essence(s);
+    genesis establish judgment d = is_void(s);
+    genesis revelation(a);
+    genesis revelation(b);
+    genesis revelation(c);
+    genesis revelation(d);
+;

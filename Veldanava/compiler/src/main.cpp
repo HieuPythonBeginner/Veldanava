@@ -12,7 +12,8 @@
 #include <sstream>
 #include <string>
 
-static std::string decode_str(vm::VirtualMachine* v, int val) {
+// Nhận vm::Value (64-bit): tham chiếu chuỗi nằm ở bit cao, cắt xuống int sẽ mất nó.
+static std::string decode_str(vm::VirtualMachine* v, vm::Value val) {
     const auto& pool = v->get_string_pool();
     int idx = vm::string_ref_index(val, pool.size());
     if (idx >= 0) return pool[idx];
