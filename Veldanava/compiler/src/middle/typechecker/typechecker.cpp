@@ -38,6 +38,8 @@ static std::string lookup_variable(const TypeContext& ctx, const std::string& na
     return {};
 }
 
+static bool is_enum_builtin(const std::string& name);
+
 static void declare_variable(TypeContext& ctx, const std::string& name, const std::string& type, bool is_mutable) {
     if (ctx.variable_scopes.empty()) {
         ctx.variable_scopes.emplace_back();
@@ -271,6 +273,14 @@ static std::string format_error(const std::string& msg, ast::Node* node) {
         return "line " + std::to_string(node->line) + ":" + std::to_string(node->col) + " " + msg;
     }
     return msg;
+}
+
+// Tên biến/tham số không được trùng builtin (hàm dựng sẵn VM/native hoặc Option/Result).
+// Lý do: `f(x)` và `f` cùng tên gây nhầm lẫn giữa lời gọi builtin và biến.
+static void check_var_name(TypeContext& ctx, const std::string& name, ast::Node* site) {
+    if (g_native_registry.count(name) || is_enum_builtin(name)) {
+        ctx.errors.push_back(format_error("tên '" + name + "' trùng hàm dựng sẵn (builtin), không dùng làm tên biến hoặc tham số", site));
+    }
 }
 
 static std::string infer_type(ast::Node* node, TypeContext& ctx);
@@ -876,6 +886,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
             if (decl->initializer && !is_compatible(declared_type, inferred_type)) {
                 ctx.errors.push_back(format_error("Type mismatch: cannot assign " + inferred_type + " to " + declared_type, decl));
             }
+            check_var_name(ctx, decl->name, decl);
             declare_variable(ctx, decl->name, declared_type, decl->is_mutable);
             break;
         }
@@ -928,6 +939,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
              auto* stmt = static_cast<ast::ForStmtNode*>(node);
              validate_expression(stmt->bound.get(), ctx);
              push_scope(ctx);
+             check_var_name(ctx, stmt->iterator, stmt);
              declare_variable(ctx, stmt->iterator, "origin_integer32", true);
              validate_statement(stmt->body.get(), ctx);
              pop_scope(ctx);
@@ -948,6 +960,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
                                   "' không khớp với kiểu '" + subject + "'", sw));
                               inner = "?";
                           }
+                          check_var_name(ctx, sw_case.recog_bind, sw);
                           declare_variable(ctx, sw_case.recog_bind, inner, true);
                       }
                       validate_statement(sw_case.body.get(), ctx);
@@ -972,6 +985,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
                    if (!is_known_type(ctx, type)) {
                        ctx.errors.push_back(format_error("Unknown parameter type: " + type, func));
                    }
+                   check_var_name(ctx, name, func);
                    declare_variable(ctx, name, type, true);
                }
                if (func->body) {
@@ -1006,6 +1020,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
                                 }
                                 ctx.current_function_return_type = method_return;
                                 for (const auto& [name, type] : params) {
+                                    check_var_name(ctx, name, stmt.get());
                                     declare_variable(ctx, name, type, true);
                                 }
                                 if (body) validate_statement(body, ctx);
@@ -1031,6 +1046,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
                    if (decl->body && !is_compatible(declared_type, inferred_type)) {
                        ctx.errors.push_back(format_error("Type mismatch: cannot assign " + inferred_type + " to " + declared_type, decl));
                    }
+                   check_var_name(ctx, decl->name, decl);
                    declare_variable(ctx, decl->name, declared_type, true);
                    break;
                }
@@ -1041,6 +1057,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
                        if (!is_known_type(ctx, type)) {
                            ctx.errors.push_back(format_error("Unknown parameter type: " + type, decl));
                        }
+                       check_var_name(ctx, name, decl);
                        declare_variable(ctx, name, type, true);
                    }
                    if (decl->body) {
@@ -1095,6 +1112,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
             if (decl->initializer) {
                 validate_expression(decl->initializer.get(), ctx);
             }
+            check_var_name(ctx, decl->name, decl);
             declare_variable(ctx, decl->name, decl->type.empty() ? "origin_integer32" : decl->type, false);
             break;
         }

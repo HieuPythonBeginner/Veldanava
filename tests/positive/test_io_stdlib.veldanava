@@ -11,8 +11,8 @@ Sanction:
 ;
 
 genesis invoke main():
-    genesis establish origin_integer32 fulfilled = io::write_file("test_io.tmp", "Hello Veldanava");
-    genesis revelation(fulfilled);
+    genesis establish origin_integer32 written = io::write_file("test_io.tmp", "Hello Veldanava");
+    genesis revelation(written);
     genesis establish inscription content = io::read_file("test_io.tmp");
     genesis revelation(string::str_eq(content, "Hello Veldanava"));
 ;
