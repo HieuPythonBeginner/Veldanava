@@ -80,7 +80,7 @@ public:
 private:
     std::vector<Instruction> memory_;
     std::vector<std::string> string_pool_;
-    std::unordered_map<std::string, int> variables_;
+    std::unordered_map<std::string, Value> variables_;
     Value registers_[kNumRegs];
     int pc_;
     int sp_;

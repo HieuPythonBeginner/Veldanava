@@ -32,7 +32,7 @@ static int call(VirtualMachine& m, const std::string& name, const std::vector<vm
     int argc = 0;
     auto fn = m.get_function(name, argc);
     if (!fn) throw std::runtime_error("native not registered: " + name);
-    return fn(&m, static_cast<int>(args.size()), args.data());
+    return static_cast<int>(fn(&m, static_cast<int>(args.size()), args.data()).n);
 }
 
 // Kiểm tra lời gọi ném runtime_error có chứa `needle`.
@@ -178,7 +178,51 @@ static void test_string_refs() {
     }
 }
 
+// Biểu diễn có tag: số nguyên không bao giờ bị coi là tham chiếu, kể cả khi bit của nó
+// trùng với tham chiếu chuỗi/phần tử cũ. Số học trên con trỏ/chuỗi bị từ chối.
+static void test_tagged_values() {
+    {
+        // 0x7E57 << 48 là số nguyên thường: không phải tham chiếu chuỗi.
+        VirtualMachine m;
+        m.set_strings({"x"});
+        long long big = 0x7E57LL << 48;
+        m.load({Instruction(Opcode::IMM64, 1, static_cast<int>(big >> 32), static_cast<int>(big & 0xFFFFFFFFLL))});
+        m.run(10);
+        CHECK(m.get_register(1).tag == vm::Tag::Int);
+        CHECK(vm::string_ref_index(m.get_register(1), m.get_string_pool().size()) == -1);
+    }
+    {
+        // &x (REFREG) rồi đọc lại qua LOAD: lấy đúng giá trị thanh ghi.
+        VirtualMachine m;
+        m.load({Instruction(Opcode::IMM, 5, 42, 0), Instruction(Opcode::REFREG, 6, 5, 0),
+                Instruction(Opcode::LOAD, 6, 7, 0)});
+        m.run(10);
+        CHECK(m.get_register(6).tag == vm::Tag::Reg);
+        CHECK(m.get_register(7) == 42);
+    }
+    {
+        // Số học trên con trỏ thanh ghi là lỗi (không được trộn tag với số).
+        VirtualMachine m;
+        m.load({Instruction(Opcode::REFREG, 6, 5, 0), Instruction(Opcode::IMM, 2, 1, 0),
+                Instruction(Opcode::MUL, 3, 6, 2)});
+        bool threw = false;
+        try { m.run(10); } catch (const std::runtime_error&) { threw = true; }
+        CHECK(threw);
+    }
+    {
+        // ADD trên con trỏ phần tử dịch con trỏ, không tạo số.
+        VirtualMachine m;
+        m.load({Instruction(Opcode::IMM, 1, 3, 0), Instruction(Opcode::ARR_NEW, 2, 1, 0),
+                Instruction(Opcode::IMM, 3, 1, 0), Instruction(Opcode::ELEMPTR, 4, 2, 3),
+                Instruction(Opcode::IMM, 5, 1, 0), Instruction(Opcode::ADD, 6, 4, 5)});
+        m.run(20);
+        CHECK(m.get_register(6).tag == vm::Tag::Elem);
+        CHECK(vm::elem_ref_index(m.get_register(6)) == 2);
+    }
+}
+
 int main() {
+    test_tagged_values();
     test_string_refs();
     test_initialize_heaven();
     test_heap();

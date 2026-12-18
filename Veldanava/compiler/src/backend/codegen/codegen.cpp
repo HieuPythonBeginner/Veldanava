@@ -1451,10 +1451,10 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 return r;
             }
             if (unary->op == ast::UnaryOp::AddressOf) {
-                // &x: giá trị con trỏ = chỉ số thanh ghi của x (LOAD/STORE đi qua chỉ số này).
+                // &x: con trỏ thanh ghi có tag (REFREG), LOAD/STORE đi qua chỉ số thanh ghi này.
                 int addr = gen_lvalue_address(unary->operand.get());
                 int r = next_reg_++;
-                emit(vm::Opcode::IMM, r, addr, 0);
+                emit(vm::Opcode::REFREG, r, addr, 0);
                 return r;
             }
             if (unary->op == ast::UnaryOp::Deref) {
