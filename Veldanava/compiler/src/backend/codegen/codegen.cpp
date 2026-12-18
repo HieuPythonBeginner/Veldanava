@@ -1550,10 +1550,13 @@ int CodeGenerator::gen_expr(ast::Node* node) {
             int result_reg = next_reg_++;
             emit(vm::Opcode::ARR_NEW, result_reg, size_reg, 0);
             for (size_t i = 0; i < arr->elements.size(); i++) {
+                // Thu hồi thanh ghi tạm sau mỗi phần tử: nếu không, mảng dài sẽ vượt kNumRegs (128).
+                int mark = next_reg_;
                 int elem_reg = gen_expr(arr->elements[i].get());
                 int idx_reg = next_reg_++;
                 emit(vm::Opcode::IMM, idx_reg, static_cast<int>(i), 0);
                 emit(vm::Opcode::ARR_SET, result_reg, idx_reg, elem_reg);
+                next_reg_ = mark;
             }
             return result_reg;
         }

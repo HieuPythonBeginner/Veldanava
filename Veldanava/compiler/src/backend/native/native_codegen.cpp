@@ -34,6 +34,7 @@ namespace {
 // với native VM (main.cpp) để khớp kết quả.
 const std::set<std::string> kModuleBodyFuncs = {
     "math::abs", "math::min", "math::max", "math::floor", "math::ceil", "math::sqrt", "math::pow",
+    "math::sin", "math::cos", "math::tan",
 };
 
 // ---------------------------------------------------------------- bộ mã hóa ----

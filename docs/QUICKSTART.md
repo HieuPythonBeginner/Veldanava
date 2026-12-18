@@ -175,10 +175,14 @@ genesis Incorporate "math";
 
 genesis print(sqrt(16));     # 4
 genesis print(sin(0));       # 0
-genesis print(cos(0));       # 1
+genesis print(cos(0));       # 1000
 genesis print(abs(-5));      # 5
 genesis print(pow(2, 3));    # 8
 ```
+
+`sin`, `cos`, `tan` nhận góc tính bằng độ nguyên và trả giá trị nhân 1000
+(ví dụ `sin(30)` = 500). `tan(90)` không xác định nên báo lỗi lúc chạy
+(`division by zero`).
 
 ### Sanction (flat whitelist)
 

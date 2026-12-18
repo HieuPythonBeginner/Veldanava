@@ -107,9 +107,6 @@ int main(int argc, char** argv) {
             typechecker::register_native_function("cardinality", "origin_integer32", 1, false, false, {"array"});
             typechecker::register_native_function("cataclysm_of_fatality", "nihility", 1, false, false, {"inscription"});
             typechecker::register_native_function("math::sqrt", "origin_integer32", 1, false, false, {"origin_integer32"});
-            typechecker::register_native_function("math::sin", "origin_integer32", 1, false, false, {"origin_integer32"});
-            typechecker::register_native_function("math::cos", "origin_integer32", 1, false, false, {"origin_integer32"});
-            typechecker::register_native_function("math::tan", "origin_integer32", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("math::abs", "origin_integer32", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("math::floor", "origin_integer32", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("math::ceil", "origin_integer32", 1, false, false, {"origin_integer32"});
@@ -198,18 +195,6 @@ int main(int argc, char** argv) {
             vm.register_function("math::sqrt", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 // Khớp thân module: x <= 0 trả 0 (tránh sqrt âm -> NaN -> int không xác định).
                 return (argc > 0 && argv[0].n > 0) ? (int)std::sqrt(argv[0].n) : 0;
-            }, 1);
-            
-            vm.register_function("math::sin", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? (int)std::sin(argv[0].n) : 0;
-            }, 1);
-            
-            vm.register_function("math::cos", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? (int)std::cos(argv[0].n) : 0;
-            }, 1);
-            
-            vm.register_function("math::tan", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? (int)std::tan(argv[0].n) : 0;
             }, 1);
             
             vm.register_function("math::abs", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
