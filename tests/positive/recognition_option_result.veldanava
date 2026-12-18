@@ -18,16 +18,21 @@ invoke main():
     recognition r:
         fulfilled(ok):
             revelation(ok);
+        ;
         breached(err):
             revelation(-1);
+        ;
         baseline:
             revelation(-2);
+        ;
     ;
     recognition s:
         fulfilled(ok):
             revelation(ok);
+        ;
         breached(err):
             revelation(err);
+        ;
     ;
     deliverance 0;
 ;

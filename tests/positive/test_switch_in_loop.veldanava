@@ -12,10 +12,13 @@ genesis invoke main():
         genesis fate i:
             fatebound 1:
                 genesis cycle_shift;
+            ;
             fatebound 3:
                 genesis absolute_severance;
+            ;
             baseline:
                 genesis total += 10;
+            ;
         ;
         genesis total += 1;
     ;

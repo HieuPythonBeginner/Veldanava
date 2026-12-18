@@ -1477,6 +1477,15 @@ std::unique_ptr<ast::Node> Parser::parse_case_body() {
         auto stmt = genesis_statement();
         if (stmt) block->statements.push_back(std::move(stmt));
     }
+    // Mỗi nhánh phải đóng bằng ';' đặt đúng mức thụt của tiêu đề nhánh
+    // (giống mọi block khác). Thiếu ';' là lỗi cú pháp.
+    if (!check(lexer::TokenType::Dedent)) unexpected();
+    advance();
+    if (!match(lexer::TokenType::Semi)) {
+        throw std::runtime_error(
+            "missing ';' to close this fate/recognition branch: every branch must end with ';' "
+            "at the same indentation as its header");
+    }
     return block;
 }
 

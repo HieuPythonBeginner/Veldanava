@@ -12,7 +12,9 @@ genesis invoke main():
     genesis fate x:
         fatebound 1:
             genesis revelation(1);
+        ;
         fatebound 2:
             genesis primordial_release(p);
+        ;
     ;
 ;

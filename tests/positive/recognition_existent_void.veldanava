@@ -18,14 +18,18 @@ invoke main():
     recognition a:
         existent(v):
             revelation(v);
+        ;
         void():
             revelation(0);
+        ;
     ;
     recognition b:
         existent(w):
             revelation(w);
+        ;
         void():
             revelation(99);
+        ;
     ;
     deliverance 0;
 ;

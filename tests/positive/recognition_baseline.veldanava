@@ -17,8 +17,10 @@ invoke main():
     recognition n:
         existent(v):
             revelation(v);
+        ;
         baseline:
             revelation(42);
+        ;
     ;
     deliverance 0;
 ;

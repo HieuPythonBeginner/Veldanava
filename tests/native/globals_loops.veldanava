@@ -42,18 +42,23 @@ genesis invoke main():
     genesis fate 2:
         fatebound 1:
             genesis x = 10;
+        ;
         fatebound 2:
             genesis x = 20;
             genesis absolute_severance;
+        ;
         baseline:
             genesis x = 30;
+        ;
     ;
     genesis revelation(x);
     genesis fate 9:
         fatebound 1:
             genesis x = 10;
+        ;
         baseline:
             genesis x = 99;
+        ;
     ;
     genesis revelation(x);
 ;
