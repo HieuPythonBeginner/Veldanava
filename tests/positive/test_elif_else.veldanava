@@ -9,8 +9,10 @@ genesis invoke main():
     genesis establish origin_integer32 x = 3;
     genesis verdict x == 1:
         genesis revelation(100);
+    ;
     nextlaw x == 2:
         genesis revelation(200);
+    ;
     otherwise:
         genesis revelation(999);
     ;

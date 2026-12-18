@@ -633,7 +633,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         if (!match(lexer::TokenType::Colon)) unexpected();
         if (!check(lexer::TokenType::Indent)) unexpected();
         advance();
-        ifstmt->then_block = genesis_block_body();
+        ifstmt->then_block = genesis_block_body(true);
 
         while (check(lexer::TokenType::Elif)) {
             advance();
@@ -641,7 +641,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
             if (!match(lexer::TokenType::Colon)) unexpected();
             if (!check(lexer::TokenType::Indent)) unexpected();
             advance();
-            auto elif_body = genesis_block_body();
+            auto elif_body = genesis_block_body(true);
             ifstmt->elif_chain.push_back({std::move(elif_cond), std::move(elif_body)});
         }
 
@@ -649,7 +649,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
             if (!match(lexer::TokenType::Colon)) unexpected();
             if (!check(lexer::TokenType::Indent)) unexpected();
             advance();
-            ifstmt->else_block = genesis_block_body();
+            ifstmt->else_block = genesis_block_body(true);
         }
         return ifstmt;
     }
@@ -727,7 +727,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
     return stmt;
 }
 
-std::unique_ptr<ast::Node> Parser::genesis_block_body() {
+std::unique_ptr<ast::Node> Parser::genesis_block_body(bool require_semi) {
     auto block = std::make_unique<ast::BlockNode>();
     while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof)) {
         if (check(lexer::TokenType::Sanction)) {
@@ -759,6 +759,15 @@ std::unique_ptr<ast::Node> Parser::genesis_block_body() {
 
     while (check(lexer::TokenType::Dedent)) {
         match(lexer::TokenType::Dedent);
+    }
+    if (require_semi) {
+        // Nhánh verdict/elif/otherwise: mỗi nhánh phải đóng bằng ';' đúng mức thụt của tiêu đề.
+        if (!match(lexer::TokenType::Semi)) {
+            throw std::runtime_error(
+                "missing ';' to close this verdict branch: every verdict/elif/otherwise branch "
+                "must end with ';' at the same indentation as its header");
+        }
+        return block;
     }
     if (check(lexer::TokenType::Semi)) {
         match(lexer::TokenType::Semi);

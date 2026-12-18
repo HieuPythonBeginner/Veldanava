@@ -35,6 +35,7 @@ genesis invoke both(c: origin_integer32):
     genesis establish spatial_link_core_to origin_integer32 p = bare_genesis(4);
     genesis verdict c == 1:
         genesis primordial_release(p);
+    ;
     otherwise:
         genesis *p = 5;
         genesis primordial_release(p);
@@ -51,6 +52,7 @@ genesis invoke main():
         genesis *tmp = 7;
         genesis revelation(*tmp);
         genesis primordial_release(tmp);
+    ;
     otherwise:
         genesis revelation(0);
     ;

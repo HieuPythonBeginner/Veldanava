@@ -27,8 +27,10 @@ Sanction:
 invoke classify(n: origin_integer32) -> origin_integer32:
     verdict n < 0:
         deliverance 100;
+    ;
     nextlaw n == 0:
         deliverance 200;
+    ;
     otherwise:
         deliverance 300;
     ;

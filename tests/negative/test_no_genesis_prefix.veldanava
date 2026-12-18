@@ -17,8 +17,10 @@ invoke main():
 
     verdict x == 1:
         revelation(100);
+    ;
     nextlaw x == 2:
         revelation(200);
+    ;
     otherwise:
         revelation(300);
     ;

@@ -23,6 +23,7 @@ invoke main():
 
     verdict x == 1:
         revelation(100);
+    ;
     otherwise:
         revelation(300);
     ;

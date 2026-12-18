@@ -116,8 +116,10 @@ invoke main():
     establish origin_integer32 score = 75;
     verdict score >= 90:
         revelation("giai SS");
+    ;
     nextlaw score >= 65:
         revelation("giai S");
+    ;
     otherwise:
         revelation("giai A");
     ;

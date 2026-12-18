@@ -31,7 +31,7 @@ private:
 
     std::unique_ptr<ast::Node> genesis_declaration();
     std::unique_ptr<ast::Node> genesis_statement();
-    std::unique_ptr<ast::Node> genesis_block_body();
+    std::unique_ptr<ast::Node> genesis_block_body(bool require_semi = false);
 
     std::string parse_type_name();
 

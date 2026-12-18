@@ -12,6 +12,7 @@ genesis invoke pick(c: origin_integer32) -> spatial_link_core_to origin_integer3
     genesis verdict c == 1:
         genesis *p = 11;
         genesis deliverance p;
+    ;
     otherwise:
         genesis *p = 22;
         genesis deliverance p;
@@ -24,6 +25,7 @@ genesis invoke release(c: origin_integer32):
     genesis *q = c;
     genesis verdict c == 1:
         genesis primordial_release(q);
+    ;
     otherwise:
         genesis revelation(*q);
         genesis primordial_release(q);

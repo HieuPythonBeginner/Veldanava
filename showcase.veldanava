@@ -116,8 +116,10 @@ genesis invoke main():
     genesis establish origin_integer32 score = 75;
     genesis verdict score >= 90:
         genesis revelation("giai SS");
+    ;
     nextlaw score >= 65:
         genesis revelation("giai S");
+    ;
     otherwise:
         genesis revelation("giai A");
     ;
