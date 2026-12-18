@@ -61,4 +61,15 @@ realm math:
         deliverance result;
     ;
 
+    proclaim invoke sin(x: origin_integer32) -> origin_integer32:
+        deliverance 0;
+    ;
+
+    proclaim invoke cos(x: origin_integer32) -> origin_integer32:
+        deliverance 0;
+    ;
+
+    proclaim invoke tan(x: origin_integer32) -> origin_integer32:
+        deliverance 0;
+    ;
 ;
