@@ -40,6 +40,8 @@ struct TypeContext {
 };
 
 void register_native_function(const std::string& name, const std::string& return_type, int min_args, bool variadic = false, bool accepts_any = false, const std::vector<std::string>& param_types = {});
+// true nếu tên đã được đăng ký là hàm native (dùng để định tuyến mod::fn sang bản native).
+bool is_native_registered(const std::string& name);
 
 std::vector<std::string> type_check(ast::ProgramNode* program);
 

@@ -189,7 +189,8 @@ int main(int argc, char** argv) {
             }, 1);
             
             vm.register_function("math::sqrt", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? (int)std::sqrt(argv[0]) : 0;
+                // Khớp thân module: x <= 0 trả 0 (tránh sqrt âm -> NaN -> int không xác định).
+                return (argc > 0 && argv[0] > 0) ? (int)std::sqrt(argv[0]) : 0;
             }, 1);
             
             vm.register_function("math::sin", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
@@ -217,7 +218,18 @@ int main(int argc, char** argv) {
             }, 1);
             
             vm.register_function("math::pow", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc >= 2) return (int)std::pow(argv[0], argv[1]);
+                // Khớp thân module: mũ âm trả 0.
+                if (argc >= 2) return argv[1] < 0 ? 0 : (int)std::pow(argv[0], argv[1]);
+                return 0;
+            }, 2);
+
+            vm.register_function("math::min", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+                if (argc >= 2) return argv[0] < argv[1] ? argv[0] : argv[1];
+                return 0;
+            }, 2);
+
+            vm.register_function("math::max", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+                if (argc >= 2) return argv[0] > argv[1] ? argv[0] : argv[1];
                 return 0;
             }, 2);
             
@@ -244,7 +256,7 @@ int main(int argc, char** argv) {
                 int start = argv[1];
                 if (start < 0) start = 0;
                 if (start > (int)s.size()) start = (int)s.size();
-                int result = vm::make_string_ref(v->add_string(s.substr(start)));
+                vm::Value result = vm::make_string_ref(v->add_string(s.substr(start)));  // 64-bit: không ép int
                 return result;
             }, 2);
 

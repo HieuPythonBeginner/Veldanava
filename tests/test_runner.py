@@ -19,7 +19,18 @@ def run_test(filepath, expect_success=True):
             timeout=10
         )
         success = result.returncode == 0
-        
+
+        # Nếu có <tên>.expected cạnh test positive: so stdout (bỏ dòng "[OK]") để bắt sai âm thầm.
+        expected_path = filepath.with_suffix(".expected")
+        if success and expect_success and expected_path.exists():
+            got = [l for l in result.stdout.splitlines() if not l.startswith("[OK]")]
+            want = expected_path.read_text(encoding="utf-8").splitlines()
+            if got != want:
+                print(f"  [FAIL] {filepath.name}: stdout khác .expected")
+                print(f"       got:      {got}")
+                print(f"       expected: {want}")
+                return False
+
         if success == expect_success:
             status = "PASS"
         else:
