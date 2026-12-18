@@ -67,6 +67,8 @@ public:
     std::vector<Value>* array_data(int id);
     // Giá trị r0 lúc HLT: với `main -> origin_integer32` đây là mã thoát của chương trình.
     Value halt_value() const { return halt_value_; }
+    // true nếu chương trình đã kết thúc (HLT hoặc RET ở mức trên cùng); false nếu hết ngân sách lệnh.
+    bool halted() const { return pc_ >= memory_.size(); }
     // Đối số dòng lệnh của chương trình (veldanc <file> -- <args...>), cho argc()/argv(i).
     void set_program_args(const std::vector<std::string>& args) { program_args_ = args; }
     const std::vector<std::string>& program_args() const { return program_args_; }
@@ -80,7 +82,7 @@ public:
 private:
     std::vector<Instruction> memory_;
     std::vector<std::string> string_pool_;
-    std::unordered_map<std::string, int> variables_;
+    std::unordered_map<std::string, Value> variables_;
     Value registers_[kNumRegs];
     int pc_;
     int sp_;

@@ -1,5 +1,7 @@
 # Git Push Guide
 
+> **Lưu ý:** tài liệu này là ghi chú nội bộ/kế hoạch cũ, có thể dùng cú pháp cũ (đã có bảng đổi tên Veldanava). Tên từ khóa hiện tại: [KEYWORDS.md](../../docs/KEYWORDS.md).
+
 ## Standard build & push:
 ```bash
 # Build

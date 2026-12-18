@@ -23,6 +23,7 @@ enum class Opcode {
     MARK_DRAGONOID,
     SNAPSHOT,
     SIMM,  // nạp tham chiếu chuỗi: arg2 = chỉ số trong string pool
+    REFREG,  // &x: dst = con trỏ thanh ghi arg2
     ELEMPTR,  // arg1 = &mảng[chỉ số]: arg2 = thanh ghi chứa id mảng, arg3 = thanh ghi chỉ số
     IMM64,    // nạp hằng 64 bit: arg2 = nửa cao (có dấu), arg3 = nửa thấp (32 bit không dấu)
 };
@@ -39,39 +40,54 @@ struct Instruction {
         : opcode(op), arg1(a1), arg2(a2), arg3(a3) {}
 };
 
-// Giá trị VM (thanh ghi, mảng, khối bộ nhớ) là 64 bit để có chỗ riêng cho tham chiếu chuỗi.
-// Số nguyên i64 có thể nhận mọi giá trị 64 bit, nên tham chiếu được đặt sát đỉnh dải i64
-// (~9.1e18) để hiếm khi trùng với số thường. Đây là GIẢM rủi ro, không loại bỏ: số đúng
-// bằng vùng này vẫn bị hiểu nhầm là tham chiếu. Loại hẳn cần tag kiểu riêng cho thanh ghi (TODO).
-// Tham chiếu chuỗi = kStringRefBase + chỉ số pool.
-using Value = long long;
-constexpr Value kStringRefBase = Value(0x7E57) << 48;
+// Giá trị VM: cặp (tag, n). Tag cho biết n là số nguyên, chỉ số chuỗi, con trỏ phần tử
+// mảng, hay con trỏ thanh ghi. Số học chỉ chấp nhận Int; tham chiếu không bị trộn với số
+// nên không còn rủi ro "số thường trùng dải tham chiếu". Handle (mảng, object, khối heap)
+// vẫn là số nguyên thuần (tag Int).
+enum class Tag : unsigned char { Int = 0, Str = 1, Elem = 2, Reg = 3 };
 
-inline Value make_string_ref(int pool_index) { return kStringRefBase + pool_index; }
+struct Value {
+    Tag tag = Tag::Int;
+    long long n = 0;
 
-// Chỉ số trong string pool nếu v là tham chiếu hợp lệ, ngược lại -1.
+    constexpr Value() = default;
+    // Ngầm từ số nguyên: tạo giá trị Int.
+    constexpr Value(long long v) : tag(Tag::Int), n(v) {}
+    constexpr Value(Tag t, long long v) : tag(t), n(v) {}
+
+    // Lấy số thô (chỉ dùng khi chủ đích bỏ tag, ví dụ handle hoặc chỉ số).
+    explicit operator long long() const { return n; }
+
+    bool operator==(const Value& o) const { return tag == o.tag && n == o.n; }
+    bool operator!=(const Value& o) const { return !(*this == o); }
+};
+
+// Tham chiếu chuỗi: n = chỉ số trong string pool.
+inline Value make_string_ref(int pool_index) { return Value(Tag::Str, pool_index); }
+
+// Chỉ số trong string pool nếu v là tham chiếu chuỗi hợp lệ, ngược lại -1.
 inline int string_ref_index(Value v, std::size_t pool_size) {
-    Value idx = v - kStringRefBase;
-    return (idx >= 0 && idx < static_cast<Value>(pool_size)) ? static_cast<int>(idx) : -1;
+    return (v.tag == Tag::Str && v.n >= 0 && v.n < static_cast<long long>(pool_size)) ? static_cast<int>(v.n) : -1;
 }
 
-// Con trỏ tới phần tử mảng (&a[i]). Mã hóa: kElemRefBase + (id mảng << 32) + (i + kElemRefBias).
-// Bias 2^31 giữ phần chỉ số không bao giờ mượn sang trường id khi p - n lùi qua 0.
-// Dải riêng [kElemRefBase, kElemRefBase + 2^48), nằm ngay sau dải tham chiếu chuỗi.
-constexpr Value kElemRefBase = Value(0x7E58) << 48;
-constexpr Value kElemRefBias = Value(1) << 31;
-inline Value make_elem_ref(int array_id, Value index) {
-    return kElemRefBase + (static_cast<Value>(array_id) << 32) + (index + kElemRefBias);
+// Con trỏ tới phần tử mảng (&a[i]): n = (id mảng << 32) + (i + bias). Bias 2^31 giữ phần chỉ số
+// không mượn sang trường id khi p - n lùi qua 0.
+constexpr long long kElemRefBias = 1LL << 31;
+inline Value make_elem_ref(int array_id, long long index) {
+    return Value(Tag::Elem, (static_cast<long long>(array_id) << 32) + (index + kElemRefBias));
 }
-inline bool is_elem_ref(Value v) { return v >= kElemRefBase && v < kElemRefBase + (Value(1) << 48); }
-inline int elem_ref_array(Value v) { return static_cast<int>((v - kElemRefBase) >> 32); }
-inline Value elem_ref_index(Value v) { return ((v - kElemRefBase) & 0xFFFFFFFFLL) - kElemRefBias; }
+inline bool is_elem_ref(Value v) { return v.tag == Tag::Elem; }
+inline int elem_ref_array(Value v) { return static_cast<int>(v.n >> 32); }
+inline long long elem_ref_index(Value v) { return (v.n & 0xFFFFFFFFLL) - kElemRefBias; }
+
+// Con trỏ tới thanh ghi (&x): n = chỉ số thanh ghi.
+inline bool is_reg_ref(Value v) { return v.tag == Tag::Reg; }
 
 // Số học i32 (wrap-around như trước khi đổi sang 64 bit).
-inline Value wrap_i32(Value v) {
-    return static_cast<Value>(static_cast<int>(static_cast<unsigned int>(static_cast<unsigned long long>(v))));
+inline long long wrap_i32(long long v) {
+    return static_cast<int>(static_cast<unsigned int>(static_cast<unsigned long long>(v)));
 }
 // i32 thì cắt về 32 bit; i64 (wide) giữ nguyên 64 bit.
-inline Value cut(bool wide, Value v) { return wide ? v : wrap_i32(v); }
+inline Value cut(bool wide, long long v) { return Value(wide ? v : wrap_i32(v)); }
 
 }

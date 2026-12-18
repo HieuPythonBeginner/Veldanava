@@ -1,5 +1,7 @@
 # VS Code Syntax Highlighting — Quy trình tô màu code
 
+> **Lưu ý:** tài liệu này là ghi chú nội bộ/kế hoạch cũ, có thể dùng cú pháp cũ (đã có bảng đổi tên Veldanava). Tên từ khóa hiện tại: [KEYWORDS.md](../../docs/KEYWORDS.md).
+
 Ghi chú cho extension Veldanava (`Veldanava/extensions/veldanava-syntax/`).
 
 VS Code tô màu code qua 3 block bắt buộc trong `package.json` của extension, tất cả nằm dưới `contributes`:

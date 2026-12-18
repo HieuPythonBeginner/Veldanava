@@ -57,6 +57,34 @@ def run_test(filepath, expect_success=True):
         print(f"  [ERROR] {filepath.name}: {e}")
         return False
 
+def check_module_stubs(root):
+    """Hàm thư viện có thân stub (chỉ `deliverance <số>;`) phải có bản native đăng ký trong VM.
+
+    Thân stub không bao giờ chạy khi đã có native; nếu thiếu native, lời gọi sẽ trả
+    số giả một cách âm thầm. Kiểm tra này bắt đúng trường hợp đó.
+    """
+    import re
+    src = (root / "Veldanava" / "compiler" / "src" / "main.cpp").read_text(encoding="utf-8")
+    bad = []
+    for f in sorted((root / "modules").glob("*.veldanava")):
+        text = f.read_text(encoding="utf-8")
+        m = re.search(r"^\s*realm\s+(\w+)\s*:", text, re.M)
+        if not m:
+            continue
+        mod = m.group(1)
+        for fm in re.finditer(r"proclaim invoke (\w+)\(.*?\)[^\n]*:\n(.*?)\n    ;", text, re.S):
+            name, body = fm.group(1), fm.group(2).strip()
+            if re.fullmatch(r"deliverance -?\d+;", body) and f'"{mod}::{name}"' not in src:
+                bad.append(f"{mod}::{name} ({f.name})")
+    if bad:
+        print("=== Hàm thư viện là stub nhưng THIẾU native ===")
+        for b in bad:
+            print(f"  [FAIL] {b}")
+    else:
+        print("=== Thân stub của thư viện: đều có native ===")
+    return not bad
+
+
 def main():
     tests_dir = Path(__file__).parent
     positive_dir = tests_dir / "positive"
@@ -83,7 +111,8 @@ def main():
     passed = sum(sum(v) for v in results.values())
     print(f"\nSUMMARY total={total} pass={passed} fail={total - passed}")
     
-    if passed == total:
+    stubs_ok = check_module_stubs(tests_dir.parent)
+    if passed == total and stubs_ok:
         print("All tests passed!")
         return 0
     else:

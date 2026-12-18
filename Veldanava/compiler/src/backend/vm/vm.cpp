@@ -77,8 +77,8 @@ std::vector<Value>* VirtualMachine::array_data(int id) {
 Value* VirtualMachine::elem_ref_slot(Value p) {
     auto it = arrays_.find(elem_ref_array(p));
     if (it == arrays_.end()) throw std::runtime_error("runtime error: invalid array reference");
-    Value idx = elem_ref_index(p);
-    if (idx < 0 || idx >= static_cast<Value>(it->second.size())) {
+    long long idx = elem_ref_index(p);
+    if (idx < 0 || idx >= static_cast<long long>(it->second.size())) {
         throw std::runtime_error("runtime error: element pointer index " + std::to_string(idx) +
                                  " out of bounds for array of length " + std::to_string(it->second.size()));
     }
@@ -113,7 +113,7 @@ Value VirtualMachine::call_extern(const ExternFn& fn, int argc, const Value* arg
     // C ABI x86-64/SysV: tham số nguyên đi qua thanh ghi, gọi qua con trỏ hàm 6 đối số.
     // Đối số thiếu được điền 0; hàm C với ít tham số hơn vẫn nhận đúng giá trị.
     long a[6] = {0, 0, 0, 0, 0, 0};
-    for (int i = 0; i < argc && i < 6; i++) a[i] = static_cast<long>(argv[i]);
+    for (int i = 0; i < argc && i < 6; i++) a[i] = static_cast<long>(argv[i].n);
     using CFn = long (*)(long, long, long, long, long, long);
     long r = reinterpret_cast<CFn>(fn.symbol)(a[0], a[1], a[2], a[3], a[4], a[5]);
     return static_cast<Value>(static_cast<int>(r));  // FFI: giữ ngữ nghĩa i32 như trước
@@ -218,6 +218,18 @@ bool VirtualMachine::is_sanctioned(const std::string& type, const std::string& n
     return false;
 }
 
+// Số học chỉ dành cho giá trị Int. Tham chiếu (chuỗi/con trỏ) không được dùng làm số.
+static long long num(const Value& v) {
+    if (v.tag != Tag::Int) throw std::runtime_error("runtime error: phép số học trên giá trị không phải số");
+    return v.n;
+}
+
+// So sánh có thứ tự: cùng tag thì so n; khác tag thì so tag (để kết quả xác định).
+static int cmp_values(const Value& a, const Value& b) {
+    if (a.tag != b.tag) return a.tag < b.tag ? -1 : 1;
+    return a.n < b.n ? -1 : (a.n == b.n ? 0 : 1);
+}
+
 void VirtualMachine::run(int max_instructions) {
     static const bool vel_trace_ = std::getenv("VEL_TRACE") != nullptr;
     int instructions_executed = 0;
@@ -225,7 +237,7 @@ void VirtualMachine::run(int max_instructions) {
         if (vel_trace_) {
             std::fprintf(stderr, "pc=%d op=%d a=(%d,%d,%d) r1=%d r16=%d r17=%d r22=%d r25=%d\n",
                          pc_-1, (int)instr.opcode, instr.arg1, instr.arg2, instr.arg3,
-                         registers_[1], registers_[16], registers_[17], registers_[22], registers_[25]);
+                         registers_[1].n, registers_[16].n, registers_[17].n, registers_[22].n, registers_[25].n);
         }
         instructions_executed++;
         switch (instr.opcode) {
@@ -240,23 +252,26 @@ void VirtualMachine::run(int max_instructions) {
                 registers_[instr.arg1] = make_string_ref(instr.arg2);
                 break;
             case Opcode::ADD: {
-                // ptr ± số: dịch con trỏ phần tử theo số phần tử, không wrap i32 (sẽ phá tag).
-                if (is_elem_ref(registers_[instr.arg2]) || is_elem_ref(registers_[instr.arg3])) {
-                    Value p = is_elem_ref(registers_[instr.arg2]) ? registers_[instr.arg2] : registers_[instr.arg3];
-                    Value n = is_elem_ref(registers_[instr.arg2]) ? registers_[instr.arg3] : registers_[instr.arg2];
-                    registers_[instr.arg1] = make_elem_ref(elem_ref_array(p), elem_ref_index(p) + n);
+                Value l = registers_[instr.arg2];
+                Value r = registers_[instr.arg3];
+                // ptr ± số: dịch con trỏ phần tử theo số phần tử.
+                if (is_elem_ref(l) || is_elem_ref(r)) {
+                    Value p = is_elem_ref(l) ? l : r;
+                    Value k = is_elem_ref(l) ? r : l;
+                    if (is_elem_ref(k)) throw std::runtime_error("runtime error: cộng hai con trỏ");
+                    registers_[instr.arg1] = make_elem_ref(elem_ref_array(p), elem_ref_index(p) + num(k));
                     break;
                 }
-                int left_ref = string_ref_index(registers_[instr.arg2], string_pool_.size());
-                int right_ref = string_ref_index(registers_[instr.arg3], string_pool_.size());
+                int left_ref = string_ref_index(l, string_pool_.size());
+                int right_ref = string_ref_index(r, string_pool_.size());
                 if (left_ref >= 0 || right_ref >= 0) {
                     // Nối chuỗi: toán hạng số được đổi sang chữ số.
                     std::string result;
-                    result += left_ref >= 0 ? string_pool_[left_ref] : std::to_string(registers_[instr.arg2]);
-                    result += right_ref >= 0 ? string_pool_[right_ref] : std::to_string(registers_[instr.arg3]);
+                    result += left_ref >= 0 ? string_pool_[left_ref] : std::to_string(num(l));
+                    result += right_ref >= 0 ? string_pool_[right_ref] : std::to_string(num(r));
                     registers_[instr.arg1] = make_string_ref(add_string(result));
                 } else {
-                    registers_[instr.arg1] = cut(instr.wide, static_cast<Value>(static_cast<unsigned long long>(registers_[instr.arg2]) + static_cast<unsigned long long>(registers_[instr.arg3])));
+                    registers_[instr.arg1] = cut(instr.wide, static_cast<long long>(static_cast<unsigned long long>(num(l)) + static_cast<unsigned long long>(num(r))));
                 }
                 break;
             }
@@ -269,24 +284,22 @@ void VirtualMachine::run(int max_instructions) {
                     }
                     registers_[instr.arg1] = wrap_i32(elem_ref_index(a) - elem_ref_index(b));
                 } else if (is_elem_ref(a)) {
-                    registers_[instr.arg1] = make_elem_ref(elem_ref_array(a), elem_ref_index(a) - b);
+                    registers_[instr.arg1] = make_elem_ref(elem_ref_array(a), elem_ref_index(a) - num(b));
                 } else {
-                    registers_[instr.arg1] = cut(instr.wide, static_cast<Value>(static_cast<unsigned long long>(a) - static_cast<unsigned long long>(b)));
+                    registers_[instr.arg1] = cut(instr.wide, static_cast<long long>(static_cast<unsigned long long>(num(a)) - static_cast<unsigned long long>(num(b))));
                 }
                 break;
             }
             case Opcode::IMM64:
-                registers_[instr.arg1] = static_cast<Value>(instr.arg2) * 4294967296LL + static_cast<Value>(static_cast<unsigned int>(instr.arg3));
+                registers_[instr.arg1] = static_cast<long long>(instr.arg2) * 4294967296LL + static_cast<long long>(static_cast<unsigned int>(instr.arg3));
                 break;
             case Opcode::MUL:
-                registers_[instr.arg1] = cut(instr.wide, static_cast<Value>(static_cast<unsigned long long>(registers_[instr.arg2]) * static_cast<unsigned long long>(registers_[instr.arg3])));
+                registers_[instr.arg1] = cut(instr.wide, static_cast<long long>(static_cast<unsigned long long>(num(registers_[instr.arg2])) * static_cast<unsigned long long>(num(registers_[instr.arg3]))));
                 break;
             case Opcode::CMP:
-                if (registers_[instr.arg1] < registers_[instr.arg2]) cmp_result_ = -1;
-                else if (registers_[instr.arg1] == registers_[instr.arg2]) cmp_result_ = 0;
-                else cmp_result_ = 1;
+                cmp_result_ = cmp_values(registers_[instr.arg1], registers_[instr.arg2]);
                 break;
-            case Opcode::JMP:
+                        case Opcode::JMP:
                 pc_ = instr.arg2;
                 break;
             case Opcode::JEQ:
@@ -309,51 +322,51 @@ void VirtualMachine::run(int max_instructions) {
                 break;
             case Opcode::DIV: {
                 // FIX: đọc GIÁ TRỊ từ register arg3, không phải số hiệu register.
-                Value divisor = registers_[instr.arg3];
+                long long divisor = num(registers_[instr.arg3]);
                 if (divisor != 0)
                     registers_[instr.arg1] = cut(instr.wide, divisor == -1
-                        ? static_cast<Value>(0ULL - static_cast<unsigned long long>(registers_[instr.arg2]))
-                        : registers_[instr.arg2] / divisor);
+                        ? static_cast<long long>(0ULL - static_cast<unsigned long long>(num(registers_[instr.arg2])))
+                        : num(registers_[instr.arg2]) / divisor);
                 break;
             }
              case Opcode::MOD: {
-                 Value divisor = registers_[instr.arg3];
+                 long long divisor = num(registers_[instr.arg3]);
                  if (divisor != 0)
-                     registers_[instr.arg1] = cut(instr.wide, divisor == -1 ? 0 : registers_[instr.arg2] % divisor);
+                     registers_[instr.arg1] = cut(instr.wide, divisor == -1 ? 0 : num(registers_[instr.arg2]) % divisor);
                  break;
              }
              case Opcode::BITAND:
-                 registers_[instr.arg1] = cut(instr.wide, registers_[instr.arg2] & registers_[instr.arg3]);
+                 registers_[instr.arg1] = cut(instr.wide, num(registers_[instr.arg2]) & num(registers_[instr.arg3]));
                  break;
              case Opcode::BITOR:
-                 registers_[instr.arg1] = cut(instr.wide, registers_[instr.arg2] | registers_[instr.arg3]);
+                 registers_[instr.arg1] = cut(instr.wide, num(registers_[instr.arg2]) | num(registers_[instr.arg3]));
                  break;
              case Opcode::BITXOR:
-                 registers_[instr.arg1] = cut(instr.wide, registers_[instr.arg2] ^ registers_[instr.arg3]);
+                 registers_[instr.arg1] = cut(instr.wide, num(registers_[instr.arg2]) ^ num(registers_[instr.arg3]));
                  break;
              case Opcode::BITNOT:
-                 registers_[instr.arg1] = cut(instr.wide, ~registers_[instr.arg2]);
+                 registers_[instr.arg1] = cut(instr.wide, ~num(registers_[instr.arg2]));
                  break;
              case Opcode::SHL:
-                 registers_[instr.arg1] = cut(instr.wide, static_cast<Value>(static_cast<unsigned long long>(registers_[instr.arg2]) << (registers_[instr.arg3] & (instr.wide ? 63 : 31))));
+                 registers_[instr.arg1] = cut(instr.wide, static_cast<long long>(static_cast<unsigned long long>(num(registers_[instr.arg2])) << (num(registers_[instr.arg3]) & (instr.wide ? 63 : 31))));
                  break;
              case Opcode::SHR:
-                 registers_[instr.arg1] = cut(instr.wide, registers_[instr.arg2] >> (registers_[instr.arg3] & (instr.wide ? 63 : 31)));
+                 registers_[instr.arg1] = cut(instr.wide, num(registers_[instr.arg2]) >> (num(registers_[instr.arg3]) & (instr.wide ? 63 : 31)));
                  break;
              case Opcode::PRINT:
                 if (instr.arg2 == 0) {
-                    Value val = registers_[instr.arg1];
+                    const Value val = registers_[instr.arg1];
                     int str_idx = string_ref_index(val, string_pool_.size());
                     if (str_idx >= 0) {
                         std::cout << string_pool_[str_idx] << "\n";
                     } else {
-                        std::cout << val << "\n";
+                        std::cout << val.n << "\n";
                     }
                 } else {
                     std::cout << "\n";
                 }
                 break;
-             case Opcode::CALL: {
+                          case Opcode::CALL: {
                 // CALL mới: call-stack thật thay cho inline sub-interpreter.
                 // (Sub-interpreter cũ không hỗ trợ CALL lồng nhau — hàm gọi
                 // print/hàm khác từ trong thân hàm bị bỏ qua âm thầm.)
@@ -454,34 +467,47 @@ void VirtualMachine::run(int max_instructions) {
             case Opcode::LOAD: {
                 Value p = registers_[instr.arg1];
                 // Con trỏ phần tử đọc từ mảng; con trỏ thanh ghi (&x) đọc từ thanh ghi.
-                registers_[instr.arg2] = is_elem_ref(p) ? *elem_ref_slot(p) : registers_[static_cast<int>(p)];
+                if (is_elem_ref(p)) {
+                    registers_[instr.arg2] = *elem_ref_slot(p);
+                } else if (is_reg_ref(p)) {
+                    if (p.n < 0 || p.n >= kNumRegs) throw std::runtime_error("runtime error: con trỏ thanh ghi ngoài phạm vi");
+                    registers_[instr.arg2] = registers_[static_cast<int>(p.n)];
+                } else {
+                    throw std::runtime_error("runtime error: đọc qua giá trị không phải con trỏ");
+                }
                 break;
             }
             case Opcode::STORE: {
                 Value p = registers_[instr.arg1];
                 if (is_elem_ref(p)) {
                     *elem_ref_slot(p) = registers_[instr.arg2];
+                } else if (is_reg_ref(p)) {
+                    if (p.n < 0 || p.n >= kNumRegs) throw std::runtime_error("runtime error: con trỏ thanh ghi ngoài phạm vi");
+                    registers_[static_cast<int>(p.n)] = registers_[instr.arg2];
                 } else {
-                    registers_[static_cast<int>(p)] = registers_[instr.arg2];
+                    throw std::runtime_error("runtime error: ghi qua giá trị không phải con trỏ");
                 }
                 break;
             }
-            case Opcode::ELEMPTR: {
-                int array_id = static_cast<int>(registers_[instr.arg2]);
-                Value index = registers_[instr.arg3];
+            case Opcode::REFREG:
+                registers_[instr.arg1] = Value(Tag::Reg, instr.arg2);
+                break;
+                        case Opcode::ELEMPTR: {
+                int array_id = static_cast<int>(registers_[instr.arg2].n);
+                long long index = num(registers_[instr.arg3]);
                 auto it = arrays_.find(array_id);
                 if (it == arrays_.end()) throw std::runtime_error("runtime error: invalid array reference");
-                if (index < 0 || index >= static_cast<Value>(it->second.size())) {
+                if (index < 0 || index >= static_cast<long long>(it->second.size())) {
                     throw std::runtime_error("runtime error: index " + std::to_string(index) +
                                              " out of bounds for array of length " + std::to_string(it->second.size()));
                 }
                 registers_[instr.arg1] = make_elem_ref(array_id, index);
                 break;
             }
-            case Opcode::ARR_NEW: {
+                        case Opcode::ARR_NEW: {
                 int array_id = next_array_id_++;
                 // arg2 là THANH GHI chứa độ dài (codegen: emit ARR_NEW, dst, size_reg).
-                int size = static_cast<int>(registers_[instr.arg2]);
+                int size = static_cast<int>(registers_[instr.arg2].n);
                 if (size < 0) throw std::runtime_error("runtime error: negative array length " + std::to_string(size));
                 std::vector<Value> elems(size, 0);
                 arrays_[array_id] = elems;
@@ -491,8 +517,8 @@ void VirtualMachine::run(int max_instructions) {
                 break;
             }
             case Opcode::ARR_GET: {
-                int array_id = static_cast<int>(registers_[instr.arg1]);
-                int index = static_cast<int>(registers_[instr.arg2]);
+                int array_id = static_cast<int>(registers_[instr.arg1].n);
+                int index = static_cast<int>(registers_[instr.arg2].n);
                 int dest_reg = instr.arg3;
                 Value value = 0;
                 auto it = arrays_.find(array_id);
@@ -508,8 +534,8 @@ void VirtualMachine::run(int max_instructions) {
                 break;
             }
             case Opcode::ARR_SET: {
-                int array_id = static_cast<int>(registers_[instr.arg1]);
-                int index = static_cast<int>(registers_[instr.arg2]);
+                int array_id = static_cast<int>(registers_[instr.arg1].n);
+                int index = static_cast<int>(registers_[instr.arg2].n);
                 Value value = registers_[instr.arg3];
                 auto it = arrays_.find(array_id);
                 if (it == arrays_.end()) throw std::runtime_error("runtime error: invalid array reference");
@@ -521,7 +547,7 @@ void VirtualMachine::run(int max_instructions) {
                 break;
             }
             case Opcode::ARR_LEN: {
-                int array_id = static_cast<int>(registers_[instr.arg1]);
+                int array_id = static_cast<int>(registers_[instr.arg1].n);
                 int dest_reg = instr.arg3;
                 auto it = arrays_.find(array_id);
                 if (it == arrays_.end()) throw std::runtime_error("runtime error: invalid array reference");
@@ -552,14 +578,14 @@ void VirtualMachine::run(int max_instructions) {
                 break;
             }
             case Opcode::SETFIELD: {
-                int instance_id = static_cast<int>(registers_[instr.arg1]);
+                int instance_id = static_cast<int>(registers_[instr.arg1].n);
                 int field_idx = instr.arg2;
                 Value value = registers_[instr.arg3];
                 object_fields_[instance_id][field_idx] = value;
                 break;
             }
             case Opcode::GETFIELD: {
-                int instance_id = static_cast<int>(registers_[instr.arg1]);
+                int instance_id = static_cast<int>(registers_[instr.arg1].n);
                 int field_idx = instr.arg2;
                 int dest_reg = instr.arg3;
                 Value value = 0;
@@ -597,50 +623,50 @@ void VirtualMachine::run(int max_instructions) {
             case Opcode::SQRT: {
                 int src = instr.arg2;
                 int dst = instr.arg1;
-                registers_[dst] = (int)std::sqrt((double)registers_[src]);
+                registers_[dst] = (int)std::sqrt((double)registers_[src].n);
                 break;
             }
             case Opcode::ABS: {
                 int src = instr.arg2;
                 int dst = instr.arg1;
-                registers_[dst] = std::abs(registers_[src]);
+                registers_[dst] = std::llabs(registers_[src].n);
                 break;
             }
             case Opcode::FLOOR: {
                 int src = instr.arg2;
                 int dst = instr.arg1;
-                registers_[dst] = (int)std::floor((double)registers_[src]);
+                registers_[dst] = (int)std::floor((double)registers_[src].n);
                 break;
             }
             case Opcode::CEIL: {
                 int src = instr.arg2;
                 int dst = instr.arg1;
-                registers_[dst] = (int)std::ceil((double)registers_[src]);
+                registers_[dst] = (int)std::ceil((double)registers_[src].n);
                 break;
             }
             case Opcode::POW: {
                 int base = instr.arg2;
                 int exp = instr.arg3;
                 int dst = instr.arg1;
-                registers_[dst] = (int)std::pow((double)registers_[base], (double)registers_[exp]);
+                registers_[dst] = (int)std::pow((double)registers_[base].n, (double)registers_[exp].n);
                 break;
             }
             case Opcode::SIN: {
                 int src = instr.arg2;
                 int dst = instr.arg1;
-                registers_[dst] = (int)std::sin((double)registers_[src]);
+                registers_[dst] = (int)std::sin((double)registers_[src].n);
                 break;
             }
             case Opcode::COS: {
                 int src = instr.arg2;
                 int dst = instr.arg1;
-                registers_[dst] = (int)std::cos((double)registers_[src]);
+                registers_[dst] = (int)std::cos((double)registers_[src].n);
                 break;
             }
             case Opcode::TAN: {
                 int src = instr.arg2;
                 int dst = instr.arg1;
-                registers_[dst] = (int)std::tan((double)registers_[src]);
+                registers_[dst] = (int)std::tan((double)registers_[src].n);
                 break;
             }
             default:
@@ -661,7 +687,7 @@ void VirtualMachine::run(int max_instructions) {
 
 void VirtualMachine::print_registers() const {
     for (int i = 0; i < kNumRegs; i++) {
-        std::cout << "R" << i << " = " << registers_[i] << "\n";
+        std::cout << "R" << i << " = " << registers_[i].n << "\n";
     }
 }
 

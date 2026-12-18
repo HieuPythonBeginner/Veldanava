@@ -1,5 +1,7 @@
 # Veldanava Quick Start
 
+> **Lưu ý:** các ví dụ dưới đây có thể dùng cú pháp cũ. Cú pháp hiện tại: [README.md](../README.md) (đã kiểm chứng bằng chương trình chạy được).
+
 ## 1. Build
 
 ```bash

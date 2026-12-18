@@ -24,7 +24,7 @@ void read_tagged(VirtualMachine* v, int id, const char* who, int& tag, Value& va
     if (!data || data->size() != 2) {
         throw std::runtime_error(std::string("runtime error: ") + who + ": value is not an Option/Result");
     }
-    tag = (*data)[0];
+    tag = (*data)[0].n;
     value = (*data)[1];
 }
 
@@ -47,49 +47,49 @@ void register_runtime_natives(VirtualMachine& m) {
     // ---- heap --------------------------------------------------------------
     m.register_function("genesis_memory", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 1) throw std::runtime_error("runtime error: malloc expects a size");
-        int size = argv[0];
+        int size = argv[0].n;
         if (size <= 0) throw std::runtime_error("runtime error: malloc of non-positive size " + std::to_string(size));
         return v->add_memory_block(std::vector<Value>(static_cast<size_t>(size), 0));
     }, 1);
 
     m.register_function("manifest", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 1) throw std::runtime_error("runtime error: free expects a handle");
-        v->free_memory_block(argv[0]);
+        v->free_memory_block(argv[0].n);
         return 0;
     }, 1);
 
     m.register_function("spatial_measure", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 1) throw std::runtime_error("runtime error: mem_len expects a handle");
-        return heap_size_or_throw(v, argv[0], "spatial_measure");
+        return heap_size_or_throw(v, argv[0].n, "spatial_measure");
     }, 1);
 
     m.register_function("akashic_read", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 2) throw std::runtime_error("runtime error: mem_get expects (handle, index)");
-        int size = heap_size_or_throw(v, argv[0], "akashic_read");
-        int index = argv[1];
+        int size = heap_size_or_throw(v, argv[0].n, "akashic_read");
+        int index = argv[1].n;
         if (index < 0 || index >= size) {
             throw std::runtime_error("runtime error: mem_get index " + std::to_string(index) +
                                      " out of bounds for heap block of size " + std::to_string(size));
         }
-        return (*v->live_block(argv[0]))[static_cast<size_t>(index)];
+        return (*v->live_block(argv[0].n))[static_cast<size_t>(index)];
     }, 2);
 
     m.register_function("akashic_write", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 3) throw std::runtime_error("runtime error: mem_set expects (handle, index, value)");
-        int size = heap_size_or_throw(v, argv[0], "akashic_write");
-        int index = argv[1];
+        int size = heap_size_or_throw(v, argv[0].n, "akashic_write");
+        int index = argv[1].n;
         if (index < 0 || index >= size) {
             throw std::runtime_error("runtime error: mem_set index " + std::to_string(index) +
                                      " out of bounds for heap block of size " + std::to_string(size));
         }
-        (*v->live_block(argv[0]))[static_cast<size_t>(index)] = argv[2];
+        (*v->live_block(argv[0].n))[static_cast<size_t>(index)] = argv[2];
         return 0;
     }, 3);
 
     // ---- Option<T> ---------------------------------------------------------
     m.register_function("existent", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 1) throw std::runtime_error("runtime error: some expects a value");
-        return make_tagged(v, kTagSome, argv[0]);
+        return make_tagged(v, kTagSome, argv[0].n);
     }, 1);
 
     m.register_function("void", [](VirtualMachine* v, int, const Value*) -> Value {
@@ -99,21 +99,21 @@ void register_runtime_natives(VirtualMachine& m) {
     m.register_function("has_essence", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 1) throw std::runtime_error("runtime error: is_some expects an Option");
         int tag = 0; Value value = 0;
-        read_tagged(v, argv[0], "has_essence", tag, value);
+        read_tagged(v, argv[0].n, "has_essence", tag, value);
         return tag == kTagSome ? 1 : 0;
     }, 1);
 
     m.register_function("is_void", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 1) throw std::runtime_error("runtime error: is_none expects an Option");
         int tag = 0; Value value = 0;
-        read_tagged(v, argv[0], "is_void", tag, value);
+        read_tagged(v, argv[0].n, "is_void", tag, value);
         return tag == kTagNone ? 1 : 0;
     }, 1);
 
     m.register_function("unseal", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 1) throw std::runtime_error("runtime error: unwrap expects an Option");
         int tag = 0; Value value = 0;
-        read_tagged(v, argv[0], "unseal", tag, value);
+        read_tagged(v, argv[0].n, "unseal", tag, value);
         if (tag != kTagSome) throw std::runtime_error("runtime error: unwrap() called on None");
         return value;
     }, 1);
@@ -121,41 +121,41 @@ void register_runtime_natives(VirtualMachine& m) {
     m.register_function("fallback_extract", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 2) throw std::runtime_error("runtime error: unwrap_or expects (Option, default)");
         int tag = 0; Value value = 0;
-        read_tagged(v, argv[0], "fallback_extract", tag, value);
-        return tag == kTagSome ? value : argv[1];
+        read_tagged(v, argv[0].n, "fallback_extract", tag, value);
+        return tag == kTagSome ? value : argv[1].n;
     }, 2);
 
     // ---- Result<T,E> -------------------------------------------------------
     m.register_function("fulfilled", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 1) throw std::runtime_error("runtime error: ok expects a value");
-        return make_tagged(v, kTagOk, argv[0]);
+        return make_tagged(v, kTagOk, argv[0].n);
     }, 1);
 
     m.register_function("breached", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 1) throw std::runtime_error("runtime error: err expects a value");
-        return make_tagged(v, kTagErr, argv[0]);
+        return make_tagged(v, kTagErr, argv[0].n);
     }, 1);
 
     m.register_function("is_sanctioned", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 1) throw std::runtime_error("runtime error: is_ok expects a Result");
         int tag = 0; Value value = 0;
-        read_tagged(v, argv[0], "is_sanctioned", tag, value);
+        read_tagged(v, argv[0].n, "is_sanctioned", tag, value);
         return tag == kTagOk ? 1 : 0;
     }, 1);
 
     m.register_function("is_breached", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 1) throw std::runtime_error("runtime error: is_err expects a Result");
         int tag = 0; Value value = 0;
-        read_tagged(v, argv[0], "is_breached", tag, value);
+        read_tagged(v, argv[0].n, "is_breached", tag, value);
         return tag == kTagErr ? 1 : 0;
     }, 1);
 
     m.register_function("unseal_virtue", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 1) throw std::runtime_error("runtime error: unwrap_ok expects a Result");
         int tag = 0; Value value = 0;
-        read_tagged(v, argv[0], "unseal_virtue", tag, value);
+        read_tagged(v, argv[0].n, "unseal_virtue", tag, value);
         if (tag != kTagOk) {
-            throw std::runtime_error("runtime error: unwrap_ok() called on Err(" + std::to_string(value) + ")");
+            throw std::runtime_error("runtime error: unwrap_ok() called on Err(" + std::to_string(value.n) + ")");
         }
         return value;
     }, 1);
@@ -163,7 +163,7 @@ void register_runtime_natives(VirtualMachine& m) {
     m.register_function("unseal_error", [](VirtualMachine* v, int argc, const Value* argv) -> Value {
         if (argc < 1) throw std::runtime_error("runtime error: unwrap_err expects a Result");
         int tag = 0; Value value = 0;
-        read_tagged(v, argv[0], "unseal_error", tag, value);
+        read_tagged(v, argv[0].n, "unseal_error", tag, value);
         if (tag != kTagErr) throw std::runtime_error("runtime error: unwrap_err() called on Ok");
         return value;
     }, 1);

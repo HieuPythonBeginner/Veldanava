@@ -17,7 +17,7 @@ static std::string decode_str(vm::VirtualMachine* v, vm::Value val) {
     const auto& pool = v->get_string_pool();
     int idx = vm::string_ref_index(val, pool.size());
     if (idx >= 0) return pool[idx];
-    return std::to_string(val);
+    return std::to_string(val.n);
 }
 
 using namespace std;
@@ -177,7 +177,7 @@ int main(int argc, char** argv) {
                     if (vm::string_ref_index(val, v->get_string_pool().size()) >= 0) {
                         std::cout << v->get_string_pool()[vm::string_ref_index(val, v->get_string_pool().size())];
                     } else {
-                        std::cout << val;
+                        std::cout << val.n;
                     }
                     if (i < argc - 1) std::cout << " ";
                 }
@@ -197,46 +197,46 @@ int main(int argc, char** argv) {
             
             vm.register_function("math::sqrt", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 // Khớp thân module: x <= 0 trả 0 (tránh sqrt âm -> NaN -> int không xác định).
-                return (argc > 0 && argv[0] > 0) ? (int)std::sqrt(argv[0]) : 0;
+                return (argc > 0 && argv[0].n > 0) ? (int)std::sqrt(argv[0].n) : 0;
             }, 1);
             
             vm.register_function("math::sin", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? (int)std::sin(argv[0]) : 0;
+                return argc > 0 ? (int)std::sin(argv[0].n) : 0;
             }, 1);
             
             vm.register_function("math::cos", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? (int)std::cos(argv[0]) : 0;
+                return argc > 0 ? (int)std::cos(argv[0].n) : 0;
             }, 1);
             
             vm.register_function("math::tan", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? (int)std::tan(argv[0]) : 0;
+                return argc > 0 ? (int)std::tan(argv[0].n) : 0;
             }, 1);
             
             vm.register_function("math::abs", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? std::abs(argv[0]) : 0;
+                return argc > 0 ? std::abs(argv[0].n) : 0;
             }, 1);
             
             vm.register_function("math::floor", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? (int)std::floor(argv[0]) : 0;
+                return argc > 0 ? (int)std::floor(argv[0].n) : 0;
             }, 1);
             
             vm.register_function("math::ceil", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? (int)std::ceil(argv[0]) : 0;
+                return argc > 0 ? (int)std::ceil(argv[0].n) : 0;
             }, 1);
             
             vm.register_function("math::pow", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 // Khớp thân module: mũ âm trả 0.
-                if (argc >= 2) return argv[1] < 0 ? 0 : (int)std::pow(argv[0], argv[1]);
+                if (argc >= 2) return argv[1].n < 0 ? 0 : (int)std::pow(argv[0].n, argv[1].n);
                 return 0;
             }, 2);
 
             vm.register_function("math::min", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc >= 2) return argv[0] < argv[1] ? argv[0] : argv[1];
+                if (argc >= 2) return argv[0].n < argv[1].n ? argv[0].n : argv[1].n;
                 return 0;
             }, 2);
 
             vm.register_function("math::max", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc >= 2) return argv[0] > argv[1] ? argv[0] : argv[1];
+                if (argc >= 2) return argv[0].n > argv[1].n ? argv[0].n : argv[1].n;
                 return 0;
             }, 2);
             
@@ -260,7 +260,7 @@ int main(int argc, char** argv) {
             vm.register_function("string::substr", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return 0;
                 std::string s = decode_str(v, argv[0]);
-                int start = argv[1];
+                int start = argv[1].n;
                 if (start < 0) start = 0;
                 if (start > (int)s.size()) start = (int)s.size();
                 vm::Value result = vm::make_string_ref(v->add_string(s.substr(start)));  // 64-bit: không ép int
@@ -278,14 +278,14 @@ int main(int argc, char** argv) {
             vm.register_function("string::char_at", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return 0;
                 std::string s = decode_str(v, argv[0]);
-                int idx = argv[1];
+                int idx = argv[1].n;
                 if (idx < 0 || idx >= (int)s.size()) return 0;
                 return (int)(unsigned char)s[idx];
             }, 2);
 
             vm.register_function("string::int_to_str", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 1) return 0;
-                return vm::make_string_ref(v->add_string(std::to_string(argv[0])));
+                return vm::make_string_ref(v->add_string(std::to_string(argv[0].n)));
             }, 1);
 
             // I/O stdlib
@@ -310,7 +310,7 @@ int main(int argc, char** argv) {
                 if (argc < 1) return 0;
                 std::string path = decode_str(v, argv[0]);
                 std::ifstream f(path);
-                if (!f.is_open()) return 0;
+                if (!f.is_open()) return vm::make_string_ref(v->add_string(""));  // thiếu file: chuỗi rỗng, như native
                 std::stringstream ss;
                 ss << f.rdbuf();
                 return vm::make_string_ref(v->add_string(ss.str()));
@@ -322,7 +322,7 @@ int main(int argc, char** argv) {
                     if (vm::string_ref_index(val, v->get_string_pool().size()) >= 0) {
                         std::cout << v->get_string_pool()[vm::string_ref_index(val, v->get_string_pool().size())];
                     } else {
-                        std::cout << val;
+                        std::cout << val.n;
                     }
                     if (i < argc - 1) std::cout << " ";
                 }
@@ -336,7 +336,7 @@ int main(int argc, char** argv) {
                      if (vm::string_ref_index(val, v->get_string_pool().size()) >= 0) {
                          result += v->get_string_pool()[vm::string_ref_index(val, v->get_string_pool().size())];
                      } else {
-                         result += std::to_string(val);
+                         result += std::to_string(val.n);
                      }
                  }
                  return vm::make_string_ref(v->add_string(result));
@@ -350,7 +350,7 @@ int main(int argc, char** argv) {
                 // Chỉ số ngoài phạm vi trả chuỗi rỗng (không trả 0 là số).
                 if (argc < 1) return vm::make_string_ref(v->add_string(""));
                 const auto& a = v->program_args();
-                long long i = argv[0];
+                long long i = argv[0].n;
                 if (i < 0 || i >= (long long)a.size()) return vm::make_string_ref(v->add_string(""));
                 return vm::make_string_ref(v->add_string(a[(size_t)i]));
             }, 1);
@@ -358,14 +358,14 @@ int main(int argc, char** argv) {
             vm.register_function("io::write_bytes", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return 0;
                 std::string path = decode_str(v, argv[0]);
-                auto* data = v->array_data((int)argv[1]);
+                auto* data = v->array_data((int)argv[1].n);
                 if (!data) return 0;
                 std::string bytes;
                 bytes.reserve(data->size());
                 for (vm::Value b : *data) {
                     // Không cắt ngầm: phần tử ngoài 0..255 là lỗi, không ghi gì.
-                    if (b < 0 || b > 255) return 0;
-                    bytes.push_back((char)(unsigned char)b);
+                    if (b.tag != vm::Tag::Int || b.n < 0 || b.n > 255) return 0;
+                    bytes.push_back((char)(unsigned char)b.n);
                 }
                 std::ofstream f(path, std::ios::binary);
                 if (!f.is_open()) return 0;
@@ -387,6 +387,8 @@ int main(int argc, char** argv) {
               vm.load(bytecode);
              vm.set_program_args(program_args);
              vm.run(1000000);
+             // Hết ngân sách lệnh mà chưa kết thúc: báo lỗi, không coi là thành công.
+             if (!vm.halted()) throw std::runtime_error("runtime error: vượt quá 1000000 lệnh (có thể lặp vô hạn)");
              if (vm.live_block_count() > 0) {
                  // Cảnh báo rò rỉ: khối heap còn sống khi chương trình kết thúc.
                  cerr << "[WARNING] " << vm.live_block_count() << " heap block(s) never freed (leak):";
@@ -401,7 +403,7 @@ int main(int argc, char** argv) {
                  auto* fn = static_cast<ast::FuncDefNode*>(stmt.get());
                  if (fn->name == "main" && fn->return_type == "origin_integer32") main_returns_int = true;
              }
-             return main_returns_int ? (int)(vm.halt_value() & 0xFF) : 0;
+             return main_returns_int ? (int)(vm.halt_value().n & 0xFF) : 0;
          } catch (const exception& e) {
              cerr << "[ERROR] " << e.what() << " (file: " << argv[1] << ")\n";
              return 1;

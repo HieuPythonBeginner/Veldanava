@@ -1,5 +1,7 @@
 # Veldanava Temporary Build Notes
 
+> **Lưu ý:** ghi chú tạm, có thể còn cú pháp cũ. Cú pháp hiện tại: [README.md](README.md).
+
 This archive is a temporary snapshot of the current experimental Veldanava compiler state.
 
 ## Contents

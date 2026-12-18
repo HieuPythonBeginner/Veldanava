@@ -1,5 +1,7 @@
 # Velzard — Ngôn ngữ mô tả phần cứng (HDL)
 
+> **Trạng thái:** bản thiết kế, chưa triển khai. Velzard hiện vẫn là interpreter C++ cũ.
+
 > Trạng thái: **bản thiết kế đề xuất**, chưa triển khai. Cú pháp trong tài liệu này là minh họa, chưa chốt.
 
 ## 1. Hiện trạng

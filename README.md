@@ -1,140 +1,155 @@
 # Veldanava
 
-Low-level/mid-level hybrid language. Systems programming + powerful scripting.
+A low-level / mid-level hybrid language for systems programming and scripting.
 
-Current state: **experimental compiler/parser snapshot**. The parser, codegen, and VM can run small programs, but some language features are parsed only and not fully enforced yet.
+Current state: **experimental**. The compiler (`veldanc`) runs programs on a
+virtual machine (VM) and can build a native x86-64 Linux executable for a
+subset of the language. The native backend does not yet support everything the
+VM supports; see [Known limitations](#known-limitations).
+
+Keyword names are listed in [docs/KEYWORDS.md](docs/KEYWORDS.md).
 
 ## Build
 
 ```bash
-cmake -B build -S .
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target veldanc
 ```
 
 ## Run
 
-```bash
-./build/veldanc <file.veldanava>
-```
-
-Example:
+Run a program on the VM:
 
 ```bash
-./build/veldanc tests/test_genesis_full.veldanava
+./build/veldanc program.veldanava
 ```
 
-## Syntax (indent-based)
+Pass program arguments after `--`:
 
-Every file must start with:
-
-```veldanava
-Primordial_Regalia;
+```bash
+./build/veldanc program.veldanava -- alpha beta
 ```
 
-God Mode declarations use the `genesis` prefix:
+Build a native executable (x86-64 Linux, subset of the language):
+
+```bash
+./build/veldanc program.veldanava --native -o program
+./program
+```
+
+## A first program
 
 ```veldanava
-Primordial_Regalia;
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+Incorporate math;
 
-genesis func main():
-    genesis let i32 n = 0;
-    genesis while n < 3:
-        genesis print(n);
-        genesis let i32 n = n + 1;
+Sanction:
+    unification;
+    revelation();
+;
+
+genesis invoke main():
+    genesis establish origin_integer32 total = 0;
+    genesis traverse i belong domain_span(4):
+        genesis total = total + i;
+    ;
+    genesis verdict total > 3:
+        genesis revelation(math::max(total, 3));
+    ;
+    otherwise:
+        genesis revelation(0);
     ;
 ;
 ```
 
-Function calls inside a `genesis` block also use the `genesis` prefix:
+Output: `6`
+
+Every file starts with the two header lines `#Pre_Descent Primordial_Regalia`
+and `#Beginning_Eden`.
+
+## Syntax overview
+
+- **Functions:** `genesis invoke name(params) -> type:` ... `;`. Without `->`,
+  the function returns nothing.
+- **Variables:** `genesis establish origin_integer32 x = 1;`
+- **Output:** `genesis revelation(expr);`
+- **Branches:** `genesis verdict cond:` ... `;`, then optional `nextlaw cond:`
+  and `otherwise:` blocks. Every branch must end with `;`.
+- **While loop:** `genesis endure cond:` ... `;`
+- **For loop:** `genesis traverse i belong domain_span(n):` ... `;`
+- **Exit code:** if `main` declares `-> origin_integer32`, its `deliverance`
+  value becomes the process exit code (low 8 bits).
 
 ```veldanava
-Primordial_Regalia;
-
-genesis func main():
-    genesis print("hello");
-;
-```
-
-Control-flow keywords are lowercase:
-
-```veldanava
-if x > 0:
-    ...
-;
-
-while x < 10:
-    ...
-;
-
-for i in range(10):
-    ...
-;
-```
-
-Parentheses are not allowed for `if` / `while` conditions. Use:
-
-```veldanava
-if x > 0:
-    ...
-;
-```
-
-not:
-
-```veldanava
-if (x > 0):
-    ...
+genesis invoke main() -> origin_integer32:
+    genesis revelation(7);
+    genesis deliverance 7;
 ;
 ```
 
 ## Sanction
 
-`Sanction` is uppercase and uses flat entries only:
+`Sanction:` lists the operators and functions a file may use. Each entry ends
+with `;`.
 
 ```veldanava
 Sanction:
-    plus;
-    myfunc();
+    unification;      // allows +
+    revelation();     // allows the revelation(...) builtin
+;
 ```
 
-- `Ident;` is an operator-style sanction entry.
-- `Ident();` is a callable/class-style sanction entry.
+Using an operator or a non-built-in function without a matching entry is a
+compile error.
+
+## Incorporate (modules)
+
+`Incorporate` imports a module. Calls use the `module::name` form.
 
 ```veldanava
-Sanction:
-    plus;
-    myfunc();
-    MyClass();
+Incorporate math;                                   // every symbol
+Incorporate math sanctioned_only abs, max, min;     // only the listed symbols
 ```
 
-Current parser collects `SanctionBlockNode`; semantic validation enforces sanctioned arithmetic operators and non-built-in calls.
+Symbols that are not listed under `sanctioned_only` cannot be called.
 
-## Incorporate
+Standard modules in `modules/`:
 
-`Incorporate` declares which modules a file uses. It is a top-level directive (no `genesis` prefix required), enabled by `#Pre_Descent Primordial_Regalia`. Two forms are supported:
-
-```veldanava
-Incorporate math;                            // whole module
-Incorporate math only abs, max, min;         // selective: only listed symbols
-```
-
-Call sites use the qualified `module::name` form:
-
-```veldanava
-genesis print(math::sqrt(16));
-genesis print(math::abs(-7));
-```
-
-Symbols not listed in `only` are not callable — calling them produces a type error.
+- `math`: `abs`, `min`, `max`, `floor`, `ceil`, `sqrt`, `pow`, `sin`, `cos`, `tan`
+- `io`: `read_line`, `read_file`, `write_file`, `write_bytes`
+- `string`: `str_len`, `str_concat`, `str_eq`, `substr`, `index_of`, `char_at`, `int_to_str`
 
 ## Built-in functions
 
-- `print(value)`
-- `range(n)`
+- `revelation(value)`: print a value
+- `domain_span(n)`: the sequence `0 .. n-1` for `traverse`
+- `argc()`: number of program arguments (after `--`)
+- `argv(i)`: program argument `i` as a string (empty string if out of range)
+
+## Tests
+
+```bash
+export VELDANC=$PWD/build/veldanc
+python3 tests/test_runner.py      # VM tests (positive and negative)
+python3 tests/native_test.py      # native backend tests
+python3 tests/ownership_test.py   # ownership / move checks
+```
+
+A positive test may have companion files next to it:
+
+- `name.expected`: expected stdout (lines starting with `[OK]` are ignored)
+- `name.args`: program arguments, separated by spaces
+- `name.exitcode`: expected exit code (default 0)
 
 ## Known limitations
 
-- `Sanction` enforces arithmetic operators and non-built-in calls; real backend policy can still be expanded.
-- `Incorporate` tracks whole modules or selective symbol lists; re-export and nested selective imports are not yet supported.
-- `ownership::init()` is currently a no-op.
-- Legacy tests have been migrated to current syntax.
+- The native backend supports only part of the language. Examples that are not
+  supported natively: `Incorporate` of standard modules, string values outside
+  `revelation(...)`, `genus` classes, `recognition` / Option / Result, `void()`,
+  `genesis_memory`, and `bond` references. The native compiler reports these
+  with a clear error instead of producing wrong code.
+- Program arguments (`argc`, `argv`) and `io::write_bytes` are available on the
+  VM only.
+- Veldora is frozen; it is not built by default.
+- Self-hosting (compiling Veldanava with Veldanava) has not started.
