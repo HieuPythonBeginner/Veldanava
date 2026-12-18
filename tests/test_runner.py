@@ -14,14 +14,18 @@ def run_test(filepath, expect_success=True):
     # Tùy chọn cạnh test positive:
     #   <tên>.args     : đối số chương trình (một dòng, cách nhau bằng khoảng trắng), truyền sau "--".
     #   <tên>.exitcode : mã thoát mong đợi (mặc định 0).
+    #   <tên>.stdin    : nội dung đưa vào stdin của chương trình (mặc định: rỗng).
     args_path = filepath.with_suffix(".args")
     exit_path = filepath.with_suffix(".exitcode")
+    stdin_path = filepath.with_suffix(".stdin")
     prog_args = args_path.read_text(encoding="utf-8").split() if args_path.exists() else []
     cmd = [str(VELDANC), str(filepath)] + (["--"] + prog_args if prog_args else [])
     want_rc = int(exit_path.read_text(encoding="utf-8").strip()) if exit_path.exists() else 0
+    stdin_text = stdin_path.read_text(encoding="utf-8") if stdin_path.exists() else ""
     try:
         result = subprocess.run(
             cmd,
+            input=stdin_text,
             capture_output=True,
             text=True,
             timeout=10
