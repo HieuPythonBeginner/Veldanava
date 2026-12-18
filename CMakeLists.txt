@@ -113,6 +113,13 @@ if(Python3_Interpreter_FOUND)
     set_tests_properties(ownership_suite PROPERTIES
                          ENVIRONMENT "VELDANC=$<TARGET_FILE:veldanc>")
 
+    # selfhost_lexer_suite: lexer viết bằng Veldanava (biên dịch native) phải khớp lexer C++ trên mọi tệp .veldanava.
+    add_test(NAME selfhost_lexer_suite
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/selfhost/lexer/check.py
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(selfhost_lexer_suite PROPERTIES
+                         ENVIRONMENT "VELDANC=$<TARGET_FILE:veldanc>")
+
     # veldora_suite: chỉ khi Veldora được bật (đang đóng băng).
     if(VEL_BUILD_VELDORA)
         add_test(NAME veldora_suite
