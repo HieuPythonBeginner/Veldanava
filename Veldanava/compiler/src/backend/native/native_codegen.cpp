@@ -231,6 +231,9 @@ public:
                 if (f->is_extern) continue;
                 add_func(f->name, f->params, f->return_type, f->body.get(), s);
                 funcs.push_back(s);
+            } else if (s->kind == ast::NodeKind::GenesisDecl &&
+                       is_class_kind(static_cast<ast::GenesisDeclNode*>(s)->kind)) {
+                register_class(static_cast<ast::GenesisDeclNode*>(s), funcs);
             } else if (s->kind == ast::NodeKind::IncorporateStmt) {
                 incorporate(static_cast<ast::IncorporateNode*>(s), funcs);
             } else if (s->kind == ast::NodeKind::GenesisDecl &&
@@ -254,6 +257,7 @@ public:
                 case ast::NodeKind::GenesisDecl: {
                     auto* d = static_cast<ast::GenesisDeclNode*>(s);
                     if (d->kind == "invoke") break;
+                    if (is_class_kind(d->kind)) break;  // đã đăng ký ở bước thu thập
                     if (d->kind == "vessel_of_creation") {
                         global_decls_.push_back(s);  // khởi tạo trước main, theo thứ tự khai báo
                         break;
@@ -347,6 +351,12 @@ private:
         // Ô đôi {lo, hi} mô tả vùng hợp lệ của mảng (cho con trỏ tới phần tử), -1 nếu chưa có.
         // Cục bộ/tham số: disp trong khung; toàn cục: offset trong BSS.
         long desc = -1;
+        bool cls = false;   // biến kiểu lớp: khối trường trong khung (hoặc con trỏ tới khối nếu sptr)
+        bool sptr = false;  // ô chứa con trỏ tới khối trường (tham số / self)
+    };
+    struct ClassInfo {
+        std::vector<std::pair<std::string, std::string>> fields;  // theo thứ tự khai báo
+        std::map<std::string, int> index;
     };
     struct Func {
         int label;
@@ -371,6 +381,7 @@ private:
 
     int L_print_int_ = -1, L_raw_alloc_ = -1, L_raw_free_ = -1, L_die_ = -1, L_str_concat_ = -1, L_int_to_str_ = -1, L_str_index_ = -1, L_cstr_ = -1, L_pack_ = -1, L_write_all_ = -1;
     long entry_off_ = 0;  // BSS: rsp lúc vào _start (argc ở [rsp], argv ở [rsp+8...])
+    std::map<std::string, ClassInfo> classes_;
     std::map<const ast::Node*, std::string> qual_names_;  // hàm module -> tên module::fn
 
     // ---------------------------------------------------------- tiện ích ----
@@ -395,6 +406,7 @@ private:
     }
 
     void check_type(const ast::Node* n, const std::string& t) {
+        if (is_cls(t)) return;
         if (t == "origin_integer32" || t == "origin_integer64" || t == "judgment" || t == "spatial_link_core_to origin_integer32") return;
         if (is_heap(t) || is_str(t)) return;
         if (is_opt(t)) {  // Option/Result chỉ mang payload nguyên
@@ -616,6 +628,133 @@ private:
                                                  : static_cast<const ast::GenesisDeclNode*>(s)->name;
     }
 
+    static bool is_class_kind(const std::string& k) { return k == "genus" || k == "composaggregate"; }
+    bool is_cls(const std::string& t) const { return classes_.count(t) > 0; }
+
+    void register_class(ast::GenesisDeclNode* d, std::vector<ast::Node*>& funcs) {
+        if (classes_.count(d->name)) fail(d, "lớp '" + d->name + "' bị khai báo trùng");
+        ClassInfo ci;
+        if (d->body && d->body->kind == ast::NodeKind::Block) {
+            for (auto& m : static_cast<ast::BlockNode*>(d->body.get())->statements) {
+                if (m->kind == ast::NodeKind::VarDecl) {
+                    auto* fd = static_cast<ast::VarDeclNode*>(m.get());
+                    std::string ft = norm_type(fd->type);
+                    if (ft != "origin_integer32") {
+                        fail(m.get(), "trường '" + fd->name + "' kiểu '" + ft + "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32)");
+                    }
+                    if (ci.index.count(fd->name)) fail(m.get(), "trường '" + fd->name + "' bị khai báo trùng");
+                    ci.index[fd->name] = static_cast<int>(ci.fields.size());
+                    ci.fields.push_back({fd->name, ft});
+                } else if (m->kind == ast::NodeKind::GenesisDecl &&
+                           static_cast<ast::GenesisDeclNode*>(m.get())->kind == "invoke") {
+                    auto* md = static_cast<ast::GenesisDeclNode*>(m.get());
+                    std::string key = d->name + "." + md->name;
+                    add_func(key, md->params, md->return_type, md->body.get(), m.get());
+                    qual_names_[m.get()] = key;
+                    funcs.push_back(m.get());
+                } else if (m->kind == ast::NodeKind::FuncDef) {
+                    auto* md = static_cast<ast::FuncDefNode*>(m.get());
+                    std::string key = d->name + "." + md->name;
+                    add_func(key, md->params, md->return_type, md->body.get(), m.get());
+                    qual_names_[m.get()] = key;
+                    funcs.push_back(m.get());
+                } else {
+                    fail(m.get(), "thành phần này của lớp chưa được hỗ trợ khi biên dịch native");
+                }
+            }
+        }
+        classes_[d->name] = ci;
+    }
+
+    // Truy cập biến kiểu lớp (chỉ tên biến cục bộ hoặc tham số).
+    Local* cls_var(ast::Node* obj, const std::string& what, ast::Node* at) {
+        if (obj->kind != ast::NodeKind::Identifier) fail(at, what + " khi biên dịch native chỉ nhận tên một biến kiểu lớp");
+        const std::string& name = static_cast<ast::IdentifierNode*>(obj)->name;
+        Local* l = find_local(name);
+        if (!l || !l->cls) fail(at, what + ": '" + name + "' không phải biến kiểu lớp");
+        if (l->global) fail(at, "biến kiểu lớp toàn cục chưa hỗ trợ khi biên dịch native");
+        return l;
+    }
+    // rax = địa chỉ khối trường: biến cục bộ dùng lea, tham số/self đọc con trỏ trong ô.
+    void cls_base(const Local* l) {
+        if (l->sptr) load_local(l->disp);
+        else lea_local(l->disp);
+    }
+    int cls_field(const Local* l, const std::string& f, ast::Node* at, std::string& ft) {
+        const ClassInfo& ci = classes_.at(l->type);
+        auto it = ci.index.find(f);
+        if (it == ci.index.end()) fail(at, "lớp '" + l->type + "' không có trường '" + f + "'");
+        ft = ci.fields[static_cast<std::size_t>(it->second)].second;
+        return it->second;
+    }
+    std::string field_read(ast::MemberExprNode* m) {
+        Local* l = cls_var(m->object.get(), "truy cập trường", m);
+        std::string ft;
+        int idx = cls_field(l, m->field, m, ft);
+        cls_base(l);
+        bytes({0x48, 0x63, 0x80});  // movsxd rax, dword [rax+disp32]
+        a_.imm32(4 * idx);
+        return ft;
+    }
+    // Ghi trường: giá trị ở rax, đích [base + 4*idx].
+    std::string field_write(ast::BinaryExprNode* b, ast::MemberExprNode* m) {
+        Local* l = cls_var(m->object.get(), "ghi trường", m);
+        std::string ft;
+        int idx = cls_field(l, m->field, m, ft);
+        std::string rt = expr(b->right.get());
+        if (!assignable(ft, rt)) fail(b, "không gán được kiểu '" + rt + "' cho trường '" + m->field + "' kiểu '" + ft + "'");
+        bytes({0x50});                              // push rax (giá trị)
+        cls_base(l);
+        bytes({0x59});                              // pop rcx
+        bytes({0x89, 0x88});                        // mov [rax+disp32], ecx
+        a_.imm32(4 * idx);
+        bytes({0x48, 0x89, 0xC8});                  // mov rax, rcx
+        return ft;
+    }
+    // Đẩy một biến kiểu lớp làm đối số: địa chỉ khối trường (1 ô).
+    void push_struct_arg(ast::FuncCallNode* c, std::size_t i, const std::string& pt) {
+        ast::Node* arg = c->args[i].get();
+        Local* l = cls_var(arg, "đối số kiểu lớp", arg);
+        if (l->type != pt) fail(arg, "đối số " + std::to_string(i + 1) + " cần '" + pt + "', nhận '" + l->type + "'");
+        cls_base(l);
+        bytes({0x50});  // push rax
+    }
+    // Gọi method: receiver là ô đầu tiên (self), rồi các đối số.
+    std::string method_call(ast::FuncCallNode* c) {
+        Local* l = cls_var(c->receiver.get(), "gọi method", c);
+        std::string key = l->type + "." + c->name;
+        auto it = funcs_.find(key);
+        if (it == funcs_.end()) fail(c, "method '" + c->name + "' của lớp '" + l->type + "' chưa được hỗ trợ khi biên dịch native");
+        const Func& f = it->second;
+        if (c->args.size() + 1 != f.params.size()) {
+            fail(c, "method '" + c->name + "' cần " + std::to_string(f.params.size() - 1) + " đối số, nhận " + std::to_string(c->args.size()));
+        }
+        std::size_t slots = 1;
+        cls_base(l);
+        bytes({0x50});  // push self
+        for (std::size_t i = 0; i < c->args.size(); ++i) {
+            std::string pt = norm_type(f.params[i + 1].second);
+            if (pt == "array[origin_integer32]") {
+                push_array_arg(c, i);
+                slots += 2;
+                continue;
+            }
+            if (is_cls(pt)) {
+                push_struct_arg(c, i, pt);
+                slots += 1;
+                continue;
+            }
+            std::string t = expr(c->args[i].get());
+            if (!assignable(pt, t)) fail(c, "đối số " + std::to_string(i + 2) + " của '" + key + "' cần '" + pt + "', nhận '" + t + "'");
+            push_val(t);
+            slots += is_pair(pt) ? 2 : 1;
+        }
+        a_.call(f.label);
+        bytes({0x48, 0x81, 0xC4});  // add rsp, 8*slots
+        a_.imm32(static_cast<std::int32_t>(8 * slots));
+        return f.ret;
+    }
+
     void gen_function(ast::Node* s) {
         const Func& f = funcs_[func_name(s)];
         ast::Node* body = s->kind == ast::NodeKind::FuncDef ? static_cast<ast::FuncDefNode*>(s)->body.get()
@@ -665,7 +804,10 @@ private:
                 after += 2;
             } else {
                 check_type(s, t);
-                scopes_.back()[f.params[i].first] = with_depth(Local{16 + 8 * after, t});
+                Local pl{16 + 8 * after, t};
+                pl.cls = is_cls(t);
+                pl.sptr = pl.cls;
+                scopes_.back()[f.params[i].first] = with_depth(pl);
                 after += 1;
             }
         }
@@ -834,6 +976,36 @@ private:
     }
 
     // Mảng cục bộ array[i32]: khởi tạo bằng literal [..] (độ dài cố định), nằm trên khung hàm.
+    // Biến cục bộ kiểu lớp: khối trường i32 trong khung, khởi tạo bằng Lớp(a, b, ...) đúng thứ tự trường.
+    void declare_cls(ast::Node* n, const std::string& name, const std::string& type_str, ast::Node* init) {
+        const ClassInfo& ci = classes_.at(type_str);
+        if (!init || init->kind != ast::NodeKind::FuncCall) {
+            fail(n, "biến kiểu lớp '" + type_str + "' khi biên dịch native phải khởi tạo bằng " + type_str + "(...)");
+        }
+        auto* c = static_cast<ast::FuncCallNode*>(init);
+        if (!c->qualified_name.empty() || c->receiver || c->name != type_str) {
+            fail(n, "biến kiểu '" + type_str + "' chỉ khởi tạo được bằng " + type_str + "(...) khi biên dịch native");
+        }
+        if (c->args.size() != ci.fields.size()) {
+            fail(n, "hàm dựng '" + type_str + "' cần " + std::to_string(ci.fields.size()) + " đối số, nhận " + std::to_string(c->args.size()));
+        }
+        long nslots = (4 * static_cast<long>(ci.fields.size()) + 7) / 8;
+        slots_ += static_cast<int>(nslots);
+        if (slots_ > max_slots_) max_slots_ = slots_;
+        long disp = -8L * slots_;
+        for (std::size_t i = 0; i < c->args.size(); ++i) {
+            std::string t = expr(c->args[i].get());
+            if (!assignable(ci.fields[i].second, t)) {
+                fail(n, "đối số " + std::to_string(i + 1) + " của '" + type_str + "' cần '" + ci.fields[i].second + "', nhận '" + t + "'");
+            }
+            bytes({0x89, 0x85});  // mov [rbp+disp32], eax
+            a_.imm32(static_cast<std::int32_t>(disp + 4 * static_cast<long>(i)));
+        }
+        Local l{disp, type_str};
+        l.cls = true;
+        scopes_.back()[name] = with_depth(l);
+    }
+
     void declare_array(ast::Node* n, const std::string& name, ast::Node* init) {
         if (init && init->kind == ast::NodeKind::FuncCall) {
             declare_array_from_call(n, name, init);
@@ -1187,7 +1359,7 @@ private:
             if (init->kind == ast::NodeKind::ArrayLit) fail(n, "mảng literal chỉ dùng để khởi tạo biến khi biên dịch native");
             std::string it = expr(init);
             Local* outer = find_scoped_local(name);
-            if (!outer || outer->bond || outer->type == "array[origin_integer32]" || is_pair(outer->type)) {
+            if (!outer || outer->bond || outer->cls || outer->type == "array[origin_integer32]" || is_pair(outer->type)) {
                 fail(n, "khai báo lại '" + name + "' trong phạm vi con (kiểu này) chưa hỗ trợ khi biên dịch native");
             }
             if (it == "nihility") fail(n, "không thể gán kết quả của hàm không trả về");
@@ -1200,6 +1372,10 @@ private:
         }
         if (norm_type(type_str) == "array[origin_integer32]") {
             declare_array(n, name, init);
+            return;
+        }
+        if (is_cls(type_str)) {
+            declare_cls(n, name, type_str, init);
             return;
         }
         if (init && init->kind == ast::NodeKind::ArrayLit) {
@@ -1311,6 +1487,7 @@ private:
                 Local* l = find_local(id->name);
                 if (!l) fail(n, "biến '" + id->name + "' không tồn tại trong phạm vi hiện tại");
                 if (l->type == "array[origin_integer32]") fail(n, "mảng không dùng được như giá trị khi biên dịch native (chỉ index và len)");
+                if (l->cls) fail(n, "biến kiểu lớp không dùng được như giá trị khi biên dịch native (chỉ truy cập trường và method)");
                 load_var(l);
                 if (l->bond) {  // đọc tham chiếu = đọc giá trị đích
                     check_access();
@@ -1319,6 +1496,8 @@ private:
                 }
                 return l->type;
             }
+            case ast::NodeKind::MemberExpr:
+                return field_read(static_cast<ast::MemberExprNode*>(n));
             case ast::NodeKind::BinaryExpr:
                 return binary(static_cast<ast::BinaryExprNode*>(n));
             case ast::NodeKind::UnaryExpr: {
@@ -1581,6 +1760,7 @@ private:
 
     std::string assign(ast::BinaryExprNode* b) {
         ast::Node* lhs = b->left.get();
+        if (lhs->kind == ast::NodeKind::MemberExpr) return field_write(b, static_cast<ast::MemberExprNode*>(lhs));
         if (lhs->kind == ast::NodeKind::Identifier) {
             auto* id = static_cast<ast::IdentifierNode*>(lhs);
             Local* l = find_local(id->name);
@@ -1812,7 +1992,7 @@ private:
             return "nihility";
         }
         // Gọi mod::fn có receiver là tên module; method (receiver khác) chưa hỗ trợ native.
-        if (c->receiver && c->qualified_name.empty()) fail(c, "gọi method khi biên dịch native chưa được hỗ trợ");
+        if (c->receiver && c->qualified_name.empty()) return method_call(c);
         const std::string callee = c->qualified_name.empty() ? c->name : c->qualified_name;
         auto it = funcs_.find(callee);
         if (it == funcs_.end()) fail(c, "hàm '" + callee + "' chưa được hỗ trợ khi biên dịch native");
@@ -1828,6 +2008,10 @@ private:
         }
         for (std::size_t i = 0; i < c->args.size(); ++i) {
             std::string pt = norm_type(f.params[i].second);
+            if (is_cls(pt)) {
+                push_struct_arg(c, i, pt);
+                continue;
+            }
             if (pt == "array[origin_integer32]") {
                 push_array_arg(c, i);
                 continue;
