@@ -34,6 +34,7 @@ namespace {
 // với native VM (main.cpp) để khớp kết quả.
 const std::set<std::string> kModuleBodyFuncs = {
     "math::abs", "math::min", "math::max", "math::floor", "math::ceil", "math::sqrt", "math::pow",
+    "math::sin", "math::cos", "math::tan",
 };
 
 // ---------------------------------------------------------------- bộ mã hóa ----
@@ -296,6 +297,7 @@ public:
         L_cstr_ = a_.new_label();
         L_pack_ = a_.new_label();
         L_write_all_ = a_.new_label();
+        L_read_line_ = a_.new_label();
         entry_off_ = bss_next_;  // ô lưu rsp lúc vào, cấp trước các biến toàn cục
         bss_next_ += 8;
         bss_size_ = bss_next_;
@@ -331,6 +333,7 @@ public:
         emit_cstr();
         emit_pack();
         emit_write_all();
+        emit_read_line();
 
         a_.finish();
         return a_.code;
@@ -383,7 +386,7 @@ private:
     std::string cur_ret_;
     int cur_line_ = 0;
 
-    int L_print_int_ = -1, L_raw_alloc_ = -1, L_raw_free_ = -1, L_die_ = -1, L_str_concat_ = -1, L_int_to_str_ = -1, L_str_index_ = -1, L_cstr_ = -1, L_pack_ = -1, L_write_all_ = -1;
+    int L_print_int_ = -1, L_raw_alloc_ = -1, L_raw_free_ = -1, L_die_ = -1, L_str_concat_ = -1, L_int_to_str_ = -1, L_str_index_ = -1, L_cstr_ = -1, L_pack_ = -1, L_write_all_ = -1, L_read_line_ = -1;
     long entry_off_ = 0;  // BSS: rsp lúc vào _start (argc ở [rsp], argv ở [rsp+8...])
     std::map<std::string, ClassInfo> classes_;
     bool allow64_ = false;  // cho phép index_addr trên mảng i64 (chỉ đọc/ghi đơn giản đặt cờ này)
@@ -2305,7 +2308,7 @@ private:
     bool io_intrinsic(ast::FuncCallNode* c, std::string& out) {
         const std::string nm = c->qualified_name.empty() ? c->name : c->qualified_name;
         if (c->qualified_name.empty() && funcs_.count(c->name)) return false;  // hàm người dùng
-        static const std::set<std::string> names = {"argc", "argv", "labs", "io::read_file", "io::write_file", "io::write_bytes"};
+        static const std::set<std::string> names = {"argc", "argv", "labs", "io::read_line", "io::read_file", "io::write_file", "io::write_bytes"};
         if (!names.count(nm)) return false;
         auto need = [&](std::size_t k) {
             if (c->args.size() != k) fail(c, "'" + nm + "' cần " + std::to_string(k) + " đối số, nhận " + std::to_string(c->args.size()));
@@ -2358,6 +2361,12 @@ private:
             bytes({0x48, 0xF7, 0xD8});        // neg rax
             a_.bind(pos);
             out = "origin_integer32";
+            return true;
+        }
+        if (nm == "io::read_line") {
+            need(0);
+            a_.call(L_read_line_);            // rax = địa chỉ, rdx = độ dài (không gồm '\n')
+            out = "inscription";
             return true;
         }
         if (nm == "io::read_file") {
@@ -2818,6 +2827,60 @@ private:
         a_.bind(bad);
         bytes({0x31, 0xD2});                    // xor edx, edx
         bytes({0xC3});
+    }
+
+    // Routine: io::read_line. Đọc từng byte từ stdin (fd 0) cho tới '\n' hoặc EOF.
+    // Giống std::getline của VM: bỏ '\n', giữ '\r', EOF không có dữ liệu thì trả chuỗi rỗng.
+    // Ra: rax = địa chỉ, rdx = độ dài. Khung 48 byte: [0]=bộ đệm, [8]=độ dài, [16]=sức chứa,
+    // [24]=byte vừa đọc, [32]=bộ đệm mới khi mở rộng. Mở rộng gấp đôi bằng raw_alloc + rep movsb.
+    void emit_read_line() {
+        a_.bind(L_read_line_);
+        int loop = a_.new_label(), eol = a_.new_label(), store = a_.new_label();
+        bytes({0x48, 0x83, 0xEC, 0x30});        // sub rsp, 48
+        bytes({0x48, 0xC7, 0x44, 0x24, 0x10});  // mov qword [rsp+16], 128 (sức chứa ban đầu)
+        a_.imm32(128);
+        bytes({0xB8});                          // mov eax, 128
+        a_.imm32(128);
+        a_.call(L_raw_alloc_);                  // rax = bộ đệm
+        bytes({0x48, 0x89, 0x04, 0x24});        // mov [rsp], rax
+        bytes({0x48, 0xC7, 0x44, 0x24, 0x08});  // mov qword [rsp+8], 0 (độ dài)
+        a_.imm32(0);
+        a_.bind(loop);
+        bytes({0x31, 0xFF});                    // xor edi, edi        (fd 0)
+        bytes({0x48, 0x8D, 0x74, 0x24, 0x18});  // lea rsi, [rsp+24]
+        bytes({0xBA, 0x01, 0x00, 0x00, 0x00});  // mov edx, 1
+        bytes({0x31, 0xC0});                    // xor eax, eax        (read)
+        bytes({0x0F, 0x05});                    // syscall
+        bytes({0x48, 0x85, 0xC0});              // test rax, rax
+        a_.jcc(0x8E, eol);                      // jle: EOF hoặc lỗi
+        bytes({0x80, 0x7C, 0x24, 0x18, 0x0A});  // cmp byte [rsp+24], 10
+        a_.jcc(0x84, eol);                      // je: '\n'
+        bytes({0x48, 0x8B, 0x54, 0x24, 0x08});  // mov rdx, [rsp+8]    (độ dài)
+        bytes({0x48, 0x3B, 0x54, 0x24, 0x10});  // cmp rdx, [rsp+16]   (sức chứa)
+        a_.jcc(0x82, store);                    // jb: còn chỗ
+        bytes({0x48, 0x8B, 0x44, 0x24, 0x10});  // mov rax, [rsp+16]
+        bytes({0x48, 0x01, 0xC0});              // add rax, rax        (gấp đôi)
+        bytes({0x48, 0x89, 0x44, 0x24, 0x10});  // mov [rsp+16], rax
+        a_.call(L_raw_alloc_);                  // rax = bộ đệm mới
+        bytes({0x48, 0x89, 0x44, 0x24, 0x20});  // mov [rsp+32], rax
+        bytes({0x48, 0x89, 0xC7});              // mov rdi, rax
+        bytes({0x48, 0x8B, 0x34, 0x24});        // mov rsi, [rsp]      (bộ đệm cũ)
+        bytes({0x48, 0x8B, 0x4C, 0x24, 0x08});  // mov rcx, [rsp+8]    (độ dài cũ)
+        bytes({0xF3, 0xA4});                    // rep movsb
+        bytes({0x48, 0x8B, 0x44, 0x24, 0x20});  // mov rax, [rsp+32]
+        bytes({0x48, 0x89, 0x04, 0x24});        // mov [rsp], rax
+        a_.bind(store);
+        bytes({0x48, 0x8B, 0x54, 0x24, 0x08});  // mov rdx, [rsp+8]    (vị trí ghi)
+        bytes({0x48, 0x8B, 0x04, 0x24});        // mov rax, [rsp]
+        bytes({0x8A, 0x4C, 0x24, 0x18});        // mov cl, [rsp+24]
+        bytes({0x88, 0x0C, 0x10});              // mov [rax+rdx], cl
+        bytes({0x48, 0xFF, 0x44, 0x24, 0x08});  // inc qword [rsp+8]
+        a_.jmp(loop);
+        a_.bind(eol);
+        bytes({0x48, 0x8B, 0x04, 0x24});        // mov rax, [rsp]
+        bytes({0x48, 0x8B, 0x54, 0x24, 0x08});  // mov rdx, [rsp+8]
+        bytes({0x48, 0x83, 0xC4, 0x30});        // add rsp, 48
+        bytes({0xC3});                          // ret
     }
 
     // Routine: ghi đủ dữ liệu. Vào r8 = fd, r9 = độ dài còn lại, r10 = con trỏ. Ra rax = 1 hoặc 0.

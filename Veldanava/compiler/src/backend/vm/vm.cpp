@@ -323,6 +323,7 @@ void VirtualMachine::run(int max_instructions) {
             case Opcode::DIV: {
                 // FIX: đọc GIÁ TRỊ từ register arg3, không phải số hiệu register.
                 long long divisor = num(registers_[instr.arg3]);
+                if (divisor == 0) throw std::runtime_error("runtime error: division by zero");
                 if (divisor != 0)
                     registers_[instr.arg1] = cut(instr.wide, divisor == -1
                         ? static_cast<long long>(0ULL - static_cast<unsigned long long>(num(registers_[instr.arg2])))
@@ -331,6 +332,7 @@ void VirtualMachine::run(int max_instructions) {
             }
              case Opcode::MOD: {
                  long long divisor = num(registers_[instr.arg3]);
+                 if (divisor == 0) throw std::runtime_error("runtime error: division by zero");
                  if (divisor != 0)
                      registers_[instr.arg1] = cut(instr.wide, divisor == -1 ? 0 : num(registers_[instr.arg2]) % divisor);
                  break;

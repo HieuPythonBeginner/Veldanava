@@ -1,0 +1,14 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+Incorporate math;
+
+Sanction:
+    math::tan();
+    revelation();
+;
+
+genesis invoke main():
+    genesis revelation("before");
+    genesis revelation(math::tan(90));
+    genesis revelation("after");
+;

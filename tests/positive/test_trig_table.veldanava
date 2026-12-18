@@ -1,0 +1,18 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+Incorporate math;
+
+Sanction:
+    math::sin();
+    math::cos();
+    math::tan();
+    revelation();
+;
+
+genesis invoke main():
+    genesis revelation(math::sin(0), math::sin(30), math::sin(90), math::sin(150), math::sin(180));
+    genesis revelation(math::sin(210), math::sin(270), math::sin(359), math::sin(-30), math::sin(390));
+    genesis revelation(math::cos(0), math::cos(60), math::cos(90), math::cos(180), math::cos(-90));
+    genesis revelation(math::tan(0), math::tan(45), math::tan(135), math::tan(-45), math::tan(89));
+    genesis revelation(math::tan(100), math::tan(179), math::tan(180), math::tan(-1000));
+;

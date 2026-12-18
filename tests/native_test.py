@@ -31,8 +31,8 @@ def compile_native(veldanc: str, src: Path, out: Path) -> subprocess.CompletedPr
     )
 
 
-def run_binary(exe: Path) -> subprocess.CompletedProcess:
-    return subprocess.run([str(exe)], capture_output=True, text=True, timeout=30)
+def run_binary(exe: Path, stdin_text: str = "") -> subprocess.CompletedProcess:
+    return subprocess.run([str(exe)], input=stdin_text, capture_output=True, text=True, timeout=30)
 
 
 def main() -> int:
@@ -56,7 +56,9 @@ def main() -> int:
                 print(f"FAIL {src.name}: biên dịch lỗi\n{c.stderr}{c.stdout}")
                 failed += 1
                 continue
-            r = run_binary(exe)
+            stdin_path = src.with_suffix(".stdin")  # tùy chọn: nội dung stdin
+            stdin_text = stdin_path.read_text(encoding="utf-8") if stdin_path.exists() else ""
+            r = run_binary(exe, stdin_text)
             if r.returncode != 0 or r.stdout != expected:
                 print(f"FAIL {src.name}: rc={r.returncode}\n--- got\n{r.stdout}--- expected\n{expected}{r.stderr}")
                 failed += 1
