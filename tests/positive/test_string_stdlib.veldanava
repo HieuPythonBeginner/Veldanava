@@ -5,7 +5,7 @@ genesis:
     invoke;
     establish;
 ;
-incorporate string;
+Incorporate string;
 
 Sanction:
     string::str_len();

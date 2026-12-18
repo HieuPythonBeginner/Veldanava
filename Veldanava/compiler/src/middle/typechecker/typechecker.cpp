@@ -1018,7 +1018,6 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
             break;
         }
         case ast::NodeKind::IncorporateStmt:
-        case ast::NodeKind::ImportStmt:
         case ast::NodeKind::GenesisKeywordBlock:
             break;
         case ast::NodeKind::FormatString: {
@@ -1055,24 +1054,7 @@ std::vector<std::string> type_check(ast::ProgramNode* program) {
     push_scope(ctx);
     collect_declarations(program, ctx);
     for (auto& stmt : program->statements) {
-        if (stmt->kind == ast::NodeKind::ImportStmt) {
-            auto* imp = static_cast<ast::ImportStmtNode*>(stmt.get());
-            ctx.imports[imp->module_name] = imp->alias.empty() ? imp->module_name : imp->alias;
-            for (const auto& sym : imp->symbols) {
-                ctx.imports[sym] = imp->module_name + "::" + sym;
-            }
-            if (module::ModuleLoader::instance().load_module(imp->module_name)) {
-                for (const auto& func : module::ModuleLoader::instance().get_functions(imp->module_name)) {
-                    FunctionInfo info;
-                    info.params.clear();
-                    for (const auto& pt : func.param_types) {
-                        info.params.push_back({pt, pt});
-                    }
-                    info.return_type = func.return_type;
-                    ctx.functions[func.qualified_name].push_back(info);
-                }
-            }
-        } else if (stmt->kind == ast::NodeKind::IncorporateStmt) {
+        if (stmt->kind == ast::NodeKind::IncorporateStmt) {
             auto* inc = static_cast<ast::IncorporateNode*>(stmt.get());
             for (const auto& item : inc->items) {
                 ctx.imports[item.module] = item.module;

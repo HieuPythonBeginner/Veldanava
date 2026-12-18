@@ -208,7 +208,6 @@ public:
                     global_decls_.push_back(s);
                     break;
                 case ast::NodeKind::IncorporateStmt:
-                case ast::NodeKind::ImportStmt:
                 case ast::NodeKind::NamespaceDecl:
                 case ast::NodeKind::ExportDecl:
                 case ast::NodeKind::InitializeHeavenStmt:

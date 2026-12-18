@@ -51,8 +51,6 @@ inline std::unordered_map<std::string, TokenType> get_keywords() {
         {"realm", TokenType::Namespace},
         {"proclaim", TokenType::Export},
         {"foreign", TokenType::Extern},
-        {"incorporate", TokenType::Import},
-        {"under", TokenType::As},
         {"sanctioned_only", TokenType::Only},
     };
 }

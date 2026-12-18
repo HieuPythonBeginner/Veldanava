@@ -493,7 +493,6 @@ private:
             case ast::NodeKind::FuncDef:
             case ast::NodeKind::GenesisDecl:
             case ast::NodeKind::IncorporateStmt:
-            case ast::NodeKind::ImportStmt:
             case ast::NodeKind::SanctionBlock:
             case ast::NodeKind::GenesisKeywordBlock:
             case ast::NodeKind::InitializeHeavenStmt:

@@ -68,7 +68,6 @@ private:
     bool structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out);
 
     std::unique_ptr<ast::Node> parse_incorporate();
-    std::unique_ptr<ast::Node> parse_import();
     std::unique_ptr<ast::Node> parse_namespace();
     std::unique_ptr<ast::Node> parse_export();
     std::unique_ptr<ast::Node> parse_sanction();

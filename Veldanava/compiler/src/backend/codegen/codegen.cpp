@@ -831,19 +831,10 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
             }
             break;
         }
-        case ast::NodeKind::IncorporateStmt:
-        case ast::NodeKind::ImportStmt: {
+        case ast::NodeKind::IncorporateStmt: {
             std::vector<ast::IncorporateItem> items;
-            if (node->kind == ast::NodeKind::IncorporateStmt) {
-                auto* inc = static_cast<ast::IncorporateNode*>(node);
-                items = inc->items;
-            } else {
-                auto* imp = static_cast<ast::ImportStmtNode*>(node);
-                ast::IncorporateItem it;
-                it.module = imp->module_name;
-                it.mode = ast::IncorporateMode::Whole;
-                items.push_back(it);
-            }
+            auto* inc = static_cast<ast::IncorporateNode*>(node);
+            items = inc->items;
             for (const auto& item : items) {
                 const std::string& module = item.module;
                 incorporate_module(module);

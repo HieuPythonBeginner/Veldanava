@@ -1,7 +1,7 @@
 # Veldanava: bảng đổi tên từ khóa
 
-Tài liệu này ghi lại việc đổi tên từ khóa và tên hàm dựng sẵn của Veldanava.
-Đọc theo thứ tự: bảng đổi, phần không đổi, rồi ghi chú cần xem lại.
+Tài liệu này ghi lại việc đổi tên từ khóa và hàm dựng sẵn của Veldanava.
+Đổi cứng: từ cũ không còn dùng được, không có từ đồng nghĩa (alias).
 
 ## Đổi gì
 
@@ -43,9 +43,18 @@ Chỉ đổi từ khóa ở chỗ là cú pháp. Chuỗi ký tự trong chương
 | `ref` | `bond` |
 | `namespace` | `realm` |
 | `export` | `proclaim` |
-| `import` | `incorporate` |
-| `as` | `under` |
-| `only` | `sanctioned_only` |
+
+## Bảng đổi: import
+
+| Từ cũ | Từ mới |
+|---|---|
+| `Incorporate` | `Incorporate` (giữ nguyên, là cú pháp import duy nhất) |
+
+Đã bỏ:
+
+- `import` (từ khóa riêng, trùng nghĩa với `Incorporate`).
+- `as` (alias của `import`). Không có alias.
+- Lệnh `import x { ... }` dạng chọn lọc: dùng `Incorporate x sanctioned_only a, b;` (từ `only` cũ).
 
 ## Bảng đổi: kiểu và literal
 
@@ -76,18 +85,18 @@ Chỉ đổi từ khóa ở chỗ là cú pháp. Chuỗi ký tự trong chương
 
 ## Bảng đổi: toán tử khai trong `Sanction:`
 
-| Từ cũ | Từ mới |
-|---|---|
-| `plus` | `unification` |
-| `minus` | `separation` |
-| `multi` | `amplification` |
-| `div` | `fragmentation` |
-| `mod` | `modulusesidue` |
-| `bit_and` | `metatron_and` |
-| `bit_or` | `uriel_or` |
-| `bit_xor` | `sariel_xor` |
-| `shl` | `celestial_shift` |
-| `shr` | `inverse_shift` |
+| Từ cũ | Từ mới | Ý nghĩa |
+|---|---|---|
+| `plus` | `unification` | cộng |
+| `minus` | `separation` | trừ |
+| `multi` | `amplification` | nhân |
+| `div` | `fragmentation` | chia |
+| `mod` | `modulusesidue` | chia lấy dư (`%`) |
+| `bit_and` | `metatron_and` | AND bit |
+| `bit_or` | `uriel_or` | OR bit |
+| `bit_xor` | `sariel_xor` | XOR bit |
+| `shl` | `celestial_shift` | dịch trái |
+| `shr` | `inverse_shift` | dịch phải |
 
 ## Bảng đổi: hàm dựng sẵn
 
@@ -121,39 +130,21 @@ Chỉ đổi từ khóa ở chỗ là cú pháp. Chuỗi ký tự trong chương
 
 ## Không đổi
 
-Các mục sau giữ nguyên theo yêu cầu:
-
 - `genesis`, `Genesis`, `Sanction`, `Primordial_Regalia`, `Initialize_Heaven`
 - `#Pre_Descent`, `#Beginning_Eden`
 - `@dragonoid`, `@star_king`
-- `Incorporate` (xem ghi chú 1)
-- Tên module thư viện: `io`, `math`, `string`
+- `Incorporate`
+- Tên module thư viện: `io`, `math`, `string` (ví dụ `Incorporate string;`, `string::str_len(...)`, file `modules/string.veldanava`)
 - Tên nội bộ không phải từ khóa người dùng: `band`, `bor`, `bxor`, `array`, `heap`
 
-## Ghi chú cần xem lại
+## Ghi chú
 
-1. **`import` và `Incorporate` là hai cú pháp khác nhau.**
-   - `incorporate x;` (từ `import`) có alias `under` và import chọn lọc.
-   - `Incorporate x;` nạp module.
-   - Hai chữ chỉ khác chữ hoa và thường. Có thể nên đổi một trong hai.
-
-2. **`none` và `void` đổi chéo.**
-   - `none` thành `void` (hàm).
+1. **`none` và `void` đổi chéo, có chủ đích.**
+   - `none` thành `void` (hàm dựng sẵn).
    - `void` (kiểu) thành `nihility`.
-   - Sau khi đổi, `void` chỉ còn là tên hàm dựng sẵn, không còn là kiểu.
 
-3. **`mod` thành `modulusesidue`** được giữ đúng như bản đề xuất. Có thể là gõ nhầm (ví dụ `modulus_residue`). Nếu muốn sửa, cần đổi lại trong mã, tests và extension, rồi chạy lại toàn bộ suite.
+2. **`mod` là phép chia lấy dư** (`%`), là toán tử thật trong VM và native. Tên `modulusesidue` giữ như đã đề xuất.
 
-4. **`string` vẫn là tên module thư viện.**
-   - Lệnh: `incorporate string;`
-   - Lời gọi: `string::str_len(...)`
-   - File: `modules/string.veldanava`, dòng `realm string:`
-   - Chỉ kiểu `string` (trong tham số, biến) đổi thành `inscription`.
+3. **Thông báo lỗi dùng tên kiểu mới.** Ví dụ `ngoài phạm vi origin_integer32`. Các câu tiếng Việt khác giữ nguyên.
 
-5. **Thông báo lỗi dùng tên kiểu mới.**
-   - Ví dụ: `ngoài phạm vi origin_integer32`.
-   - Các câu tiếng Việt khác trong thông báo giữ nguyên.
-
-6. **Chưa đổi.**
-   - Tài liệu trong `docs/` (ngoài file này), `TODO.md`, `README.md`.
-   - Ngôn ngữ Velzard, Velgrynd, Veldora (không thuộc phạm vi).
+4. **Chưa đổi:** `docs/` (ngoài file này), `TODO.md`, `README.md`. Các file này vẫn ghi cú pháp cũ.

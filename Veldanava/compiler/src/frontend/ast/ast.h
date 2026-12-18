@@ -38,7 +38,6 @@ enum class NodeKind {
     SwitchStmt,
     InitializeHeavenStmt,
     NamespaceDecl,
-    ImportStmt,
     ExportDecl,
 };
 
@@ -286,14 +285,6 @@ struct NamespaceDeclNode : Node {
     std::string name;
     std::vector<std::unique_ptr<Node>> body;
     NamespaceDeclNode() : Node(NodeKind::NamespaceDecl) {}
-};
-
-struct ImportStmtNode : Node {
-    std::string module_name;
-    std::string alias;
-    std::vector<std::string> symbols;
-    bool import_all = true;
-    ImportStmtNode() : Node(NodeKind::ImportStmt) {}
 };
 
 struct ExportDeclNode : Node {

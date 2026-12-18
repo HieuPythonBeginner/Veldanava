@@ -209,12 +209,6 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
             unexpected();
         }
 
-        if (match(lexer::TokenType::Import)) {
-            auto imp = parse_import();
-            if (imp) program->statements.push_back(std::move(imp));
-            continue;
-        }
-
         if (match(lexer::TokenType::Namespace)) {
             auto ns = parse_namespace();
             if (ns) program->statements.push_back(std::move(ns));
@@ -419,33 +413,6 @@ std::unique_ptr<ast::Node> Parser::parse_incorporate() {
         throw std::runtime_error("parse_incorporate: expected ';'");
     }
     return inc;
-}
-
-std::unique_ptr<ast::Node> Parser::parse_import() {
-    check_permission("incorporate");
-    auto imp = std::make_unique<ast::ImportStmtNode>();
-    if (!is_type_name_token(peek())) {
-        unexpected();
-    }
-    imp->module_name = advance().lexeme;
-    if (match(lexer::TokenType::As)) {
-        if (!check(lexer::TokenType::Ident)) unexpected();
-        imp->alias = advance().lexeme;
-    }
-    if (match(lexer::TokenType::LBrace)) {
-        imp->import_all = false;
-        while (!check(lexer::TokenType::RBrace) && !check(lexer::TokenType::Eof)) {
-            if (!check(lexer::TokenType::Ident)) unexpected();
-            imp->symbols.push_back(advance().lexeme);
-            if (match(lexer::TokenType::Comma)) continue;
-            break;
-        }
-        if (!match(lexer::TokenType::RBrace)) unexpected();
-    }
-    if (!match(lexer::TokenType::Semi)) {
-        unexpected();
-    }
-    return imp;
 }
 
 std::unique_ptr<ast::Node> Parser::parse_namespace() {
