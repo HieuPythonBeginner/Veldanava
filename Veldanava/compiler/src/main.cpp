@@ -387,6 +387,8 @@ int main(int argc, char** argv) {
               vm.load(bytecode);
              vm.set_program_args(program_args);
              vm.run(1000000);
+             // Hết ngân sách lệnh mà chưa kết thúc: báo lỗi, không coi là thành công.
+             if (!vm.halted()) throw std::runtime_error("runtime error: vượt quá 1000000 lệnh (có thể lặp vô hạn)");
              if (vm.live_block_count() > 0) {
                  // Cảnh báo rò rỉ: khối heap còn sống khi chương trình kết thúc.
                  cerr << "[WARNING] " << vm.live_block_count() << " heap block(s) never freed (leak):";

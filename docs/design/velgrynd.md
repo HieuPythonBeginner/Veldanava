@@ -1,5 +1,7 @@
 # Velgrynd — Ngôn ngữ đồ họa / shader (GPU)
 
+> **Trạng thái:** bản thiết kế, chưa triển khai. Velgrynd hiện vẫn là JIT C++ cũ.
+
 > Trạng thái: **bản thiết kế đề xuất**, chưa triển khai. Cú pháp trong tài liệu này là minh họa, chưa chốt.
 
 ## 1. Hiện trạng

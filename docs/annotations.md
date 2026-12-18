@@ -1,5 +1,7 @@
 # Veldanava Annotation System
 
+> **Lưu ý:** tài liệu chú thích có thể còn cú pháp cũ. Tên từ khóa hiện tại: [KEYWORDS.md](KEYWORDS.md).
+
 ## Tổng quan
 
 Veldanava hỗ trợ **2 loại gate ở đầu file** (`#`) và **annotation generic** (`@`). Chỉ compiler built-in mới có effect compile-time/runtime; user tự định nghĩa annotation mới không cần sửa lexer.

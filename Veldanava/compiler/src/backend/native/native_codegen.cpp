@@ -263,6 +263,7 @@ private:
         std::string type;
         bool global = false;
         long len = -1;             // chỉ cho mảng array[i32]: số phần tử cố định
+        bool bond = false;         // biến tham chiếu 'bond T': lưu như con trỏ, đọc/ghi tự giải tham chiếu
         // Với biến con trỏ: độ sâu phạm vi sâu nhất của bộ nhớ nó có thể trỏ tới (-1: không trỏ vào khung).
         int stack_depth = -1;
         // Độ sâu phạm vi nơi biến được khai báo (1 = phạm vi ngoài cùng của hàm).
@@ -989,6 +990,12 @@ private:
             fail(n, "mảng literal chỉ dùng để khởi tạo biến array[origin_integer32] khi biên dịch native");
         }
         std::string t = type_str;
+        // bond T: tham chiếu bắt buộc khởi tạo bằng địa chỉ; lưu như con trỏ nhưng dùng như T.
+        bool bond = t.rfind("bond ", 0) == 0;
+        if (bond) {
+            if (!init) fail(n, "tham chiếu 'bond' phải được khởi tạo bằng địa chỉ");
+            t = "spatial_link_core_to " + t.substr(5);
+        }
         int sd = init ? stack_depth(init) : -1;
         if (init) {
             std::string it = expr(init);
@@ -1020,6 +1027,7 @@ private:
         }
         Local l{disp, t};
         l.stack_depth = sd;
+        l.bond = bond;
         scopes_.back()[name] = with_depth(l);
     }
 
@@ -1080,6 +1088,11 @@ private:
                 if (!l) fail(n, "biến '" + id->name + "' không tồn tại trong phạm vi hiện tại");
                 if (l->type == "array[origin_integer32]") fail(n, "mảng không dùng được như giá trị khi biên dịch native (chỉ index và len)");
                 load_var(l);
+                if (l->bond) {  // đọc tham chiếu = đọc giá trị đích
+                    check_access();
+                    bytes({0x48, 0x63, 0x00});  // movsxd rax, dword [rax]
+                    return "origin_integer32";
+                }
                 return l->type;
             }
             case ast::NodeKind::BinaryExpr:
@@ -1337,6 +1350,18 @@ private:
             auto* id = static_cast<ast::IdentifierNode*>(lhs);
             Local* l = find_local(id->name);
             if (!l) fail(b, "biến '" + id->name + "' không tồn tại trong phạm vi hiện tại");
+            if (l->bond) {  // gán vào tham chiếu = ghi qua con trỏ
+                if (l->global) fail(b, "tham chiếu 'bond' toàn cục chưa hỗ trợ khi biên dịch native");
+                std::string brt = expr(b->right.get());
+                if (!is_int(brt)) fail(b, "chỉ ghi được giá trị origin_integer32 qua tham chiếu 'bond', nhận '" + brt + "'");
+                bytes({0x50});              // push rax (giá trị)
+                load_var(l);                // rax = địa chỉ đích
+                check_access();
+                bytes({0x59});              // pop rcx
+                bytes({0x89, 0x08});        // mov [rax], ecx
+                bytes({0x48, 0x89, 0xC8});  // mov rax, rcx
+                return "origin_integer32";
+            }
             std::string lt = l->type;
             if (lt == "array[origin_integer32]") fail(b, "gán toàn bộ mảng chưa hỗ trợ khi biên dịch native");
             if (l->global && is_ptr(lt) && !global_ptr_src_ok(b->right.get())) {

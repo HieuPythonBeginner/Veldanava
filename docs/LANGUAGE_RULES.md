@@ -1,5 +1,7 @@
 # Veldanava Language Rules
 
+> **Lưu ý:** tài liệu này có thể còn cú pháp cũ. Cú pháp hiện tại: [README.md](../README.md); tên từ khóa: [KEYWORDS.md](KEYWORDS.md).
+
 ## Philosophy
 
 Veldanava is a low-level/mid-level hybrid language with systems-programming roots and scripting-style syntax.

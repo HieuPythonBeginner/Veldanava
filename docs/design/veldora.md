@@ -1,5 +1,7 @@
 # Veldora — Ngôn ngữ liên kết và điều phối (host / glue)
 
+> **Trạng thái:** Veldora đang đóng băng tạm thời (không build mặc định).
+
 > Trạng thái: **đóng băng tạm thời**. Không build mặc định (`-DVEL_BUILD_VELDORA=ON` để bật), không phát triển thêm cho tới khi có quyết định mới. Veldanava không còn chuyển file sang Veldora.
 >
 > Bản thiết kế đề xuất, chưa triển khai. Cú pháp trong tài liệu này là minh họa, chưa chốt.
