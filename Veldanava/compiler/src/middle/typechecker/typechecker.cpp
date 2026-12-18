@@ -16,6 +16,10 @@ void register_native_function(const std::string& name, const std::string& return
     g_native_registry[name] = {return_type, min_args, variadic, accepts_any, param_types};
 }
 
+bool is_native_registered(const std::string& name) {
+    return g_native_registry.count(name) > 0;
+}
+
 static void push_scope(TypeContext& ctx) {
     ctx.variable_scopes.emplace_back();
     ctx.mutable_scopes.emplace_back();

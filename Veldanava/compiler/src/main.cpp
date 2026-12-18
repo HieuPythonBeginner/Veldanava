@@ -34,12 +34,16 @@ int main(int argc, char** argv) {
     // Không có --native thì chạy bằng VM như trước.
     std::string native_out;
     bool native_mode = false;
+    std::vector<std::string> program_args;
     for (int i = 2; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--native") {
             native_mode = true;
         } else if (a == "-o" && i + 1 < argc) {
             native_out = argv[++i];
+        } else if (a == "--") {
+            for (int j = i + 1; j < argc; ++j) program_args.push_back(argv[j]);
+            break;
         } else {
             std::cerr << "Error: unknown option " << a << "\n";
             return 1;
@@ -122,6 +126,9 @@ int main(int argc, char** argv) {
             typechecker::register_native_function("io::read_line", "inscription", 0, false, false, {});
             typechecker::register_native_function("io::write_file", "origin_integer32", 2, false, false, {"inscription", "inscription"});
             typechecker::register_native_function("io::read_file", "inscription", 1, false, false, {"inscription"});
+            typechecker::register_native_function("io::write_bytes", "origin_integer32", 2, false, false, {"inscription", "array[origin_integer32]"});
+            typechecker::register_native_function("argc", "origin_integer32", 0, false, false, {});
+            typechecker::register_native_function("argv", "inscription", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("rune_fusion", "inscription", 1, true, true);
             typechecker::register_native_function("genesis_memory", "heap", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("manifest", "nihility", 1, false, false, {"heap"});
@@ -189,7 +196,8 @@ int main(int argc, char** argv) {
             }, 1);
             
             vm.register_function("math::sqrt", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? (int)std::sqrt(argv[0]) : 0;
+                // Khớp thân module: x <= 0 trả 0 (tránh sqrt âm -> NaN -> int không xác định).
+                return (argc > 0 && argv[0] > 0) ? (int)std::sqrt(argv[0]) : 0;
             }, 1);
             
             vm.register_function("math::sin", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
@@ -217,7 +225,18 @@ int main(int argc, char** argv) {
             }, 1);
             
             vm.register_function("math::pow", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc >= 2) return (int)std::pow(argv[0], argv[1]);
+                // Khớp thân module: mũ âm trả 0.
+                if (argc >= 2) return argv[1] < 0 ? 0 : (int)std::pow(argv[0], argv[1]);
+                return 0;
+            }, 2);
+
+            vm.register_function("math::min", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+                if (argc >= 2) return argv[0] < argv[1] ? argv[0] : argv[1];
+                return 0;
+            }, 2);
+
+            vm.register_function("math::max", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+                if (argc >= 2) return argv[0] > argv[1] ? argv[0] : argv[1];
                 return 0;
             }, 2);
             
@@ -244,7 +263,7 @@ int main(int argc, char** argv) {
                 int start = argv[1];
                 if (start < 0) start = 0;
                 if (start > (int)s.size()) start = (int)s.size();
-                int result = vm::make_string_ref(v->add_string(s.substr(start)));
+                vm::Value result = vm::make_string_ref(v->add_string(s.substr(start)));  // 64-bit: không ép int
                 return result;
             }, 2);
 
@@ -323,7 +342,38 @@ int main(int argc, char** argv) {
                  return vm::make_string_ref(v->add_string(result));
              }, -1);
              
-             vm::register_runtime_natives(vm);
+             vm.register_function("argc", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+                return (int)v->program_args().size();
+            }, 0);
+
+            vm.register_function("argv", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+                // Chỉ số ngoài phạm vi trả chuỗi rỗng (không trả 0 là số).
+                if (argc < 1) return vm::make_string_ref(v->add_string(""));
+                const auto& a = v->program_args();
+                long long i = argv[0];
+                if (i < 0 || i >= (long long)a.size()) return vm::make_string_ref(v->add_string(""));
+                return vm::make_string_ref(v->add_string(a[(size_t)i]));
+            }, 1);
+
+            vm.register_function("io::write_bytes", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+                if (argc < 2) return 0;
+                std::string path = decode_str(v, argv[0]);
+                auto* data = v->array_data((int)argv[1]);
+                if (!data) return 0;
+                std::string bytes;
+                bytes.reserve(data->size());
+                for (vm::Value b : *data) {
+                    // Không cắt ngầm: phần tử ngoài 0..255 là lỗi, không ghi gì.
+                    if (b < 0 || b > 255) return 0;
+                    bytes.push_back((char)(unsigned char)b);
+                }
+                std::ofstream f(path, std::ios::binary);
+                if (!f.is_open()) return 0;
+                f.write(bytes.data(), (std::streamsize)bytes.size());
+                return f.good() ? 1 : 0;
+            }, 2);
+
+            vm::register_runtime_natives(vm);
 
              // Hàm extern: đăng ký symbol C (dlsym) trước khi chạy.
              for (const auto& stmt : program->statements) {
@@ -335,6 +385,7 @@ int main(int argc, char** argv) {
              }
              
               vm.load(bytecode);
+             vm.set_program_args(program_args);
              vm.run(1000000);
              if (vm.live_block_count() > 0) {
                  // Cảnh báo rò rỉ: khối heap còn sống khi chương trình kết thúc.
@@ -343,7 +394,14 @@ int main(int argc, char** argv) {
                  cerr << "\n";
              }
              cout << "[OK] Executed " << argv[1] << "\n";
-             return 0;
+             // main -> origin_integer32: mã thoát là giá trị trả về (8 bit thấp, như POSIX).
+             bool main_returns_int = false;
+             for (const auto& stmt : program->statements) {
+                 if (stmt->kind != ast::NodeKind::FuncDef) continue;
+                 auto* fn = static_cast<ast::FuncDefNode*>(stmt.get());
+                 if (fn->name == "main" && fn->return_type == "origin_integer32") main_returns_int = true;
+             }
+             return main_returns_int ? (int)(vm.halt_value() & 0xFF) : 0;
          } catch (const exception& e) {
              cerr << "[ERROR] " << e.what() << " (file: " << argv[1] << ")\n";
              return 1;

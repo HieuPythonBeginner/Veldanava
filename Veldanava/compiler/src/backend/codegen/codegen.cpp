@@ -6,6 +6,7 @@
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
+#include "middle/typechecker/typechecker.h"
 
 namespace codegen {
 
@@ -250,6 +251,12 @@ static int lookup_var(const std::vector<std::unordered_map<std::string, int>>& s
         if (f != it->end()) return f->second;
     }
     return -1;
+}
+
+// mod::fn có bản native trong VM: gọi native, KHÔNG chạy thân của module.
+// Thân module (ví dụ string::str_len trả 0) chỉ là đặc tả; nếu chạy sẽ sai âm thầm.
+static bool routes_to_native(const std::string& name) {
+    return name.find("::") != std::string::npos && ::typechecker::is_native_registered(name);
 }
 
 static std::string required_module_for_function(const std::string& name) {
@@ -1606,7 +1613,8 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     lookup_name = method_key(receiver_base, call->name);
                 }
                 auto it = function_table_.find(lookup_name);
-                bool known_user = it != function_table_.end();
+                // mod::fn có bản native: không dùng thân module (stub) mà gọi native.
+                bool known_user = !routes_to_native(lookup_name) && it != function_table_.end();
                 int target = known_user ? it->second : -1 - add_string(lookup_name);
 
                 // SNAPSHOT window trước khi xếp receiver/args vào param regs.
@@ -1694,7 +1702,8 @@ int CodeGenerator::gen_expr(ast::Node* node) {
             int result_reg = next_reg_++;
             // Quyết định user/native phải giống nhau ở cả hai pass, nên dựa vào tập biết trước.
             // Dùng function_table_ ở đây làm layout pass A khác pass B với lời gọi tới hàm định nghĩa sau.
-            bool is_user_fn = known_user_functions_.count(call->name) || function_table_.count(call->name);
+            bool is_user_fn = !routes_to_native(call->name) &&
+                              (known_user_functions_.count(call->name) || function_table_.count(call->name));
             if (is_user_fn) {
                 // Hàm user: SNAPSHOT window trước khi xếp args vào param regs
                 // (tránh ghi đè param của chính hàm hiện tại khi đệ quy).

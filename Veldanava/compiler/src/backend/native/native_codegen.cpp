@@ -231,9 +231,15 @@ public:
         for (ast::Node* g : global_decls_) emit_global_init(g);
         scopes_.clear();
         a_.call(funcs_["main"].label);
+        // Mã thoát: main -> origin_integer32 thì rdi = rax (giá trị trả về); còn lại 0.
+        // Phải đặt rdi trước khi nạp eax = 60 (mov eax không đụng rdi).
+        if (funcs_["main"].ret == "origin_integer32") {
+            bytes({0x48, 0x89, 0xC7});  // mov rdi, rax
+        } else {
+            bytes({0x31, 0xFF});        // xor edi, edi
+        }
         bytes({0xB8});  // mov eax, 60 (exit)
         a_.imm32(60);
-        bytes({0x31, 0xFF});        // xor edi, edi
         bytes({0x0F, 0x05});        // syscall
 
         // 3. Các hàm người dùng.

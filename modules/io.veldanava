@@ -13,4 +13,8 @@ realm io:
     proclaim invoke read_file(path: inscription) -> inscription:
         deliverance 0;
     ;
+
+    proclaim invoke write_bytes(path: inscription, data: origin_integer32[]) -> origin_integer32:
+        deliverance 0;
+    ;
 ;

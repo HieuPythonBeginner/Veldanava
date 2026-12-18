@@ -424,25 +424,19 @@ std::unique_ptr<ast::Node> Parser::parse_namespace() {
     if (!match(lexer::TokenType::Colon)) throw std::runtime_error("parse_namespace: expected colon");
     if (!check(lexer::TokenType::Indent)) throw std::runtime_error("parse_namespace: expected indent");
     advance();
-    int body_items = 0;
     while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof)) {
         if (match(lexer::TokenType::Semi)) {
             continue;
         }
-        body_items++;
-        std::cerr << "parse_namespace body item " << body_items << ": token=" << (int)peek().type << " (" << peek().lexeme << ")\n";
         auto decl = genesis_declaration();
         ns->body.push_back(std::move(decl));
     }
-    std::cerr << "parse_namespace body done, items=" << body_items << "\n";
     while (check(lexer::TokenType::Dedent)) {
         match(lexer::TokenType::Dedent);
     }
     if (!match(lexer::TokenType::Semi)) {
-        std::cerr << "parse_namespace fail at final semi: got " << (int)peek().type << " (" << peek().lexeme << ")\n";
         throw std::runtime_error("parse_namespace: expected semi");
     }
-    std::cerr << "parse_namespace success: " << ns->name << "\n";
     return ns;
 }
 
