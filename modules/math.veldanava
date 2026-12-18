@@ -35,11 +35,11 @@ realm math:
         verdict x <= 0:
             deliverance 0;
         ;
-        establish origin_integer32 result = 1;
-        establish origin_integer32 prev = 0;
-        endure result != prev:
-            prev = result;
-            result = (result + x / result) / 2;
+        establish origin_integer32 result = x / 2 + 1;
+        establish origin_integer32 next = (result + x / result) / 2;
+        endure next < result:
+            result = next;
+            next = (result + x / result) / 2;
         ;
         deliverance result;
     ;
