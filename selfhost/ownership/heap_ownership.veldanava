@@ -1459,7 +1459,7 @@ invoke ho_check_all(m: spatial_link_core_to origin_integer32, src: inscription, 
 invoke main() -> origin_integer32:
     establish inscription src = revelation<->read_archive(invocation_arguments(0));
     establish origin_integer32 n = chain<->cardinality(src);
-    establish spatial_link_core_to origin_integer32 m = bare_genesis(HO_END * 4 + 64);
+    establish spatial_link_core_to origin_integer32 m = bare_genesis(NO_END * 4 + 64);
     establish origin_integer32 lx = lex_all(src, n, m);
     verdict lx < 0:
         revelation(0 - 1);
@@ -1475,6 +1475,11 @@ invoke main() -> origin_integer32:
     establish origin_integer32 sv = validate_sanctions(m, root);
     verdict sv == 1:
         revelation(0 - 1);
+        primordial_release(m);
+        deliverance 1;
+    ;
+    no_check_all(m, src, root);
+    verdict no_bad == 1:
         primordial_release(m);
         deliverance 1;
     ;

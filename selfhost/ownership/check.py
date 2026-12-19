@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 HERE = Path(__file__).resolve().parent
 PARSER = ROOT / "selfhost" / "parser" / "parser.veldanava"
-FRAG = HERE / "heap_ownership.veldanava"
+FRAGS = [HERE / "normal_ownership.veldanava", HERE / "heap_ownership.veldanava"]
 MAIN_MARK = "// ---------- main ----------"
 SAN_END = "\n;\n\nGenesis:"
 OWN_TAG = "[OWNERSHIP ERROR]"
@@ -34,14 +34,16 @@ OWN_TAG = "[OWNERSHIP ERROR]"
 def combine() -> str:
     parser = PARSER.read_text(encoding="utf-8")
     cut = parser.index(MAIN_MARK)
-    head, frag = parser[:cut], FRAG.read_text(encoding="utf-8")
+    head = parser[:cut]
+    frags = [f.read_text(encoding="utf-8") for f in FRAGS]
     extra = []
-    for line in frag.splitlines():
-        if line.startswith("//@sanction ") and line.strip() != "//@sanction-begin":
-            extra.append("    " + line[len("//@sanction "):].strip())
+    for frag in frags:
+        for line in frag.splitlines():
+            if line.startswith("//@sanction ") and line.strip() != "//@sanction-begin":
+                extra.append("    " + line[len("//@sanction "):].strip())
     marker = head.index(SAN_END)
     head = head[:marker] + "\n" + "\n".join(extra) + head[marker:]
-    return head + "\n" + frag
+    return head + "\n" + "\n".join(frags)
 
 
 def build(tmp: Path, veldanc: str) -> Path:
@@ -85,7 +87,7 @@ def main():
                  + sorted((ROOT / "tests" / "positive").glob("*.veldanava"))
                  + sorted((ROOT / "tests" / "negative").glob("*.veldanava"))
                  + sorted((HERE / "cases").glob("*.veldanava")))
-    total = bad = skipped = 0
+    total = bad = 0
     with tempfile.TemporaryDirectory() as td:
         exe = build(Path(td), veldanc)
         for f in files:
@@ -93,18 +95,12 @@ def main():
             c = cpp_result(veldanc, f)
             v = vel_result(exe, f)
             rel = f.relative_to(ROOT) if f.is_relative_to(ROOT) else f
-            # C++ chạy pass ownership thường trước check_heap: nếu pass thường đã báo lỗi
-            # (thông báo tiếng Anh, ASCII) thì không có kết quả heap để so sánh.
-            if c is not None and c.isascii():
-                skipped += 1
-                continue
-            # Lỗi heap (tiếng Việt) phải trùng từng dòng; không có lỗi thì bản Veldanava
-            # cũng không được báo lỗi.
+            # Pass ownership thường (tiếng Anh) chạy trước check_heap (tiếng Việt) và dừng ở
+            # lỗi đầu tiên; hai bản phải báo đúng cùng một dòng, hoặc cùng không báo.
             if c != v:
                 bad += 1
                 print(f"KHÁC: {rel}\n  C++:       {c}\n  Veldanava: {v}")
-    print(f"tổng {total}, bỏ qua (lỗi ownership thường trước) {skipped}, "
-          f"khác {bad}, khớp {total - skipped - bad}")
+    print(f"tổng {total}, khác {bad}, khớp {total - bad}")
     return 0 if bad == 0 else 1
 
 

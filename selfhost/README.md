@@ -12,7 +12,7 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
 |---|---|---|
 | 1 | Bộ phân tích từ vựng (`lexer.cpp`) | Xong: `selfhost/lexer/lexer.veldanava` |
 | 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction) |
-| 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Chưa bắt đầu |
+| 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (đối chiếu 154/155 ca với C++; ca lệch `test_ref_mutation` do C++ dừng ở pass ownership trước), ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava` (158/158 khớp, kèm ca tự viết) |
 | 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Chưa bắt đầu |
 | 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Chưa bắt đầu |
 
