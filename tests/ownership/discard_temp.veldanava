@@ -5,6 +5,7 @@ Sanction:
     revelation();
     unification;
     amplification;
+    bare_genesis();
 ;
 
 genesis invoke main():

@@ -3,6 +3,7 @@
 
 Sanction:
     revelation();
+    Sanc_invoke flag_only;
 ;
 
 genesis invoke flag_only(b: judgment):

@@ -7,6 +7,12 @@ Sanction:
     separation;
     amplification;
     modulusesidue;
+    Sanc_invoke square;
+    Sanc_invoke fact;
+    Sanc_invoke fib;
+    Sanc_invoke add3;
+    Sanc_invoke is_even;
+    Sanc_invoke is_odd;
 ;
 
 genesis invoke square(n: origin_integer32) -> origin_integer32:

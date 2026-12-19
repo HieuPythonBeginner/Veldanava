@@ -23,6 +23,102 @@ Sanction:
     fragmentation;
     modulusesidue;
     multiplication;
+    Sanc_invoke hsh;
+    Sanc_invoke hlit;
+    Sanc_invoke llit;
+    Sanc_invoke shift31;
+    Sanc_invoke hcat;
+    Sanc_invoke lex_all;
+    Sanc_invoke lex_reset;
+    Sanc_invoke peek;
+    Sanc_invoke isdig;
+    Sanc_invoke isid0;
+    Sanc_invoke isword;
+    Sanc_invoke is_ws;
+    Sanc_invoke kw_is;
+    Sanc_invoke kw_kind;
+    Sanc_invoke emit_fill;
+    Sanc_invoke skip_line;
+    Sanc_invoke scan_str;
+    Sanc_invoke scan_fstr;
+    Sanc_invoke scan_number;
+    Sanc_invoke scan_ident;
+    Sanc_invoke scan_directive;
+    Sanc_invoke scan_annot;
+    Sanc_invoke scan;
+    Sanc_invoke perr_set;
+    Sanc_invoke tty;
+    Sanc_invoke thh;
+    Sanc_invoke tlen;
+    Sanc_invoke accept;
+    Sanc_invoke is_tname;
+    Sanc_invoke mk;
+    Sanc_invoke nget;
+    Sanc_invoke nset;
+    Sanc_invoke addchild;
+    Sanc_invoke addaux;
+    Sanc_invoke mkbin;
+    Sanc_invoke mkun;
+    Sanc_invoke level_op;
+    Sanc_invoke assign_op;
+    Sanc_invoke is_lvalue;
+    Sanc_invoke p_expression;
+    Sanc_invoke p_assignment;
+    Sanc_invoke p_level;
+    Sanc_invoke p_unary;
+    Sanc_invoke p_call_args;
+    Sanc_invoke p_arraylit;
+    Sanc_invoke p_primary;
+    Sanc_invoke p_postfix;
+    Sanc_invoke p_sub_expr;
+    Sanc_invoke p_fstring;
+    Sanc_invoke mk_strlit;
+    Sanc_invoke tnext;
+    Sanc_invoke pthh;
+    Sanc_invoke need_god;
+    Sanc_invoke need_basic;
+    Sanc_invoke kw_has;
+    Sanc_invoke kw_add;
+    Sanc_invoke need_kw_hash;
+    Sanc_invoke prefix_missing;
+    Sanc_invoke p_type;
+    Sanc_invoke p_incorporate;
+    Sanc_invoke p_namespace;
+    Sanc_invoke san_dup;
+    Sanc_invoke p_sanction;
+    Sanc_invoke p_kwblock;
+    Sanc_invoke p_decl;
+    Sanc_invoke p_block;
+    Sanc_invoke p_vardecl;
+    Sanc_invoke p_statement;
+    Sanc_invoke ann_flags;
+    Sanc_invoke p_case_body;
+    Sanc_invoke p_switch;
+    Sanc_invoke p_recognition;
+    Sanc_invoke p_program;
+    Sanc_invoke chlen;
+    Sanc_invoke auxlen;
+    Sanc_invoke dchain;
+    Sanc_invoke daux_h1;
+    Sanc_invoke hdr;
+    Sanc_invoke dump;
+    Sanc_invoke dump_params;
+    Sanc_invoke dump_switch;
+    Sanc_invoke dump_incorporate;
+    Sanc_invoke dump_sanction;
+    Sanc_invoke sv_has;
+    Sanc_invoke sv_opname;
+    Sanc_invoke sv_builtin;
+    Sanc_invoke sv_collect;
+    Sanc_invoke sv_expr;
+    Sanc_invoke sv_kids;
+    Sanc_invoke sv_stmt;
+    Sanc_invoke validate_sanctions;
+    argv();
+    Sanc_invoke sv_callok;
+    Sanc_invoke sv_kids_expr;
+    Sanc_invoke sv_decl_kids;
+    Sanc_invoke sv_decl;
 ;
 
 Genesis:
@@ -159,6 +255,9 @@ establish origin_integer32 TK_Extern = 91;
 establish origin_integer32 TK_DoubleColon = 92;
 establish origin_integer32 TK_Only = 93;
 establish origin_integer32 TK_Annotation = 94;
+establish origin_integer32 TK_SancInvoke = 95;
+establish origin_integer32 TK_SancGenus = 96;
+establish origin_integer32 TK_SancComposaggregate = 97;
 establish origin_integer32 NK_Program = 0;
 establish origin_integer32 NK_Block = 1;
 establish origin_integer32 NK_VarDecl = 2;
@@ -572,6 +671,15 @@ invoke kw_kind(src: inscription, s: origin_integer32, e: origin_integer32) -> or
     ;
     verdict kw_is(src, s, e, "sanctioned_only") == 1:
         deliverance 93;
+    ;
+    verdict kw_is(src, s, e, "Sanc_invoke") == 1:
+        deliverance 95;
+    ;
+    verdict kw_is(src, s, e, "Sanc_genus") == 1:
+        deliverance 96;
+    ;
+    verdict kw_is(src, s, e, "Sanc_composaggregate") == 1:
+        deliverance 97;
     ;
     deliverance 7;
 ;
@@ -1917,44 +2025,74 @@ invoke p_sanction(m: spatial_link_core_to origin_integer32) -> origin_integer32:
         verdict tty(m) == TK_Eof:
             absolute_severance;
         ;
-        verdict is_tname(m) == 0:
-            perr_set(2);
-            absolute_severance;
+        establish origin_integer32 dk = 0;
+        verdict tty(m) == TK_SancInvoke:
+            dk = 2;
         ;
-        establish origin_integer32 nh = thh(m);
-        establish origin_integer32 nl = tlen(m);
-        tp = tp + 1;
-        verdict accept(m, TK_DoubleColon) == 1:
+        verdict tty(m) == TK_SancGenus:
+            dk = 3;
+        ;
+        verdict tty(m) == TK_SancComposaggregate:
+            dk = 4;
+        ;
+        verdict dk != 0:
+            tp = tp + 1;
             verdict tty(m) != TK_Ident:
                 perr_set(2);
                 absolute_severance;
             ;
-            nh = hcat(hcat(nh, hlit("::"), 2), thh(m), tlen(m));
-            nl = nl + 2 + tlen(m);
+            establish origin_integer32 dh = thh(m);
             tp = tp + 1;
-        ;
-        establish origin_integer32 isf = accept(m, TK_LParen);
-        verdict isf == 1:
-            verdict accept(m, TK_RParen) == 0:
+            verdict san_dup(m, san, dh, dk) == 1:
                 perr_set(2);
                 absolute_severance;
             ;
-            verdict san_dup(m, san, nh, 1) == 1:
+            addaux(m, san, mk(m, KSTR, dk, dh));
+            verdict accept(m, TK_Semi) == 0:
                 perr_set(2);
                 absolute_severance;
             ;
-            addaux(m, san, mk(m, KSTR, 1, nh));
         ;
-        verdict isf == 0:
-            verdict san_dup(m, san, nh, 0) == 1:
+        verdict dk == 0:
+            verdict is_tname(m) == 0:
                 perr_set(2);
                 absolute_severance;
             ;
-            addaux(m, san, mk(m, KSTR, 0, nh));
-        ;
-        verdict accept(m, TK_Semi) == 0:
-            perr_set(2);
-            absolute_severance;
+            establish origin_integer32 nh = thh(m);
+            establish origin_integer32 nl = tlen(m);
+            tp = tp + 1;
+            verdict accept(m, TK_DoubleColon) == 1:
+                verdict tty(m) != TK_Ident:
+                    perr_set(2);
+                    absolute_severance;
+                ;
+                nh = hcat(hcat(nh, hlit("::"), 2), thh(m), tlen(m));
+                nl = nl + 2 + tlen(m);
+                tp = tp + 1;
+            ;
+            establish origin_integer32 isf = accept(m, TK_LParen);
+            verdict isf == 1:
+                verdict accept(m, TK_RParen) == 0:
+                    perr_set(2);
+                    absolute_severance;
+                ;
+                verdict san_dup(m, san, nh, 1) == 1:
+                    perr_set(2);
+                    absolute_severance;
+                ;
+                addaux(m, san, mk(m, KSTR, 1, nh));
+            ;
+            verdict isf == 0:
+                verdict san_dup(m, san, nh, 0) == 1:
+                    perr_set(2);
+                    absolute_severance;
+                ;
+                addaux(m, san, mk(m, KSTR, 0, nh));
+            ;
+            verdict accept(m, TK_Semi) == 0:
+                perr_set(2);
+                absolute_severance;
+            ;
         ;
     ;
     endure tty(m) == TK_Dedent:
@@ -2963,11 +3101,15 @@ invoke dump_sanction(m: spatial_link_core_to origin_integer32, idx: origin_integ
     ;
 ;
 
-// ---------- kiểm tra Sanction (validate_sanctions, C++ parser.cpp 1239–1407) ----------
-// Tên operator và tên hàm được lưu thành danh sách KSTR gắn vào nút đầu sv_ops / sv_fns.
-// Lỗi: sv_bad = 1; mọi hàm kiểm tra bỏ qua phần còn lại (như throw của C++).
+// ---------- kiểm tra Sanction (validate_sanctions, C++ parser.cpp 1239–1505) ----------
+// Mỗi danh sách là một nút KSTR; mục là aux KSTR với op = loại (0 toán tử, 1 name();,
+// 2 Sanc_invoke, 3 Sanc_genus, 4 Sanc_composaggregate) và h1 = băm tên.
+// Lỗi: sv_bad = 1; các hàm bỏ qua phần còn lại (như throw của C++).
 establish origin_integer32 sv_ops = 0;
 establish origin_integer32 sv_fns = 0;
+establish origin_integer32 sv_inv = 0;
+establish origin_integer32 sv_gen = 0;
+establish origin_integer32 sv_str = 0;
 establish origin_integer32 sv_bad = 0;
 
 invoke sv_has(m: spatial_link_core_to origin_integer32, st: origin_integer32, h: origin_integer32) -> origin_integer32:
@@ -3105,7 +3247,24 @@ invoke sv_builtin(h: origin_integer32) -> origin_integer32:
     deliverance 0;
 ;
 
-// Bước 1: gom mọi Sanction trong cây (qua Program, Block, If, While, For, Switch, GenesisDecl).
+// Lời gọi hợp lệ: có trong name(); hoặc được Sanc_invoke / Sanc_genus / Sanc_composaggregate khai báo.
+invoke sv_callok(m: spatial_link_core_to origin_integer32, h: origin_integer32) -> origin_integer32:
+    verdict sv_has(m, sv_fns, h) == 1:
+        deliverance 1;
+    ;
+    verdict sv_has(m, sv_inv, h) == 1:
+        deliverance 1;
+    ;
+    verdict sv_has(m, sv_gen, h) == 1:
+        deliverance 1;
+    ;
+    verdict sv_has(m, sv_str, h) == 1:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Bước 1: gom mọi Sanction trong cây (qua Program, Block, If, While, For, Switch, GenesisDecl; không qua FuncDef).
 invoke sv_collect(m: spatial_link_core_to origin_integer32, nd: origin_integer32):
     verdict nd != 0 - 1:
         establish origin_integer32 k = nget(m, nd, 0);
@@ -3117,6 +3276,15 @@ invoke sv_collect(m: spatial_link_core_to origin_integer32, nd: origin_integer32
                 ;
                 verdict nget(m, x, 1) == 1:
                     addaux(m, sv_fns, mk(m, KSTR, 0, nget(m, x, 2)));
+                ;
+                verdict nget(m, x, 1) == 2:
+                    addaux(m, sv_inv, mk(m, KSTR, 0, nget(m, x, 2)));
+                ;
+                verdict nget(m, x, 1) == 3:
+                    addaux(m, sv_gen, mk(m, KSTR, 0, nget(m, x, 2)));
+                ;
+                verdict nget(m, x, 1) == 4:
+                    addaux(m, sv_str, mk(m, KSTR, 0, nget(m, x, 2)));
                 ;
                 x = nget(m, x, 7);
             ;
@@ -3161,15 +3329,22 @@ invoke sv_collect(m: spatial_link_core_to origin_integer32, nd: origin_integer32
     ;
 ;
 
+// Duyệt các con (chuỗi anh em) của biểu thức.
+invoke sv_kids_expr(m: spatial_link_core_to origin_integer32, e: origin_integer32):
+    establish origin_integer32 c = nget(m, e, 5);
+    endure c != 0 - 1:
+        sv_expr(m, c);
+        c = nget(m, c, 7);
+    ;
+;
+
 // Kiểm tra biểu thức (validate_expression).
 invoke sv_expr(m: spatial_link_core_to origin_integer32, e: origin_integer32):
     verdict e != 0 - 1:
         verdict sv_bad == 0:
             establish origin_integer32 k = nget(m, e, 0);
             verdict k == NK_BinaryExpr:
-                establish origin_integer32 l = nget(m, e, 5);
-                sv_expr(m, l);
-                sv_expr(m, nget(m, l, 7));
+                sv_kids_expr(m, e);
                 establish origin_integer32 opn = sv_opname(nget(m, e, 1));
                 verdict opn != 0 - 1:
                     verdict sv_has(m, sv_ops, opn) == 0:
@@ -3178,35 +3353,34 @@ invoke sv_expr(m: spatial_link_core_to origin_integer32, e: origin_integer32):
                 ;
             ;
             verdict k == NK_UnaryExpr:
-                sv_expr(m, nget(m, e, 5));
+                sv_kids_expr(m, e);
             ;
             verdict k == NK_MemberExpr:
-                sv_expr(m, nget(m, e, 5));
+                sv_kids_expr(m, e);
+            ;
+            verdict k == NK_IndexExpr:
+                sv_kids_expr(m, e);
+            ;
+            verdict k == NK_ArrayLit:
+                sv_kids_expr(m, e);
             ;
             verdict k == NK_FuncCall:
-                establish origin_integer32 c = nget(m, e, 5);
-                verdict nget(m, e, 1) == 1:
-                    sv_expr(m, c);
-                    c = nget(m, c, 7);
-                ;
-                establish origin_integer32 eff = nget(m, e, 2);
-                verdict nget(m, e, 3) != 0:
-                    eff = nget(m, e, 3);
-                ;
+                sv_kids_expr(m, e);
                 verdict sv_builtin(nget(m, e, 2)) == 0:
-                    verdict sv_has(m, sv_fns, eff) == 0:
+                    establish origin_integer32 eff = nget(m, e, 2);
+                    verdict nget(m, e, 3) != 0:
+                        eff = nget(m, e, 3);
+                    ;
+                    verdict sv_callok(m, eff) == 0:
                         sv_bad = 1;
                     ;
-                ;
-                endure c != 0 - 1:
-                    sv_expr(m, c);
-                    c = nget(m, c, 7);
                 ;
             ;
         ;
     ;
 ;
 
+// Duyệt các con của một nút (chuỗi anh em) bằng sv_stmt.
 invoke sv_kids(m: spatial_link_core_to origin_integer32, s: origin_integer32):
     establish origin_integer32 c = nget(m, s, 5);
     endure c != 0 - 1:
@@ -3215,83 +3389,131 @@ invoke sv_kids(m: spatial_link_core_to origin_integer32, s: origin_integer32):
     ;
 ;
 
-// Kiểm tra câu lệnh (validate_statement). Nút biểu thức được chuyển cho sv_expr.
+// Kiểm tra câu lệnh (validate_statement). Nút không phải câu lệnh được chuyển cho sv_expr.
 invoke sv_stmt(m: spatial_link_core_to origin_integer32, s: origin_integer32):
     verdict s != 0 - 1:
         verdict sv_bad == 0:
             establish origin_integer32 k = nget(m, s, 0);
+            establish origin_integer32 isst = 0;
             verdict k == NK_Program:
-                sv_kids(m, s);
+                isst = 1;
             ;
             verdict k == NK_Block:
-                sv_kids(m, s);
+                isst = 1;
+            ;
+            verdict k == NK_FuncDef:
+                isst = 1;
             ;
             verdict k == NK_VarDecl:
-                sv_expr(m, nget(m, s, 5));
+                isst = 1;
             ;
             verdict k == NK_ReturnStmt:
-                sv_expr(m, nget(m, s, 5));
+                isst = 1;
             ;
             verdict k == NK_ExprStmt:
-                sv_stmt(m, nget(m, s, 5));
-            ;
-            verdict k == NK_FuncCall:
-                sv_expr(m, s);
-            ;
-            verdict k == NK_Identifier:
-                sv_expr(m, s);
-            ;
-            verdict k == NK_MemberExpr:
-                sv_expr(m, s);
-            ;
-            verdict k == NK_BinaryExpr:
-                sv_expr(m, s);
-            ;
-            verdict k == NK_UnaryExpr:
-                sv_expr(m, s);
+                isst = 1;
             ;
             verdict k == NK_IfStmt:
-                establish origin_integer32 c = nget(m, s, 5);
-                sv_expr(m, c);
-                c = nget(m, c, 7);
-                sv_stmt(m, c);
-                c = nget(m, c, 7);
-                endure c != 0 - 1:
-                    establish origin_integer32 nx = nget(m, c, 7);
-                    verdict nx == 0 - 1:
-                        sv_stmt(m, c);
-                        c = 0 - 1;
-                    ;
-                    verdict nx != 0 - 1:
-                        sv_expr(m, c);
-                        sv_stmt(m, nx);
-                        c = nget(m, nx, 7);
-                    ;
-                ;
+                isst = 1;
             ;
             verdict k == NK_WhileStmt:
-                sv_expr(m, nget(m, s, 5));
-                sv_stmt(m, nget(m, nget(m, s, 5), 7));
+                isst = 1;
             ;
             verdict k == NK_ForStmt:
-                verdict chlen(m, s) == 2:
-                    sv_expr(m, nget(m, s, 5));
-                ;
-                sv_stmt(m, nget(m, s, 6));
+                isst = 1;
             ;
             verdict k == NK_SwitchStmt:
-                sv_expr(m, nget(m, s, 5));
-                establish origin_integer32 x = nget(m, s, 8);
-                endure x != 0 - 1:
-                    verdict chlen(m, x) == 2:
-                        sv_expr(m, nget(m, x, 5));
-                    ;
-                    sv_stmt(m, nget(m, x, 6));
-                    x = nget(m, x, 7);
-                ;
+                isst = 1;
             ;
             verdict k == NK_GenesisDecl:
-                sv_stmt(m, nget(m, s, 5));
+                isst = 1;
+            ;
+            verdict k == NK_NamespaceDecl:
+                isst = 1;
+            ;
+            verdict isst == 1:
+                sv_kids(m, s);
+                verdict k == NK_SwitchStmt:
+                    establish origin_integer32 x = nget(m, s, 8);
+                    endure x != 0 - 1:
+                        sv_kids(m, x);
+                        x = nget(m, x, 7);
+                    ;
+                ;
+            ;
+            verdict isst == 0:
+                sv_expr(m, s);
+            ;
+        ;
+    ;
+;
+
+// Khai báo (check_declarations): hàm và class/struct do người dùng viết phải có Sanc_* tương ứng.
+// Trong realm thì luôn lỗi, vì tên đầy đủ "ns::f" không thể khớp với Sanc_* (chỉ nhận định danh).
+invoke sv_decl_kids(m: spatial_link_core_to origin_integer32, nd: origin_integer32, inrealm: origin_integer32):
+    establish origin_integer32 c = nget(m, nd, 5);
+    endure c != 0 - 1:
+        sv_decl(m, c, inrealm);
+        c = nget(m, c, 7);
+    ;
+;
+
+invoke sv_decl(m: spatial_link_core_to origin_integer32, nd: origin_integer32, inrealm: origin_integer32):
+    verdict nd != 0 - 1:
+        verdict sv_bad == 0:
+            establish origin_integer32 k = nget(m, nd, 0);
+            verdict k == NK_Program:
+                sv_decl_kids(m, nd, inrealm);
+            ;
+            verdict k == NK_Block:
+                sv_decl_kids(m, nd, inrealm);
+            ;
+            verdict k == NK_FuncDef:
+                establish origin_integer32 fok = 0;
+                verdict inrealm == 0:
+                    verdict nget(m, nd, 2) == hlit("main"):
+                        fok = 1;
+                    ;
+                    verdict sv_has(m, sv_inv, nget(m, nd, 2)) == 1:
+                        fok = 1;
+                    ;
+                ;
+                verdict fok == 0:
+                    sv_bad = 1;
+                ;
+                sv_decl_kids(m, nd, inrealm);
+            ;
+            verdict k == NK_GenesisDecl:
+                establish origin_integer32 gk = nget(m, nd, 2);
+                establish origin_integer32 isdecl = 0;
+                verdict gk == hlit("genus"):
+                    isdecl = 1;
+                ;
+                verdict gk == hlit("composaggregate"):
+                    isdecl = 1;
+                ;
+                verdict isdecl == 1:
+                    establish origin_integer32 gok = 0;
+                    verdict inrealm == 0:
+                        verdict gk == hlit("genus"):
+                            verdict sv_has(m, sv_gen, nget(m, nd, 3)) == 1:
+                                gok = 1;
+                            ;
+                        ;
+                        verdict gk == hlit("composaggregate"):
+                            verdict sv_has(m, sv_str, nget(m, nd, 3)) == 1:
+                                gok = 1;
+                            ;
+                        ;
+                    ;
+                    verdict gok == 0:
+                        sv_bad = 1;
+                    ;
+                ;
+                sv_decl_kids(m, nd, inrealm);
+            ;
+            verdict k == NK_NamespaceDecl:
+                sv_decl_kids(m, nd, 1);
             ;
         ;
     ;
@@ -3301,8 +3523,12 @@ invoke sv_stmt(m: spatial_link_core_to origin_integer32, s: origin_integer32):
 invoke validate_sanctions(m: spatial_link_core_to origin_integer32, root: origin_integer32) -> origin_integer32:
     sv_ops = mk(m, KSTR, 0, 0);
     sv_fns = mk(m, KSTR, 0, 0);
+    sv_inv = mk(m, KSTR, 0, 0);
+    sv_gen = mk(m, KSTR, 0, 0);
+    sv_str = mk(m, KSTR, 0, 0);
     sv_bad = 0;
     sv_collect(m, root);
+    sv_decl(m, root, 0);
     sv_stmt(m, root);
     deliverance sv_bad;
 ;

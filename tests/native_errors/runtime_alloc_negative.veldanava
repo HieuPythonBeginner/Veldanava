@@ -4,6 +4,8 @@
 Sanction:
     revelation();
     separation;
+    bare_genesis();
+    primordial_release();
 ;
 
 genesis invoke main():

@@ -6,6 +6,9 @@ Sanction:
     unification;
     separation;
     amplification;
+    Sanc_invoke sum;
+    Sanc_invoke bump;
+    Sanc_invoke second;
 ;
 
 genesis establish origin_integer32[] g = [7, 8, 9];

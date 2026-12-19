@@ -3,6 +3,7 @@
 
 Sanction:
     revelation();
+    Sanc_invoke bad;
 ;
 
 genesis invoke bad() -> spatial_link_core_to origin_integer32:

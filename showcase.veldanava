@@ -40,6 +40,15 @@ Sanction:
     Point();
     sum_pair();
     manhattan();
+    Sanc_genus Point;
+    Sanc_invoke manhattan;
+    Sanc_composaggregate Pair;
+    Sanc_invoke sum_pair;
+    Sanc_invoke fact;
+    Sanc_invoke fib;
+    Sanc_invoke banner;
+    math::sqrt();
+    math::abs();
 ;
 
 // ---------- MODULE: chỉ nhập đúng symbol cần ----------

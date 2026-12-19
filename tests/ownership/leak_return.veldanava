@@ -5,6 +5,8 @@ Sanction:
     revelation();
     unification;
     amplification;
+    Sanc_invoke f;
+    bare_genesis();
 ;
 
 genesis invoke f() -> origin_integer32:

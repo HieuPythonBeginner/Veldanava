@@ -6,6 +6,8 @@ Sanction:
     unification;
     amplification;
     separation;
+    Sanc_invoke readg;
+    Sanc_invoke bump;
 ;
 
 genesis establish origin_integer32 g = 7;

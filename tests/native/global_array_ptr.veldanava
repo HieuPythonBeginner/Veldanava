@@ -3,6 +3,7 @@
 
 Sanction:
     revelation();
+    Sanc_invoke pick;
 ;
 
 genesis establish origin_integer32[] g = [5, 6];

@@ -8,6 +8,7 @@ Sanction:
     amplification;
     fragmentation;
     modulusesidue;
+    Sanc_invoke twice;
 ;
 
 genesis invoke twice(x: origin_integer64) -> origin_integer64:

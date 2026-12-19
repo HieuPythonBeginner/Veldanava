@@ -476,6 +476,22 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
 
     auto parse_flat_entries = [&]() {
         while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Semi) && !check(lexer::TokenType::Eof)) {
+            // Sanc_invoke / Sanc_genus / Sanc_composaggregate <tên>;  -> cấp phép hàm/class/struct do người dùng khai báo.
+            if (check(lexer::TokenType::SancInvoke) || check(lexer::TokenType::SancGenus) ||
+                check(lexer::TokenType::SancComposaggregate)) {
+                std::string kind = peek().type == lexer::TokenType::SancInvoke ? "invoke"
+                                 : peek().type == lexer::TokenType::SancGenus ? "genus"
+                                 : "composaggregate";
+                advance();
+                if (!check(lexer::TokenType::Ident)) unexpected();
+                std::string dname = advance().lexeme;
+                for (const auto& d : san->decls) {
+                    if (d.first == kind && d.second == dname) unexpected();
+                }
+                san->decls.emplace_back(kind, dname);
+                if (!match(lexer::TokenType::Semi)) unexpected();
+                continue;
+            }
             std::string name;
             if (check(lexer::TokenType::Ident)) {
                 name = advance().lexeme;
@@ -1233,7 +1249,10 @@ static bool is_builtin_function(const std::string& name) {
 
 struct SanctionContext {
     std::unordered_set<std::string> operators;
-    std::unordered_set<std::string> funcs;
+    std::unordered_set<std::string> funcs;           // name(); : hàm dựng sẵn, hàm module (io::read_file), ...
+    std::unordered_set<std::string> user_invoke;     // Sanc_invoke: hàm/phương thức do người dùng khai báo
+    std::unordered_set<std::string> user_genus;      // Sanc_genus: class
+    std::unordered_set<std::string> user_struct;     // Sanc_composaggregate: struct
 };
 
 static void collect_sanctions(ast::Node* node, SanctionContext& ctx) {
@@ -1254,6 +1273,11 @@ static void collect_sanctions(ast::Node* node, SanctionContext& ctx) {
             for (const auto& op : sanction->operators) ctx.operators.insert(op);
             for (const auto& fn : sanction->funcs) ctx.funcs.insert(fn);
             for (const auto& cls : sanction->oop) ctx.funcs.insert(cls);
+            for (const auto& d : sanction->decls) {
+                if (d.first == "invoke") ctx.user_invoke.insert(d.second);
+                else if (d.first == "genus") ctx.user_genus.insert(d.second);
+                else if (d.first == "composaggregate") ctx.user_struct.insert(d.second);
+            }
             break;
         }
         case ast::NodeKind::IfStmt: {
@@ -1271,22 +1295,77 @@ static void collect_sanctions(ast::Node* node, SanctionContext& ctx) {
             collect_sanctions(static_cast<ast::WhileStmtNode*>(node)->condition.get(), ctx);
             collect_sanctions(static_cast<ast::WhileStmtNode*>(node)->body.get(), ctx);
             break;
-         case ast::NodeKind::ForStmt:
-             collect_sanctions(static_cast<ast::ForStmtNode*>(node)->bound.get(), ctx);
-             collect_sanctions(static_cast<ast::ForStmtNode*>(node)->body.get(), ctx);
-             break;
-         case ast::NodeKind::SwitchStmt: {
-             auto* sw = static_cast<ast::SwitchStmtNode*>(node);
-             collect_sanctions(sw->condition.get(), ctx);
-             for (auto& sw_case : sw->cases) {
-                 if (sw_case.pattern) collect_sanctions(sw_case.pattern.get(), ctx);
-                 collect_sanctions(sw_case.body.get(), ctx);
-             }
-             break;
-         }
-         case ast::NodeKind::GenesisDecl:
+        case ast::NodeKind::ForStmt:
+            collect_sanctions(static_cast<ast::ForStmtNode*>(node)->bound.get(), ctx);
+            collect_sanctions(static_cast<ast::ForStmtNode*>(node)->body.get(), ctx);
+            break;
+        case ast::NodeKind::SwitchStmt: {
+            auto* sw = static_cast<ast::SwitchStmtNode*>(node);
+            collect_sanctions(sw->condition.get(), ctx);
+            for (auto& sw_case : sw->cases) {
+                if (sw_case.pattern) collect_sanctions(sw_case.pattern.get(), ctx);
+                collect_sanctions(sw_case.body.get(), ctx);
+            }
+            break;
+        }
+        case ast::NodeKind::GenesisDecl:
             collect_sanctions(static_cast<ast::GenesisDeclNode*>(node)->body.get(), ctx);
             break;
+        default:
+            break;
+    }
+}
+
+// Tên gọi được cấp phép: có trong name(); hoặc được Sanc_* khai báo.
+static bool call_is_sanctioned(const std::string& name, const SanctionContext& ctx) {
+    return ctx.funcs.count(name) || ctx.user_invoke.count(name) ||
+           ctx.user_genus.count(name) || ctx.user_struct.count(name);
+}
+
+// Mọi hàm/class/struct do người dùng khai báo phải có Sanc_* tương ứng (trừ main).
+static void check_declarations(ast::Node* node, const SanctionContext& ctx, const std::string& prefix) {
+    if (!node) return;
+    switch (node->kind) {
+        case ast::NodeKind::Program: {
+            auto* program = static_cast<ast::ProgramNode*>(node);
+            for (auto& stmt : program->statements) check_declarations(stmt.get(), ctx, prefix);
+            break;
+        }
+        case ast::NodeKind::Block: {
+            auto* block = static_cast<ast::BlockNode*>(node);
+            for (auto& stmt : block->statements) check_declarations(stmt.get(), ctx, prefix);
+            break;
+        }
+        case ast::NodeKind::FuncDef: {
+            auto* f = static_cast<ast::FuncDefNode*>(node);
+            std::string full = prefix + f->name;
+            if (full != "main" && !ctx.user_invoke.count(full)) {
+                throw std::runtime_error("function '" + full + "' is declared but not sanctioned; add 'Sanc_invoke " + full + ";' to Sanction:");
+            }
+            check_declarations(f->body.get(), ctx, prefix);
+            break;
+        }
+        case ast::NodeKind::GenesisDecl: {
+            auto* g = static_cast<ast::GenesisDeclNode*>(node);
+            if (g->kind == "genus" && !ctx.user_genus.count(prefix + g->name)) {
+                throw std::runtime_error("class '" + prefix + g->name + "' is declared but not sanctioned; add 'Sanc_genus " + prefix + g->name + ";' to Sanction:");
+            }
+            if (g->kind == "composaggregate" && !ctx.user_struct.count(prefix + g->name)) {
+                throw std::runtime_error("struct '" + prefix + g->name + "' is declared but not sanctioned; add 'Sanc_composaggregate " + prefix + g->name + ";' to Sanction:");
+            }
+            check_declarations(g->body.get(), ctx, prefix);
+            break;
+        }
+        case ast::NodeKind::NamespaceDecl: {
+            auto* ns = static_cast<ast::NamespaceDeclNode*>(node);
+            for (auto& item : ns->body) check_declarations(item.get(), ctx, ns->name + "::");
+            break;
+        }
+        case ast::NodeKind::ExportDecl: {
+            auto* ex = static_cast<ast::ExportDeclNode*>(node);
+            check_declarations(ex->declaration.get(), ctx, prefix);
+            break;
+        }
         default:
             break;
     }
@@ -1311,6 +1390,15 @@ static void validate_expression(ast::Node* node, const SanctionContext& ctx) {
         case ast::NodeKind::MemberExpr:
             validate_expression(static_cast<ast::MemberExprNode*>(node)->object.get(), ctx);
             break;
+        case ast::NodeKind::IndexExpr: {
+            auto* ix = static_cast<ast::IndexExprNode*>(node);
+            validate_expression(ix->object.get(), ctx);
+            validate_expression(ix->index.get(), ctx);
+            break;
+        }
+        case ast::NodeKind::ArrayLit:
+            for (auto& el : static_cast<ast::ArrayLitNode*>(node)->elements) validate_expression(el.get(), ctx);
+            break;
         case ast::NodeKind::FuncCall: {
             auto* call = static_cast<ast::FuncCallNode*>(node);
             validate_expression(call->receiver.get(), ctx);
@@ -1318,8 +1406,9 @@ static void validate_expression(ast::Node* node, const SanctionContext& ctx) {
             if (!call->qualified_name.empty()) {
                 effective_name = call->qualified_name;
             }
-            if (!is_builtin_function(call->name) && ctx.funcs.find(effective_name) == ctx.funcs.end()) {
-                throw std::runtime_error("error in Sanction block");
+            if (!is_builtin_function(call->name) && !call_is_sanctioned(effective_name, ctx)) {
+                throw std::runtime_error("function '" + effective_name + "' is not sanctioned; add 'Sanc_invoke " +
+                                         effective_name + ";' or '" + effective_name + "();' to Sanction:");
             }
             for (auto& arg : call->args) validate_expression(arg.get(), ctx);
             break;
@@ -1329,6 +1418,7 @@ static void validate_expression(ast::Node* node, const SanctionContext& ctx) {
     }
 }
 
+// Câu lệnh: duyệt cả thân hàm, khối genus/struct, namespace. Nút không phải câu lệnh được chuyển cho validate_expression.
 static void validate_statement(ast::Node* node, const SanctionContext& ctx) {
     if (!node) return;
     switch (node->kind) {
@@ -1342,6 +1432,9 @@ static void validate_statement(ast::Node* node, const SanctionContext& ctx) {
             for (auto& stmt : block->statements) validate_statement(stmt.get(), ctx);
             break;
         }
+        case ast::NodeKind::FuncDef:
+            validate_statement(static_cast<ast::FuncDefNode*>(node)->body.get(), ctx);
+            break;
         case ast::NodeKind::VarDecl:
             validate_expression(static_cast<ast::VarDeclNode*>(node)->initializer.get(), ctx);
             break;
@@ -1380,26 +1473,28 @@ static void validate_statement(ast::Node* node, const SanctionContext& ctx) {
             }
             break;
         }
-        case ast::NodeKind::FuncCall:
-        case ast::NodeKind::Identifier:
-        case ast::NodeKind::MemberExpr:
-            validate_expression(node, ctx);
-            break;
-        case ast::NodeKind::BinaryExpr:
-            validate_expression(node, ctx);
-            break;
-        case ast::NodeKind::UnaryExpr:
-            validate_expression(node, ctx);
-            break;
         case ast::NodeKind::ExprStmt:
             validate_statement(static_cast<ast::ExprStmtNode*>(node)->expression.get(), ctx);
             break;
         case ast::NodeKind::GenesisDecl:
             validate_statement(static_cast<ast::GenesisDeclNode*>(node)->body.get(), ctx);
             break;
+        case ast::NodeKind::NamespaceDecl:
+            for (auto& item : static_cast<ast::NamespaceDeclNode*>(node)->body) validate_statement(item.get(), ctx);
+            break;
+        case ast::NodeKind::ExportDecl:
+            validate_statement(static_cast<ast::ExportDeclNode*>(node)->declaration.get(), ctx);
+            break;
         case ast::NodeKind::InitializeHeavenStmt:
+        case ast::NodeKind::BreakStmt:
+        case ast::NodeKind::ContinueStmt:
+        case ast::NodeKind::IncorporateStmt:
+        case ast::NodeKind::SanctionBlock:
+        case ast::NodeKind::GenesisKeywordBlock:
             break;
         default:
+            // Biểu thức (Identifier, Literal, FuncCall, BinaryExpr, ...).
+            validate_expression(node, ctx);
             break;
     }
 }
@@ -1407,6 +1502,7 @@ static void validate_statement(ast::Node* node, const SanctionContext& ctx) {
 void validate_sanctions(ast::ProgramNode* program) {
     SanctionContext ctx;
     collect_sanctions(program, ctx);
+    check_declarations(program, ctx, "");
     validate_statement(program, ctx);
 }
 

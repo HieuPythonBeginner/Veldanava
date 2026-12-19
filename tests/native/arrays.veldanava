@@ -5,6 +5,7 @@ Sanction:
     revelation();
     unification;
     amplification;
+    Sanc_invoke sum3;
 ;
 
 genesis invoke sum3() -> origin_integer32:

@@ -274,6 +274,8 @@ struct SanctionBlockNode : Node {
     std::vector<std::string> operators;
     std::vector<std::string> funcs;
     std::vector<std::string> oop;
+    // Sanc_invoke / Sanc_genus / Sanc_composaggregate: (loại, tên). Loại: "invoke", "genus", "composaggregate".
+    std::vector<std::pair<std::string, std::string>> decls;
     SanctionBlockNode() : Node(NodeKind::SanctionBlock) {}
 };
 

@@ -4,6 +4,7 @@
 Sanction:
     revelation();
     unification;
+    Sanc_invoke labs;
 ;
 
 genesis foreign invoke labs(v: origin_integer32) -> origin_integer32;

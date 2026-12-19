@@ -5,6 +5,10 @@ Sanction:
     revelation();
     unification;
     amplification;
+    Sanc_invoke sum_n;
+    Sanc_invoke fill;
+    bare_genesis();
+    primordial_release();
 ;
 
 genesis invoke sum_n(p: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
