@@ -106,26 +106,26 @@ int main(int argc, char** argv) {
             typechecker::register_native_function("domain_span", "origin_integer32", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("cardinality", "origin_integer32", 1, false, false, {"array"});
             typechecker::register_native_function("cataclysm_of_fatality", "nihility", 1, false, false, {"inscription"});
-            typechecker::register_native_function("math::sqrt", "origin_integer32", 1, false, false, {"origin_integer32"});
-            typechecker::register_native_function("math::abs", "origin_integer32", 1, false, false, {"origin_integer32"});
-            typechecker::register_native_function("math::floor", "origin_integer32", 1, false, false, {"origin_integer32"});
-            typechecker::register_native_function("math::ceil", "origin_integer32", 1, false, false, {"origin_integer32"});
-            typechecker::register_native_function("math::pow", "origin_integer32", 2, false, false, {"origin_integer32", "origin_integer32"});
-            typechecker::register_native_function("math::min", "origin_integer32", 2, false, false, {"origin_integer32", "origin_integer32"});
-            typechecker::register_native_function("math::max", "origin_integer32", 2, false, false, {"origin_integer32", "origin_integer32"});
-            typechecker::register_native_function("string::str_len", "origin_integer32", 1, false, false, {"inscription"});
-            typechecker::register_native_function("string::str_concat", "inscription", 2, false, false, {"inscription", "inscription"});
-            typechecker::register_native_function("string::str_eq", "origin_integer32", 2, false, false, {"inscription", "inscription"});
-            typechecker::register_native_function("string::substr", "inscription", 2, false, false, {"inscription", "origin_integer32"});
-            typechecker::register_native_function("string::index_of", "origin_integer32", 2, false, false, {"inscription", "inscription"});
-            typechecker::register_native_function("string::char_at", "origin_integer32", 2, false, false, {"inscription", "origin_integer32"});
-            typechecker::register_native_function("string::int_to_str", "inscription", 1, false, false, {"origin_integer32"});
-            typechecker::register_native_function("io::read_line", "inscription", 0, false, false, {});
-            typechecker::register_native_function("io::write_file", "origin_integer32", 2, false, false, {"inscription", "inscription"});
-            typechecker::register_native_function("io::read_file", "inscription", 1, false, false, {"inscription"});
-            typechecker::register_native_function("io::write_bytes", "origin_integer32", 2, false, false, {"inscription", "array[origin_integer32]"});
-            typechecker::register_native_function("argc", "origin_integer32", 0, false, false, {});
-            typechecker::register_native_function("argv", "inscription", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("math<->sqrt", "origin_integer32", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("math<->abs", "origin_integer32", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("math<->floor", "origin_integer32", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("math<->ceil", "origin_integer32", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("math<->pow", "origin_integer32", 2, false, false, {"origin_integer32", "origin_integer32"});
+            typechecker::register_native_function("math<->min", "origin_integer32", 2, false, false, {"origin_integer32", "origin_integer32"});
+            typechecker::register_native_function("math<->max", "origin_integer32", 2, false, false, {"origin_integer32", "origin_integer32"});
+            typechecker::register_native_function("chain<->cardinality", "origin_integer32", 1, false, false, {"inscription"});
+            typechecker::register_native_function("chain<->rune_fusion", "inscription", 2, false, false, {"inscription", "inscription"});
+            typechecker::register_native_function("chain<->concordance", "origin_integer32", 2, false, false, {"inscription", "inscription"});
+            typechecker::register_native_function("chain<->fragment", "inscription", 2, false, false, {"inscription", "origin_integer32"});
+            typechecker::register_native_function("chain<->seek_rune", "origin_integer32", 2, false, false, {"inscription", "inscription"});
+            typechecker::register_native_function("chain<->rune_at", "origin_integer32", 2, false, false, {"inscription", "origin_integer32"});
+            typechecker::register_native_function("origin_integer<->to_inscription", "inscription", 1, false, false, {"origin_integer32"});
+            typechecker::register_native_function("revelation<->receive_line", "inscription", 0, false, false, {});
+            typechecker::register_native_function("revelation<->inscribe_archive", "origin_integer32", 2, false, false, {"inscription", "inscription"});
+            typechecker::register_native_function("revelation<->read_archive", "inscription", 1, false, false, {"inscription"});
+            typechecker::register_native_function("revelation<->inscribe_bytes", "origin_integer32", 2, false, false, {"inscription", "array[origin_integer32]"});
+            typechecker::register_native_function("invocation_count", "origin_integer32", 0, false, false, {});
+            typechecker::register_native_function("invocation_arguments", "inscription", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("rune_fusion", "inscription", 1, true, true);
             typechecker::register_native_function("genesis_memory", "heap", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("manifest", "nihility", 1, false, false, {"heap"});
@@ -192,57 +192,57 @@ int main(int argc, char** argv) {
                 return argc > 0 ? argv[0] : 0;
             }, 1);
             
-            vm.register_function("math::sqrt", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("math<->sqrt", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 // Khớp thân module: x <= 0 trả 0 (tránh sqrt âm -> NaN -> int không xác định).
                 return (argc > 0 && argv[0].n > 0) ? (int)std::sqrt(argv[0].n) : 0;
             }, 1);
             
-            vm.register_function("math::abs", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("math<->abs", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 return argc > 0 ? std::abs(argv[0].n) : 0;
             }, 1);
             
-            vm.register_function("math::floor", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("math<->floor", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 return argc > 0 ? (int)std::floor(argv[0].n) : 0;
             }, 1);
             
-            vm.register_function("math::ceil", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("math<->ceil", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 return argc > 0 ? (int)std::ceil(argv[0].n) : 0;
             }, 1);
             
-            vm.register_function("math::pow", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("math<->pow", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 // Khớp thân module: mũ âm trả 0.
                 if (argc >= 2) return argv[1].n < 0 ? 0 : (int)std::pow(argv[0].n, argv[1].n);
                 return 0;
             }, 2);
 
-            vm.register_function("math::min", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("math<->min", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc >= 2) return argv[0].n < argv[1].n ? argv[0].n : argv[1].n;
                 return 0;
             }, 2);
 
-            vm.register_function("math::max", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("math<->max", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc >= 2) return argv[0].n > argv[1].n ? argv[0].n : argv[1].n;
                 return 0;
             }, 2);
             
             // String stdlib
-            vm.register_function("string::str_len", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("chain<->cardinality", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 1) return 0;
                 return (int)decode_str(v, argv[0]).size();
             }, 1);
 
-            vm.register_function("string::str_concat", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("chain<->rune_fusion", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return 0;
                 std::string result = decode_str(v, argv[0]) + decode_str(v, argv[1]);
                 return vm::make_string_ref(v->add_string(result));
             }, 2);
 
-            vm.register_function("string::str_eq", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("chain<->concordance", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return 0;
                 return decode_str(v, argv[0]) == decode_str(v, argv[1]) ? 1 : 0;
             }, 2);
 
-            vm.register_function("string::substr", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("chain<->fragment", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return 0;
                 std::string s = decode_str(v, argv[0]);
                 int start = argv[1].n;
@@ -252,7 +252,7 @@ int main(int argc, char** argv) {
                 return result;
             }, 2);
 
-            vm.register_function("string::index_of", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("chain<->seek_rune", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return -1;
                 std::string s = decode_str(v, argv[0]);
                 std::string sub = decode_str(v, argv[1]);
@@ -260,7 +260,7 @@ int main(int argc, char** argv) {
                 return (pos == std::string::npos) ? -1 : (int)pos;
             }, 2);
 
-            vm.register_function("string::char_at", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("chain<->rune_at", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return 0;
                 std::string s = decode_str(v, argv[0]);
                 int idx = argv[1].n;
@@ -268,20 +268,20 @@ int main(int argc, char** argv) {
                 return (int)(unsigned char)s[idx];
             }, 2);
 
-            vm.register_function("string::int_to_str", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("origin_integer<->to_inscription", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 1) return 0;
                 return vm::make_string_ref(v->add_string(std::to_string(argv[0].n)));
             }, 1);
 
             // I/O stdlib
-            vm.register_function("io::read_line", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("revelation<->receive_line", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 (void)argc; (void)argv;
                 std::string line;
                 std::getline(std::cin, line);
                 return vm::make_string_ref(v->add_string(line));
             }, 0);
 
-            vm.register_function("io::write_file", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("revelation<->inscribe_archive", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return 0;
                 std::string path = decode_str(v, argv[0]);
                 std::string content = decode_str(v, argv[1]);
@@ -291,7 +291,7 @@ int main(int argc, char** argv) {
                 return f.good() ? 1 : 0;
             }, 2);
 
-            vm.register_function("io::read_file", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("revelation<->read_archive", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 1) return 0;
                 std::string path = decode_str(v, argv[0]);
                 std::ifstream f(path);
@@ -327,11 +327,11 @@ int main(int argc, char** argv) {
                  return vm::make_string_ref(v->add_string(result));
              }, -1);
              
-             vm.register_function("argc", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+             vm.register_function("invocation_count", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 return (int)v->program_args().size();
             }, 0);
 
-            vm.register_function("argv", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("invocation_arguments", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 // Chỉ số ngoài phạm vi trả chuỗi rỗng (không trả 0 là số).
                 if (argc < 1) return vm::make_string_ref(v->add_string(""));
                 const auto& a = v->program_args();
@@ -340,7 +340,7 @@ int main(int argc, char** argv) {
                 return vm::make_string_ref(v->add_string(a[(size_t)i]));
             }, 1);
 
-            vm.register_function("io::write_bytes", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+            vm.register_function("revelation<->inscribe_bytes", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
                 if (argc < 2) return 0;
                 std::string path = decode_str(v, argv[0]);
                 auto* data = v->array_data((int)argv[1].n);

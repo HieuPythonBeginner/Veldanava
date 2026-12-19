@@ -1,27 +1,27 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
-Incorporate io;
-Incorporate string;
+Incorporate revelation;
+Incorporate chain;
 
 Sanction:
-    io::read_line();
-    string::str_len();
-    string::str_eq();
+    revelation<->receive_line();
+    chain<->cardinality();
+    chain<->concordance();
     revelation();
 ;
 
 genesis invoke main():
-    genesis establish inscription a = io::read_line();
-    genesis establish inscription b = io::read_line();
-    genesis establish inscription c = io::read_line();
-    genesis establish inscription e = io::read_line();
-    genesis establish inscription f = io::read_line();
-    genesis establish inscription g = io::read_line();
-    genesis revelation(string::str_len(a));
-    genesis revelation(string::str_eq(a, "hello"));
-    genesis revelation(string::str_len(b));
-    genesis revelation(string::str_len(c));
-    genesis revelation(string::str_len(e));
-    genesis revelation(string::str_len(f));
-    genesis revelation(string::str_len(g));
+    genesis establish inscription a = revelation<->receive_line();
+    genesis establish inscription b = revelation<->receive_line();
+    genesis establish inscription c = revelation<->receive_line();
+    genesis establish inscription e = revelation<->receive_line();
+    genesis establish inscription f = revelation<->receive_line();
+    genesis establish inscription g = revelation<->receive_line();
+    genesis revelation(chain<->cardinality(a));
+    genesis revelation(chain<->concordance(a, "hello"));
+    genesis revelation(chain<->cardinality(b));
+    genesis revelation(chain<->cardinality(c));
+    genesis revelation(chain<->cardinality(e));
+    genesis revelation(chain<->cardinality(f));
+    genesis revelation(chain<->cardinality(g));
 ;

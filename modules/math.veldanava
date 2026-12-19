@@ -82,7 +82,7 @@ realm math:
 
     // cos(x) = sin(x + 90 độ), cùng kết quả nhân 1000.
     proclaim invoke cos(x: origin_integer32) -> origin_integer32:
-        deliverance math::sin(x + 90);
+        deliverance math<->sin(x + 90);
     ;
 
     // tan(x) với x là độ nguyên; kết quả nhân 1000. tan(90 độ) không xác định: chia cho 0 để báo lỗi lúc chạy.

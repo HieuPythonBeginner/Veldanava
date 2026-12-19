@@ -37,7 +37,7 @@ static void collect_namespace_functions(ast::Node* node, const std::string& ns, 
                 if (!func->is_exported) continue;
                 FunctionSignature sig;
                 sig.name = func->name;
-                sig.qualified_name = current_ns + "::" + func->name;
+                sig.qualified_name = current_ns + "<->" + func->name;
                 for (auto& param : func->params) {
                     sig.param_types.push_back(param.second);
                 }
@@ -108,7 +108,7 @@ bool ModuleLoader::load_module(const std::string& name) {
                 auto* decl = static_cast<ast::FuncDefNode*>(stmt.get());
                 FunctionSignature sig;
                 sig.name = decl->name;
-                sig.qualified_name = name + "::" + decl->name;
+                sig.qualified_name = name + "<->" + decl->name;
                 for (auto& param : decl->params) {
                     sig.param_types.push_back(param.second);
                 }
@@ -143,7 +143,7 @@ std::vector<FunctionSignature> ModuleLoader::get_functions_in_namespace(const st
     std::vector<FunctionSignature> result;
     for (const auto& [mod, funcs] : module_functions_) {
         for (const auto& func : funcs) {
-            if (starts_with(func.qualified_name, ns + "::")) {
+            if (starts_with(func.qualified_name, ns + "<->")) {
                 result.push_back(func);
             }
         }

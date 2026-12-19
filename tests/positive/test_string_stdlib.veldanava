@@ -5,27 +5,28 @@ genesis:
     invoke;
     establish;
 ;
-Incorporate string;
+Incorporate chain;
+Incorporate origin_integer;
 
 Sanction:
-    string::str_len();
-    string::str_concat();
-    string::str_eq();
-    string::substr();
-    string::index_of();
-    string::char_at();
-    string::int_to_str();
+    chain<->cardinality();
+    chain<->rune_fusion();
+    chain<->concordance();
+    chain<->fragment();
+    chain<->seek_rune();
+    chain<->rune_at();
+    origin_integer<->to_inscription();
     revelation();
 ;
 
 invoke main():
     establish inscription s = "Hello World";
-    revelation(string::str_len(s));
-    revelation(string::index_of(s, "World"));
-    revelation(string::char_at(s, 0));
-    revelation(string::str_concat("foo", "bar"));
-    revelation(string::int_to_str(42));
-    revelation(string::str_eq("abc", "abc"));
-    revelation(string::str_eq("abc", "xyz"));
-    revelation(string::substr(s, 6));
+    revelation(chain<->cardinality(s));
+    revelation(chain<->seek_rune(s, "World"));
+    revelation(chain<->rune_at(s, 0));
+    revelation(chain<->rune_fusion("foo", "bar"));
+    revelation(origin_integer<->to_inscription(42));
+    revelation(chain<->concordance("abc", "abc"));
+    revelation(chain<->concordance("abc", "xyz"));
+    revelation(chain<->fragment(s, 6));
 ;

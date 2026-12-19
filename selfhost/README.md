@@ -27,6 +27,10 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
   `tests/negative`, `tests/native`, `tests/native_errors`, `tests/ownership`, `tests/demo`.
   Đã nối vào ctest (`selfhost_parser_suite`).
 
+Bố cục bộ nhớ (parser Veldanava): mỗi nút 12 slot (trường 10 = vị trí văn bản kiểu trong
+arena, trường 11 = độ dài). Văn bản kiểu canonical nằm trong arena từ `TA`, mỗi byte một slot.
+Chạy bằng `bare_genesis(POOL * 5)`: nhỏ hơn có thể báo lỗi truy cập ngoài vùng.
+
 Mã thoát: 2 = lỗi cú pháp, 1 = lỗi Sanction (khớp `main.cpp`). Khi cả hai bên cùng
 lỗi thì mã phải trùng nhau.
 
@@ -36,9 +40,8 @@ Khác biệt đã biết:
 - Parser C++ không đánh số dòng/cột cho nút AST, nên bản Veldanava cũng không.
 - Kiểm tra Sanction duyệt cả thân hàm (`genesis invoke`), phép toán và lời gọi trong
   điều kiện `verdict`, `endure`, `recognition`. Đã đối chiếu với C++ trên các tệp probe.
-- `check_declarations` (C++ và Veldanava) không đi vào `verdict`, `endure`, `fate` nên
-  `genesis invoke` lồng trong các khối này không bị báo thiếu `Sanc_invoke`. Hai bên
-  giữ hành vi giống nhau; đây là kẽ hở đã biết, chưa sửa.
+- `genesis invoke` lồng trong `verdict`, `endure`, `fate` cũng phải có `Sanc_invoke`
+  (đã sửa ở cả C++ và Veldanava, có test `tests/negative/nested_fn_no_sanction`).
 - Từ khóa `Sanc_invoke`, `Sanc_genus`, `Sanc_composaggregate` được bộ tách chữ và
   parser Veldanava nhận diện (token 95, 96, 97), giống `token.h` của C++.
 

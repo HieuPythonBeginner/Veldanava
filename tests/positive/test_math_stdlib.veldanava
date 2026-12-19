@@ -1,28 +1,28 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 Incorporate math;
-Incorporate io;
+Incorporate revelation;
 
 Sanction:
-    math::sqrt();
-    math::pow();
-    math::abs();
-    math::floor();
-    math::ceil();
-    math::min();
-    math::max();
+    math<->sqrt();
+    math<->pow();
+    math<->abs();
+    math<->floor();
+    math<->ceil();
+    math<->min();
+    math<->max();
     revelation();
 ;
 
 genesis invoke main():
-    genesis revelation(math::sqrt(16));
-    genesis revelation(math::sqrt(25));
-    genesis revelation(math::sqrt(100));
-    genesis revelation(math::pow(2, 10));
-    genesis revelation(math::abs(-7));
-    genesis revelation(math::abs(7));
-    genesis revelation(math::min(3, 5));
-    genesis revelation(math::max(3, 5));
-    genesis revelation(math::floor(42));
-    genesis revelation(math::ceil(42));
+    genesis revelation(math<->sqrt(16));
+    genesis revelation(math<->sqrt(25));
+    genesis revelation(math<->sqrt(100));
+    genesis revelation(math<->pow(2, 10));
+    genesis revelation(math<->abs(-7));
+    genesis revelation(math<->abs(7));
+    genesis revelation(math<->min(3, 5));
+    genesis revelation(math<->max(3, 5));
+    genesis revelation(math<->floor(42));
+    genesis revelation(math<->ceil(42));
 ;

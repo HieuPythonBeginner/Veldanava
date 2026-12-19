@@ -1,0 +1,53 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Incorporate chain;
+Incorporate origin_integer;
+
+Sanction:
+    revelation();
+    unification;
+    chain<->cardinality();
+    origin_integer<->to_inscription();
+;
+
+Genesis:
+    invoke;
+    recognition;
+    establish;
+    immutable;
+    deliverance;
+    verdict;
+    otherwise;
+    endure;
+    traverse;
+;
+
+invoke main():
+    establish origin_integer32[] a = [1, 2, 3];
+    establish spatial_link_core_to origin_integer32 p = &a[1];
+    revelation(*p, cardinality(a));
+    establish uncertainty<origin_integer32> s = existent(5);
+    establish uncertainty<origin_integer32> n = void();
+    recognition n:
+        existent(v):
+            revelation(v);
+        ;
+        baseline:
+            revelation(42);
+        ;
+    ;
+    establish causality<origin_integer32, origin_integer32> r = breached(3);
+    recognition r:
+        fulfilled(ok):
+            revelation(ok);
+        ;
+        breached(err):
+            revelation(err);
+        ;
+    ;
+    revelation(unseal(s), fallback_extract(n, 99));
+    revelation(chain<->cardinality("abcd"));
+    revelation(origin_integer<->to_inscription(42));
+    deliverance 0;
+;

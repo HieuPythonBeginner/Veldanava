@@ -47,8 +47,8 @@ Sanction:
     Sanc_invoke fact;
     Sanc_invoke fib;
     Sanc_invoke banner;
-    math::sqrt();
-    math::abs();
+    math<->sqrt();
+    math<->abs();
 ;
 
 // ---------- MODULE: chỉ nhập đúng symbol cần ----------
@@ -168,8 +168,8 @@ invoke main():
     revelation(fib(10));
 
     // --- module math viết bằng Veldanava (Newton sqrt) ---
-    revelation(math::sqrt(144));
-    revelation(math::abs(-9));
+    revelation(math<->sqrt(144));
+    revelation(math<->abs(-9));
 
     // --- dragonoid: biến "thần" sống sót qua Initialize_Heaven ---
     @dragonoid establish origin_integer32 souls = 999;

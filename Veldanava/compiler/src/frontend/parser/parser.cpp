@@ -505,7 +505,7 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
             }
             if (match(lexer::TokenType::DoubleColon)) {
                 if (!check(lexer::TokenType::Ident)) unexpected();
-                name += "::" + advance().lexeme;
+                name += "<->" + advance().lexeme;
             }
             if (get_language_keywords().count(name)) {
                 throw std::runtime_error("'" + name + "' is a language keyword, not a builtin operator. Use Genesis: " + name + "; instead");
@@ -1130,7 +1130,7 @@ std::unique_ptr<ast::Node> Parser::postfix(std::unique_ptr<ast::Node> expr) {
         if (is_qualified && expr->kind == ast::NodeKind::FuncCall) {
             auto* call = static_cast<ast::FuncCallNode*>(expr.get());
             call->qualified_name = call->receiver->kind == ast::NodeKind::Identifier
-                ? static_cast<ast::IdentifierNode*>(call->receiver.get())->name + "::" + call->name
+                ? static_cast<ast::IdentifierNode*>(call->receiver.get())->name + "<->" + call->name
                 : call->name;
         }
     }
@@ -1249,7 +1249,7 @@ static bool is_builtin_function(const std::string& name) {
 
 struct SanctionContext {
     std::unordered_set<std::string> operators;
-    std::unordered_set<std::string> funcs;           // name(); : hàm dựng sẵn, hàm module (io::read_file), ...
+    std::unordered_set<std::string> funcs;           // name(); : hàm dựng sẵn, hàm module (revelation<->read_archive), ...
     std::unordered_set<std::string> user_invoke;     // Sanc_invoke: hàm/phương thức do người dùng khai báo
     std::unordered_set<std::string> user_genus;      // Sanc_genus: class
     std::unordered_set<std::string> user_struct;     // Sanc_composaggregate: struct
@@ -1326,6 +1326,27 @@ static bool call_is_sanctioned(const std::string& name, const SanctionContext& c
 static void check_declarations(ast::Node* node, const SanctionContext& ctx, const std::string& prefix) {
     if (!node) return;
     switch (node->kind) {
+        // Hàm/class lồng trong if, while, for, switch cũng phải được cấp phép (cùng quy tắc như ở cấp chương trình).
+        case ast::NodeKind::IfStmt: {
+            auto* stmt = static_cast<ast::IfStmtNode*>(node);
+            check_declarations(stmt->then_block.get(), ctx, prefix);
+            for (auto& [cond, body] : stmt->elif_chain) {
+                check_declarations(body.get(), ctx, prefix);
+            }
+            check_declarations(stmt->else_block.get(), ctx, prefix);
+            break;
+        }
+        case ast::NodeKind::WhileStmt:
+            check_declarations(static_cast<ast::WhileStmtNode*>(node)->body.get(), ctx, prefix);
+            break;
+        case ast::NodeKind::ForStmt:
+            check_declarations(static_cast<ast::ForStmtNode*>(node)->body.get(), ctx, prefix);
+            break;
+        case ast::NodeKind::SwitchStmt: {
+            auto* sw = static_cast<ast::SwitchStmtNode*>(node);
+            for (auto& sw_case : sw->cases) check_declarations(sw_case.body.get(), ctx, prefix);
+            break;
+        }
         case ast::NodeKind::Program: {
             auto* program = static_cast<ast::ProgramNode*>(node);
             for (auto& stmt : program->statements) check_declarations(stmt.get(), ctx, prefix);
@@ -1358,7 +1379,7 @@ static void check_declarations(ast::Node* node, const SanctionContext& ctx, cons
         }
         case ast::NodeKind::NamespaceDecl: {
             auto* ns = static_cast<ast::NamespaceDeclNode*>(node);
-            for (auto& item : ns->body) check_declarations(item.get(), ctx, ns->name + "::");
+            for (auto& item : ns->body) check_declarations(item.get(), ctx, ns->name + "<->");
             break;
         }
         case ast::NodeKind::ExportDecl: {

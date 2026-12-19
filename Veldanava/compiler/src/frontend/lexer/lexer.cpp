@@ -141,6 +141,9 @@ public:
             case '=': return scan_eq();
             case '!': return scan_ne();
             case '<':
+                if (pos_ + 2 < src_.size() && src_[pos_ + 1] == '-' && src_[pos_ + 2] == '>') {
+                    col_ += 3; pos_ += 3; return Token(TokenType::DoubleColon, "<->");
+                }
                 if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '<') {
                     col_ += 2; pos_ += 2; return Token(TokenType::Shl, "<<");
                 }
@@ -169,9 +172,6 @@ public:
             case ',': col_++; pos_++; return Token(TokenType::Comma, ",");
             case ';': col_++; pos_++; return Token(TokenType::Semi, ";");
             case ':':
-                if (pos_ + 1 < src_.size() && src_[pos_ + 1] == ':') {
-                    col_ += 2; pos_ += 2; return Token(TokenType::DoubleColon, "::");
-                }
                 col_++; pos_++; return Token(TokenType::Colon, ":");
             case '.': col_++; pos_++; return Token(TokenType::Dot, ".");
             case '@': return scan_annotation();

@@ -49,7 +49,7 @@ bool CodeGenerator::is_module_function_available(const std::string& name) const 
 }
 
 std::string CodeGenerator::method_key(const std::string& class_name, const std::string& method_name) const {
-    return class_name + "::" + method_name;
+    return class_name + "<->" + method_name;
 }
 
 static bool starts_with(const std::string& value, const std::string& prefix) {
@@ -201,7 +201,7 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
             for (auto& child : ns->body) {
                 if (child->kind == ast::NodeKind::FuncDef) {
                     auto* func = static_cast<ast::FuncDefNode*>(child.get());
-                    known_user_functions_.insert(ns->name + "::" + func->name);
+                    known_user_functions_.insert(ns->name + "<->" + func->name);
                     if (func->is_exported) known_user_functions_.insert(func->name);
                 }
             }
@@ -254,9 +254,9 @@ static int lookup_var(const std::vector<std::unordered_map<std::string, int>>& s
 }
 
 // mod::fn có bản native trong VM: gọi native, KHÔNG chạy thân của module.
-// Thân module (ví dụ string::str_len trả 0) chỉ là đặc tả; nếu chạy sẽ sai âm thầm.
+// Thân module (ví dụ chain<->cardinality trả 0) chỉ là đặc tả; nếu chạy sẽ sai âm thầm.
 static bool routes_to_native(const std::string& name) {
-    return name.find("::") != std::string::npos && ::typechecker::is_native_registered(name);
+    return name.find("<->") != std::string::npos && ::typechecker::is_native_registered(name);
 }
 
 static std::string required_module_for_function(const std::string& name) {
@@ -265,13 +265,14 @@ static std::string required_module_for_function(const std::string& name) {
         name == "min" || name == "max") {
         return "math";
     }
-    if (name == "read_line" || name == "write_file" || name == "read_file") {
-        return "io";
+    // Tên ngắn của hàm module. `cardinality` và `rune_fusion` không có ở đây vì đã là builtin
+    // dùng chung (đếm mảng, nối chuỗi); chỉ dùng dạng đủ tên chain<->... cho chúng.
+    if (name == "receive_line" || name == "inscribe_archive" || name == "read_archive" ||
+        name == "inscribe_bytes") {
+        return "revelation";
     }
-    if (name == "str_len" || name == "str_concat" || name == "str_eq" ||
-        name == "substr" || name == "index_of" || name == "char_at" ||
-        name == "int_to_str") {
-        return "inscription";
+    if (name == "rune_at" || name == "concordance" || name == "fragment" || name == "seek_rune") {
+        return "chain";
     }
     return "";
 }
@@ -922,7 +923,7 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
                         auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
                         if (decl->kind == "invoke") {
                             std::string original_name = decl->name;
-                            decl->name = module + "::" + original_name;
+                            decl->name = module + "<->" + original_name;
                             if (item.mode == ast::IncorporateMode::Selective) {
                                 bool sel = false;
                                 for (const auto& s : allowed_symbols) if (s == original_name) { sel = true; break; }
@@ -943,7 +944,7 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
                                     if (!sel) continue;
                                 }
                                 std::string original_name = func->name;
-                                func->name = module + "::" + func->name;
+                                func->name = module + "<->" + func->name;
                                 generate_function(func);
                                 func->name = original_name;
                             }
@@ -1671,7 +1672,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 return result_reg;
             }
 
-            if (call->name == "cardinality" && call->args.size() == 1) {
+            if (call->name == "cardinality" && call->qualified_name.empty() && call->args.size() == 1) {
                 int arr_reg = gen_expr(call->args[0].get());
                 int result_reg = next_reg_++;
                 emit(vm::Opcode::ARR_LEN, arr_reg, 0, result_reg);
@@ -1681,10 +1682,10 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 throw std::runtime_error("Module function '" + call->name + "()' requires Incorporate '" + required_module_for_function(call->name) + "'");
             }
             std::string lookup_name = call->name;
-            size_t dcolon = lookup_name.find("::");
+            size_t dcolon = lookup_name.find("<->");
             if (dcolon != std::string::npos) {
                 std::string mod = lookup_name.substr(0, dcolon);
-                std::string sym = lookup_name.substr(dcolon + 2);
+                std::string sym = lookup_name.substr(dcolon + 3);
                 auto sel_it = incorporated_selective_.find(mod);
                 if (sel_it != incorporated_selective_.end()) {
                     bool allowed = false;
@@ -1695,7 +1696,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                             if (!only_list.empty()) only_list += ", ";
                             only_list += s;
                         }
-                        throw std::runtime_error("call to '" + mod + "::" + sym + "' rejected: module '" + mod + "' was incorporated 'only " + only_list + "'");
+                        throw std::runtime_error("call to '" + mod + "<->" + sym + "' rejected: module '" + mod + "' was incorporated 'only " + only_list + "'");
                     }
                 }
                 // known_user_functions_ là tập định nghĩa biết trước (không phụ thuộc pass),

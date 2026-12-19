@@ -1,0 +1,102 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    revelation();
+    unification;
+    separation;
+    amplification;
+    fragmentation;
+    modulusesidue;
+    Sanc_invoke twice;
+    Sanc_invoke get;
+    Sanc_genus Box;
+    Sanc_composaggregate Pt;
+    metatron_and;
+    uriel_or;
+    sariel_xor;
+    celestial_shift;
+    inverse_shift;
+;
+
+Genesis:
+    invoke;
+    verdict;
+    nextlaw;
+    otherwise;
+    endure;
+    traverse;
+    establish;
+    immutable;
+    vessel_of_creation;
+    deliverance;
+    absolute_severance;
+    cycle_shift;
+    genus;
+    composaggregate;
+    fate;
+    recognition;
+    fatebound;
+    baseline;
+    belong;
+;
+
+genesis invoke twice(n: origin_integer32) -> origin_integer32:
+    genesis deliverance n + n;
+;
+
+genesis composaggregate Pt:
+    genesis establish origin_integer32 x;
+    genesis establish origin_integer32 y;
+;
+
+genesis genus Box:
+    genesis establish origin_integer32 v;
+    genesis invoke get(self: Box) -> origin_integer32:
+        genesis deliverance self.v;
+    ;
+;
+
+invoke main():
+    establish origin_integer32 k = 5;
+    immutable origin_integer32 lim = 3;
+    vessel_of_creation origin_integer32 acc = 0;
+    verdict k > lim conjunction k < 10:
+        revelation(1);
+    ;
+    nextlaw k == 5:
+        revelation(2);
+    ;
+    otherwise:
+        revelation(3);
+    ;
+    endure acc < 3:
+        acc += 1;
+    ;
+    traverse i belong domain_span(5):
+        verdict i == 1:
+            cycle_shift;
+        ;
+        verdict i == 4:
+            absolute_severance;
+        ;
+        acc += i;
+    ;
+    revelation(acc);
+    revelation(twice(4));
+    establish Box b = Box(7);
+    revelation(b.get());
+    establish Pt q = Pt(1, 2);
+    revelation(q.x + q.y);
+    fate 2:
+        fatebound 1:
+            revelation(10);
+        ;
+        fatebound 2:
+            revelation(20);
+        ;
+        baseline:
+            revelation(30);
+        ;
+    ;
+;
