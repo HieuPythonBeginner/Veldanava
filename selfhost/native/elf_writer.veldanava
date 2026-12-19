@@ -1,0 +1,65 @@
+// Bộ ghi ELF64 (port của native/include/vel/native/x64_elf.h, build_elf_x64 + write_executable).
+//
+// Ghi header ELF và một segment LOAD vào một khối heap (mỗi ô là một byte), rồi ghi khối đó ra
+// tệp bằng revelation<->inscribe_heap. Đầu vào là mã máy đã có sẵn trong mảng `code`.
+//
+// Tệp này là thư viện: một chương trình khác gọi elf_build(...). Chạy độc lập không có ý nghĩa.
+
+Genesis:
+    establish;
+    verdict;
+    endure;
+    deliverance;
+    invoke;
+;
+
+// Ghi giá trị v dưới dạng nbytes byte little-endian bắt đầu tại off.
+invoke elf_put(h: heap, off: origin_integer32, v: origin_integer32, nbytes: origin_integer32):
+    establish origin_integer32 x = v;
+    establish origin_integer32 i = 0;
+    endure i < nbytes:
+        akashic_write(h, off + i, x % 256);
+        x = x / 256;
+        i = i + 1;
+    ;
+;
+
+// Dựng ảnh ELF trong h (phải có đủ 120 + n ô). base là địa chỉ nạp, bss_size là vùng BSS thêm vào.
+invoke elf_build(h: heap, code: origin_integer32[], base: origin_integer32, bss_size: origin_integer32):
+    establish origin_integer32 n = cardinality(code);
+    establish origin_integer32 total = 120 + n;
+    akashic_write(h, 0, 127);
+    akashic_write(h, 1, 69);
+    akashic_write(h, 2, 76);
+    akashic_write(h, 3, 70);
+    elf_put(h, 4, 2, 1);
+    elf_put(h, 5, 1, 1);
+    elf_put(h, 6, 1, 1);
+    elf_put(h, 16, 2, 2);
+    elf_put(h, 18, 62, 2);
+    elf_put(h, 20, 1, 4);
+    elf_put(h, 24, base + 120, 8);
+    elf_put(h, 32, 64, 8);
+    elf_put(h, 40, 0, 8);
+    elf_put(h, 48, 0, 4);
+    elf_put(h, 52, 64, 2);
+    elf_put(h, 54, 56, 2);
+    elf_put(h, 56, 1, 2);
+    elf_put(h, 58, 64, 2);
+    elf_put(h, 64, 1, 4);
+    elf_put(h, 68, 5, 4);
+    verdict bss_size > 0:
+        elf_put(h, 68, 7, 4);
+    ;
+    elf_put(h, 72, 0, 8);
+    elf_put(h, 80, base, 8);
+    elf_put(h, 88, base, 8);
+    elf_put(h, 96, total, 8);
+    elf_put(h, 104, total + bss_size, 8);
+    elf_put(h, 112, 4096, 8);
+    establish origin_integer32 i = 0;
+    endure i < n:
+        akashic_write(h, 120 + i, code[i]);
+        i = i + 1;
+    ;
+;

@@ -13,7 +13,7 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
 | 1 | Bộ phân tích từ vựng (`lexer.cpp`) | Xong: `selfhost/lexer/lexer.veldanava` |
 | 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction) |
 | 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (đối chiếu 154/155 ca với C++; ca lệch `test_ref_mutation` do C++ dừng ở pass ownership trước), ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava` (158/158 khớp, kèm ca tự viết) |
-| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Đang làm: đã có builtin ghi byte (xem mục dưới); chưa port bộ sinh mã |
+| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Đang làm: bộ ghi ELF xong (`elf_writer.veldanava`, khớp từng byte 4 ca); chưa port bộ sinh mã |
 | 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Chưa bắt đầu |
 
 ## Giai đoạn 2: bộ phân tích cú pháp và AST
@@ -88,3 +88,9 @@ Chạy đối chiếu thủ công (từ gốc repo):
 - Việc còn lại của giai đoạn 4: port `native_codegen.cpp` (3019 dòng) và `x64_elf.h` (113 dòng) sang
   Veldanava, rồi so từng byte với bản C++ trên `tests/native/*.veldanava`, bắt đầu từ `hello.veldanava`
   (1766 byte).
+
+- Bộ ghi ELF: `selfhost/native/elf_writer.veldanava` (port của `x64_elf.h`). Kiểm chứng bằng
+  `selfhost/native/make_elf_case.py`: lấy phần mã của một ELF do C++ sinh, dựng lại bằng Veldanava,
+  so từng byte. Khớp với `hello` (1766), `functions` (2710), `arrays` (2481), `control_flow` (2545).
+- Còn lại: port bộ sinh mã `native_codegen.cpp` (3019 dòng gồm `Asm`, `Gen` và các routine `emit_*`),
+  rồi so với 43 ca `tests/native/`.
