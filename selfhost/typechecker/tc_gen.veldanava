@@ -1,0 +1,284 @@
+// Mã ASCII -> chuỗi một ký tự. Sinh bởi gen_tables.py: không sửa tay.
+// Mã 34 (") và 92 (\) không có trong tên hay kiểu, nên bỏ qua (trả chuỗi rỗng).
+invoke tc_chr(c: origin_integer32) -> inscription:
+    verdict c == 32:
+        deliverance " ";
+    ;
+    verdict c == 33:
+        deliverance "!";
+    ;
+    verdict c == 35:
+        deliverance "#";
+    ;
+    verdict c == 36:
+        deliverance "$";
+    ;
+    verdict c == 37:
+        deliverance "%";
+    ;
+    verdict c == 38:
+        deliverance "&";
+    ;
+    verdict c == 39:
+        deliverance "'";
+    ;
+    verdict c == 40:
+        deliverance "(";
+    ;
+    verdict c == 41:
+        deliverance ")";
+    ;
+    verdict c == 42:
+        deliverance "*";
+    ;
+    verdict c == 43:
+        deliverance "+";
+    ;
+    verdict c == 44:
+        deliverance ",";
+    ;
+    verdict c == 45:
+        deliverance "-";
+    ;
+    verdict c == 46:
+        deliverance ".";
+    ;
+    verdict c == 47:
+        deliverance "/";
+    ;
+    verdict c == 48:
+        deliverance "0";
+    ;
+    verdict c == 49:
+        deliverance "1";
+    ;
+    verdict c == 50:
+        deliverance "2";
+    ;
+    verdict c == 51:
+        deliverance "3";
+    ;
+    verdict c == 52:
+        deliverance "4";
+    ;
+    verdict c == 53:
+        deliverance "5";
+    ;
+    verdict c == 54:
+        deliverance "6";
+    ;
+    verdict c == 55:
+        deliverance "7";
+    ;
+    verdict c == 56:
+        deliverance "8";
+    ;
+    verdict c == 57:
+        deliverance "9";
+    ;
+    verdict c == 58:
+        deliverance ":";
+    ;
+    verdict c == 59:
+        deliverance ";";
+    ;
+    verdict c == 60:
+        deliverance "<";
+    ;
+    verdict c == 61:
+        deliverance "=";
+    ;
+    verdict c == 62:
+        deliverance ">";
+    ;
+    verdict c == 63:
+        deliverance "?";
+    ;
+    verdict c == 64:
+        deliverance "@";
+    ;
+    verdict c == 65:
+        deliverance "A";
+    ;
+    verdict c == 66:
+        deliverance "B";
+    ;
+    verdict c == 67:
+        deliverance "C";
+    ;
+    verdict c == 68:
+        deliverance "D";
+    ;
+    verdict c == 69:
+        deliverance "E";
+    ;
+    verdict c == 70:
+        deliverance "F";
+    ;
+    verdict c == 71:
+        deliverance "G";
+    ;
+    verdict c == 72:
+        deliverance "H";
+    ;
+    verdict c == 73:
+        deliverance "I";
+    ;
+    verdict c == 74:
+        deliverance "J";
+    ;
+    verdict c == 75:
+        deliverance "K";
+    ;
+    verdict c == 76:
+        deliverance "L";
+    ;
+    verdict c == 77:
+        deliverance "M";
+    ;
+    verdict c == 78:
+        deliverance "N";
+    ;
+    verdict c == 79:
+        deliverance "O";
+    ;
+    verdict c == 80:
+        deliverance "P";
+    ;
+    verdict c == 81:
+        deliverance "Q";
+    ;
+    verdict c == 82:
+        deliverance "R";
+    ;
+    verdict c == 83:
+        deliverance "S";
+    ;
+    verdict c == 84:
+        deliverance "T";
+    ;
+    verdict c == 85:
+        deliverance "U";
+    ;
+    verdict c == 86:
+        deliverance "V";
+    ;
+    verdict c == 87:
+        deliverance "W";
+    ;
+    verdict c == 88:
+        deliverance "X";
+    ;
+    verdict c == 89:
+        deliverance "Y";
+    ;
+    verdict c == 90:
+        deliverance "Z";
+    ;
+    verdict c == 91:
+        deliverance "[";
+    ;
+    verdict c == 93:
+        deliverance "]";
+    ;
+    verdict c == 94:
+        deliverance "^";
+    ;
+    verdict c == 95:
+        deliverance "_";
+    ;
+    verdict c == 96:
+        deliverance "`";
+    ;
+    verdict c == 97:
+        deliverance "a";
+    ;
+    verdict c == 98:
+        deliverance "b";
+    ;
+    verdict c == 99:
+        deliverance "c";
+    ;
+    verdict c == 100:
+        deliverance "d";
+    ;
+    verdict c == 101:
+        deliverance "e";
+    ;
+    verdict c == 102:
+        deliverance "f";
+    ;
+    verdict c == 103:
+        deliverance "g";
+    ;
+    verdict c == 104:
+        deliverance "h";
+    ;
+    verdict c == 105:
+        deliverance "i";
+    ;
+    verdict c == 106:
+        deliverance "j";
+    ;
+    verdict c == 107:
+        deliverance "k";
+    ;
+    verdict c == 108:
+        deliverance "l";
+    ;
+    verdict c == 109:
+        deliverance "m";
+    ;
+    verdict c == 110:
+        deliverance "n";
+    ;
+    verdict c == 111:
+        deliverance "o";
+    ;
+    verdict c == 112:
+        deliverance "p";
+    ;
+    verdict c == 113:
+        deliverance "q";
+    ;
+    verdict c == 114:
+        deliverance "r";
+    ;
+    verdict c == 115:
+        deliverance "s";
+    ;
+    verdict c == 116:
+        deliverance "t";
+    ;
+    verdict c == 117:
+        deliverance "u";
+    ;
+    verdict c == 118:
+        deliverance "v";
+    ;
+    verdict c == 119:
+        deliverance "w";
+    ;
+    verdict c == 120:
+        deliverance "x";
+    ;
+    verdict c == 121:
+        deliverance "y";
+    ;
+    verdict c == 122:
+        deliverance "z";
+    ;
+    verdict c == 123:
+        deliverance "{";
+    ;
+    verdict c == 124:
+        deliverance "|";
+    ;
+    verdict c == 125:
+        deliverance "}";
+    ;
+    verdict c == 126:
+        deliverance "~";
+    ;
+    deliverance "";
+;

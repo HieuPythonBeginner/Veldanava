@@ -1,0 +1,272 @@
+// Typechecker Veldanava, phần 1: bố cục bộ nhớ và văn bản (port cơ chế chuỗi của typechecker.cpp).
+//
+// Khác biệt có chủ đích so với C++ (không đổi kết quả báo lỗi):
+//  - Mọi chuỗi (tên, kiểu, thông báo) đều là ID của một "span" trong arena TX. Hai chuỗi giống
+//    nhau khi và chỉ khi có cùng ID (intern). ID 0 là chuỗi rỗng.
+//  - Thông báo lỗi được in ngay ("[TYPE ERROR] ..."), theo đúng thứ tự C++ đẩy vào danh sách lỗi.
+//
+// Tệp này KHÔNG chạy độc lập: check.py ghép sau parser.veldanava (bỏ hàm main) và các
+// phần tc_*.veldanava khác. Các hàm đều nhận `m` (khối nhớ của parser).
+
+// ---------- bố cục khối nhớ của typechecker (ô i32, nối sau vùng HO_END của checker heap) ----------
+establish origin_integer32 TXA = 11480920;      // arena văn bản: TXMAX ô, mỗi ô là một mã ký tự
+establish origin_integer32 TXMAX = 2000000;
+establish origin_integer32 SPS = 13480920;      // span: vị trí đầu trong TXA, SPMAX mục
+establish origin_integer32 SPL = 13680920;      // span: độ dài
+establish origin_integer32 SPMAX = 200000;
+establish origin_integer32 HTB = 13880920;      // bảng băm intern: HTSZ ô, lưu id+1 (0 = trống)
+establish origin_integer32 HTSZ = 262144;
+establish origin_integer32 ENT = 14143064;      // ngăn xếp mục scope: ENTMAX * 5 ô
+establish origin_integer32 ENTMAX = 65536;
+establish origin_integer32 FNB = 14470744;      // bảng hàm/phương thức: FNMAX * 8 ô
+establish origin_integer32 FNMAX = 4096;
+establish origin_integer32 PRB = 14503512;      // tham số (tên, kiểu): PRMAX * 2 ô
+establish origin_integer32 PRMAX = 32768;
+establish origin_integer32 NTB = 14569048;      // hàm native: NTMAX * 7 ô
+establish origin_integer32 NTMAX = 512;
+establish origin_integer32 CLB = 14573144;      // tên lớp: CLMAX ô
+establish origin_integer32 CLMAX = 512;
+establish origin_integer32 FLB = 14573656;      // trường lớp: FLMAX * 4 ô
+establish origin_integer32 FLMAX = 8192;
+establish origin_integer32 IMB = 14606424;      // import: IMMAX * 2 ô
+establish origin_integer32 IMMAX = 256;
+establish origin_integer32 OPB = 14606936;      // toán tử đã sanction (theo thứ tự câu lệnh): OPMAX ô
+establish origin_integer32 OPMAX = 256;
+establish origin_integer32 ARGB = 14607192;     // ngăn xếp đối số kiểu (tách type_args): ARGMAX ô
+establish origin_integer32 ARGMAX = 65536;
+establish origin_integer32 TC_END = 14672728;
+
+// Trạng thái văn bản.
+establish origin_integer32 tx_top = 0;          // ô tiếp theo trong TXA (tính từ TXA)
+establish origin_integer32 sp_n = 0;            // số span đã cấp
+establish origin_integer32 tc_fatal = 0;        // 1 khi hết bộ nhớ của typechecker
+establish origin_integer32 arg_top = 0;         // đỉnh ngăn xếp đối số kiểu
+establish origin_integer32 ta_cnt = 0;          // số đối số của lần tách gần nhất (tc_args)
+
+// ID của các chuỗi cố định (gán trong tc_init).
+establish origin_integer32 T_EMPTY = 0;
+establish origin_integer32 T_I32 = 0;
+establish origin_integer32 T_I64 = 0;
+establish origin_integer32 T_U32 = 0;
+establish origin_integer32 T_U64 = 0;
+establish origin_integer32 T_F32 = 0;
+establish origin_integer32 T_F64 = 0;
+establish origin_integer32 T_JUDG = 0;
+establish origin_integer32 T_INS = 0;
+establish origin_integer32 T_RUNE = 0;
+establish origin_integer32 T_NIH = 0;
+establish origin_integer32 T_HEAP = 0;
+establish origin_integer32 T_Q = 0;
+establish origin_integer32 T_ARRAY = 0;         // "array"
+establish origin_integer32 T_UNC = 0;           // "uncertainty"
+establish origin_integer32 T_CAU = 0;           // "causality"
+establish origin_integer32 T_MODPFX = 0;        // "module<"
+establish origin_integer32 T_PTRPFX = 0;        // "spatial_link_core_to "  (21 ô)
+establish origin_integer32 T_REFPFX = 0;        // "bond "                  (5 ô)
+establish origin_integer32 T_ARRPFX = 0;        // "array["                 (6 ô)
+establish origin_integer32 T_LSEP = 0;          // "<->"
+establish origin_integer32 T_DOT = 0;           // "."
+
+// ---------- span và arena ----------
+
+// Ghi một mã ký tự vào cuối arena.
+invoke tx_put(m: spatial_link_core_to origin_integer32, c: origin_integer32):
+    verdict tx_top >= TXMAX:
+        tc_fatal = 1;
+    ;
+    verdict tx_top < TXMAX:
+        *(m + TXA + tx_top) = c;
+        tx_top = tx_top + 1;
+    ;
+;
+
+invoke tx_slen(m: spatial_link_core_to origin_integer32, id: origin_integer32) -> origin_integer32:
+    deliverance *(m + SPL + id);
+;
+
+invoke tx_sst(m: spatial_link_core_to origin_integer32, id: origin_integer32) -> origin_integer32:
+    deliverance *(m + SPS + id);
+;
+
+// Mã ký tự thứ i của span id.
+invoke tx_ch(m: spatial_link_core_to origin_integer32, id: origin_integer32, i: origin_integer32) -> origin_integer32:
+    deliverance *(m + TXA + *(m + SPS + id) + i);
+;
+
+// Băm đoạn [start, start+len) của arena.
+invoke tx_hash(m: spatial_link_core_to origin_integer32, start: origin_integer32, len: origin_integer32) -> origin_integer32:
+    establish origin_integer32 h = 0;
+    establish origin_integer32 i = 0;
+    endure i < len:
+        h = (h * 31 + *(m + TXA + start + i)) % 1000003;
+        i = i + 1;
+    ;
+    deliverance h;
+;
+
+// Intern đoạn [start, tx_top): trùng span cũ thì bỏ đoạn vừa ghi và trả id cũ.
+invoke tx_intern_top(m: spatial_link_core_to origin_integer32, start: origin_integer32) -> origin_integer32:
+    establish origin_integer32 len = tx_top - start;
+    establish origin_integer32 slot = tx_hash(m, start, len) % HTSZ;
+    endure 1 == 1:
+        establish origin_integer32 e = *(m + HTB + slot);
+        verdict e == 0:
+            absolute_severance;
+        ;
+        establish origin_integer32 id = e - 1;
+        verdict *(m + SPL + id) == len:
+            establish origin_integer32 same = 1;
+            establish origin_integer32 s0 = *(m + SPS + id);
+            establish origin_integer32 i = 0;
+            endure i < len:
+                verdict *(m + TXA + s0 + i) != *(m + TXA + start + i):
+                    same = 0;
+                    absolute_severance;
+                ;
+                i = i + 1;
+            ;
+            verdict same == 1:
+                tx_top = start;
+                deliverance id;
+            ;
+        ;
+        slot = (slot + 1) % HTSZ;
+    ;
+    verdict sp_n >= SPMAX:
+        tc_fatal = 1;
+        deliverance 0;
+    ;
+    establish origin_integer32 nid = sp_n;
+    sp_n = sp_n + 1;
+    *(m + SPS + nid) = start;
+    *(m + SPL + nid) = len;
+    *(m + HTB + slot) = nid + 1;
+    deliverance nid;
+;
+
+// Chuỗi từ literal Veldanava.
+invoke tx_lit(m: spatial_link_core_to origin_integer32, s: inscription) -> origin_integer32:
+    establish origin_integer32 start = tx_top;
+    establish origin_integer32 n = chain<->cardinality(s);
+    establish origin_integer32 i = 0;
+    endure i < n:
+        tx_put(m, chain<->rune_at(s, i));
+        i = i + 1;
+    ;
+    deliverance tx_intern_top(m, start);
+;
+
+// Chuỗi là đoạn [s, e) của nguồn (tên, từ khóa).
+invoke tx_src(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32, e: origin_integer32) -> origin_integer32:
+    establish origin_integer32 start = tx_top;
+    establish origin_integer32 i = s;
+    endure i < e:
+        tx_put(m, chain<->rune_at(src, i));
+        i = i + 1;
+    ;
+    deliverance tx_intern_top(m, start);
+;
+
+// Nối hai chuỗi.
+invoke tx_cat(m: spatial_link_core_to origin_integer32, a: origin_integer32, b: origin_integer32) -> origin_integer32:
+    establish origin_integer32 start = tx_top;
+    establish origin_integer32 i = 0;
+    establish origin_integer32 la = tx_slen(m, a);
+    endure i < la:
+        tx_put(m, tx_ch(m, a, i));
+        i = i + 1;
+    ;
+    i = 0;
+    establish origin_integer32 lb = tx_slen(m, b);
+    endure i < lb:
+        tx_put(m, tx_ch(m, b, i));
+        i = i + 1;
+    ;
+    deliverance tx_intern_top(m, start);
+;
+
+// Đoạn [from, to) của chuỗi a (đã kẹp vào biên).
+invoke tx_sub(m: spatial_link_core_to origin_integer32, a: origin_integer32, from: origin_integer32, to: origin_integer32) -> origin_integer32:
+    establish origin_integer32 start = tx_top;
+    establish origin_integer32 la = tx_slen(m, a);
+    verdict to > la:
+        to = la;
+    ;
+    establish origin_integer32 i = from;
+    endure i < to:
+        tx_put(m, tx_ch(m, a, i));
+        i = i + 1;
+    ;
+    deliverance tx_intern_top(m, start);
+;
+
+// 1 nếu a bắt đầu bằng tiền tố p.
+invoke tx_starts(m: spatial_link_core_to origin_integer32, a: origin_integer32, p: origin_integer32) -> origin_integer32:
+    establish origin_integer32 lp = tx_slen(m, p);
+    verdict tx_slen(m, a) < lp:
+        deliverance 0;
+    ;
+    establish origin_integer32 i = 0;
+    endure i < lp:
+        verdict tx_ch(m, a, i) != tx_ch(m, p, i):
+            deliverance 0;
+        ;
+        i = i + 1;
+    ;
+    deliverance 1;
+;
+
+// Chuỗi inscription của span id (để in). Chỉ hỗ trợ ASCII; tên và kiểu luôn là ASCII.
+invoke tx_ins(m: spatial_link_core_to origin_integer32, id: origin_integer32) -> inscription:
+    establish inscription acc = "";
+    establish origin_integer32 i = 0;
+    establish origin_integer32 n = tx_slen(m, id);
+    endure i < n:
+        acc = chain<->rune_fusion(acc, tc_chr(tx_ch(m, id, i)));
+        i = i + 1;
+    ;
+    deliverance acc;
+;
+
+// Số nguyên không âm dưới dạng chuỗi (thay std::to_string cho các thông báo).
+invoke tc_num(n: origin_integer32) -> inscription:
+    verdict n < 10:
+        deliverance tc_chr(48 + n);
+    ;
+    deliverance chain<->rune_fusion(tc_num(n / 10), tc_chr(48 + n % 10));
+;
+
+// Khởi tạo arena: xóa bảng băm, đặt lại bộ đếm, cấp ID cho các chuỗi cố định.
+invoke tc_text_init(m: spatial_link_core_to origin_integer32):
+    tx_top = 0;
+    sp_n = 0;
+    tc_fatal = 0;
+    arg_top = 0;
+    establish origin_integer32 i = 0;
+    endure i < HTSZ:
+        *(m + HTB + i) = 0;
+        i = i + 1;
+    ;
+    T_EMPTY = tx_lit(m, "");
+    T_I32 = tx_lit(m, "origin_integer32");
+    T_I64 = tx_lit(m, "origin_integer64");
+    T_U32 = tx_lit(m, "origin_unsigned32");
+    T_U64 = tx_lit(m, "origin_unsigned64");
+    T_F32 = tx_lit(m, "astral_float32");
+    T_F64 = tx_lit(m, "astral_float64");
+    T_JUDG = tx_lit(m, "judgment");
+    T_INS = tx_lit(m, "inscription");
+    T_RUNE = tx_lit(m, "rune");
+    T_NIH = tx_lit(m, "nihility");
+    T_HEAP = tx_lit(m, "heap");
+    T_Q = tx_lit(m, "?");
+    T_ARRAY = tx_lit(m, "array");
+    T_UNC = tx_lit(m, "uncertainty");
+    T_CAU = tx_lit(m, "causality");
+    T_MODPFX = tx_lit(m, "module<");
+    T_PTRPFX = tx_lit(m, "spatial_link_core_to ");
+    T_REFPFX = tx_lit(m, "bond ");
+    T_ARRPFX = tx_lit(m, "array[");
+    T_LSEP = tx_lit(m, "<->");
+    T_DOT = tx_lit(m, ".");
+;
