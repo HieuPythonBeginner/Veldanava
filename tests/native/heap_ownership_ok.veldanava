@@ -5,6 +5,12 @@ Sanction:
     revelation();
     unification;
     amplification;
+    Sanc_invoke make_buf;
+    Sanc_invoke wrap;
+    Sanc_invoke sum_buf;
+    Sanc_invoke both;
+    bare_genesis();
+    primordial_release();
 ;
 
 genesis invoke make_buf(n: origin_integer32) -> spatial_link_core_to origin_integer32:

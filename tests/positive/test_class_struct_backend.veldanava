@@ -8,6 +8,10 @@ Sanction:
     Pair();
     sum_pair();
     double_x();
+    Sanc_genus Point;
+    Sanc_invoke double_x;
+    Sanc_composaggregate Pair;
+    Sanc_invoke sum_pair;
 ;
 
 genesis genus Point:

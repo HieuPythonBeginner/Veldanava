@@ -3,6 +3,7 @@
 
 Sanction:
     unification;
+    Sanc_invoke test;
 ;
 
 genesis invoke main():

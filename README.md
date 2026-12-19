@@ -103,6 +103,22 @@ Sanction:
 Using an operator or a non-built-in function without a matching entry is a
 compile error.
 
+Functions, classes and structs you write yourself must be listed too, with
+`Sanc_invoke`, `Sanc_genus` and `Sanc_composaggregate`. Methods count as
+functions, so a method needs `Sanc_invoke <name>;` as well.
+
+```veldanava
+Sanction:
+    Sanc_invoke helper;        // allows helper() and declares genesis invoke helper
+    Sanc_genus Box;            // allows the class Box
+    Sanc_composaggregate Pt;   // allows the struct Pt
+;
+```
+
+A declaration without its `Sanc_*` entry is a compile error at the declaration.
+`main` does not need one. Functions and classes cannot be declared inside a
+`realm`, because their names there (`ns::f`) can never match a `Sanc_*` entry.
+
 ## Incorporate (modules)
 
 `Incorporate` imports a module. Calls use the `module::name` form.

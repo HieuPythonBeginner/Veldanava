@@ -34,9 +34,13 @@ Khác biệt đã biết:
 - Tên được băm (`h = (h*31 + byte) mod 1000003`), nên hai tên khác nhau có thể trùng băm.
   Đối chiếu hiện tại không gặp trường hợp này.
 - Parser C++ không đánh số dòng/cột cho nút AST, nên bản Veldanava cũng không.
-- Thân hàm `genesis invoke` (FuncDef) không được `validate_sanctions` duyệt, cả C++ lẫn
-  Veldanava. Lỗi Sanction chỉ xét các câu lệnh cấp chương trình. Lỗi toán tử trong
-  thân hàm do typechecker báo (`TYPE ERROR`).
+- Kiểm tra Sanction duyệt cả thân hàm (`genesis invoke`), phép toán và lời gọi trong
+  điều kiện `verdict`, `endure`, `recognition`. Đã đối chiếu với C++ trên các tệp probe.
+- `check_declarations` (C++ và Veldanava) không đi vào `verdict`, `endure`, `fate` nên
+  `genesis invoke` lồng trong các khối này không bị báo thiếu `Sanc_invoke`. Hai bên
+  giữ hành vi giống nhau; đây là kẽ hở đã biết, chưa sửa.
+- Từ khóa `Sanc_invoke`, `Sanc_genus`, `Sanc_composaggregate` được bộ tách chữ và
+  parser Veldanava nhận diện (token 95, 96, 97), giống `token.h` của C++.
 
 Chạy đối chiếu thủ công (từ gốc repo):
 

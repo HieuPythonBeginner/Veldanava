@@ -22,6 +22,7 @@ Sanction:
     eq;
     revelation();
     classify();
+    Sanc_invoke classify;
 ;
 
 invoke classify(n: origin_integer32) -> origin_integer32:

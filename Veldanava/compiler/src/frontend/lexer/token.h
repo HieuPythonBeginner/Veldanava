@@ -28,6 +28,7 @@ enum class TokenType {
     Namespace, Export, Extern,
     DoubleColon, Only,
     Annotation,
+    SancInvoke, SancGenus, SancComposaggregate,
 };
 
 struct Token {

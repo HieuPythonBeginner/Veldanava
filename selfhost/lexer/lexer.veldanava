@@ -19,6 +19,23 @@ Sanction:
     amplification;
     fragmentation;
     modulusesidue;
+    Sanc_invoke peek;
+    Sanc_invoke isdig;
+    Sanc_invoke isid0;
+    Sanc_invoke isword;
+    Sanc_invoke is_ws;
+    Sanc_invoke kw_is;
+    Sanc_invoke kw_kind;
+    Sanc_invoke emit_fill;
+    Sanc_invoke skip_line;
+    Sanc_invoke scan_str;
+    Sanc_invoke scan_fstr;
+    Sanc_invoke scan_number;
+    Sanc_invoke scan_ident;
+    Sanc_invoke scan_directive;
+    Sanc_invoke scan_annot;
+    Sanc_invoke scan;
+    argv();
 ;
 
 Genesis:
@@ -253,6 +270,15 @@ invoke kw_kind(src: inscription, s: origin_integer32, e: origin_integer32) -> or
     ;
     verdict kw_is(src, s, e, "sanctioned_only") == 1:
         deliverance 93;
+    ;
+    verdict kw_is(src, s, e, "Sanc_invoke") == 1:
+        deliverance 95;
+    ;
+    verdict kw_is(src, s, e, "Sanc_genus") == 1:
+        deliverance 96;
+    ;
+    verdict kw_is(src, s, e, "Sanc_composaggregate") == 1:
+        deliverance 97;
     ;
     deliverance 7;
 ;

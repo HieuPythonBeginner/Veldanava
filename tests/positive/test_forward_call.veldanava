@@ -5,6 +5,10 @@ Sanction:
     revelation();
     unification;
     amplification;
+    Sanc_invoke f;
+    Sanc_invoke g;
+    Sanc_invoke h;
+    Sanc_invoke k;
 ;
 
 genesis invoke main():

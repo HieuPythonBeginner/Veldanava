@@ -4,6 +4,7 @@
 Sanction:
     revelation();
     unification;
+    Sanc_invoke bad;
 ;
 
 genesis foreign invoke bad(v: astral_float64) -> origin_integer32;

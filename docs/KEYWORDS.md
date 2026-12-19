@@ -128,6 +128,14 @@ Chỉ đổi từ khóa ở chỗ là cú pháp. Chuỗi ký tự trong chương
 | `unwrap_ok` | `unseal_virtue` |
 | `unwrap_err` | `unseal_error` |
 
+## Từ khóa mới: cấp phép khai báo trong `Sanction:`
+
+| Từ khóa | Dùng để |
+|---|---|
+| `Sanc_invoke <tên>;` | Cấp phép hàm do người dùng viết (và phương thức) |
+| `Sanc_genus <tên>;` | Cấp phép class (`genus`) |
+| `Sanc_composaggregate <tên>;` | Cấp phép struct (`composaggregate`) |
+
 ## Không đổi
 
 - `genesis`, `Genesis`, `Sanction`, `Primordial_Regalia`, `Initialize_Heaven`

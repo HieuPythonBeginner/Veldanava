@@ -5,6 +5,7 @@ Sanction:
     revelation();
     unification;
     separation;
+    Sanc_invoke bad;
 ;
 
 genesis invoke bad() -> origin_integer32[]:

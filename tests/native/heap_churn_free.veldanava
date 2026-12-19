@@ -5,6 +5,9 @@ Sanction:
     revelation();
     unification;
     amplification;
+    Sanc_invoke make_base;
+    bare_genesis();
+    primordial_release();
 ;
 
 genesis invoke make_base(n: origin_integer32) -> spatial_link_core_to origin_integer32:
