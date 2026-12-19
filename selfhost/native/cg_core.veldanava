@@ -36,6 +36,10 @@ establish origin_integer32 CT_Q_RECV = 0;
 establish origin_integer32 CT_Q_RDARC = 0;
 establish origin_integer32 CT_Q_INSARC = 0;
 establish origin_integer32 CT_Q_INSHEAP = 0;
+establish origin_integer32 CT_Q_INSBYTES = 0;
+establish origin_integer32 CT_INVC = 0;      // invocation_count (không đủ điều kiện)
+establish origin_integer32 CT_INVA = 0;      // invocation_arguments
+establish origin_integer32 CT_LABS = 0;      // labs
 establish origin_integer32 CT_Q_CARD = 0;
 establish origin_integer32 CT_Q_TOINS = 0;
 establish origin_integer32 CT_Q_FUSE = 0;
@@ -68,6 +72,10 @@ invoke cg_init(m: spatial_link_core_to origin_integer32):
     CT_Q_RDARC = cg_qual("revelation", "read_archive");
     CT_Q_INSARC = cg_qual("revelation", "inscribe_archive");
     CT_Q_INSHEAP = cg_qual("revelation", "inscribe_heap");
+    CT_Q_INSBYTES = cg_qual("revelation", "inscribe_bytes");
+    CT_INVC = tx_lit(m, "invocation_count");
+    CT_INVA = tx_lit(m, "invocation_arguments");
+    CT_LABS = tx_lit(m, "labs");
     CT_Q_CARD = cg_qual("chain", "cardinality");
     CT_Q_TOINS = cg_qual("origin_integer", "to_inscription");
     CT_Q_FUSE = cg_qual("chain", "rune_fusion");
@@ -399,6 +407,87 @@ invoke cg_unary(m: spatial_link_core_to origin_integer32, src: inscription, u: o
 
 // ---------------------------------------------------- lời gọi ----
 
+// Intrinsic không đủ điều kiện: invocation_count, invocation_arguments, labs (C++: io_intrinsic).
+// Trả 1 nếu xử lý được (kết quả kiểu ghi trong cg_call_t); 0 nếu không phải, hoặc tên bị hàm người dùng che.
+invoke cg_plain_intrinsic(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32, name: origin_integer32) -> origin_integer32:
+    verdict nget(m, c, 3) != 0:
+        deliverance 0;
+    ;
+    verdict cg_fn_find(m, name) >= 0:
+        deliverance 0;
+    ;
+    verdict name == CT_INVC:
+        verdict cg_count_args(m, c) != 0:
+            cg_fail(m, "'invocation_count' cần 0 đối số");
+        ;
+        cg_b(m, 72); cg_b(m, 139); cg_b(m, 5);                 // mov rax, [rip+entry]
+        cg_bss_ref(m, cg_entry_off);
+        cg_b(m, 72); cg_b(m, 139); cg_b(m, 0);                 // mov rax, [rax]   (argc thật)
+        cg_b(m, 72); cg_b(m, 131); cg_b(m, 232); cg_b(m, 1);   // sub rax, 1       (bỏ tên chương trình)
+        cg_call_t = T_I32;
+        deliverance 1;
+    ;
+    verdict name == CT_INVA:
+        verdict cg_count_args(m, c) != 1:
+            cg_fail(m, "'invocation_arguments' cần 1 đối số");
+        ;
+        establish origin_integer32 t = cg_expr(m, src, cg_first_arg(m, c));
+        verdict cg_is_int(t) == 0:
+            cg_fail(m, "argv cần số nguyên");
+        ;
+        verdict t == T_I32:
+            cg_movsxd_eax(m);
+        ;
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);               // mov rcx, rax     (i)
+        cg_b(m, 72); cg_b(m, 139); cg_b(m, 53);                // mov rsi, [rip+entry]
+        cg_bss_ref(m, cg_entry_off);
+        cg_b(m, 72); cg_b(m, 139); cg_b(m, 62);                // mov rdi, [rsi]   (argc thật)
+        cg_b(m, 72); cg_b(m, 131); cg_b(m, 239); cg_b(m, 1);   // sub rdi, 1       (số đối số người dùng)
+        establish origin_integer32 empty = cg_new_label(m);
+        establish origin_integer32 scan = cg_new_label(m);
+        establish origin_integer32 done = cg_new_label(m);
+        establish origin_integer32 end = cg_new_label(m);
+        cg_b(m, 72); cg_b(m, 57); cg_b(m, 249);                // cmp rcx, rdi
+        cg_jcc(m, 131, empty);                                 // jae: i < 0 (không dấu) hoặc i >= số đối số
+        cg_b(m, 72); cg_b(m, 139); cg_b(m, 68); cg_b(m, 206); cg_b(m, 16);   // mov rax, [rsi+rcx*8+16] (argv[i+1])
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 199);               // mov rdi, rax
+        cg_b(m, 49); cg_b(m, 210);                             // xor edx, edx
+        cg_bind(m, scan);
+        cg_b(m, 128); cg_b(m, 60); cg_b(m, 23); cg_b(m, 0);    // cmp byte [rdi+rdx], 0
+        cg_jcc(m, 132, done);                                  // je
+        cg_b(m, 72); cg_b(m, 255); cg_b(m, 194);               // inc rdx
+        cg_jmp(m, scan);
+        cg_bind(m, done);
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 248);               // mov rax, rdi
+        cg_jmp(m, end);
+        cg_bind(m, empty);
+        cg_b(m, 49); cg_b(m, 192); cg_b(m, 49); cg_b(m, 210);  // xor eax, eax; xor edx, edx
+        cg_bind(m, end);
+        cg_call_t = T_INS;
+        deliverance 1;
+    ;
+    verdict name == CT_LABS:
+        verdict cg_count_args(m, c) != 1:
+            cg_fail(m, "'labs' cần 1 đối số");
+        ;
+        establish origin_integer32 tl = cg_expr(m, src, cg_first_arg(m, c));
+        verdict cg_is_int(tl) == 0:
+            cg_fail(m, "labs cần số nguyên");
+        ;
+        verdict tl == T_I32:
+            cg_movsxd_eax(m);
+        ;
+        establish origin_integer32 pos = cg_new_label(m);
+        cg_b(m, 72); cg_b(m, 133); cg_b(m, 192);               // test rax, rax
+        cg_jcc(m, 137, pos);                                   // jns
+        cg_b(m, 72); cg_b(m, 247); cg_b(m, 216);               // neg rax
+        cg_bind(m, pos);
+        cg_call_t = T_I32;
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
 // Lời gọi hàm (C++: call). Hiện chỉ có revelation (in ra stdout).
 // Lời gọi hàm (C++: call). revelation in ra stdout; hàm người dùng: đẩy tham số theo thứ tự, call, bỏ tham số.
 invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
@@ -431,6 +520,9 @@ invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, 
             cg_cardinality(m, src, c);
             deliverance T_I32;
         ;
+    ;
+    verdict cg_plain_intrinsic(m, src, c, name) == 1:
+        deliverance cg_call_t;
     ;
     verdict cg_heap_call(m, src, c, name) == 1:
         deliverance cg_call_t;
@@ -888,6 +980,7 @@ invoke cg_vardecl(m: spatial_link_core_to origin_integer32, src: inscription, n:
         ;
     ;
     verdict init >= 0:
+        establish origin_integer32 sd = cg_stack_depth(m, src, init);
         establish origin_integer32 t = cg_expr(m, src, init);
         establish origin_integer32 vt2 = dty;
         verdict dty == T_EMPTY:
@@ -906,6 +999,7 @@ invoke cg_vardecl(m: spatial_link_core_to origin_integer32, src: inscription, n:
         ;
         verdict scoped < 0:
             cg_new_var(m, name, vt2);
+            *(m + CG_LT + 8 * (cg_lt_n - 1) + 6) = sd;     // stack_depth của biến mới (C++: l.stack_depth = sd)
         ;
     ;
 ;
@@ -2301,6 +2395,32 @@ invoke cg_io_call(m: spatial_link_core_to origin_integer32, src: inscription, c:
         cg_b(m, 72); cg_b(m, 131); cg_b(m, 196); cg_b(m, 16);   // add rsp, 16 (bỏ đường dẫn)
         cg_b(m, 49); cg_b(m, 192);                          // xor eax, eax
         cg_bind(m, end17);
+        cg_call_t = T_I32;
+        deliverance 1;
+    ;
+    verdict q == CT_Q_INSBYTES:
+        verdict na != 2:
+            cg_fail(m, "'revelation<->inscribe_bytes' cần 2 đối số");
+        ;
+        ta = cg_expr(m, src, a0);
+        verdict cg_is_str(ta) == 0:
+            cg_fail(m, "revelation<->inscribe_bytes cần inscription ở đối số 1");
+        ;
+        cg_b(m, 80); cg_b(m, 82);                           // push rax; push rdx (đường dẫn)
+        cg_push_array_arg(m, src, nget(m, a0, 7));          // push base; push len
+        cg_b(m, 89); cg_b(m, 94);                           // pop rcx (len); pop rsi (base)
+        cg_call(m, L_pack);                                 // rax = buf byte, rdx = 1 nếu mọi phần tử 0..255
+        establish origin_integer32 bad16 = cg_new_label(m);
+        establish origin_integer32 end16 = cg_new_label(m);
+        cg_b(m, 72); cg_b(m, 133); cg_b(m, 210);            // test rdx, rdx
+        cg_jcc(m, 132, bad16);                              // jz: có phần tử ngoài 0..255 -> không ghi gì
+        cg_b(m, 80); cg_b(m, 81);                           // push rax (buf); push rcx (len)
+        cg_emit_open_write(m);
+        cg_jmp(m, end16);
+        cg_bind(m, bad16);
+        cg_b(m, 72); cg_b(m, 131); cg_b(m, 196); cg_b(m, 16);   // add rsp, 16 (bỏ đường dẫn)
+        cg_b(m, 49); cg_b(m, 192);                          // xor eax, eax
+        cg_bind(m, end16);
         cg_call_t = T_I32;
         deliverance 1;
     ;

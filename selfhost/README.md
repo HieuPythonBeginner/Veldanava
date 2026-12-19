@@ -13,8 +13,8 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
 | 1 | Bộ phân tích từ vựng (`lexer.cpp`) | Xong: `selfhost/lexer/lexer.veldanava` |
 | 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction) |
 | 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (đối chiếu 154/155 ca với C++; ca lệch `test_ref_mutation` do C++ dừng ở pass ownership trước), ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava` (158/158 khớp, kèm ca tự viết) |
-| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Đang làm: bộ ghi ELF, `Asm`, runtime khớp từng byte; `Gen` khớp 10/24 ca `tests/native` (hello, functions, control_flow, forward_call, i64_basic, i64_wide_ops, int_min_div, var_declaration, globals_loops, switch_in_loop). Còn 14 ca: mảng, con trỏ, heap, `read_line`, lớp |
-| 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Chưa bắt đầu |
+| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Gen khớp từng byte 24/24 ca `tests/native` (ELF và đầu ra). Driver `cg_main` đã đủ chuỗi: lex → parse → sanction → ownership thường → heap → typecheck → sinh mã → ELF. Mã thoát khớp `main.cpp` trên các tệp `tests/negative`, `tests/ownership`, `tests/native_errors`, `tests/positive`, `tests/native`. Còn khoảng cách đã biết: xem mục giai đoạn 4 bên dưới |
+| 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Chưa bắt đầu (điều kiện: mục 4 còn khoảng cách bên dưới) |
 
 ## Giai đoạn 2: bộ phân tích cú pháp và AST
 
@@ -68,47 +68,37 @@ Chạy đối chiếu thủ công (từ gốc repo):
 
     VELDANC=/đường/veldanc python3 selfhost/lexer/check.py
 
-## Giai đoạn 4: điểm nghẽn đã biết
+## Giai đoạn 4: trạng thái và khoảng cách đã biết
 
-- Mốc kiểm tra: `veldanc tests/native/hello.veldanava --native -o hello` (C++) sinh tệp 1766 byte.
-  Bản Veldanava phải sinh đúng từng byte đó.
-- Bộ sinh mã C++ (`native_codegen.cpp`, 3019 dòng) và bộ ghi ELF (`native/include/vel/native/x64_elf.h`,
-  113 dòng) đều cần được port.
-- Điểm nghẽn: ghi tệp nhị phân cần một mảng `origin_integer32[]` có kích thước đúng bằng số byte. Mảng
-  native chỉ tạo được từ literal `[..]` (kích thước cố định lúc biên dịch) hoặc từ lời gọi hàm trả về mảng
-  (`declare_array`, `native_codegen.cpp` dòng 1046). Không có cách tạo mảng có kích thước lúc chạy, nên
-  trình biên dịch Veldanava không ghi được ELF tùy kích thước. Giải pháp cần runtime mới (một builtin ghi
-  byte từ vùng heap), mà ràng buộc hiện tại là chưa mở rộng runtime.
+Kiểm chứng (từ gốc repo, cần `VELDANC`):
 
-- Đã xử lý: thêm builtin `revelation<->inscribe_heap(path, h)` (VM, native, typechecker, module stub). Ghi
-  mọi phần tử của khối heap `h` làm byte; phần tử ngoài 0..255 thì trả 0 và không ghi gì. Native dùng lại
-  đường đóng gói của `inscribe_bytes` với base và độ dài lấy từ mô tả heap. Kiểm thử:
-  `tests/native/heap_inscribe.veldanava` (VM và native cho cùng kết quả, `native_test.py` 43/0,
-  `test_runner.py` 119/119, `cmp.py` 155 khớp và 1 lệch đã biết).
-- Việc còn lại của giai đoạn 4: port `native_codegen.cpp` (3019 dòng) và `x64_elf.h` (113 dòng) sang
-  Veldanava, rồi so từng byte với bản C++ trên `tests/native/*.veldanava`, bắt đầu từ `hello.veldanava`
-  (1766 byte).
+- `build_gen.py /tmp/gen/cg.veldanava` rồi `check_gen.py /tmp/gen/cg.veldanava.bin`: 24/24 ca
+  `tests/native` khớp ELF C++ từng byte và đầu ra với `.expected`.
+- `make_elf_case.py`, `check_blocks.py`: khối `Asm`, runtime và bộ ghi ELF khớp từng byte.
+- Mã thoát của `cg_main` so với `veldanc --native`: lỗi cú pháp và ownership/kiểu/sanction đều khớp
+  (C++ trả 1 cho lỗi cú pháp, như `main.cpp`).
 
-- Bộ ghi ELF: `selfhost/native/elf_writer.veldanava` (port của `x64_elf.h`). Kiểm chứng bằng
-  `selfhost/native/make_elf_case.py`: lấy phần mã của một ELF do C++ sinh, dựng lại bằng Veldanava,
-  so từng byte. Khớp với `hello` (1766), `functions` (2710), `arrays` (2481), `control_flow` (2545).
-- Bộ sinh mã, theo từng khối (mỗi khối so với C++ từng byte bằng `selfhost/native/check_blocks.py`,
-  cần `VELDANC=/đường/veldanc`):
-  - `asm`: `cg_asm.veldanava` (port của class `Asm`, dòng 42–162). Khớp (121 byte), gồm nhãn,
-    rel32, dữ liệu chuỗi, BSS, `imm64`, `write_stdout` với độ dài 0.
-  - `rt`: `cg_rt.veldanava` (11 routine `emit_*`, theo thứ tự `Gen::run()`). Khớp (1128 byte).
-    Tệp này được sinh tự động bởi `gen_runtime.py` từ `native_codegen.cpp`; không sửa tay.
-  - `Gen` (đang làm): `cg_core.veldanava` có hàm (tham số vô hướng, `return`), biến cục bộ
-    (`establish`, `vessel_of_creation`, `immutable`), gán và gán ghép (`+=`…), `verdict`/`nextlaw`/`otherwise`,
-    `endure`, `break`/`continue`, so sánh, logic `alternity`/`conjunction`, toán tử một ngôi (`-`, `!`, `~`),
-    số nguyên 32/64 bit, literal `veracious`/`fallacious`, lời gọi hàm người dùng và `revelation`.
-    Biến toàn cục vô hướng, `traverse` (range), `fate`, `break`/`continue` có nhãn đúng.
-    Chưa port: mảng, con trỏ (`&`, `*`, `++`, `--`), heap (`bare_genesis`, `primordial_release`),
-    `read_line` và chuỗi, `recognition`, tham số kiểu con trỏ/mảng/lớp, lớp.
-  - Trình biên dịch tự chủ: `cg_main.veldanava` (lex → parse → sanction → gen → ELF), ghép bằng
-    `build_gen.py` (`VELDANC=… python3 selfhost/native/build_gen.py /tmp/gen/cg.veldanava`).
-    Đối chiếu: `check_gen.py <cg.veldanava.bin>` so từng byte với C++ trên `tests/native/*.veldanava`.
-    Ghi chú: `cg_fail` ghi đè thông báo lỗi trước đó, nên thông báo cuối có thể không phải lỗi gốc.
-- Lưu ý: tệp `native/` ghép với tc_text và tc_chr (tc_gen). Chuỗi literal Veldanava giữ nguyên
-  dạng thô (`\n` là hai ký tự), đúng với C++; ký tự xuống dòng trong bộ nhớ lấy bằng `tx_put(m, 10)`.
-  Chương trình tự host biên dịch bằng `--native`, không qua VM (VM giới hạn 16 biến toàn cục).
+Phần đã port trong `cg_core.veldanava`: số học 32/64 bit, so sánh, logic, hàm người dùng, biến cục bộ
+và toàn cục (vô hướng, con trỏ, mảng literal), mảng cục bộ tĩnh và động (tham số, lời gọi trả mảng),
+`len`, con trỏ `ptr` (`&`, `*`, số học, kiểm tra truy cập, kiểm tra độ sâu phạm vi), heap
+(`bare_genesis`, `primordial_release`, `genesis_memory`, `spatial_measure`, `manifest`, `akashic_read/write`),
+`revelation` (in, `receive_line`, `read_archive`, `inscribe_archive`, `inscribe_bytes`, `inscribe_heap`),
+chuỗi (`chain<->*`, `origin_integer<->to_inscription`), `invocation_count`, `invocation_arguments`, `labs`.
+
+Khoảng cách đã biết (bản tự host báo `NATIVE ERROR` thay vì sinh mã sai, trừ mục cuối):
+
+- Hàm từ `Incorporate` chưa được phát mã. `tests/positive/test_incorporate.veldanava` vẫn chạy đúng nhưng
+  ELF nhỏ hơn C++ (1363 B so với 6489 B). Lời gọi tới hàm module sẽ báo lỗi.
+- Chưa có: `recognition`/Option/Result, lớp và struct, `print` với kiểu khác số/chuỗi, f-string,
+  nối chuỗi bằng `+`, mảng `origin_integer64`, khai báo top-level ngoài biến/hàm, một số lệnh
+  (`initialize_heaven`, `sanction` có hàm trong thân), `math<->tan`.
+- `selfhost/native/errcmp.py` (`VELDANC=… GEN=cg.veldanava.bin`): 150 ca khớp mã thoát (và ELF khi cả hai
+  thành công); 25 ca lệch gồm 24 ca C++ biên dịch được mà bản tự host còn báo lỗi chưa hỗ trợ (chủ yếu
+  trong `tests/positive`), và `test_incorporate`.
+
+Ghi chú:
+- `cg_fail` ghi đè thông báo lỗi trước đó, nên thông báo cuối có thể không phải lỗi gốc.
+- Typechecker (`tc_infer.veldanava`) có bộ đếm `tc_nerr` để driver thoát mã 1 khi có lỗi kiểu.
+- Ownership và typechecker dùng chung vùng bộ nhớ (`NO_*`, `HO_*` và `TXA` gối nhau). Thứ tự chạy phải
+  là ownership trước, rồi mới `tc_text_init`; `cg_main` đã làm đúng thứ tự này.
+- `cg_main` và `build_gen.py` nằm trong `native/`; tệp ghép ra ngoài repo (`/tmp/gen`).

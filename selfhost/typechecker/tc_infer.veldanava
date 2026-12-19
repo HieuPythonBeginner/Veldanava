@@ -12,12 +12,17 @@
 
 // ---------- báo lỗi ----------
 
+// Số lỗi kiểu đã in (C++: type_errors.size()); driver dùng để quyết định thoát mã 1.
+establish origin_integer32 tc_nerr = 0;
+
 invoke tc_err(msg: inscription):
+    tc_nerr = tc_nerr + 1;
     revelation(chain<->rune_fusion("[TYPE ERROR] ", msg));
 ;
 
 // Thông báo không qua format_error trong C++ (cùng dạng in ra).
 invoke tc_err_raw(msg: inscription):
+    tc_nerr = tc_nerr + 1;
     revelation(chain<->rune_fusion("[TYPE ERROR] ", msg));
 ;
 

@@ -4,8 +4,8 @@
 Cách dùng (từ gốc repo, cần biến VELDANC trỏ tới veldanc đã biên dịch):
   python3 selfhost/native/build_gen.py <tệp ra .veldanava>
 
-Ghép: cg_layout, tc_text, các tệp typechecker (trừ main), parser (trừ main), cg_asm, cg_rt,
-cg_core, cg_main. Tự sinh khối Sanction (thêm Sanc_invoke cho mọi hàm, và lặp theo thông báo
+Ghép: cg_layout, parser (trừ main), ownership thường và heap (trừ main), tc_text, các tệp typechecker
+(trừ main), cg_asm, elf_writer, cg_rt, cg_core, cg_main. Tự sinh khối Sanction (thêm Sanc_invoke cho mọi hàm, và lặp theo thông báo
 "is not sanctioned" của veldanc). Kết quả nằm ở <tệp ra>.bin khi biên dịch thành công.
 """
 import os, re, subprocess, sys
@@ -15,6 +15,8 @@ VELDANC = os.environ.get("VELDANC", "veldanc")
 PARTS = [
     "native/cg_layout.veldanava",
     "parser/parser.veldanava",
+    "ownership/normal_ownership.veldanava",
+    "ownership/heap_ownership.veldanava",
     "typechecker/tc_text.veldanava",
     "typechecker/tc_types.veldanava",
     "typechecker/tc_tables.veldanava",
