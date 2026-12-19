@@ -1,0 +1,443 @@
+// Các routine runtime, sinh tự động từ native_codegen.cpp (phần emit_*) bằng
+// selfhost/native/gen_runtime.py. KHÔNG sửa tay: sửa bộ sinh rồi chạy lại.
+//
+// Cần tệp cg_layout.veldanava, cg_asm.veldanava và tc_text.veldanava (tx_*) được ghép trước.
+
+establish origin_integer32 CG_HEAP_HEAD = 0;
+establish origin_integer32 L_print_int = 0;
+establish origin_integer32 L_raw_alloc = 0;
+establish origin_integer32 L_raw_free = 0;
+establish origin_integer32 L_die = 0;
+establish origin_integer32 L_str_concat = 0;
+establish origin_integer32 L_int_to_str = 0;
+establish origin_integer32 L_str_index = 0;
+establish origin_integer32 L_cstr = 0;
+establish origin_integer32 L_pack = 0;
+establish origin_integer32 L_write_all = 0;
+establish origin_integer32 L_read_line = 0;
+
+// ID văn bản của đúng một ký tự xuống dòng (mã 10). tc_chr không trả về ký tự điều khiển,
+// nên ghi mã trực tiếp vào arena rồi intern.
+invoke cg_newline_text(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    establish origin_integer32 st = tx_top;
+    tx_put(m, 10);
+    deliverance tx_intern_top(m, st);
+;
+
+// Thông báo lỗi runtime: ghi msg + xuống dòng ra stderr rồi thoát (C++: die_with).
+invoke cg_die_with(m: spatial_link_core_to origin_integer32, msg: inscription):
+    establish origin_integer32 full = tx_cat(m, tx_lit(m, msg), cg_newline_text(m));
+    cg_lea_rsi_data(m, cg_data_string(m, full));
+    cg_b(m, 186);
+    cg_imm32(m, tx_slen(m, full));
+    cg_jmp(m, L_die);
+;
+
+// test rax, rax (C++: test_rax).
+invoke cg_test_rax(m: spatial_link_core_to origin_integer32):
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 192);
+;
+
+// Cấp 11 nhãn runtime theo đúng thứ tự Gen::run(), rồi phát các routine theo thứ tự đó.
+invoke cg_runtime(m: spatial_link_core_to origin_integer32):
+    L_print_int = cg_new_label(m);
+    L_raw_alloc = cg_new_label(m);
+    L_raw_free = cg_new_label(m);
+    L_die = cg_new_label(m);
+    L_str_concat = cg_new_label(m);
+    L_int_to_str = cg_new_label(m);
+    L_str_index = cg_new_label(m);
+    L_cstr = cg_new_label(m);
+    L_pack = cg_new_label(m);
+    L_write_all = cg_new_label(m);
+    L_read_line = cg_new_label(m);
+    cg_emit_print_int(m);
+    cg_emit_raw_alloc(m);
+    cg_emit_raw_free(m);
+    cg_emit_die(m);
+    cg_emit_str_concat(m);
+    cg_emit_int_to_str(m);
+    cg_emit_str_index(m);
+    cg_emit_cstr(m);
+    cg_emit_pack(m);
+    cg_emit_write_all(m);
+    cg_emit_read_line(m);
+;
+
+invoke cg_emit_print_int(m: spatial_link_core_to origin_integer32):
+    // Vào: rax = giá trị. In số thập phân (không xuống dòng).
+    cg_bind(m, L_print_int);
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 236); // sub rsp, 32
+    cg_imm32(m, 32);
+    cg_b(m, 69); cg_b(m, 49); cg_b(m, 201); // xor r9d, r9d (cờ dấu)
+    cg_test_rax(m);
+    establish origin_integer32 pos = cg_new_label(m);
+    cg_jcc(m, 137, pos); // jns
+    cg_b(m, 72); cg_b(m, 247); cg_b(m, 216); // neg rax
+    cg_b(m, 65); cg_b(m, 185); // mov r9d, 1
+    cg_imm32(m, 1);
+    cg_bind(m, pos);
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 230); // mov rsi, rsp
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 198); cg_b(m, 32); // add rsi, 32
+    cg_b(m, 72); cg_b(m, 199); cg_b(m, 193); // mov rcx, 10
+    cg_imm32(m, 10);
+    establish origin_integer32 digit = cg_new_label(m);
+    cg_bind(m, digit);
+    cg_b(m, 49); cg_b(m, 210); // xor edx, edx
+    cg_b(m, 72); cg_b(m, 247); cg_b(m, 241); // div rcx
+    cg_b(m, 128); cg_b(m, 194); cg_b(m, 48); // add dl, '0'
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 206); // dec rsi
+    cg_b(m, 136); cg_b(m, 22); // mov [rsi], dl
+    cg_test_rax(m);
+    cg_jcc(m, 133, digit); // jnz
+    establish origin_integer32 nosign = cg_new_label(m);
+    cg_b(m, 77); cg_b(m, 133); cg_b(m, 201); // test r9, r9
+    cg_jcc(m, 132, nosign); // jz
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 206); // dec rsi
+    cg_b(m, 198); cg_b(m, 6); cg_b(m, 45); // mov byte [rsi], '-'
+    cg_bind(m, nosign);
+    cg_b(m, 72); cg_b(m, 141); cg_b(m, 84); cg_b(m, 36); cg_b(m, 32); // lea rdx, [rsp+32]
+    cg_b(m, 72); cg_b(m, 41); cg_b(m, 242); // sub rdx, rsi
+    cg_b(m, 184); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov eax, 1
+    cg_b(m, 191); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov edi, 1
+    cg_b(m, 15); cg_b(m, 5); // syscall
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 196); // add rsp, 32
+    cg_imm32(m, 32);
+    cg_b(m, 195);
+;
+
+// raw_alloc: vào rax = số byte (> 0). Ra: rax = địa chỉ người dùng, rdx = header (mô tả).
+// Header 32 byte: [0]=lo (đầu vùng người dùng), [8]=hi (lo + số byte yêu cầu),
+// [16]=tổng kích thước mmap, [24]=khối kế tiếp trong danh sách sống. Người dùng bắt đầu tại +32.
+invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_integer32):
+    cg_bind(m, L_raw_alloc);
+    cg_test_rax(m);
+    establish origin_integer32 bad = cg_new_label(m);
+    establish origin_integer32 oom = cg_new_label(m);
+    cg_jcc(m, 142, bad); // jle
+    cg_b(m, 80); // push rax (số byte yêu cầu, lấy lại sau syscall)
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 198); // mov rsi, rax
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 198); // add rsi, 4127 (= 4095 + 32, làm tròn trang)
+    cg_imm32(m, 4127);
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 230); // and rsi, -4096
+    cg_imm32(m, -4096);
+    cg_b(m, 49); cg_b(m, 255); // xor edi, edi
+    cg_b(m, 186); // mov edx, 3 (PROT_READ|PROT_WRITE)
+    cg_imm32(m, 3);
+    cg_b(m, 65); cg_b(m, 186); // mov r10d, 0x22 (MAP_PRIVATE|MAP_ANONYMOUS)
+    cg_imm32(m, 34);
+    cg_b(m, 73); cg_b(m, 199); cg_b(m, 192); // mov r8, -1
+    cg_imm32(m, -1);
+    cg_b(m, 69); cg_b(m, 49); cg_b(m, 201); // xor r9d, r9d
+    cg_b(m, 184); // mov eax, 9 (mmap); rsi giữ nguyên qua syscall
+    cg_imm32(m, 9);
+    cg_b(m, 15); cg_b(m, 5); // syscall
+    cg_b(m, 72); cg_b(m, 61); // cmp rax, -4095
+    cg_imm32(m, -4095);
+    cg_jcc(m, 131, oom); // jae: lỗi mmap
+    cg_b(m, 89); // pop rcx (số byte yêu cầu)
+    cg_b(m, 76); cg_b(m, 141); cg_b(m, 72); cg_b(m, 32); // lea r9, [rax+32]
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 8); // mov [rax], r9        (lo)
+    cg_b(m, 73); cg_b(m, 1); cg_b(m, 201); // add r9, rcx
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 72); cg_b(m, 8); // mov [rax+8], r9      (hi)
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 112); cg_b(m, 16); // mov [rax+16], rsi    (tổng kích thước)
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 21); cg_bss_ref(m, CG_HEAP_HEAD); // mov rdx, [heap_head]
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 80); cg_b(m, 24); // mov [rax+24], rdx    (kế tiếp)
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 5); cg_bss_ref(m, CG_HEAP_HEAD); // mov [heap_head], rax
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 194); // mov rdx, rax         (mô tả = header)
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 192); cg_b(m, 32); // add rax, 32          (địa chỉ người dùng)
+    cg_b(m, 195);
+    cg_bind(m, bad);
+    cg_die_with(m, "runtime error: raw_alloc size must be positive");
+    cg_bind(m, oom);
+    cg_die_with(m, "runtime error: raw_alloc out of memory");
+;
+
+// raw_free: vào rax = địa chỉ người dùng, rdx = header (mô tả) từ raw_alloc. rax = 0 thì bỏ qua.
+// Header phải là khối còn sống trong danh sách và lo của nó phải bằng rax; ngược lại báo lỗi
+// (double free, con trỏ stack, con trỏ phần tử, ...).
+invoke cg_emit_raw_free(m: spatial_link_core_to origin_integer32):
+    cg_bind(m, L_raw_free);
+    establish origin_integer32 ret = cg_new_label(m);
+    establish origin_integer32 bad = cg_new_label(m);
+    establish origin_integer32 loop = cg_new_label(m);
+    establish origin_integer32 found = cg_new_label(m);
+    establish origin_integer32 mid = cg_new_label(m);
+    establish origin_integer32 unmap = cg_new_label(m);
+    cg_test_rax(m);
+    cg_jcc(m, 132, ret); // jz
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 208); // mov r8, rdx       (header)
+    cg_b(m, 49); cg_b(m, 210); // xor edx, edx      (prev)
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 61); cg_bss_ref(m, CG_HEAP_HEAD); // mov rdi, [heap_head]
+    cg_bind(m, loop);
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 255); // test rdi, rdi
+    cg_jcc(m, 132, bad);
+    cg_b(m, 76); cg_b(m, 57); cg_b(m, 199); // cmp rdi, r8
+    cg_jcc(m, 132, found); // je
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 250); // mov rdx, rdi
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 127); cg_b(m, 24); // mov rdi, [rdi+24]
+    cg_jmp(m, loop);
+    cg_bind(m, found);
+    cg_b(m, 73); cg_b(m, 59); cg_b(m, 0); // cmp rax, [r8]    (lo phải bằng địa chỉ)
+    cg_jcc(m, 133, bad); // jne
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 79); cg_b(m, 24); // mov rcx, [rdi+24]  (kế tiếp)
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 210); // test rdx, rdx
+    cg_jcc(m, 133, mid);
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 13); cg_bss_ref(m, CG_HEAP_HEAD); // mov [heap_head], rcx
+    cg_jmp(m, unmap);
+    cg_bind(m, mid);
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 74); cg_b(m, 24); // mov [rdx+24], rcx
+    cg_bind(m, unmap);
+    cg_b(m, 73); cg_b(m, 139); cg_b(m, 112); cg_b(m, 16); // mov rsi, [r8+16]  (tổng kích thước)
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 199); // mov rdi, r8       (địa chỉ header)
+    cg_b(m, 184); cg_b(m, 11); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov eax, 11 (munmap)
+    cg_b(m, 15); cg_b(m, 5); // syscall
+    cg_bind(m, ret);
+    cg_b(m, 195);
+    cg_bind(m, bad);
+    cg_die_with(m, "runtime error: raw_free of a pointer that is not a live heap block (double free?)");
+;
+
+// Nối chuỗi. Vào: rsi/r8 = (địa chỉ, độ dài) vế trái; rdi/r9 = vế phải.
+// Ra: rax = địa chỉ mới, rdx = độ dài. Chuỗi mới cấp bằng raw_alloc (không giải phóng tự động).
+invoke cg_emit_str_concat(m: spatial_link_core_to origin_integer32):
+    cg_bind(m, L_str_concat);
+    cg_b(m, 86); // push rsi
+    cg_b(m, 65); cg_b(m, 80); // push r8
+    cg_b(m, 87); // push rdi
+    cg_b(m, 65); cg_b(m, 81); // push r9
+    cg_b(m, 75); cg_b(m, 141); cg_b(m, 4); cg_b(m, 8); // lea rax, [r8+r9]
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 192); // test rax, rax
+    establish origin_integer32 ok = cg_new_label(m);
+    cg_jcc(m, 133, ok); // jnz
+    cg_b(m, 184); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov eax, 1 (chuỗi rỗng vẫn cấp 1 byte)
+    cg_bind(m, ok);
+    cg_call(m, L_raw_alloc); // rax = địa chỉ đích
+    cg_b(m, 65); cg_b(m, 89); // pop r9
+    cg_b(m, 95); // pop rdi
+    cg_b(m, 65); cg_b(m, 88); // pop r8
+    cg_b(m, 94); // pop rsi
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 194); // mov r10, rax   (đích)
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 251); // mov r11, rdi   (địa chỉ vế phải)
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 215); // mov rdi, r10
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 193); // mov rcx, r8
+    cg_b(m, 243); cg_b(m, 164); // rep movsb (vế trái)
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 222); // mov rsi, r11
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 201); // mov rcx, r9
+    cg_b(m, 243); cg_b(m, 164); // rep movsb (vế phải)
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 208); // mov rax, r10
+    cg_b(m, 75); cg_b(m, 141); cg_b(m, 20); cg_b(m, 8); // lea rdx, [r8+r9]
+    cg_b(m, 195); // ret
+;
+
+invoke cg_emit_cstr(m: spatial_link_core_to origin_integer32):
+    cg_bind(m, L_cstr);
+    cg_b(m, 86); cg_b(m, 81); // push rsi; push rcx
+    cg_b(m, 72); cg_b(m, 141); cg_b(m, 65); cg_b(m, 1); // lea rax, [rcx+1]
+    cg_call(m, L_raw_alloc);
+    cg_b(m, 89); cg_b(m, 94); // pop rcx; pop rsi
+    cg_b(m, 80); // push rax (buf)
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 199); // mov rdi, rax
+    cg_b(m, 243); cg_b(m, 164); // rep movsb
+    cg_b(m, 198); cg_b(m, 7); cg_b(m, 0); // mov byte [rdi], 0
+    cg_b(m, 88); // pop rax
+    cg_b(m, 195);
+;
+
+// Routine: pack mảng i32 -> byte. Vào rsi = base, rcx = len. Ra rax = buf, rdx = 1 nếu đủ 0..255.
+invoke cg_emit_pack(m: spatial_link_core_to origin_integer32):
+    cg_bind(m, L_pack);
+    establish origin_integer32 loop = cg_new_label(m); establish origin_integer32 ok = cg_new_label(m); establish origin_integer32 bad = cg_new_label(m);
+    cg_b(m, 86); cg_b(m, 81); // push rsi; push rcx
+    cg_b(m, 72); cg_b(m, 141); cg_b(m, 65); cg_b(m, 1); // lea rax, [rcx+1]
+    cg_call(m, L_raw_alloc);
+    cg_b(m, 89); cg_b(m, 94); // pop rcx; pop rsi
+    cg_b(m, 69); cg_b(m, 49); cg_b(m, 192); // xor r8d, r8d
+    cg_bind(m, loop);
+    cg_b(m, 73); cg_b(m, 57); cg_b(m, 200); // cmp r8, rcx
+    cg_jcc(m, 131, ok); // jae
+    cg_b(m, 70); cg_b(m, 139); cg_b(m, 12); cg_b(m, 134); // mov r9d, [rsi+r8*4]
+    cg_b(m, 65); cg_b(m, 129); cg_b(m, 249); cg_b(m, 255); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // cmp r9d, 255
+    cg_jcc(m, 135, bad); // ja: âm hoặc > 255 (không dấu)
+    cg_b(m, 70); cg_b(m, 136); cg_b(m, 12); cg_b(m, 0); // mov [rax+r8], r9b
+    cg_b(m, 73); cg_b(m, 255); cg_b(m, 192); // inc r8
+    cg_jmp(m, loop);
+    cg_bind(m, ok);
+    cg_b(m, 186); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov edx, 1
+    cg_b(m, 195);
+    cg_bind(m, bad);
+    cg_b(m, 49); cg_b(m, 210); // xor edx, edx
+    cg_b(m, 195);
+;
+
+// Routine: revelation<->receive_line. Đọc từng byte từ stdin (fd 0) cho tới '\n' hoặc EOF.
+// Giống std::getline của VM: bỏ '\n', giữ '\r', EOF không có dữ liệu thì trả chuỗi rỗng.
+// Ra: rax = địa chỉ, rdx = độ dài. Khung 48 byte: [0]=bộ đệm, [8]=độ dài, [16]=sức chứa,
+// [24]=byte vừa đọc, [32]=bộ đệm mới khi mở rộng. Mở rộng gấp đôi bằng raw_alloc + rep movsb.
+invoke cg_emit_read_line(m: spatial_link_core_to origin_integer32):
+    cg_bind(m, L_read_line);
+    establish origin_integer32 loop = cg_new_label(m); establish origin_integer32 eol = cg_new_label(m); establish origin_integer32 store = cg_new_label(m);
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 236); cg_b(m, 48); // sub rsp, 48
+    cg_b(m, 72); cg_b(m, 199); cg_b(m, 68); cg_b(m, 36); cg_b(m, 16); // mov qword [rsp+16], 128 (sức chứa ban đầu)
+    cg_imm32(m, 128);
+    cg_b(m, 184); // mov eax, 128
+    cg_imm32(m, 128);
+    cg_call(m, L_raw_alloc); // rax = bộ đệm
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 4); cg_b(m, 36); // mov [rsp], rax
+    cg_b(m, 72); cg_b(m, 199); cg_b(m, 68); cg_b(m, 36); cg_b(m, 8); // mov qword [rsp+8], 0 (độ dài)
+    cg_imm32(m, 0);
+    cg_bind(m, loop);
+    cg_b(m, 49); cg_b(m, 255); // xor edi, edi        (fd 0)
+    cg_b(m, 72); cg_b(m, 141); cg_b(m, 116); cg_b(m, 36); cg_b(m, 24); // lea rsi, [rsp+24]
+    cg_b(m, 186); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov edx, 1
+    cg_b(m, 49); cg_b(m, 192); // xor eax, eax        (read)
+    cg_b(m, 15); cg_b(m, 5); // syscall
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 192); // test rax, rax
+    cg_jcc(m, 142, eol); // jle: EOF hoặc lỗi
+    cg_b(m, 128); cg_b(m, 124); cg_b(m, 36); cg_b(m, 24); cg_b(m, 10); // cmp byte [rsp+24], 10
+    cg_jcc(m, 132, eol); // je: '\n'
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 84); cg_b(m, 36); cg_b(m, 8); // mov rdx, [rsp+8]    (độ dài)
+    cg_b(m, 72); cg_b(m, 59); cg_b(m, 84); cg_b(m, 36); cg_b(m, 16); // cmp rdx, [rsp+16]   (sức chứa)
+    cg_jcc(m, 130, store); // jb: còn chỗ
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 68); cg_b(m, 36); cg_b(m, 16); // mov rax, [rsp+16]
+    cg_b(m, 72); cg_b(m, 1); cg_b(m, 192); // add rax, rax        (gấp đôi)
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 68); cg_b(m, 36); cg_b(m, 16); // mov [rsp+16], rax
+    cg_call(m, L_raw_alloc); // rax = bộ đệm mới
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 68); cg_b(m, 36); cg_b(m, 32); // mov [rsp+32], rax
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 199); // mov rdi, rax
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 52); cg_b(m, 36); // mov rsi, [rsp]      (bộ đệm cũ)
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 76); cg_b(m, 36); cg_b(m, 8); // mov rcx, [rsp+8]    (độ dài cũ)
+    cg_b(m, 243); cg_b(m, 164); // rep movsb
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 68); cg_b(m, 36); cg_b(m, 32); // mov rax, [rsp+32]
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 4); cg_b(m, 36); // mov [rsp], rax
+    cg_bind(m, store);
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 84); cg_b(m, 36); cg_b(m, 8); // mov rdx, [rsp+8]    (vị trí ghi)
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 4); cg_b(m, 36); // mov rax, [rsp]
+    cg_b(m, 138); cg_b(m, 76); cg_b(m, 36); cg_b(m, 24); // mov cl, [rsp+24]
+    cg_b(m, 136); cg_b(m, 12); cg_b(m, 16); // mov [rax+rdx], cl
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 68); cg_b(m, 36); cg_b(m, 8); // inc qword [rsp+8]
+    cg_jmp(m, loop);
+    cg_bind(m, eol);
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 4); cg_b(m, 36); // mov rax, [rsp]
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 84); cg_b(m, 36); cg_b(m, 8); // mov rdx, [rsp+8]
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 196); cg_b(m, 48); // add rsp, 48
+    cg_b(m, 195); // ret
+;
+
+// Routine: ghi đủ dữ liệu. Vào r8 = fd, r9 = độ dài còn lại, r10 = con trỏ. Ra rax = 1 hoặc 0.
+invoke cg_emit_write_all(m: spatial_link_core_to origin_integer32):
+    cg_bind(m, L_write_all);
+    establish origin_integer32 loop = cg_new_label(m); establish origin_integer32 ok = cg_new_label(m); establish origin_integer32 bad = cg_new_label(m);
+    cg_bind(m, loop);
+    cg_b(m, 77); cg_b(m, 133); cg_b(m, 201); // test r9, r9
+    cg_jcc(m, 132, ok); // jz
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 199); // mov rdi, r8
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 214); // mov rsi, r10
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 202); // mov rdx, r9
+    cg_b(m, 184); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov eax, 1 (write)
+    cg_b(m, 15); cg_b(m, 5);
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 192); // test rax, rax
+    cg_jcc(m, 142, bad); // jle
+    cg_b(m, 73); cg_b(m, 1); cg_b(m, 194); // add r10, rax
+    cg_b(m, 73); cg_b(m, 41); cg_b(m, 193); // sub r9, rax
+    cg_jmp(m, loop);
+    cg_bind(m, ok);
+    cg_b(m, 184); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov eax, 1
+    cg_b(m, 195);
+    cg_bind(m, bad);
+    cg_b(m, 49); cg_b(m, 192); // xor eax, eax
+    cg_b(m, 195);
+;
+
+// index_of: thử từng vị trí i, so sánh mẫu byte theo byte. r10 = i, rdx = j.
+invoke cg_emit_str_index(m: spatial_link_core_to origin_integer32):
+    cg_bind(m, L_str_index);
+    establish origin_integer32 outer = cg_new_label(m);
+    establish origin_integer32 inner = cg_new_label(m);
+    establish origin_integer32 next = cg_new_label(m);
+    establish origin_integer32 found = cg_new_label(m);
+    establish origin_integer32 notfound = cg_new_label(m);
+    cg_b(m, 69); cg_b(m, 49); cg_b(m, 210); // xor r10d, r10d (i = 0)
+    cg_bind(m, outer);
+    cg_b(m, 75); cg_b(m, 141); cg_b(m, 4); cg_b(m, 10); // lea rax, [r10+r9]   (i + độ dài mẫu)
+    cg_b(m, 76); cg_b(m, 57); cg_b(m, 192); // cmp rax, r8
+    cg_jcc(m, 135, notfound); // ja: vượt quá chuỗi
+    cg_b(m, 49); cg_b(m, 210); // xor edx, edx (j = 0)
+    cg_bind(m, inner);
+    cg_b(m, 76); cg_b(m, 57); cg_b(m, 202); // cmp rdx, r9
+    cg_jcc(m, 131, found); // jae: đã khớp hết mẫu
+    cg_b(m, 73); cg_b(m, 141); cg_b(m, 4); cg_b(m, 18); // lea rax, [r10+rdx]
+    cg_b(m, 15); cg_b(m, 182); cg_b(m, 4); cg_b(m, 6); // movzx eax, byte [rsi+rax]
+    cg_b(m, 15); cg_b(m, 182); cg_b(m, 12); cg_b(m, 23); // movzx ecx, byte [rdi+rdx]
+    cg_b(m, 57); cg_b(m, 200); // cmp eax, ecx
+    cg_jcc(m, 133, next); // jne
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 194); // inc rdx
+    cg_jmp(m, inner);
+    cg_bind(m, next);
+    cg_b(m, 73); cg_b(m, 255); cg_b(m, 194); // inc r10
+    cg_jmp(m, outer);
+    cg_bind(m, found);
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 208); // mov rax, r10
+    cg_b(m, 195); // ret
+    cg_bind(m, notfound);
+    cg_b(m, 72); cg_b(m, 199); cg_b(m, 192); cg_b(m, 255); cg_b(m, 255); cg_b(m, 255); cg_b(m, 255); // mov rax, -1
+    cg_b(m, 195); // ret
+;
+
+// Số nguyên 64-bit -> chuỗi thập phân. Vào: rax = giá trị. Ra: rax = địa chỉ, rdx = độ dài.
+// Bộ đệm 32 byte cấp bằng raw_alloc; ghi từ cuối lên.
+invoke cg_emit_int_to_str(m: spatial_link_core_to origin_integer32):
+    cg_bind(m, L_int_to_str);
+    cg_b(m, 80); // push rax (giá trị)
+    cg_b(m, 184); cg_b(m, 32); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov eax, 32
+    cg_call(m, L_raw_alloc); // rax = bộ đệm
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 195); // mov r11, rax (gốc bộ đệm)
+    cg_b(m, 89); // pop rcx (giá trị)
+    cg_b(m, 69); cg_b(m, 49); cg_b(m, 201); // xor r9d, r9d (cờ âm)
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 201); // test rcx, rcx
+    establish origin_integer32 pos = cg_new_label(m);
+    cg_jcc(m, 137, pos); // jns
+    cg_b(m, 72); cg_b(m, 247); cg_b(m, 217); // neg rcx
+    cg_b(m, 65); cg_b(m, 185); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov r9d, 1
+    cg_bind(m, pos);
+    cg_b(m, 77); cg_b(m, 141); cg_b(m, 67); cg_b(m, 32); // lea r8, [r11+32] (cuối bộ đệm)
+    cg_b(m, 65); cg_b(m, 186); cg_b(m, 10); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov r10d, 10
+    establish origin_integer32 digit = cg_new_label(m);
+    cg_bind(m, digit);
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 200); // mov rax, rcx
+    cg_b(m, 49); cg_b(m, 210); // xor edx, edx
+    cg_b(m, 73); cg_b(m, 247); cg_b(m, 242); // div r10 (rax = thương, rdx = số dư)
+    cg_b(m, 73); cg_b(m, 255); cg_b(m, 200); // dec r8
+    cg_b(m, 128); cg_b(m, 194); cg_b(m, 48); // add dl, '0'
+    cg_b(m, 65); cg_b(m, 136); cg_b(m, 16); // mov [r8], dl
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 193); // mov rcx, rax
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 201); // test rcx, rcx
+    cg_jcc(m, 133, digit); // jnz
+    cg_b(m, 77); cg_b(m, 133); cg_b(m, 201); // test r9, r9
+    establish origin_integer32 nosign = cg_new_label(m);
+    cg_jcc(m, 132, nosign); // jz
+    cg_b(m, 73); cg_b(m, 255); cg_b(m, 200); // dec r8
+    cg_b(m, 65); cg_b(m, 198); cg_b(m, 0); cg_b(m, 45); // mov byte [r8], '-'
+    cg_bind(m, nosign);
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 192); // mov rax, r8
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 218); // mov rdx, r11
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 194); cg_b(m, 32); // add rdx, 32
+    cg_b(m, 72); cg_b(m, 41); cg_b(m, 194); // sub rdx, rax  (độ dài)
+    cg_b(m, 195); // ret
+;
+
+invoke cg_emit_die(m: spatial_link_core_to origin_integer32):
+    // Vào: rsi = địa chỉ thông báo, rdx = độ dài. Ghi ra stderr rồi thoát mã 1.
+    cg_bind(m, L_die);
+    cg_b(m, 184); // mov eax, 1 (write)
+    cg_imm32(m, 1);
+    cg_b(m, 191); // mov edi, 2 (stderr)
+    cg_imm32(m, 2);
+    cg_b(m, 15); cg_b(m, 5);
+    cg_b(m, 184); // mov eax, 60 (exit)
+    cg_imm32(m, 60);
+    cg_b(m, 191); // mov edi, 1
+    cg_imm32(m, 1);
+    cg_b(m, 15); cg_b(m, 5);
+;
+

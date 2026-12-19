@@ -3,10 +3,10 @@
 Incorporate math sanctioned_only abs;
 
 Sanction:
-    math::abs();
+    math<->abs();
     revelation();
 ;
 
 genesis invoke main():
-    genesis revelation(math::max(1, 2));
+    genesis revelation(math<->max(1, 2));
 ;

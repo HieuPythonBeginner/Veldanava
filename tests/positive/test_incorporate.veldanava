@@ -1,7 +1,7 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 Incorporate math;
-Incorporate io;
+Incorporate revelation;
 
 genesis invoke main():
     genesis revelation("Incorporate test passed");

@@ -1,0 +1,63 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+Sanction:
+    revelation();
+    unification;
+    amplification;
+    separation;
+    bare_genesis();
+    primordial_release();
+    Sanc_invoke mk_ptr;
+    Sanc_invoke pass_through;
+    Sanc_invoke pick;
+    Sanc_invoke consume;
+    Sanc_invoke make;
+    Sanc_invoke find;
+    Sanc_invoke helper;
+;
+Genesis:
+    establish;
+    verdict;
+    endure;
+    deliverance;
+    invoke;
+    fate;
+    fatebound;
+    baseline;
+    nextlaw;
+    traverse;
+;
+invoke mk_ptr(n: origin_integer32) -> spatial_link_core_to origin_integer32:
+    establish spatial_link_core_to origin_integer32 p = bare_genesis(n);
+    deliverance p;
+;
+invoke pass_through(q: spatial_link_core_to origin_integer32) -> spatial_link_core_to origin_integer32:
+    deliverance q;
+;
+invoke pick(c: origin_integer32, q: spatial_link_core_to origin_integer32) -> spatial_link_core_to origin_integer32:
+    establish spatial_link_core_to origin_integer32 p = bare_genesis(8);
+    verdict c == 1:
+        primordial_release(p);
+        deliverance q;
+    ;
+    primordial_release(p);
+    deliverance q;
+;
+invoke consume(q: spatial_link_core_to origin_integer32):
+    revelation(0);
+;
+
+invoke find(n: origin_integer32) -> origin_integer32:
+    establish spatial_link_core_to origin_integer32 p = mk_ptr(8);
+    endure n > 0:
+        verdict n == 2:
+            deliverance 7;
+        ;
+        n = n - 1;
+    ;
+    primordial_release(p);
+    deliverance 0;
+;
+invoke main() -> origin_integer32:
+    deliverance find(3);
+;

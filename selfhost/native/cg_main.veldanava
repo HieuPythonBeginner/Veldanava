@@ -1,0 +1,92 @@
+// Trình biên dịch native tự chủ (giai đoạn 5, đang làm): đọc nguồn, phân tích, kiểm tra, sinh mã, ghi ELF.
+// Cách dùng: <chương trình> <tệp.veldanava> <tệp ra>. Thoát 2 nếu lỗi cú pháp, 1 nếu lỗi sanction,
+// quyền sở hữu, kiểu hoặc khi biên dịch native (khớp main.cpp).
+// Thứ tự như C++: parse -> validate_sanctions -> ownership thường -> ownership heap -> typecheck -> native.
+// Cần ghép bằng build_gen.py (có parser, ownership, typechecker, cg_*).
+
+invoke main() -> origin_integer32:
+    establish inscription src = revelation<->read_archive(invocation_arguments(0));
+    establish origin_integer32 n = chain<->cardinality(src);
+    establish spatial_link_core_to origin_integer32 m = bare_genesis((TC_END + 64) * 4);
+    establish origin_integer32 nkw0 = nkw;   // trạng thái bảng từ khóa trước khi phân tích (để nạp module như lần đầu)
+    establish origin_integer32 lx = lex_all(src, n, m);
+    verdict lx < 0:
+        primordial_release(m);
+        deliverance 1;
+    ;
+    establish origin_integer32 root = p_program(src, m);
+    verdict perr != 0:
+        primordial_release(m);
+        deliverance 1;
+    ;
+    establish origin_integer32 sv = validate_sanctions(m, root);
+    verdict sv == 1:
+        primordial_release(m);
+        deliverance 1;
+    ;
+    no_check_all(m, src, root);
+    verdict no_bad == 1:
+        primordial_release(m);
+        deliverance 1;
+    ;
+    ho_check_all(m, src, root);
+    verdict ho_bad == 1:
+        primordial_release(m);
+        deliverance 1;
+    ;
+    tc_text_init(m);
+    tc_tables_init(m);
+    tc_init_natives(m);
+    tc_init_modules(m);
+    tc_program(m, src, root);
+    verdict tc_nerr > 0:
+        primordial_release(m);
+        deliverance 1;
+    ;
+    // Module math (chỉ khi có Incorporate math): đọc, chèn khối Genesis, phân tích như C++ module loader.
+    establish inscription msrc = src;
+    establish origin_integer32 mroot = 0 - 1;
+    verdict cg_uses_math(m, root) == 1:
+        establish inscription mtext = cg_math_module_text(revelation<->read_archive("modules/math.veldanava"));
+        verdict chain<->cardinality(mtext) == 0:
+            primordial_release(m);
+            deliverance 1;
+        ;
+        msrc = mtext;
+        establish origin_integer32 mn = chain<->cardinality(msrc);
+        lex_reset();
+        nkw = nkw0;
+        tp = ntk;
+        perr = 0;
+        god = 0;
+        basic = 0;
+        sovereign = 0;
+        pdepth = 0;
+        establish origin_integer32 mlx = lex_all(msrc, mn, m);
+        verdict mlx < 0:
+            primordial_release(m);
+            deliverance 1;
+        ;
+        mroot = p_program(msrc, m);
+        verdict perr != 0:
+            primordial_release(m);
+            deliverance 1;
+        ;
+    ;
+    cg_init(m);
+    cg_program(m, src, root, msrc, mroot);
+    verdict cg_failed == 1:
+        primordial_release(m);
+        deliverance 1;
+    ;
+    establish heap h = genesis_memory(120 + cg_cb_n);
+    elf_header(h, cg_cb_n, 4194304, cg_bss_size);
+    establish origin_integer32 i = 0;
+    endure i < cg_cb_n:
+        akashic_write(h, 120 + i, *(m + CG_CB + i));
+        i = i + 1;
+    ;
+    revelation<->inscribe_heap(invocation_arguments(1), h);
+    primordial_release(m);
+    deliverance 0;
+;

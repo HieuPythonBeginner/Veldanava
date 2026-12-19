@@ -78,8 +78,8 @@ def check_module_stubs(root):
         mod = m.group(1)
         for fm in re.finditer(r"proclaim invoke (\w+)\(.*?\)[^\n]*:\n(.*?)\n    ;", text, re.S):
             name, body = fm.group(1), fm.group(2).strip()
-            if re.fullmatch(r"deliverance -?\d+;", body) and f'"{mod}::{name}"' not in src:
-                bad.append(f"{mod}::{name} ({f.name})")
+            if re.fullmatch(r"deliverance -?\d+;", body) and f'"{mod}<->{name}"' not in src:
+                bad.append(f"{mod}<->{name} ({f.name})")
     if bad:
         print("=== Hàm thư viện là stub nhưng THIẾU native ===")
         for b in bad:

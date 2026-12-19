@@ -193,8 +193,10 @@ static bool is_compatible(const std::string& expected, const std::string& actual
 }
 
 static std::string method_key(const std::string& class_name, const std::string& method_name) {
-    return class_name + "::" + method_name;
+    return class_name + "<->" + method_name;
 }
+
+static std::string format_error(const std::string& msg, ast::Node* node);
 
 static void collect_class_body(TypeContext& ctx, const std::string& class_name, ast::Node* body) {
     if (!body || body->kind != ast::NodeKind::Block) return;
@@ -216,6 +218,9 @@ static void collect_class_body(TypeContext& ctx, const std::string& class_name, 
             info.params = fn->params;
             info.return_type = fn->return_type.empty() ? "origin_integer32" : fn->return_type;
             ctx.class_methods[class_name][fn->name] = info;
+            if (fn->params.empty() || fn->params[0].first != "self") {
+                ctx.errors.push_back(format_error("method '" + fn->name + "' of class '" + class_name + "' must take 'self' as its first parameter", fn));
+            }
         } else if (stmt->kind == ast::NodeKind::GenesisDecl) {
             auto* decl = static_cast<ast::GenesisDeclNode*>(stmt.get());
             if (decl->kind == "invoke") {
@@ -223,6 +228,9 @@ static void collect_class_body(TypeContext& ctx, const std::string& class_name, 
                 info.params = decl->params;
                 info.return_type = decl->return_type.empty() ? "origin_integer32" : decl->return_type;
                 ctx.class_methods[class_name][decl->name] = info;
+                if (decl->params.empty() || decl->params[0].first != "self") {
+                    ctx.errors.push_back(format_error("method '" + decl->name + "' of class '" + class_name + "' must take 'self' as its first parameter", decl));
+                }
             }
         }
     }
@@ -262,7 +270,7 @@ static void collect_declarations(ast::ProgramNode* program, TypeContext& ctx) {
                     info.return_type = func->return_type.empty() ? "origin_integer32" : func->return_type;
                     info.line = func->line;
                     info.col = func->col;
-                    ctx.functions[ns->name + "::" + func->name].push_back(info);
+                    ctx.functions[ns->name + "<->" + func->name].push_back(info);
                     if (func->is_exported) {
                         ctx.functions[func->name].push_back(info);
                     }
@@ -569,7 +577,7 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
             auto* member = static_cast<ast::MemberExprNode*>(node);
             if (member->object && member->object->kind == ast::NodeKind::Identifier) {
                 auto* id = static_cast<ast::IdentifierNode*>(member->object.get());
-                std::string qn = id->name + "::" + member->field;
+                std::string qn = id->name + "<->" + member->field;
                 auto fit = ctx.functions.find(qn);
                 if (fit != ctx.functions.end() && !fit->second.empty()) {
                     member->field_type = fit->second.front().return_type;
@@ -719,7 +727,7 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
              if (call->receiver) {
                  if (call->receiver->kind == ast::NodeKind::Identifier) {
                      auto* recv_id = static_cast<ast::IdentifierNode*>(call->receiver.get());
-                     std::string qn = recv_id->name + "::" + call->name;
+                     std::string qn = recv_id->name + "<->" + call->name;
                      auto fit = ctx.functions.find(qn);
                      if (fit != ctx.functions.end() && !fit->second.empty()) {
                          const FunctionInfo& fn = fit->second.front();
@@ -752,6 +760,7 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                   }
                   const FunctionInfo& method = method_it->second;
                   int expected_args = static_cast<int>(method.params.size()) - 1;
+                  if (expected_args < 0) return method.return_type;  // đã báo lỗi thiếu self ở khai báo
                   if (expected_args < 0 || static_cast<int>(call->args.size()) != expected_args) {
                       ctx.errors.push_back(format_error("Method '" + call->name + "' expects " + std::to_string(expected_args) + " argument(s), got " + std::to_string(call->args.size()), call));
                       return method.return_type;

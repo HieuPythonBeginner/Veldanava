@@ -55,7 +55,7 @@ genesis invoke main():
         genesis total = total + i;
     ;
     genesis verdict total > 3:
-        genesis revelation(math::max(total, 3));
+        genesis revelation(math<->max(total, 3));
     ;
     otherwise:
         genesis revelation(0);
@@ -105,7 +105,8 @@ compile error.
 
 Functions, classes and structs you write yourself must be listed too, with
 `Sanc_invoke`, `Sanc_genus` and `Sanc_composaggregate`. Methods count as
-functions, so a method needs `Sanc_invoke <name>;` as well.
+functions, so a method needs `Sanc_invoke <name>;` as well. A method must take
+`self` as its first parameter, for example `genesis invoke get(self: Box) -> origin_integer32:`.
 
 ```veldanava
 Sanction:
@@ -117,11 +118,11 @@ Sanction:
 
 A declaration without its `Sanc_*` entry is a compile error at the declaration.
 `main` does not need one. Functions and classes cannot be declared inside a
-`realm`, because their names there (`ns::f`) can never match a `Sanc_*` entry.
+`realm`, because their names there (`ns<->f`) can never match a `Sanc_*` entry.
 
 ## Incorporate (modules)
 
-`Incorporate` imports a module. Calls use the `module::name` form.
+`Incorporate` imports a module. Calls use the `module<->name` form.
 
 ```veldanava
 Incorporate math;                                   // every symbol
@@ -133,15 +134,18 @@ Symbols that are not listed under `sanctioned_only` cannot be called.
 Standard modules in `modules/`:
 
 - `math`: `abs`, `min`, `max`, `floor`, `ceil`, `sqrt`, `pow`, `sin`, `cos`, `tan`
-- `io`: `read_line`, `read_file`, `write_file`, `write_bytes`
-- `string`: `str_len`, `str_concat`, `str_eq`, `substr`, `index_of`, `char_at`, `int_to_str`
+- `revelation`: `receive_line`, `read_archive`, `inscribe_archive`, `inscribe_bytes`, `inscribe_heap`
+- `chain`: `cardinality`, `rune_fusion`, `concordance`, `fragment`, `seek_rune`, `rune_at`
+- `origin_integer`: `to_inscription`
+
+Call a module function with `<->`, for example `chain<->cardinality(s)`.
 
 ## Built-in functions
 
 - `revelation(value)`: print a value
 - `domain_span(n)`: the sequence `0 .. n-1` for `traverse`
-- `argc()`: number of program arguments (after `--`)
-- `argv(i)`: program argument `i` as a string (empty string if out of range)
+- `invocation_count()`: number of program arguments (after `--`)
+- `invocation_arguments(i)`: program argument `i` as a string (empty string if out of range)
 
 ## Tests
 
@@ -160,13 +164,14 @@ A positive test may have companion files next to it:
 
 ## Known limitations
 
-- The native backend supports only part of the language. Examples that are not
-  supported natively: `Incorporate` of standard modules, string values outside
-  `revelation(...)`, `genus` classes, `recognition` / Option / Result, `void()`,
-  `genesis_memory`, and `bond` references. The native compiler reports these
-  with a clear error instead of producing wrong code.
-- Program arguments (`argc`, `argv`) and `io::write_bytes` are available on the
-  VM only.
+- The native backend supports only part of the language. Known gaps:
+  the `rune` type, unsigned literals (for example `origin_unsigned32 u = 7;`
+  is rejected natively), and some module functions (for example `math<->tan`).
+  The native compiler reports these with a clear error instead of producing
+  wrong code.
+- Program arguments (`invocation_count`, `invocation_arguments`) work on the VM
+  and in native executables. Pass them after `--` on the VM, or on the command
+  line of the native executable.
 - Veldora is frozen; it is not built by default.
 - Self-hosting (compiling Veldanava with Veldanava) is in progress. Stages 1 (the
   lexer, `selfhost/lexer/`) and 2 (the parser and sanction check,

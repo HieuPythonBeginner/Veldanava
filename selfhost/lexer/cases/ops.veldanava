@@ -1,1 +1,1 @@
-a::b::c a+=1 a-=2 a*=3 a/=4 a%=5 a<<b a>>c a<=d a>=e a==f a!=g a&b a|c a^d ~e a++ a--
+a<->b<->c a+=1 a-=2 a*=3 a/=4 a%=5 a<<b a>>c a<=d a>=e a==f a!=g a&b a|c a^d ~e a++ a--

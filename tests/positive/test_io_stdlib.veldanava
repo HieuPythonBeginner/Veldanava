@@ -1,18 +1,18 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
-Incorporate io;
-Incorporate string;
+Incorporate revelation;
+Incorporate chain;
 
 Sanction:
-    io::write_file();
-    io::read_file();
-    string::str_eq();
+    revelation<->inscribe_archive();
+    revelation<->read_archive();
+    chain<->concordance();
     revelation();
 ;
 
 genesis invoke main():
-    genesis establish origin_integer32 written = io::write_file("test_io.tmp", "Hello Veldanava");
+    genesis establish origin_integer32 written = revelation<->inscribe_archive("test_io.tmp", "Hello Veldanava");
     genesis revelation(written);
-    genesis establish inscription content = io::read_file("test_io.tmp");
-    genesis revelation(string::str_eq(content, "Hello Veldanava"));
+    genesis establish inscription content = revelation<->read_archive("test_io.tmp");
+    genesis revelation(chain<->concordance(content, "Hello Veldanava"));
 ;

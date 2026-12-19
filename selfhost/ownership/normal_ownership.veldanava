@@ -1,0 +1,773 @@
+// Kiểm tra ownership / borrow theo phạm vi từ vựng (port của middle/ownership/ownership.cpp).
+//
+// Tệp này KHÔNG chạy độc lập: check.py ghép nó vào sau parser.veldanava, trước
+// heap_ownership.veldanava. Hàm main nằm trong heap_ownership.veldanava và gọi no_check_all
+// trước ho_check_all, đúng thứ tự của C++ (validate_statement rồi check_heap).
+//
+// Khác biệt có chủ đích so với C++:
+//  - Không dùng ngoại lệ: lỗi đầu tiên được in ra stdout dạng "[OWNERSHIP ERROR] <msg>" rồi
+//    đặt no_bad = 1. Các lỗi sau không được in, giống C++ (throw dừng ở lỗi đầu tiên).
+//  - Kiểu không dùng chuỗi: cây kiểu gồm (loại, phần trong). Loại 0 = khác, 1 = con trỏ
+//    "spatial_link_core_to T", 2 = tham chiếu "bond T". Chỉ hai tiền tố này có ý nghĩa với pass
+//    này, nên không cần dựng lại chuỗi kiểu đầy đủ.
+//  - Tên được so theo văn bản nguồn qua vị trí đầu tên (trường 4). Tên gồm ký tự chữ và các
+//    đoạn "<->" (tên có namespace), khớp với tên hàm C++ đầy đủ.
+//
+// Bố cục bộ nhớ (ô i32, nối sau vùng của heap_ownership, HO_END = 11480920):
+//   NO_VS  ngăn xếp biến: 5 ô/mục (tên, kiểu, mut, borrow, depth), 8192 mục
+//   NO_FR  ngăn xếp frame: 2 ô/mục (đỉnh biến, đỉnh held), 1024 mục
+//   NO_HD  borrow chia sẻ đang giữ: 2 ô/mục (tên đích, depth đích), 8192 mục
+//   NO_FN  hàm top-level: 2 ô/mục (vị trí tên, kiểu trả về), 4096 mục
+//   NO_TY  cây kiểu: 2 ô/mục (loại, phần trong), 65536 mục; mục 0 là "khác"
+//   NO_END = 11679576
+
+// ---------- bố cục bộ nhớ ----------
+establish origin_integer32 NO_VS = 11480920;
+establish origin_integer32 NO_VSMAX = 8192;
+establish origin_integer32 NO_FR = 11521880;
+establish origin_integer32 NO_FRMAX = 1024;
+establish origin_integer32 NO_HD = 11523928;
+establish origin_integer32 NO_HDMAX = 8192;
+establish origin_integer32 NO_FN = 11540312;
+establish origin_integer32 NO_FNMAX = 4096;
+establish origin_integer32 NO_TY = 11548504;
+establish origin_integer32 NO_TYMAX = 65536;
+establish origin_integer32 NO_END = 11679576;
+
+// ---------- trạng thái ----------
+establish origin_integer32 no_bad = 0;
+establish origin_integer32 no_vt = 0;
+establish origin_integer32 no_ft = 0;
+establish origin_integer32 no_ht = 0;
+establish origin_integer32 no_fnt = 0;
+establish origin_integer32 no_tyt = 1;
+
+//@sanction-begin
+//@sanction     Sanc_invoke no_qlen;
+//@sanction     Sanc_invoke no_qeq;
+//@sanction     Sanc_invoke no_fail;
+//@sanction     Sanc_invoke no_failmsg;
+//@sanction     Sanc_invoke no_msg2;
+//@sanction     Sanc_invoke no_kid;
+//@sanction     Sanc_invoke no_nkids;
+//@sanction     Sanc_invoke no_last;
+//@sanction     Sanc_invoke no_newty;
+//@sanction     Sanc_invoke no_tkind;
+//@sanction     Sanc_invoke no_tin;
+//@sanction     Sanc_invoke no_pointee;
+//@sanction     Sanc_invoke no_tapfx;
+//@sanction     Sanc_invoke no_parse_ty;
+//@sanction     Sanc_invoke no_vname;
+//@sanction     Sanc_invoke no_vtype;
+//@sanction     Sanc_invoke no_vmut;
+//@sanction     Sanc_invoke no_vbor;
+//@sanction     Sanc_invoke no_vdep;
+//@sanction     Sanc_invoke no_setbor;
+//@sanction     Sanc_invoke no_lookup;
+//@sanction     Sanc_invoke no_push;
+//@sanction     Sanc_invoke no_pop;
+//@sanction     Sanc_invoke no_declare;
+//@sanction     Sanc_invoke no_is_lval;
+//@sanction     Sanc_invoke no_lname;
+//@sanction     Sanc_invoke no_is_assign;
+//@sanction     Sanc_invoke no_fn_add;
+//@sanction     Sanc_invoke no_fn_type;
+//@sanction     Sanc_invoke no_type_of;
+//@sanction     Sanc_invoke no_reg_borrow;
+//@sanction     Sanc_invoke no_check_direct;
+//@sanction     Sanc_invoke no_incdec;
+//@sanction     Sanc_invoke no_vexpr;
+//@sanction     Sanc_invoke no_vstmt;
+//@sanction     Sanc_invoke no_check_all;
+//@sanction-end
+
+// ---------- chuỗi và tên ----------
+
+// Độ dài tên bắt đầu tại s: các ký tự chữ, xen kẽ các đoạn "<->".
+invoke no_qlen(src: inscription, s: origin_integer32) -> origin_integer32:
+    establish origin_integer32 n = chain<->cardinality(src);
+    establish origin_integer32 i = s;
+    endure i < n:
+        verdict isword(chain<->rune_at(src, i)) == 1:
+            i = i + 1;
+            cycle_shift;
+        ;
+        verdict i + 2 < n:
+            verdict chain<->rune_at(src, i) == 60 conjunction chain<->rune_at(src, i + 1) == 45 conjunction chain<->rune_at(src, i + 2) == 62:
+                i = i + 3;
+                cycle_shift;
+            ;
+        ;
+        absolute_severance;
+    ;
+    deliverance i - s;
+;
+
+// 1 nếu hai tên (tại vị trí a và b trong src) giống nhau. Vị trí âm là "không có tên".
+invoke no_qeq(src: inscription, a: origin_integer32, b: origin_integer32) -> origin_integer32:
+    verdict a < 0:
+        deliverance 0;
+    ;
+    verdict b < 0:
+        deliverance 0;
+    ;
+    establish origin_integer32 l1 = no_qlen(src, a);
+    establish origin_integer32 l2 = no_qlen(src, b);
+    verdict l1 != l2:
+        deliverance 0;
+    ;
+    establish origin_integer32 i = 0;
+    endure i < l1:
+        verdict chain<->rune_at(src, a + i) != chain<->rune_at(src, b + i):
+            deliverance 0;
+        ;
+        i = i + 1;
+    ;
+    deliverance 1;
+;
+
+// ---------- lỗi ----------
+
+// In lỗi đầu tiên dạng C++ "[OWNERSHIP ERROR] msg" rồi dừng pass.
+invoke no_failmsg(msg: inscription):
+    verdict no_bad == 0:
+        no_bad = 1;
+        revelation(chain<->rune_fusion("[OWNERSHIP ERROR] ", msg));
+    ;
+;
+
+// Ghép pre + tên tại s + post, dùng cho các thông báo có tên biến.
+invoke no_msg2(src: inscription, pre: inscription, s: origin_integer32, post: inscription) -> inscription:
+    deliverance chain<->rune_fusion(chain<->rune_fusion(pre, ho_name(src, s)), post);
+;
+
+// ---------- cây nút ----------
+
+// Con thứ i của nút n (-1 nếu không có). Con nằm trong danh sách 5 (đầu) và 7 (anh em).
+invoke no_kid(m: spatial_link_core_to origin_integer32, n: origin_integer32, i: origin_integer32) -> origin_integer32:
+    verdict n == 0 - 1:
+        deliverance 0 - 1;
+    ;
+    establish origin_integer32 c = nget(m, n, 5);
+    establish origin_integer32 k = i;
+    endure k > 0:
+        verdict c == 0 - 1:
+            deliverance 0 - 1;
+        ;
+        c = nget(m, c, 7);
+        k = k - 1;
+    ;
+    deliverance c;
+;
+
+invoke no_nkids(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+    establish origin_integer32 c = nget(m, n, 5);
+    establish origin_integer32 k = 0;
+    endure c != 0 - 1:
+        k = k + 1;
+        c = nget(m, c, 7);
+    ;
+    deliverance k;
+;
+
+invoke no_last(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+    deliverance no_kid(m, n, no_nkids(m, n) - 1);
+;
+
+// ---------- cây kiểu ----------
+
+// Tạo nút kiểu mới (loại, phần trong) và trả về chỉ số; 0 nếu đầy.
+invoke no_newty(m: spatial_link_core_to origin_integer32, kind: origin_integer32, inner: origin_integer32) -> origin_integer32:
+    verdict no_tyt >= NO_TYMAX:
+        no_failmsg("ownership: bộ nhớ kiểu đầy");
+        deliverance 0;
+    ;
+    establish origin_integer32 h = no_tyt;
+    *(m + NO_TY + 2 * h) = kind;
+    *(m + NO_TY + 2 * h + 1) = inner;
+    no_tyt = no_tyt + 1;
+    deliverance h;
+;
+
+invoke no_tkind(m: spatial_link_core_to origin_integer32, h: origin_integer32) -> origin_integer32:
+    deliverance *(m + NO_TY + 2 * h);
+;
+
+invoke no_tin(m: spatial_link_core_to origin_integer32, h: origin_integer32) -> origin_integer32:
+    deliverance *(m + NO_TY + 2 * h + 1);
+;
+
+// Kiểu bên trong của con trỏ/tham chiếu; kiểu khác trả về chính nó (như pointee_type của C++).
+invoke no_pointee(m: spatial_link_core_to origin_integer32, h: origin_integer32) -> origin_integer32:
+    verdict no_tkind(m, h) == 0:
+        deliverance h;
+    ;
+    deliverance no_tin(m, h);
+;
+
+// 1 nếu TA[off..off+len) bắt đầu bằng tiền tố pl.
+invoke no_tapfx(m: spatial_link_core_to origin_integer32, off: origin_integer32, len: origin_integer32, pl: inscription) -> origin_integer32:
+    establish origin_integer32 n = chain<->cardinality(pl);
+    verdict len < n:
+        deliverance 0;
+    ;
+    establish origin_integer32 i = 0;
+    endure i < n:
+        verdict *(m + TA + off + i) != chain<->rune_at(pl, i):
+            deliverance 0;
+        ;
+        i = i + 1;
+    ;
+    deliverance 1;
+;
+
+// Đọc kiểu từ văn bản TA (trường 10 = vị trí, 11 = độ dài, đặt bởi tset của parser).
+invoke no_parse_ty(m: spatial_link_core_to origin_integer32, off: origin_integer32, len: origin_integer32) -> origin_integer32:
+    verdict no_tapfx(m, off, len, "spatial_link_core_to ") == 1:
+        deliverance no_newty(m, 1, no_parse_ty(m, off + 21, len - 21));
+    ;
+    verdict no_tapfx(m, off, len, "bond ") == 1:
+        deliverance no_newty(m, 2, no_parse_ty(m, off + 5, len - 5));
+    ;
+    deliverance 0;
+;
+
+// ---------- ngăn xếp biến ----------
+// Mục biến i: [NO_VS + 5i] tên, +1 kiểu, +2 mut, +3 borrow, +4 depth.
+
+invoke no_vname(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
+    deliverance *(m + NO_VS + 5 * i);
+;
+
+invoke no_vtype(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
+    deliverance *(m + NO_VS + 5 * i + 1);
+;
+
+invoke no_vmut(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
+    deliverance *(m + NO_VS + 5 * i + 2);
+;
+
+invoke no_vbor(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
+    deliverance *(m + NO_VS + 5 * i + 3);
+;
+
+invoke no_vdep(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
+    deliverance *(m + NO_VS + 5 * i + 4);
+;
+
+invoke no_setbor(m: spatial_link_core_to origin_integer32, i: origin_integer32, v: origin_integer32):
+    *(m + NO_VS + 5 * i + 3) = v;
+;
+
+// Chỉ số mục biến hiện thấy được có tên s (mục trên cùng), -1 nếu không có.
+invoke no_lookup(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32) -> origin_integer32:
+    verdict s < 0:
+        deliverance 0 - 1;
+    ;
+    establish origin_integer32 i = no_vt - 1;
+    endure i >= 0:
+        verdict no_qeq(src, no_vname(m, i), s) == 1:
+            deliverance i;
+        ;
+        i = i - 1;
+    ;
+    deliverance 0 - 1;
+;
+
+// ---------- frame, khai báo, giải phóng borrow ----------
+
+invoke no_push(m: spatial_link_core_to origin_integer32):
+    endure 1 == 1:
+        verdict no_ft >= NO_FRMAX:
+            no_failmsg("ownership: quá nhiều scope lồng nhau");
+            absolute_severance;
+        ;
+        *(m + NO_FR + 2 * no_ft) = no_vt;
+        *(m + NO_FR + 2 * no_ft + 1) = no_ht;
+        no_ft = no_ft + 1;
+        absolute_severance;
+    ;
+;
+
+invoke no_declare(m: spatial_link_core_to origin_integer32, src: inscription, name: origin_integer32, ty: origin_integer32, mut: origin_integer32):
+    endure 1 == 1:
+        verdict no_ft == 0:
+            no_push(m);
+        ;
+        verdict no_vt >= NO_VSMAX:
+            no_failmsg("ownership: quá nhiều biến");
+            absolute_severance;
+        ;
+        *(m + NO_VS + 5 * no_vt) = name;
+        *(m + NO_VS + 5 * no_vt + 1) = ty;
+        *(m + NO_VS + 5 * no_vt + 2) = mut;
+        *(m + NO_VS + 5 * no_vt + 3) = 0;
+        *(m + NO_VS + 5 * no_vt + 4) = no_ft;
+        no_vt = no_vt + 1;
+        absolute_severance;
+    ;
+;
+
+// Đóng frame: trả borrow mà các biến của frame đang giữ, rồi bỏ các biến của frame.
+invoke no_pop(m: spatial_link_core_to origin_integer32, src: inscription):
+    verdict no_ft > 0:
+        establish origin_integer32 hs = *(m + NO_FR + 2 * (no_ft - 1) + 1);
+        establish origin_integer32 vs = *(m + NO_FR + 2 * (no_ft - 1));
+        establish origin_integer32 k = hs;
+        endure k < no_ht:
+            establish origin_integer32 t = *(m + NO_HD + 2 * k);
+            establish origin_integer32 d = *(m + NO_HD + 2 * k + 1);
+            establish origin_integer32 j = 0;
+            establish origin_integer32 found = 0;
+            endure j < no_vt conjunction found == 0:
+                verdict no_qeq(src, no_vname(m, j), t) == 1 conjunction no_vdep(m, j) == d conjunction no_vbor(m, j) > 0:
+                    no_setbor(m, j, no_vbor(m, j) - 1);
+                    found = 1;
+                ;
+                j = j + 1;
+            ;
+            k = k + 1;
+        ;
+        no_ht = hs;
+        no_vt = vs;
+        no_ft = no_ft - 1;
+    ;
+;
+
+// Lỗi nếu gán trực tiếp vào biến đang bị borrow chia sẻ.
+invoke no_check_direct(m: spatial_link_core_to origin_integer32, src: inscription, name: origin_integer32):
+    establish origin_integer32 idx = no_lookup(m, src, name);
+    verdict idx >= 0:
+        verdict no_vbor(m, idx) > 0:
+            no_failmsg(no_msg2(src, "Cannot assign to borrowed variable '", name, "'"));
+        ;
+    ;
+;
+
+// ---------- lvalue và kiểu biểu thức ----------
+
+invoke no_is_lval(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+    verdict n == 0 - 1:
+        deliverance 0;
+    ;
+    establish origin_integer32 k = nget(m, n, 0);
+    verdict k == NK_UnaryExpr:
+        verdict nget(m, n, 1) == UO_Deref:
+            deliverance 1;
+        ;
+        deliverance 0;
+    ;
+    verdict k == NK_Identifier:
+        deliverance 1;
+    ;
+    verdict k == NK_MemberExpr:
+        deliverance 1;
+    ;
+    verdict k == NK_IndexExpr:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Vị trí tên gốc của lvalue (-1 nếu không có): biến, hoặc đối tượng/mảng/con trỏ bị truy cập.
+invoke no_lname(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+    verdict n == 0 - 1:
+        deliverance 0 - 1;
+    ;
+    establish origin_integer32 k = nget(m, n, 0);
+    verdict k == NK_Identifier:
+        deliverance nget(m, n, 4);
+    ;
+    verdict k == NK_MemberExpr:
+        deliverance no_lname(m, no_kid(m, n, 0));
+    ;
+    verdict k == NK_IndexExpr:
+        deliverance no_lname(m, no_kid(m, n, 0));
+    ;
+    verdict k == NK_UnaryExpr:
+        verdict nget(m, n, 1) == UO_Deref:
+            deliverance no_lname(m, no_kid(m, n, 0));
+        ;
+    ;
+    deliverance 0 - 1;
+;
+
+invoke no_is_assign(op: origin_integer32) -> origin_integer32:
+    verdict op == BO_Assign:
+        deliverance 1;
+    ;
+    verdict op >= BO_AddAssign conjunction op <= BO_ModAssign:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Kiểu của hàm top-level có tên tại s (ghi đè: mục sau cùng thắng, như map của C++).
+invoke no_fn_add(m: spatial_link_core_to origin_integer32, name: origin_integer32, ty: origin_integer32):
+    endure 1 == 1:
+        verdict no_fnt >= NO_FNMAX:
+            no_failmsg("ownership: quá nhiều hàm");
+            absolute_severance;
+        ;
+        *(m + NO_FN + 2 * no_fnt) = name;
+        *(m + NO_FN + 2 * no_fnt + 1) = ty;
+        no_fnt = no_fnt + 1;
+        absolute_severance;
+    ;
+;
+
+invoke no_fn_type(m: spatial_link_core_to origin_integer32, src: inscription, name: origin_integer32) -> origin_integer32:
+    establish origin_integer32 i = no_fnt - 1;
+    endure i >= 0:
+        verdict no_qeq(src, *(m + NO_FN + 2 * i), name) == 1:
+            deliverance *(m + NO_FN + 2 * i + 1);
+        ;
+        i = i - 1;
+    ;
+    deliverance 0;
+;
+
+// Kiểu của biểu thức (C++ infer của ownership). Kiểu khác được biểu diễn bằng 0.
+invoke no_type_of(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
+    verdict n == 0 - 1:
+        deliverance 0;
+    ;
+    establish origin_integer32 k = nget(m, n, 0);
+    verdict k == NK_Identifier:
+        establish origin_integer32 idx = no_lookup(m, src, nget(m, n, 4));
+        verdict idx >= 0:
+            deliverance no_vtype(m, idx);
+        ;
+        deliverance 0;
+    ;
+    verdict k == NK_UnaryExpr:
+        establish origin_integer32 op = nget(m, n, 1);
+        verdict op == UO_Inc:
+            deliverance no_type_of(m, src, no_kid(m, n, 0));
+        ;
+        verdict op == UO_Dec:
+            deliverance no_type_of(m, src, no_kid(m, n, 0));
+        ;
+        verdict op == UO_AddressOf:
+            deliverance no_newty(m, 1, no_type_of(m, src, no_kid(m, n, 0)));
+        ;
+        verdict op == UO_Deref:
+            deliverance no_pointee(m, no_type_of(m, src, no_kid(m, n, 0)));
+        ;
+        deliverance 0;
+    ;
+    verdict k == NK_BinaryExpr:
+        verdict no_is_assign(nget(m, n, 1)) == 1:
+            deliverance no_type_of(m, src, no_kid(m, n, 1));
+        ;
+        deliverance 0;
+    ;
+    verdict k == NK_FuncCall:
+        deliverance no_fn_type(m, src, nget(m, n, 4));
+    ;
+    deliverance 0;
+;
+
+// ---------- borrow khi khai báo `let T x = &y;` ----------
+
+invoke no_reg_borrow(m: spatial_link_core_to origin_integer32, src: inscription, holder: origin_integer32, hty: origin_integer32, init: origin_integer32):
+    endure 1 == 1:
+        verdict init == 0 - 1:
+            absolute_severance;
+        ;
+        verdict nget(m, init, 0) != NK_UnaryExpr:
+            absolute_severance;
+        ;
+        verdict nget(m, init, 1) != UO_AddressOf:
+            absolute_severance;
+        ;
+        establish origin_integer32 opnd = no_kid(m, init, 0);
+        verdict no_is_lval(m, opnd) == 0:
+            absolute_severance;
+        ;
+        establish origin_integer32 target = no_lname(m, opnd);
+        establish origin_integer32 idx = no_lookup(m, src, target);
+        verdict idx < 0:
+            absolute_severance;
+        ;
+        verdict no_vdep(m, idx) > no_ft:
+            no_failmsg(chain<->rune_fusion(chain<->rune_fusion(chain<->rune_fusion("ownership: '", ho_name(src, target)), "' does not live long enough: '"), chain<->rune_fusion(ho_name(src, holder), "' outlives it")));
+            absolute_severance;
+        ;
+        verdict no_tkind(m, hty) == 2:
+            no_setbor(m, idx, no_vbor(m, idx) + 1);
+            verdict no_ht >= NO_HDMAX:
+                no_failmsg("ownership: quá nhiều borrow");
+                absolute_severance;
+            ;
+            *(m + NO_HD + 2 * no_ht) = target;
+            *(m + NO_HD + 2 * no_ht + 1) = no_vdep(m, idx);
+            no_ht = no_ht + 1;
+        ;
+        absolute_severance;
+    ;
+;
+
+// ---------- duyệt biểu thức và câu lệnh ----------
+
+invoke no_vexpr(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    endure 1 == 1:
+        verdict n == 0 - 1:
+            absolute_severance;
+        ;
+        establish origin_integer32 k = nget(m, n, 0);
+        verdict k == NK_BinaryExpr:
+            no_vexpr(m, src, no_kid(m, n, 0));
+            no_vexpr(m, src, no_kid(m, n, 1));
+            verdict no_is_assign(nget(m, n, 1)) == 1:
+                establish origin_integer32 lhs = no_kid(m, n, 0);
+                verdict no_is_lval(m, lhs) == 0:
+                    no_failmsg("ownership: Invalid assignment target");
+                    absolute_severance;
+                ;
+                establish origin_integer32 name = no_lname(m, lhs);
+                establish origin_integer32 idx = no_lookup(m, src, name);
+                establish origin_integer32 direct = 0;
+                verdict nget(m, lhs, 0) == NK_Identifier:
+                    direct = 1;
+                ;
+                verdict nget(m, lhs, 0) == NK_IndexExpr:
+                    direct = 1;
+                ;
+                verdict direct == 1 conjunction idx >= 0:
+                    no_check_direct(m, src, name);
+                    verdict no_vmut(m, idx) == 0:
+                        no_failmsg(no_msg2(src, "Cannot assign to const variable '", name, "'"));
+                    ;
+                ;
+                verdict nget(m, lhs, 0) == NK_UnaryExpr:
+                    verdict nget(m, lhs, 1) == UO_Deref:
+                        verdict no_tkind(m, no_type_of(m, src, no_kid(m, lhs, 0))) == 2:
+                            no_failmsg("ownership: Cannot assign through immutable reference");
+                        ;
+                    ;
+                ;
+            ;
+            absolute_severance;
+        ;
+        verdict k == NK_UnaryExpr:
+            no_vexpr(m, src, no_kid(m, n, 0));
+            establish origin_integer32 op = nget(m, n, 1);
+            verdict op == UO_AddressOf:
+                verdict no_is_lval(m, no_kid(m, n, 0)) == 0:
+                    no_failmsg("Address-of requires an lvalue");
+                    absolute_severance;
+                ;
+            ;
+            verdict op == UO_Deref:
+                verdict no_tkind(m, no_type_of(m, src, no_kid(m, n, 0))) == 2:
+                    no_failmsg("Cannot dereference immutable reference as mutable");
+                    absolute_severance;
+                ;
+            ;
+            verdict op == UO_Inc conjunction no_bad == 0:
+                no_incdec(m, src, n);
+            ;
+            verdict op == UO_Dec conjunction no_bad == 0:
+                no_incdec(m, src, n);
+            ;
+            absolute_severance;
+        ;
+        verdict k == NK_MemberExpr:
+            no_vexpr(m, src, no_kid(m, n, 0));
+            absolute_severance;
+        ;
+        verdict k == NK_FuncCall:
+            establish origin_integer32 a = nget(m, n, 5);
+            verdict nget(m, n, 1) == 1 conjunction a != 0 - 1:
+                no_vexpr(m, src, a);
+                a = nget(m, a, 7);
+            ;
+            endure a != 0 - 1 conjunction no_bad == 0:
+                no_vexpr(m, src, a);
+                a = nget(m, a, 7);
+            ;
+            absolute_severance;
+        ;
+        absolute_severance;
+        absolute_severance;
+    ;
+;
+
+// Kiểm tra ++ / -- (phần sau của nhánh UnaryExpr trong C++).
+invoke no_incdec(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    endure 1 == 1:
+        establish origin_integer32 opnd = no_kid(m, n, 0);
+        verdict no_is_lval(m, opnd) == 0:
+            no_failmsg("ownership: Invalid increment/decrement target");
+            absolute_severance;
+        ;
+        establish origin_integer32 name = no_lname(m, opnd);
+        establish origin_integer32 idx = no_lookup(m, src, name);
+        verdict idx >= 0 conjunction nget(m, opnd, 0) == NK_Identifier:
+            verdict no_vmut(m, idx) == 0:
+                no_failmsg(no_msg2(src, "Cannot increment/decrement const variable '", name, "'"));
+                absolute_severance;
+            ;
+            verdict no_vbor(m, idx) > 0:
+                no_failmsg(no_msg2(src, "Cannot increment/decrement borrowed variable '", name, "'"));
+                absolute_severance;
+            ;
+        ;
+        absolute_severance;
+    ;
+;
+
+invoke no_vstmt(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    endure 1 == 1:
+        verdict n == 0 - 1:
+            absolute_severance;
+        ;
+        verdict no_bad == 1:
+            absolute_severance;
+        ;
+        establish origin_integer32 k = nget(m, n, 0);
+        verdict k == NK_Program:
+            no_fnt = 0;
+            establish origin_integer32 c = nget(m, n, 5);
+            endure c != 0 - 1:
+                verdict nget(m, c, 0) == NK_FuncDef:
+                    no_fn_add(m, nget(m, c, 4), no_parse_ty(m, nget(m, c, 10), nget(m, c, 11)));
+                ;
+                c = nget(m, c, 7);
+            ;
+            c = nget(m, n, 5);
+            endure c != 0 - 1 conjunction no_bad == 0:
+                no_vstmt(m, src, c);
+                c = nget(m, c, 7);
+            ;
+            absolute_severance;
+        ;
+        verdict k == NK_VarDecl:
+            establish origin_integer32 init = no_kid(m, n, 0);
+            verdict init != 0 - 1:
+                no_vexpr(m, src, init);
+            ;
+            establish origin_integer32 ty = no_parse_ty(m, nget(m, n, 10), nget(m, n, 11));
+            no_reg_borrow(m, src, nget(m, n, 4), ty, init);
+            no_declare(m, src, nget(m, n, 4), ty, nget(m, n, 1) % 2);
+            absolute_severance;
+        ;
+        verdict k == NK_BinaryExpr:
+            no_vexpr(m, src, n);
+            absolute_severance;
+        ;
+        verdict k == NK_Block:
+            no_push(m);
+            establish origin_integer32 c = nget(m, n, 5);
+            endure c != 0 - 1 conjunction no_bad == 0:
+                no_vstmt(m, src, c);
+                c = nget(m, c, 7);
+            ;
+            no_pop(m, src);
+            absolute_severance;
+        ;
+        verdict k == NK_IfStmt:
+            establish origin_integer32 cnt = no_nkids(m, n);
+            no_vexpr(m, src, no_kid(m, n, 0));
+            no_vstmt(m, src, no_kid(m, n, 1));
+            establish origin_integer32 pend = cnt;
+            verdict cnt % 2 == 1:
+                no_vstmt(m, src, no_kid(m, n, cnt - 1));
+                pend = cnt - 1;
+            ;
+            establish origin_integer32 i = 2;
+            endure i < pend conjunction no_bad == 0:
+                no_vexpr(m, src, no_kid(m, n, i));
+                no_vstmt(m, src, no_kid(m, n, i + 1));
+                i = i + 2;
+            ;
+            absolute_severance;
+        ;
+        verdict k == NK_WhileStmt:
+            no_vexpr(m, src, no_kid(m, n, 0));
+            no_vstmt(m, src, no_kid(m, n, 1));
+            absolute_severance;
+        ;
+        verdict k == NK_ForStmt:
+            no_vexpr(m, src, no_kid(m, n, 0));
+            no_push(m);
+            no_declare(m, src, nget(m, n, 4), 0, 1);
+            no_vstmt(m, src, no_kid(m, n, 1));
+            no_pop(m, src);
+            absolute_severance;
+        ;
+        verdict k == NK_SwitchStmt:
+            no_vexpr(m, src, no_kid(m, n, 0));
+            establish origin_integer32 kc = nget(m, n, 8);
+            endure kc != 0 - 1 conjunction no_bad == 0:
+                verdict nget(m, n, 1) == 0 conjunction nget(m, kc, 1) == 0:
+                    no_vexpr(m, src, no_kid(m, kc, 0));
+                ;
+                no_vstmt(m, src, no_last(m, kc));
+                kc = nget(m, kc, 7);
+            ;
+            absolute_severance;
+        ;
+        verdict k == NK_FuncDef:
+            no_push(m);
+            establish origin_integer32 p = nget(m, n, 8);
+            endure p != 0 - 1:
+                no_declare(m, src, nget(m, p, 4), no_parse_ty(m, nget(m, p, 10), nget(m, p, 11)), 1);
+                p = nget(m, p, 7);
+            ;
+            verdict nget(m, n, 5) != 0 - 1:
+                no_vstmt(m, src, nget(m, n, 5));
+            ;
+            no_pop(m, src);
+            absolute_severance;
+        ;
+        verdict k == NK_GenesisDecl:
+            establish origin_integer32 gk = nget(m, n, 2);
+            verdict gk != hlit("genus") conjunction gk != hlit("composaggregate"):
+                no_push(m);
+                verdict nget(m, n, 5) != 0 - 1:
+                    no_vstmt(m, src, nget(m, n, 5));
+                ;
+                no_pop(m, src);
+            ;
+            absolute_severance;
+        ;
+        verdict k == NK_ExprStmt:
+            no_vstmt(m, src, nget(m, n, 5));
+            absolute_severance;
+        ;
+        verdict k == NK_FuncCall:
+            no_vexpr(m, src, n);
+            absolute_severance;
+        ;
+        verdict k == NK_Identifier:
+            no_vexpr(m, src, n);
+            absolute_severance;
+        ;
+        verdict k == NK_MemberExpr:
+            no_vexpr(m, src, n);
+            absolute_severance;
+        ;
+        verdict k == NK_UnaryExpr:
+            no_vexpr(m, src, n);
+            absolute_severance;
+        ;
+        absolute_severance;
+        absolute_severance;
+    ;
+;
+
+// Điểm vào: chạy trên toàn bộ AST (gọi trước ho_check_all).
+invoke no_check_all(m: spatial_link_core_to origin_integer32, src: inscription, root: origin_integer32):
+    no_bad = 0;
+    no_vt = 0;
+    no_ft = 0;
+    no_ht = 0;
+    no_fnt = 0;
+    no_tyt = 1;
+    *(m + NO_TY) = 0;
+    *(m + NO_TY + 1) = 0;
+    no_push(m);
+    no_vstmt(m, src, root);
+;

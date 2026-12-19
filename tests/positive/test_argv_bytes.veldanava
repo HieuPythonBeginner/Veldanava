@@ -1,28 +1,28 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
-Incorporate io;
-Incorporate string;
+Incorporate revelation;
+Incorporate chain;
 
 Sanction:
-    io::write_bytes();
-    io::read_file();
-    string::str_len();
-    string::char_at();
-    argc();
-    argv();
+    revelation<->inscribe_bytes();
+    revelation<->read_archive();
+    chain<->cardinality();
+    chain<->rune_at();
+    invocation_count();
+    invocation_arguments();
     revelation();
 ;
 
 genesis invoke main() -> origin_integer32:
-    genesis revelation(argc());
-    genesis revelation(argv(1));
+    genesis revelation(invocation_count());
+    genesis revelation(invocation_arguments(1));
     genesis establish origin_integer32[] b = [72, 105, 10];
-    genesis revelation(io::write_bytes("argv_bytes_test.tmp", b));
-    genesis establish inscription back = io::read_file("argv_bytes_test.tmp");
-    genesis revelation(string::str_len(back));
-    genesis revelation(string::char_at(back, 0));
+    genesis revelation(revelation<->inscribe_bytes("argv_bytes_test.tmp", b));
+    genesis establish inscription back = revelation<->read_archive("argv_bytes_test.tmp");
+    genesis revelation(chain<->cardinality(back));
+    genesis revelation(chain<->rune_at(back, 0));
     genesis establish origin_integer32[] bad = [256];
-    genesis revelation(io::write_bytes("argv_bytes_bad.tmp", bad));
-    genesis revelation(argv(9));
+    genesis revelation(revelation<->inscribe_bytes("argv_bytes_bad.tmp", bad));
+    genesis revelation(invocation_arguments(9));
     genesis deliverance 3;
 ;

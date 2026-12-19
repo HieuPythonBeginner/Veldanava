@@ -24,9 +24,7 @@ inline const std::unordered_set<std::string>& get_builtin_operators() {
         "conjunction", "alternity", "antithesis",
         "sin", "cos", "tan", "sqrt", "pow",
         "abs", "floor", "ceil", "min", "max",
-        "str_len", "str_concat", "str_eq", "substr",
-        "index_of", "char_at", "int_to_str",
-        "read_line", "write_file", "read_file",
+        "cardinality", "domain_span", "invocation_count", "invocation_arguments",
     };
     return ops;
 }

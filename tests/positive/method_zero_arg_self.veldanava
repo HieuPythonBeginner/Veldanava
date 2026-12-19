@@ -1,0 +1,21 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    revelation();
+    unification;
+    Sanc_genus Box;
+    Sanc_invoke get;
+;
+
+genesis genus Box:
+    genesis establish origin_integer32 v;
+    genesis invoke get(self: Box) -> origin_integer32:
+        genesis deliverance self.v + 1;
+    ;
+;
+
+genesis invoke main():
+    genesis establish Box b = Box(41);
+    genesis revelation(b.get());
+;

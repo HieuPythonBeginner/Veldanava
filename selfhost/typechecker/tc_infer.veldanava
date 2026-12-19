@@ -1,0 +1,667 @@
+// Typechecker Veldanava, phần 4: suy luận kiểu biểu thức (port của C++ infer_type / type_enum_builtin /
+// resolve_overload / overload_mismatch_message trong typechecker.cpp).
+//
+// Quy ước đọc nút (selfhost/parser/parser.veldanava):
+//  - kind = nget(n,0); con: nget(n,5) đầu, nget(n,7) anh em.
+//  - tên: nget(n,4) là vị trí đầu tên trong nguồn (tc_nname).
+//  - FuncCall: nget(n,1)=1 khi có receiver (con đầu), còn lại là đối số.
+//  - Literal: nget(n,1) = LK; BinaryExpr/UnaryExpr: nget(n,1) = op.
+// Mọi thông báo đều đi qua tc_err (C++ format_error không thêm dòng:cột vì node.line = 0).
+// Số lần gọi infer phải bám C++: resolve_overload gọi lại infer cho từng ứng viên, nên lỗi con
+// có thể được báo nhiều lần, giống C++.
+
+// ---------- báo lỗi ----------
+
+// Số lỗi kiểu đã in (C++: type_errors.size()); driver dùng để quyết định thoát mã 1.
+establish origin_integer32 tc_nerr = 0;
+
+invoke tc_err(msg: inscription):
+    tc_nerr = tc_nerr + 1;
+    revelation(chain<->rune_fusion("[TYPE ERROR] ", msg));
+;
+
+// Thông báo không qua format_error trong C++ (cùng dạng in ra).
+invoke tc_err_raw(msg: inscription):
+    tc_nerr = tc_nerr + 1;
+    revelation(chain<->rune_fusion("[TYPE ERROR] ", msg));
+;
+
+// Chuỗi inscription của ID.
+invoke tc_s(m: spatial_link_core_to origin_integer32, id: origin_integer32) -> inscription:
+    deliverance tx_ins(m, id);
+;
+
+// ---------- nút ----------
+
+invoke tc_kid(m: spatial_link_core_to origin_integer32, n: origin_integer32, k: origin_integer32) -> origin_integer32:
+    establish origin_integer32 c = nget(m, n, 5);
+    establish origin_integer32 i = 0;
+    endure i < k:
+        verdict c == 0 - 1:
+            deliverance 0 - 1;
+        ;
+        c = nget(m, c, 7);
+        i = i + 1;
+    ;
+    deliverance c;
+;
+
+invoke tc_nkids(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+    establish origin_integer32 c = nget(m, n, 5);
+    establish origin_integer32 k = 0;
+    endure c != 0 - 1:
+        k = k + 1;
+        c = nget(m, c, 7);
+    ;
+    deliverance k;
+;
+
+// Tên của nút (tên định danh tại nget(n,4)).
+invoke tc_nname(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
+    deliverance tc_name_at(m, src, nget(m, n, 4));
+;
+
+// Tên định danh bắt đầu tại pos trong nguồn (T_EMPTY nếu pos < 0).
+invoke tc_name_at(m: spatial_link_core_to origin_integer32, src: inscription, pos: origin_integer32) -> origin_integer32:
+    verdict pos < 0:
+        deliverance T_EMPTY;
+    ;
+    establish origin_integer32 e = pos;
+    endure e < chain<->cardinality(src):
+        verdict tc_isword(chain<->rune_at(src, e)) == 0:
+            absolute_severance;
+        ;
+        e = e + 1;
+    ;
+    deliverance tx_src(m, src, pos, e);
+;
+
+invoke tc_isword(c: origin_integer32) -> origin_integer32:
+    verdict c >= 48 conjunction c <= 57:
+        deliverance 1;
+    ;
+    verdict c >= 65 conjunction c <= 90:
+        deliverance 1;
+    ;
+    verdict c >= 97 conjunction c <= 122:
+        deliverance 1;
+    ;
+    verdict c == 95:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// ---------- bảng hàm (ctx.functions: hàm tự do, owner = T_EMPTY) ----------
+
+// Bản ghi hàm tự do đầu tiên có tên name; -1 nếu không có.
+invoke tc_fn_first(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+    establish origin_integer32 i = 0;
+    endure i < fn_n:
+        verdict *(m + FNB + 8 * i) == name conjunction *(m + FNB + 8 * i + 4) == T_EMPTY:
+            deliverance i;
+        ;
+        i = i + 1;
+    ;
+    deliverance 0 - 1;
+;
+
+invoke tc_par_type(m: spatial_link_core_to origin_integer32, idx: origin_integer32, i: origin_integer32) -> origin_integer32:
+    deliverance *(m + PRB + 2 * (*(m + FNB + 8 * idx + 3) + i) + 1);
+;
+
+invoke tc_npar(m: spatial_link_core_to origin_integer32, idx: origin_integer32) -> origin_integer32:
+    deliverance *(m + FNB + 8 * idx + 2);
+;
+
+invoke tc_ret(m: spatial_link_core_to origin_integer32, idx: origin_integer32) -> origin_integer32:
+    deliverance *(m + FNB + 8 * idx + 1);
+;
+
+// Kiểu tham số thứ i của native idx (NTB: [5] pstart, [6] npar).
+invoke tc_nat_par(m: spatial_link_core_to origin_integer32, idx: origin_integer32, i: origin_integer32) -> origin_integer32:
+    deliverance *(m + PRB + 2 * (*(m + NTB + 7 * idx + 5) + i) + 1);
+;
+
+// Đối số thứ k (0-based) của lời gọi n, bỏ off con đầu (receiver).
+invoke tc_arg(m: spatial_link_core_to origin_integer32, n: origin_integer32, off: origin_integer32, k: origin_integer32) -> origin_integer32:
+    deliverance tc_kid(m, n, k + off);
+;
+
+invoke tc_nargs(m: spatial_link_core_to origin_integer32, n: origin_integer32, off: origin_integer32) -> origin_integer32:
+    deliverance tc_nkids(m, n) - off;
+;
+
+// Đối số thứ k của kiểu hợp t (type_args(t)[k]); T_EMPTY nếu thiếu.
+invoke tc_targ(m: spatial_link_core_to origin_integer32, t: origin_integer32, k: origin_integer32) -> origin_integer32:
+    establish origin_integer32 st = tc_args(m, t);
+    establish origin_integer32 cnt = ta_cnt;
+    establish origin_integer32 r = T_EMPTY;
+    verdict k < cnt:
+        r = *(m + ARGB + st + k);
+    ;
+    arg_top = st;
+    deliverance r;
+;
+
+// ---------- resolve_overload / overload_mismatch_message ----------
+
+// Chỉ số overload tốt nhất (C++ resolve_overload), -1 nếu không có.
+invoke tc_resolve(m: spatial_link_core_to origin_integer32, src: inscription, name: origin_integer32, call: origin_integer32, off: origin_integer32) -> origin_integer32:
+    establish origin_integer32 nargs = tc_nargs(m, call, off);
+    establish origin_integer32 best = 0 - 1;
+    establish origin_integer32 bestscore = 0 - 1;
+    establish origin_integer32 i = 0;
+    endure i < fn_n:
+        verdict *(m + FNB + 8 * i) == name conjunction *(m + FNB + 8 * i + 4) == T_EMPTY conjunction tc_npar(m, i) == nargs:
+            establish origin_integer32 score = 0;
+            establish origin_integer32 ok = 1;
+            establish origin_integer32 k = 0;
+            endure k < nargs:
+                establish origin_integer32 at = tc_infer(m, src, tc_arg(m, call, off, k));
+                establish origin_integer32 ex = tc_par_type(m, i, k);
+                verdict ex == at:
+                    score = score + 2;
+                ;
+                verdict ex != at conjunction tc_compat(m, ex, at) == 1:
+                    score = score + 1;
+                ;
+                verdict ex != at conjunction tc_compat(m, ex, at) == 0:
+                    ok = 0;
+                    absolute_severance;
+                ;
+                k = k + 1;
+            ;
+            verdict ok == 1 conjunction score > bestscore:
+                bestscore = score;
+                best = i;
+            ;
+        ;
+        i = i + 1;
+    ;
+    deliverance best;
+;
+
+// C++ overload_mismatch_message: báo lỗi trực tiếp.
+invoke tc_overload_msg(m: spatial_link_core_to origin_integer32, src: inscription, resolved: origin_integer32, display: origin_integer32, call: origin_integer32, off: origin_integer32):
+    establish origin_integer32 nargs = tc_nargs(m, call, off);
+    establish inscription nstr = tc_num(nargs);
+    establish origin_integer32 same = 0 - 1;
+    establish origin_integer32 i = 0;
+    endure i < fn_n:
+        verdict same < 0 conjunction *(m + FNB + 8 * i) == resolved conjunction *(m + FNB + 8 * i + 4) == T_EMPTY conjunction tc_npar(m, i) == nargs:
+            same = i;
+        ;
+        i = i + 1;
+    ;
+    verdict same < 0:
+        tc_err(chain<->rune_fusion(chain<->rune_fusion("Function '", tc_s(m, display)), chain<->rune_fusion("' has no overload taking ", chain<->rune_fusion(nstr, " argument(s)"))));
+    ;
+    verdict same >= 0:
+        establish origin_integer32 k = 0;
+        establish origin_integer32 done = 0;
+        endure k < nargs conjunction done == 0:
+            establish origin_integer32 at = tc_infer(m, src, tc_arg(m, call, off, k));
+            establish origin_integer32 ex = tc_par_type(m, same, k);
+            verdict tc_compat(m, ex, at) == 0:
+                done = 1;
+                tc_err(chain<->rune_fusion(chain<->rune_fusion("Function '", tc_s(m, display)), chain<->rune_fusion("': argument ", chain<->rune_fusion(tc_num(k + 1), chain<->rune_fusion(" has type '", chain<->rune_fusion(tc_s(m, at), chain<->rune_fusion("', expected '", chain<->rune_fusion(tc_s(m, ex), "'"))))))));
+            ;
+            k = k + 1;
+        ;
+        verdict done == 0:
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("Function '", tc_s(m, display)), chain<->rune_fusion("' has no matching overload for ", chain<->rune_fusion(nstr, " argument(s)"))));
+        ;
+    ;
+;
+
+// ---------- builtin Option/Result (C++ type_enum_builtin) ----------
+
+invoke tc_is_enum_builtin(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+    verdict name == tx_lit(m, "existent") alternity name == tx_lit(m, "void") alternity name == tx_lit(m, "has_essence"):
+        deliverance 1;
+    ;
+    verdict name == tx_lit(m, "is_void") alternity name == tx_lit(m, "unseal") alternity name == tx_lit(m, "fallback_extract"):
+        deliverance 1;
+    ;
+    verdict name == tx_lit(m, "fulfilled") alternity name == tx_lit(m, "breached") alternity name == tx_lit(m, "is_sanctioned"):
+        deliverance 1;
+    ;
+    verdict name == tx_lit(m, "is_breached") alternity name == tx_lit(m, "unseal_virtue") alternity name == tx_lit(m, "unseal_error"):
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Kiểm tra hàm dựng (C++ expect_ctor): "?" hoặc đúng ctor thì được.
+invoke tc_expect_ctor(m: spatial_link_core_to origin_integer32, nm: inscription, t: origin_integer32, ctor: origin_integer32) -> origin_integer32:
+    verdict t == T_Q:
+        deliverance 1;
+    ;
+    verdict tc_ctor(m, t) == ctor:
+        deliverance 1;
+    ;
+    tc_err(chain<->rune_fusion(chain<->rune_fusion("Builtin '", nm), chain<->rune_fusion("' expects ", chain<->rune_fusion(tc_s(m, ctor), chain<->rune_fusion("<...>, got ", tc_s(m, t))))));
+    deliverance 0;
+;
+
+// Số đối số kiểm tra (C++ arity lambda): báo lỗi nếu sai, trả 1 nếu đúng.
+invoke tc_arity(m: spatial_link_core_to origin_integer32, nm: inscription, n: origin_integer32, want: origin_integer32) -> origin_integer32:
+    verdict n != want:
+        tc_err(chain<->rune_fusion(chain<->rune_fusion("Builtin '", nm), chain<->rune_fusion("' expects ", chain<->rune_fusion(tc_num(want), chain<->rune_fusion(" argument(s), got ", tc_num(n))))));
+        deliverance 0;
+    ;
+    deliverance 1;
+;
+
+invoke tc_enum_builtin(m: spatial_link_core_to origin_integer32, src: inscription, call: origin_integer32, off: origin_integer32, name: origin_integer32) -> origin_integer32:
+    establish origin_integer32 n = tc_nargs(m, call, off);
+    establish inscription nm = tc_s(m, name);
+    verdict name == tx_lit(m, "existent"):
+        verdict tc_arity(m, nm, n, 1) == 0:
+            deliverance tx_lit(m, "uncertainty<?>");
+        ;
+        establish origin_integer32 a0 = tc_infer(m, src, tc_arg(m, call, off, 0));
+        deliverance tx_cat(m, tx_lit(m, "uncertainty<"), tx_cat(m, a0, T_GT));
+    ;
+    verdict name == tx_lit(m, "void"):
+        establish origin_integer32 okv = tc_arity(m, nm, n, 0);
+        deliverance tx_lit(m, "uncertainty<?>");
+    ;
+    verdict name == tx_lit(m, "fulfilled"):
+        verdict tc_arity(m, nm, n, 1) == 0:
+            deliverance tx_lit(m, "causality<?,?>");
+        ;
+        establish origin_integer32 a0 = tc_infer(m, src, tc_arg(m, call, off, 0));
+        deliverance tx_cat(m, tx_lit(m, "causality<"), tx_cat(m, a0, tx_lit(m, ",?>")));
+    ;
+    verdict name == tx_lit(m, "breached"):
+        verdict tc_arity(m, nm, n, 1) == 0:
+            deliverance tx_lit(m, "causality<?,?>");
+        ;
+        establish origin_integer32 a0 = tc_infer(m, src, tc_arg(m, call, off, 0));
+        deliverance tx_cat(m, tx_lit(m, "causality<?,"), tx_cat(m, a0, T_GT));
+    ;
+    verdict name == tx_lit(m, "has_essence") alternity name == tx_lit(m, "is_void"):
+        verdict tc_arity(m, nm, n, 1) == 1:
+            establish origin_integer32 a0 = tc_infer(m, src, tc_arg(m, call, off, 0));
+            establish origin_integer32 okc = tc_expect_ctor(m, nm, a0, tx_lit(m, "uncertainty"));
+        ;
+        deliverance T_JUDG;
+    ;
+    verdict name == tx_lit(m, "is_sanctioned") alternity name == tx_lit(m, "is_breached"):
+        verdict tc_arity(m, nm, n, 1) == 1:
+            establish origin_integer32 a0 = tc_infer(m, src, tc_arg(m, call, off, 0));
+            establish origin_integer32 okc = tc_expect_ctor(m, nm, a0, tx_lit(m, "causality"));
+        ;
+        deliverance T_JUDG;
+    ;
+    verdict name == tx_lit(m, "unseal") alternity name == tx_lit(m, "fallback_extract"):
+        establish origin_integer32 want = 1;
+        verdict name == tx_lit(m, "fallback_extract"):
+            want = 2;
+        ;
+        verdict tc_arity(m, nm, n, want) == 0:
+            deliverance T_Q;
+        ;
+        establish origin_integer32 t = tc_infer(m, src, tc_arg(m, call, off, 0));
+        verdict tc_expect_ctor(m, nm, t, tx_lit(m, "uncertainty")) == 0:
+            deliverance T_Q;
+        ;
+        establish origin_integer32 inner = T_Q;
+        verdict t != T_Q:
+            inner = tc_targ(m, t, 0);
+        ;
+        verdict want == 2:
+            establish origin_integer32 def = tc_infer(m, src, tc_arg(m, call, off, 1));
+            verdict tc_compat(m, inner, def) == 0:
+                tc_err(chain<->rune_fusion("unwrap_or default has type ", chain<->rune_fusion(tc_s(m, def), chain<->rune_fusion(", expected ", tc_s(m, inner)))));
+            ;
+        ;
+        deliverance inner;
+    ;
+    verdict name == tx_lit(m, "unseal_virtue") alternity name == tx_lit(m, "unseal_error"):
+        verdict tc_arity(m, nm, n, 1) == 0:
+            deliverance T_Q;
+        ;
+        establish origin_integer32 t = tc_infer(m, src, tc_arg(m, call, off, 0));
+        verdict tc_expect_ctor(m, nm, t, tx_lit(m, "causality")) == 0:
+            deliverance T_Q;
+        ;
+        verdict t == T_Q:
+            deliverance T_Q;
+        ;
+        verdict name == tx_lit(m, "unseal_virtue"):
+            deliverance tc_targ(m, t, 0);
+        ;
+        deliverance tc_targ(m, t, 1);
+    ;
+    deliverance T_Q;
+;
+
+// ---------- FuncCall (C++ infer_type, nhánh FuncCall) ----------
+
+invoke tc_call(m: spatial_link_core_to origin_integer32, src: inscription, call: origin_integer32) -> origin_integer32:
+    establish origin_integer32 name = tc_nname(m, src, call);
+    // Lời gọi rune_fusion do f-string sinh ra không có vị trí tên trong nguồn: nhận diện bằng hash.
+    verdict name == T_EMPTY conjunction nget(m, call, 2) == hlit("rune_fusion"):
+        name = tx_lit(m, "rune_fusion");
+    ;
+    establish origin_integer32 hasrecv = nget(m, call, 1);
+    establish origin_integer32 off = 0;
+    establish origin_integer32 recv = 0 - 1;
+    verdict hasrecv == 1:
+        recv = tc_kid(m, call, 0);
+        off = 1;
+    ;
+    establish origin_integer32 nargs = tc_nargs(m, call, off);
+    verdict recv >= 0:
+        verdict nget(m, recv, 0) == NK_Identifier:
+            establish origin_integer32 qn = tx_cat(m, tx_cat(m, tc_nname(m, src, recv), T_LSEP), name);
+            establish origin_integer32 fi = tc_fn_first(m, qn);
+            verdict fi >= 0:
+                verdict tc_npar(m, fi) != nargs:
+                    tc_err(chain<->rune_fusion(chain<->rune_fusion("Function '", tc_s(m, qn)), chain<->rune_fusion("' expects ", chain<->rune_fusion(tc_num(tc_npar(m, fi)), chain<->rune_fusion(" argument(s), got ", tc_num(nargs))))));
+                ;
+                verdict tc_npar(m, fi) == nargs:
+                    establish origin_integer32 k = 0;
+                    endure k < nargs:
+                        establish origin_integer32 at = tc_infer(m, src, tc_arg(m, call, off, k));
+                        establish origin_integer32 ex = tc_par_type(m, fi, k);
+                        verdict tc_compat(m, ex, at) == 0:
+                            tc_err(chain<->rune_fusion(chain<->rune_fusion("Function '", tc_s(m, qn)), chain<->rune_fusion("' argument ", chain<->rune_fusion(tc_num(k + 1), chain<->rune_fusion(" expects ", chain<->rune_fusion(tc_s(m, ex), chain<->rune_fusion(", got ", tc_s(m, at))))))));
+                        ;
+                        k = k + 1;
+                    ;
+                ;
+                deliverance tc_ret(m, fi);
+            ;
+        ;
+        establish origin_integer32 rt = tc_infer(m, src, recv);
+        establish origin_integer32 base = tc_base(m, rt);
+        verdict tc_cls_has_methods(m, base) == 0:
+            tc_err(chain<->rune_fusion("Method call on non-class type ", tc_s(m, base)));
+            deliverance T_NIH;
+        ;
+        establish origin_integer32 mi = tc_method_index(m, base, name);
+        verdict mi < 0:
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("Unknown method '", tc_s(m, name)), chain<->rune_fusion("' on type ", tc_s(m, base))));
+            deliverance T_NIH;
+        ;
+        establish origin_integer32 mret = tc_ret(m, mi);
+        establish origin_integer32 expected = tc_npar(m, mi) - 1;
+        verdict expected < 0:
+            deliverance mret;
+        ;
+        verdict nargs != expected:
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("Method '", tc_s(m, name)), chain<->rune_fusion("' expects ", chain<->rune_fusion(tc_num(expected), chain<->rune_fusion(" argument(s), got ", tc_num(nargs))))));
+            deliverance mret;
+        ;
+        establish origin_integer32 p0 = tc_par_type(m, mi, 0);
+        verdict tc_compat(m, p0, rt) == 0:
+            tc_err(chain<->rune_fusion("Method receiver type mismatch: expected ", chain<->rune_fusion(tc_s(m, p0), chain<->rune_fusion(", got ", tc_s(m, rt)))));
+        ;
+        establish origin_integer32 k = 0;
+        endure k < nargs:
+            establish origin_integer32 at = tc_infer(m, src, tc_arg(m, call, off, k));
+            establish origin_integer32 ex = T_NIH;
+            verdict k + 1 < tc_npar(m, mi):
+                ex = tc_par_type(m, mi, k + 1);
+            ;
+            verdict k + 1 >= tc_npar(m, mi):
+                ex = tx_lit(m, "nihility");
+            ;
+            verdict tc_compat(m, ex, at) == 0:
+                tc_err(chain<->rune_fusion("Method argument type mismatch: expected ", chain<->rune_fusion(tc_s(m, ex), chain<->rune_fusion(", got ", tc_s(m, at)))));
+            ;
+            k = k + 1;
+        ;
+        deliverance mret;
+    ;
+    // Không có receiver: constructor của lớp, hàm tự do, builtin, native, rồi hàm không rõ.
+    verdict tc_is_class(m, name) == 1:
+        establish origin_integer32 fc = tc_field_count(m, name);
+        verdict nargs > fc:
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("Constructor '", tc_s(m, name)), chain<->rune_fusion("' expects at most ", chain<->rune_fusion(tc_num(fc), chain<->rune_fusion(" argument(s), got ", tc_num(nargs))))));
+        ;
+        establish origin_integer32 i = 0;
+        endure i < nargs conjunction i < fc:
+            establish origin_integer32 fi = tc_field_nth(m, name, i);
+            establish origin_integer32 ex = *(m + FLB + 4 * fi + 2);
+            establish origin_integer32 at = tc_infer(m, src, tc_arg(m, call, 0, i));
+            verdict tc_compat(m, ex, at) == 0:
+                tc_err(chain<->rune_fusion("Constructor argument type mismatch: expected ", chain<->rune_fusion(tc_s(m, ex), chain<->rune_fusion(", got ", tc_s(m, at)))));
+            ;
+            i = i + 1;
+        ;
+        deliverance name;
+    ;
+    establish origin_integer32 resolved = name;
+    verdict tc_fn_first(m, name) < 0:
+        verdict tc_im_index(m, name) >= 0:
+            resolved = tc_im_target(m, tc_im_index(m, name));
+        ;
+    ;
+    verdict tc_fn_first(m, resolved) >= 0:
+        establish origin_integer32 best = tc_resolve(m, src, resolved, call, 0);
+        verdict best < 0:
+            tc_overload_msg(m, src, resolved, name, call, 0);
+            deliverance tx_lit(m, "origin_integer32");
+        ;
+        establish origin_integer32 k = 0;
+        endure k < nargs conjunction k < tc_npar(m, best):
+            establish origin_integer32 ex = tc_par_type(m, best, k);
+            establish origin_integer32 at = tc_infer(m, src, tc_arg(m, call, 0, k));
+            verdict tc_compat(m, ex, at) == 0:
+                tc_err(chain<->rune_fusion("Function argument type mismatch: expected ", chain<->rune_fusion(tc_s(m, ex), chain<->rune_fusion(", got ", tc_s(m, at)))));
+            ;
+            k = k + 1;
+        ;
+        deliverance tc_ret(m, best);
+    ;
+    verdict tc_is_enum_builtin(m, name) == 1:
+        deliverance tc_enum_builtin(m, src, call, 0, name);
+    ;
+    establish origin_integer32 ni = tc_nat_index(m, name);
+    verdict ni >= 0:
+        establish origin_integer32 minargs = *(m + NTB + 7 * ni + 2);
+        establish origin_integer32 variadic = *(m + NTB + 7 * ni + 3);
+        establish origin_integer32 anyarg = *(m + NTB + 7 * ni + 4);
+        establish origin_integer32 npar = *(m + NTB + 7 * ni + 6);
+        verdict variadic == 0 conjunction nargs != minargs:
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("Native function '", tc_s(m, name)), chain<->rune_fusion("' expects ", chain<->rune_fusion(tc_num(minargs), chain<->rune_fusion(" argument(s), got ", tc_num(nargs))))));
+        ;
+        verdict variadic == 1 conjunction nargs < minargs:
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("Native function '", tc_s(m, name)), chain<->rune_fusion("' expects at least ", chain<->rune_fusion(tc_num(minargs), chain<->rune_fusion(" argument(s), got ", tc_num(nargs))))));
+        ;
+        verdict anyarg == 0 conjunction npar > 0:
+            establish origin_integer32 k = 0;
+            endure k < nargs conjunction k < npar:
+                establish origin_integer32 at = tc_infer(m, src, tc_arg(m, call, 0, k));
+                establish origin_integer32 ex = tc_nat_par(m, ni, k);
+                verdict tc_compat(m, ex, at) == 0:
+                    tc_err(chain<->rune_fusion(chain<->rune_fusion("Native function '", tc_s(m, name)), chain<->rune_fusion("' argument ", chain<->rune_fusion(tc_num(k + 1), chain<->rune_fusion(" expects ", chain<->rune_fusion(tc_s(m, ex), chain<->rune_fusion(", got ", tc_s(m, at))))))));
+                ;
+                k = k + 1;
+            ;
+        ;
+        deliverance *(m + NTB + 7 * ni + 1);
+    ;
+    tc_err(chain<->rune_fusion("Unknown function '", chain<->rune_fusion(tc_s(m, name), "'")));
+    deliverance T_NIH;
+;
+
+// ---------- infer_type ----------
+
+invoke tc_infer(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
+    verdict n < 0:
+        deliverance T_NIH;
+    ;
+    establish origin_integer32 k = nget(m, n, 0);
+    verdict k == NK_Literal:
+        establish origin_integer32 lk = nget(m, n, 1);
+        verdict lk == LK_Int:
+            deliverance T_I32;
+        ;
+        verdict lk == LK_Bool:
+            deliverance T_JUDG;
+        ;
+        verdict lk == LK_String:
+            deliverance T_INS;
+        ;
+        verdict lk == LK_Float:
+            deliverance T_F32;
+        ;
+        verdict lk == LK_Char:
+            deliverance T_RUNE;
+        ;
+        deliverance T_NIH;
+    ;
+    verdict k == NK_Identifier:
+        establish origin_integer32 nm = tc_nname(m, src, n);
+        establish origin_integer32 t = tc_lookup(m, nm);
+        verdict t != T_EMPTY:
+            deliverance t;
+        ;
+        verdict tc_im_index(m, nm) >= 0:
+            deliverance tx_cat(m, T_MODPFX, tx_cat(m, nm, T_GT));
+        ;
+        tc_err(chain<->rune_fusion("Unknown identifier '", chain<->rune_fusion(tc_s(m, nm), "'")));
+        deliverance T_NIH;
+    ;
+    verdict k == NK_MemberExpr:
+        establish origin_integer32 obj = tc_kid(m, n, 0);
+        establish origin_integer32 field = tc_nname(m, src, n);
+        verdict obj >= 0 conjunction nget(m, obj, 0) == NK_Identifier:
+            establish origin_integer32 qn = tx_cat(m, tx_cat(m, tc_nname(m, src, obj), T_LSEP), field);
+            establish origin_integer32 fi = tc_fn_first(m, qn);
+            verdict fi >= 0:
+                deliverance tc_ret(m, fi);
+            ;
+        ;
+        establish origin_integer32 ot = tc_infer(m, src, obj);
+        establish origin_integer32 base = tc_base(m, ot);
+        verdict tc_field_index(m, base, field) < 0:
+            tc_err(chain<->rune_fusion("Unknown field '", chain<->rune_fusion(tc_s(m, field), chain<->rune_fusion("' on type ", tc_s(m, base)))));
+            deliverance T_NIH;
+        ;
+        deliverance tc_field_type(m, base, field);
+    ;
+    verdict k == NK_ArrayLit:
+        establish origin_integer32 cnt = tc_nkids(m, n);
+        verdict cnt > 0:
+            establish origin_integer32 et = tc_infer(m, src, tc_kid(m, n, 0));
+            establish origin_integer32 i = 1;
+            endure i < cnt:
+                establish origin_integer32 other = tc_infer(m, src, tc_kid(m, n, i));
+                verdict tc_compat(m, et, other) == 0:
+                    tc_err(chain<->rune_fusion("Array element type mismatch: expected ", chain<->rune_fusion(tc_s(m, et), chain<->rune_fusion(", got ", tc_s(m, other)))));
+                ;
+                i = i + 1;
+            ;
+            deliverance tx_cat(m, T_ARRPFX, tx_cat(m, et, T_RBR));
+        ;
+        deliverance tx_lit(m, "array[origin_integer32]");
+    ;
+    verdict k == NK_IndexExpr:
+        establish origin_integer32 ot = tc_infer(m, src, tc_kid(m, n, 0));
+        establish origin_integer32 base = tc_base(m, ot);
+        verdict tx_starts(m, base, T_ARRPFX) == 0:
+            tc_err(chain<->rune_fusion("Index expression requires array type, got ", tc_s(m, ot)));
+            deliverance T_NIH;
+        ;
+        establish origin_integer32 elem = tx_sub(m, base, 6, tx_slen(m, base) - 1);
+        establish origin_integer32 it = tc_infer(m, src, tc_kid(m, n, 1));
+        verdict tc_compat(m, T_I32, it) == 0:
+            tc_err(chain<->rune_fusion("Array index must be origin_integer32, got ", tc_s(m, it)));
+        ;
+        deliverance elem;
+    ;
+    verdict k == NK_FormatString:
+        deliverance T_INS;
+    ;
+    verdict k == NK_UnaryExpr:
+        establish origin_integer32 op = nget(m, n, 1);
+        verdict op == UO_AddressOf:
+            establish origin_integer32 ot = tc_infer(m, src, tc_kid(m, n, 0));
+            deliverance tx_cat(m, T_PTRPFX, ot);
+        ;
+        verdict op == UO_Deref:
+            establish origin_integer32 ot = tc_infer(m, src, tc_kid(m, n, 0));
+            verdict tc_ptr(m, ot) == 1 alternity tc_ref(m, ot) == 1:
+                deliverance tc_pointee(m, ot);
+            ;
+            tc_err_raw(chain<->rune_fusion("Deref requires pointer or reference, got ", tc_s(m, ot)));
+            deliverance T_NIH;
+        ;
+        verdict op == UO_Neg alternity op == UO_BitNot alternity op == UO_Inc alternity op == UO_Dec:
+            establish origin_integer32 ot = tc_infer(m, src, tc_kid(m, n, 0));
+            verdict tc_is_num(ot) == 0:
+                tc_err_raw(chain<->rune_fusion("Unary operator requires numeric type, got ", tc_s(m, ot)));
+            ;
+            deliverance ot;
+        ;
+        verdict op == UO_Not:
+            establish origin_integer32 ot = tc_infer(m, src, tc_kid(m, n, 0));
+            verdict ot != T_JUDG:
+                tc_err_raw(chain<->rune_fusion("Logical not requires bool, got ", tc_s(m, ot)));
+            ;
+            deliverance T_JUDG;
+        ;
+        deliverance T_NIH;
+    ;
+    verdict k == NK_BinaryExpr:
+        establish origin_integer32 op = nget(m, n, 1);
+        verdict op == BO_Assign:
+            deliverance tc_infer(m, src, tc_kid(m, n, 1));
+        ;
+        establish origin_integer32 lt = tc_infer(m, src, tc_kid(m, n, 0));
+        establish origin_integer32 rt = tc_infer(m, src, tc_kid(m, n, 1));
+        verdict op == BO_Lt alternity op == BO_Gt alternity op == BO_Le alternity op == BO_Ge alternity op == BO_Eq alternity op == BO_Ne alternity op == BO_And alternity op == BO_Or:
+            deliverance T_JUDG;
+        ;
+        verdict op == BO_Add:
+            verdict lt == T_INS alternity rt == T_INS:
+                deliverance T_INS;
+            ;
+            verdict tc_ptr(m, lt) == 1 conjunction tc_is_num(rt) == 1:
+                deliverance lt;
+            ;
+            verdict tc_is_num(lt) == 1 conjunction tc_ptr(m, rt) == 1:
+                deliverance rt;
+            ;
+            verdict tc_is_num(lt) == 1 conjunction tc_is_num(rt) == 1:
+                deliverance T_I64;
+            ;
+            deliverance T_I32;
+        ;
+        verdict op == BO_Sub:
+            verdict tc_ptr(m, lt) == 1 conjunction tc_is_num(rt) == 1:
+                deliverance lt;
+            ;
+            verdict tc_is_num(lt) == 1 conjunction tc_is_num(rt) == 1:
+                deliverance T_I64;
+            ;
+            deliverance T_I32;
+        ;
+        verdict op == BO_Mul alternity op == BO_Div alternity op == BO_Mod alternity op == BO_BitAnd alternity op == BO_BitOr alternity op == BO_BitXor alternity op == BO_Shl alternity op == BO_Shr:
+            verdict tc_is_num(lt) == 1 conjunction tc_is_num(rt) == 1:
+                deliverance T_I64;
+            ;
+            deliverance T_I32;
+        ;
+        verdict op == BO_AddAssign alternity op == BO_SubAssign alternity op == BO_MulAssign alternity op == BO_DivAssign alternity op == BO_ModAssign:
+            deliverance tc_infer(m, src, tc_kid(m, n, 1));
+        ;
+        deliverance T_NIH;
+    ;
+    verdict k == NK_FuncCall:
+        deliverance tc_call(m, src, n);
+    ;
+    deliverance T_NIH;
+;
+
+// Tên đầy đủ mà import alias trỏ tới (IMB: [2i] alias, [2i+1] đích).
+invoke tc_im_target(m: spatial_link_core_to origin_integer32, idx: origin_integer32) -> origin_integer32:
+    deliverance *(m + IMB + 2 * idx + 1);
+;

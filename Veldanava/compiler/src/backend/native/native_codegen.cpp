@@ -33,8 +33,8 @@ namespace {
 // nên gọi tới sẽ báo lỗi biên dịch, không trả 0 âm thầm. Các hàm math dưới đây đã đối chiếu
 // với native VM (main.cpp) để khớp kết quả.
 const std::set<std::string> kModuleBodyFuncs = {
-    "math::abs", "math::min", "math::max", "math::floor", "math::ceil", "math::sqrt", "math::pow",
-    "math::sin", "math::cos", "math::tan",
+    "math<->abs", "math<->min", "math<->max", "math<->floor", "math<->ceil", "math<->sqrt", "math<->pow",
+    "math<->sin", "math<->cos", "math<->tan",
 };
 
 // ---------------------------------------------------------------- bộ mã hóa ----
@@ -619,7 +619,7 @@ private:
                         std::find(item.symbols.begin(), item.symbols.end(), f->name) == item.symbols.end()) {
                         continue;
                     }
-                    const std::string qname = item.module + "::" + f->name;
+                    const std::string qname = item.module + "<->" + f->name;
                     if (!kModuleBodyFuncs.count(qname) || funcs_.count(qname)) continue;
                     qual_names_[f] = qname;
                     add_func(qname, f->params, f->return_type, f->body.get(), f);
@@ -2012,7 +2012,7 @@ private:
             bytes({0x5A});  // pop rdx (độ dài)
             return "inscription";
         }
-        if (c->name == "cardinality") {
+        if (c->name == "cardinality" && c->qualified_name.empty()) {
             if (c->args.size() != 1 || c->args[0]->kind != ast::NodeKind::Identifier) {
                 fail(c, "len khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ");
             }
@@ -2194,11 +2194,16 @@ private:
     // Hàm stdlib chuỗi (string::*), khớp ngữ nghĩa native VM (main.cpp).
     bool string_intrinsic(ast::FuncCallNode* c, std::string& out) {
         const std::string& q = c->qualified_name;
-        if (q.rfind("string::", 0) != 0) return false;
-        const std::string nm = q.substr(8);
-        static const std::set<std::string> names = {
-            "str_len", "str_concat", "str_eq", "substr", "index_of", "char_at", "int_to_str"};
-        if (!names.count(nm)) fail(c, "hàm '" + q + "' chưa được hỗ trợ khi biên dịch native");
+        // Tên công khai (xem docs/NAMES.md) ánh xạ về tên nội bộ cũ để giữ nguyên thân hàm.
+        static const std::map<std::string, std::string> pub_to_internal = {
+            {"chain<->cardinality", "str_len"}, {"chain<->rune_fusion", "str_concat"},
+            {"chain<->concordance", "str_eq"}, {"chain<->fragment", "substr"},
+            {"chain<->seek_rune", "index_of"}, {"chain<->rune_at", "char_at"},
+            {"origin_integer<->to_inscription", "int_to_str"}};
+        if (q.rfind("chain<->", 0) != 0 && q != "origin_integer<->to_inscription") return false;
+        auto found = pub_to_internal.find(q);
+        if (found == pub_to_internal.end()) fail(c, "hàm '" + q + "' chưa được hỗ trợ khi biên dịch native");
+        const std::string nm = found->second;
         auto need = [&](std::size_t k) {
             if (c->args.size() != k) fail(c, "'" + q + "' cần " + std::to_string(k) + " đối số, nhận " + std::to_string(c->args.size()));
         };
@@ -2308,12 +2313,12 @@ private:
     bool io_intrinsic(ast::FuncCallNode* c, std::string& out) {
         const std::string nm = c->qualified_name.empty() ? c->name : c->qualified_name;
         if (c->qualified_name.empty() && funcs_.count(c->name)) return false;  // hàm người dùng
-        static const std::set<std::string> names = {"argc", "argv", "labs", "io::read_line", "io::read_file", "io::write_file", "io::write_bytes"};
+        static const std::set<std::string> names = {"invocation_count", "invocation_arguments", "labs", "revelation<->receive_line", "revelation<->read_archive", "revelation<->inscribe_archive", "revelation<->inscribe_bytes", "revelation<->inscribe_heap"};
         if (!names.count(nm)) return false;
         auto need = [&](std::size_t k) {
             if (c->args.size() != k) fail(c, "'" + nm + "' cần " + std::to_string(k) + " đối số, nhận " + std::to_string(c->args.size()));
         };
-        if (nm == "argc") {
+        if (nm == "invocation_count") {
             need(0);
             a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(entry_off_));  // mov rax, [rip+entry]
             bytes({0x48, 0x8B, 0x00});        // mov rax, [rax]        (argc thật)
@@ -2321,7 +2326,7 @@ private:
             out = "origin_integer32";
             return true;
         }
-        if (nm == "argv") {
+        if (nm == "invocation_arguments") {
             need(1);
             std::string t = expr(c->args[0].get());
             if (!is_int(t)) fail(c, "argv cần số nguyên, nhận '" + t + "'");
@@ -2363,16 +2368,16 @@ private:
             out = "origin_integer32";
             return true;
         }
-        if (nm == "io::read_line") {
+        if (nm == "revelation<->receive_line") {
             need(0);
             a_.call(L_read_line_);            // rax = địa chỉ, rdx = độ dài (không gồm '\n')
             out = "inscription";
             return true;
         }
-        if (nm == "io::read_file") {
+        if (nm == "revelation<->read_archive") {
             need(1);
             std::string t = expr(c->args[0].get());
-            if (!is_str(t)) fail(c, "io::read_file cần inscription, nhận '" + t + "'");
+            if (!is_str(t)) fail(c, "revelation<->read_archive cần inscription, nhận '" + t + "'");
             bytes({0x48, 0x89, 0xC6});        // mov rsi, rax
             bytes({0x48, 0x89, 0xD1});        // mov rcx, rdx
             a_.call(L_cstr_);                 // rax = đường dẫn NUL-terminated
@@ -2439,7 +2444,7 @@ private:
             out = "inscription";
             return true;
         }
-        // io::write_file(path, content) và io::write_bytes(path, arr): trả 1 nếu ghi đủ, 0 nếu lỗi.
+        // revelation<->inscribe_archive(path, content) và revelation<->inscribe_bytes(path, arr): trả 1 nếu ghi đủ, 0 nếu lỗi.
         // Ngăn xếp khi vào emit_open_write: [len][buf][plen][paddr].
         auto emit_open_write = [&]() {
             int bad = a_.new_label(), end = a_.new_label();
@@ -2469,22 +2474,50 @@ private:
             bytes({0x48, 0x83, 0xC4, 0x20});        // add rsp, 32
             a_.bind(end);
         };
-        if (nm == "io::write_file") {
+        if (nm == "revelation<->inscribe_archive") {
             need(2);
             std::string t0 = expr(c->args[0].get());
-            if (!is_str(t0)) fail(c, "io::write_file cần inscription ở đối số 1, nhận '" + t0 + "'");
+            if (!is_str(t0)) fail(c, "revelation<->inscribe_archive cần inscription ở đối số 1, nhận '" + t0 + "'");
             bytes({0x50, 0x52});                    // push rax; push rdx (đường dẫn)
             std::string t1 = expr(c->args[1].get());
-            if (!is_str(t1)) fail(c, "io::write_file cần inscription ở đối số 2, nhận '" + t1 + "'");
+            if (!is_str(t1)) fail(c, "revelation<->inscribe_archive cần inscription ở đối số 2, nhận '" + t1 + "'");
             bytes({0x50, 0x52});                    // push rax; push rdx (nội dung)
             emit_open_write();
             out = "origin_integer32";
             return true;
         }
-        // io::write_bytes
+        // revelation<->inscribe_heap(path, h): lấy base và độ dài từ mô tả heap (giống spatial_measure),
+        // rồi đóng gói như inscribe_bytes (mỗi phần tử phải 0..255).
+        if (nm == "revelation<->inscribe_heap") {
+            need(2);
+            std::string t0 = expr(c->args[0].get());
+            if (!is_str(t0)) fail(c, "revelation<->inscribe_heap cần inscription ở đối số 1, nhận '" + t0 + "'");
+            bytes({0x50, 0x52});                        // push rax; push rdx (đường dẫn)
+            std::string t1 = expr(c->args[1].get());
+            if (!is_heap(t1)) fail(c, "revelation<->inscribe_heap cần heap ở đối số 2, nhận '" + t1 + "'");
+            bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax (base)
+            bytes({0x48, 0x8B, 0x42, 0x08});            // mov rax, [rdx+8] (hi)
+            bytes({0x48, 0x2B, 0x02});                  // sub rax, [rdx]   (lo)
+            bytes({0x48, 0xC1, 0xE8, 0x02});            // shr rax, 2
+            bytes({0x48, 0x89, 0xC1});                  // mov rcx, rax (số phần tử)
+            a_.call(L_pack_);                           // rax = buf byte, rdx = 1 nếu mọi phần tử 0..255
+            int bad17 = a_.new_label(), end17 = a_.new_label();
+            bytes({0x48, 0x85, 0xD2});                  // test rdx, rdx
+            a_.jcc(0x84, bad17);                        // jz: có phần tử ngoài 0..255 -> không ghi gì
+            bytes({0x50, 0x51});                        // push rax (buf); push rcx (len)
+            emit_open_write();
+            a_.jmp(end17);
+            a_.bind(bad17);
+            bytes({0x48, 0x83, 0xC4, 0x10});            // add rsp, 16 (bỏ đường dẫn)
+            bytes({0x31, 0xC0});                        // xor eax, eax
+            a_.bind(end17);
+            out = "origin_integer32";
+            return true;
+        }
+        // revelation<->inscribe_bytes
         need(2);
         std::string t0 = expr(c->args[0].get());
-        if (!is_str(t0)) fail(c, "io::write_bytes cần inscription ở đối số 1, nhận '" + t0 + "'");
+        if (!is_str(t0)) fail(c, "revelation<->inscribe_bytes cần inscription ở đối số 1, nhận '" + t0 + "'");
         bytes({0x50, 0x52});                        // push rax; push rdx (đường dẫn)
         push_array_arg(c, 1);                       // push base; push len
         bytes({0x59, 0x5E});                        // pop rcx (len); pop rsi (base)
@@ -2829,7 +2862,7 @@ private:
         bytes({0xC3});
     }
 
-    // Routine: io::read_line. Đọc từng byte từ stdin (fd 0) cho tới '\n' hoặc EOF.
+    // Routine: revelation<->receive_line. Đọc từng byte từ stdin (fd 0) cho tới '\n' hoặc EOF.
     // Giống std::getline của VM: bỏ '\n', giữ '\r', EOF không có dữ liệu thì trả chuỗi rỗng.
     // Ra: rax = địa chỉ, rdx = độ dài. Khung 48 byte: [0]=bộ đệm, [8]=độ dài, [16]=sức chứa,
     // [24]=byte vừa đọc, [32]=bộ đệm mới khi mở rộng. Mở rộng gấp đôi bằng raw_alloc + rep movsb.

@@ -4,15 +4,15 @@ Incorporate math sanctioned_only abs, max, min;
 Incorporate io sanctioned_only read_line;
 
 Sanction:
-    math::abs();
-    math::max();
-    math::min();
-    io::read_line();
+    math<->abs();
+    math<->max();
+    math<->min();
+    revelation<->receive_line();
     revelation();
 ;
 
 genesis invoke main():
-    genesis revelation(math::abs(-5));
-    genesis revelation(math::max(3, 7));
-    genesis revelation(math::min(3, 7));
+    genesis revelation(math<->abs(-5));
+    genesis revelation(math<->max(3, 7));
+    genesis revelation(math<->min(3, 7));
 ;

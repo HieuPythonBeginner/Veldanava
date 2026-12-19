@@ -1,0 +1,16 @@
+invoke main() -> origin_integer32:
+    establish spatial_link_core_to origin_integer32 m = bare_genesis((TC_END + 64) * 4);
+    tc_text_init(m);
+    cg_runtime(m);
+    cg_finish(m);
+    establish origin_integer32 total = cg_cb_n;
+    establish heap h = genesis_memory(total);
+    establish origin_integer32 i = 0;
+    endure i < total:
+        akashic_write(h, i, *(m + CG_CB + i));
+        i = i + 1;
+    ;
+    revelation<->inscribe_heap(invocation_arguments(0), h);
+    primordial_release(m);
+    deliverance 0;
+;

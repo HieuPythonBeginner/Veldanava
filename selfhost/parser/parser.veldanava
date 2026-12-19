@@ -6,14 +6,14 @@
 // Biên dịch: veldanc parser.veldanava --native -o ast ; ./ast <tệp>
 // Lỗi cú pháp: in -1 và thoát với mã 2. Lỗi Sanction: in -1 và thoát với mã 1 (khớp main.cpp).
 
-Incorporate io;
-Incorporate string;
+Incorporate revelation;
+Incorporate chain;
 
 Sanction:
-    io::read_file();
-    string::str_len();
-    string::char_at();
-    string::substr();
+    revelation<->read_archive();
+    chain<->cardinality();
+    chain<->rune_at();
+    chain<->fragment();
     revelation();
     bare_genesis();
     primordial_release();
@@ -50,6 +50,8 @@ Sanction:
     Sanc_invoke tty;
     Sanc_invoke thh;
     Sanc_invoke tlen;
+    Sanc_invoke tstart;
+    Sanc_invoke tend;
     Sanc_invoke accept;
     Sanc_invoke is_tname;
     Sanc_invoke mk;
@@ -58,6 +60,11 @@ Sanction:
     Sanc_invoke addchild;
     Sanc_invoke addaux;
     Sanc_invoke mkbin;
+    Sanc_invoke ta_putc;
+    Sanc_invoke ta_putlit;
+    Sanc_invoke ta_putsrc;
+    Sanc_invoke ta_copy;
+    Sanc_invoke tset;
     Sanc_invoke mkun;
     Sanc_invoke level_op;
     Sanc_invoke assign_op;
@@ -114,7 +121,7 @@ Sanction:
     Sanc_invoke sv_kids;
     Sanc_invoke sv_stmt;
     Sanc_invoke validate_sanctions;
-    argv();
+    invocation_arguments();
     Sanc_invoke sv_callok;
     Sanc_invoke sv_kids_expr;
     Sanc_invoke sv_decl_kids;
@@ -135,11 +142,16 @@ Genesis:
 //            7 anh em kế, 8 đầu danh sách phụ, 9 số phần tử danh sách phụ
 //   KB: danh sách từ khóa Genesis (băm), không trùng.
 establish origin_integer32 NB = 800000;
-establish origin_integer32 KB = 2800000;
+establish origin_integer32 KB = 3200000;
 establish origin_integer32 TMAX = 200000;
 establish origin_integer32 NMAX = 200000;
 establish origin_integer32 KMAX = 512;
-establish origin_integer32 POOL = 2800512;
+establish origin_integer32 POOL = 3200512;
+// Arena văn bản kiểu: từ TA, mỗi byte một slot, tối đa TAMAX slot (nằm trong bare_genesis(POOL * 5)).
+establish origin_integer32 TA = 3200528;
+establish origin_integer32 TAMAX = 4000000;
+establish origin_integer32 tacur = 0;
+establish origin_integer32 tyoff = 0;
 
 establish origin_integer32 ntk = 0;
 establish origin_integer32 tp = 0;
@@ -348,7 +360,7 @@ invoke hsh(src: inscription, s: origin_integer32, e: origin_integer32) -> origin
     establish origin_integer32 h = 0;
     establish origin_integer32 i = s;
     endure i < e:
-        h = (h * 31 + string::char_at(src, i)) % 1000003;
+        h = (h * 31 + chain<->rune_at(src, i)) % 1000003;
         i = i + 1;
     ;
     deliverance h;
@@ -358,16 +370,16 @@ invoke hsh(src: inscription, s: origin_integer32, e: origin_integer32) -> origin
 invoke hlit(s: inscription) -> origin_integer32:
     establish origin_integer32 h = 0;
     establish origin_integer32 i = 0;
-    establish origin_integer32 n = string::str_len(s);
+    establish origin_integer32 n = chain<->cardinality(s);
     endure i < n:
-        h = (h * 31 + string::char_at(s, i)) % 1000003;
+        h = (h * 31 + chain<->rune_at(s, i)) % 1000003;
         i = i + 1;
     ;
     deliverance h;
 ;
 
 invoke llit(s: inscription) -> origin_integer32:
-    deliverance string::str_len(s);
+    deliverance chain<->cardinality(s);
 ;
 
 // Băm của xâu A ghép với xâu B (B có độ dài l2 và băm h2): dịch A đi l2 vị trí rồi cộng B.
@@ -463,7 +475,7 @@ invoke lex_reset():
 
 invoke peek(src: inscription, n: origin_integer32, p: origin_integer32, k: origin_integer32) -> origin_integer32:
     verdict p + k < n:
-        deliverance string::char_at(src, p + k);
+        deliverance chain<->rune_at(src, p + k);
     ;
     deliverance 0;
 ;
@@ -518,13 +530,13 @@ invoke is_ws(c: origin_integer32) -> origin_integer32:
 
 // So khớp [s, e) với chuỗi kw (đủ độ dài và đúng từng ký tự).
 invoke kw_is(src: inscription, s: origin_integer32, e: origin_integer32, kw: inscription) -> origin_integer32:
-    establish origin_integer32 m = string::str_len(kw);
+    establish origin_integer32 m = chain<->cardinality(kw);
     verdict m != e - s:
         deliverance 0;
     ;
     establish origin_integer32 k = 0;
     endure k < m:
-        verdict string::char_at(src, s + k) != string::char_at(kw, k):
+        verdict chain<->rune_at(src, s + k) != chain<->rune_at(kw, k):
             deliverance 0;
         ;
         k = k + 1;
@@ -695,7 +707,7 @@ invoke emit_fill(t: origin_integer32, adv: origin_integer32) -> origin_integer32
 
 invoke skip_line(src: inscription, n: origin_integer32):
     endure pos < n:
-        verdict string::char_at(src, pos) == 10:
+        verdict chain<->rune_at(src, pos) == 10:
             absolute_severance;
         ;
         pos = pos + 1;
@@ -714,10 +726,10 @@ invoke scan_str(src: inscription, n: origin_integer32, q: origin_integer32) -> o
     pos = pos + 1;
     col = col + 1;
     endure pos < n:
-        verdict string::char_at(src, pos) == q:
+        verdict chain<->rune_at(src, pos) == q:
             absolute_severance;
         ;
-        verdict string::char_at(src, pos) == 92:
+        verdict chain<->rune_at(src, pos) == 92:
             pos = pos + 1;
         ;
         pos = pos + 1;
@@ -740,17 +752,17 @@ invoke scan_fstr(src: inscription, n: origin_integer32, q: origin_integer32) -> 
     pos = pos + 1;
     col = col + 1;
     endure pos < n:
-        verdict string::char_at(src, pos) == q:
+        verdict chain<->rune_at(src, pos) == q:
             absolute_severance;
         ;
-        verdict string::char_at(src, pos) == 123:
+        verdict chain<->rune_at(src, pos) == 123:
             pos = pos + 1;
             col = col + 1;
             endure pos < n:
-                verdict string::char_at(src, pos) == 125:
+                verdict chain<->rune_at(src, pos) == 125:
                     absolute_severance;
                 ;
-                verdict string::char_at(src, pos) == 92:
+                verdict chain<->rune_at(src, pos) == 92:
                     pos = pos + 1;
                 ;
                 pos = pos + 1;
@@ -761,7 +773,7 @@ invoke scan_fstr(src: inscription, n: origin_integer32, q: origin_integer32) -> 
                 col = col + 1;
             ;
         ;
-        nextlaw string::char_at(src, pos) == 92:
+        nextlaw chain<->rune_at(src, pos) == 92:
             pos = pos + 2;
             col = col + 2;
         ;
@@ -783,7 +795,7 @@ invoke scan_fstr(src: inscription, n: origin_integer32, q: origin_integer32) -> 
 invoke scan_number(src: inscription, n: origin_integer32) -> origin_integer32:
     establish origin_integer32 isf = 0;
     endure pos < n:
-        establish origin_integer32 d = string::char_at(src, pos);
+        establish origin_integer32 d = chain<->rune_at(src, pos);
         verdict d == 46:
             isf = 1;
         ;
@@ -806,7 +818,7 @@ invoke scan_number(src: inscription, n: origin_integer32) -> origin_integer32:
 invoke scan_ident(src: inscription, n: origin_integer32) -> origin_integer32:
     establish origin_integer32 st = pos;
     endure pos < n:
-        verdict isword(string::char_at(src, pos)) == 0:
+        verdict isword(chain<->rune_at(src, pos)) == 0:
             absolute_severance;
         ;
         pos = pos + 1;
@@ -823,7 +835,7 @@ invoke scan_directive(src: inscription, n: origin_integer32) -> origin_integer32
     pos = pos + 1;
     col = col + 1;
     endure pos < n:
-        verdict isword(string::char_at(src, pos)) == 0:
+        verdict isword(chain<->rune_at(src, pos)) == 0:
             absolute_severance;
         ;
         pos = pos + 1;
@@ -850,7 +862,7 @@ invoke scan_annot(src: inscription, n: origin_integer32) -> origin_integer32:
     pos = pos + 1;
     col = col + 1;
     endure pos < n:
-        verdict isword(string::char_at(src, pos)) == 0:
+        verdict isword(chain<->rune_at(src, pos)) == 0:
             absolute_severance;
         ;
         pos = pos + 1;
@@ -876,7 +888,7 @@ invoke scan(src: inscription, n: origin_integer32) -> origin_integer32:
             tc = col;
             deliverance 0;
         ;
-        verdict string::char_at(src, pos) == 10:
+        verdict chain<->rune_at(src, pos) == 10:
             line = line + 1;
             col = 0;
             pos = pos + 1;
@@ -886,7 +898,7 @@ invoke scan(src: inscription, n: origin_integer32) -> origin_integer32:
         verdict at_start == 1:
             establish origin_integer32 ci = 0;
             endure pos < n:
-                establish origin_integer32 d = string::char_at(src, pos);
+                establish origin_integer32 d = chain<->rune_at(src, pos);
                 verdict d == 32:
                     ci = ci + 1;
                     pos = pos + 1;
@@ -948,17 +960,17 @@ invoke scan(src: inscription, n: origin_integer32) -> origin_integer32:
                 deliverance 0;
             ;
         ;
-        verdict string::char_at(src, pos) == 47:
+        verdict chain<->rune_at(src, pos) == 47:
             verdict peek(src, n, pos, 1) == 47:
                 skip_line(src, n);
                 cycle_shift;
             ;
         ;
         ts = pos;
-        verdict string::char_at(src, pos) == 35:
+        verdict chain<->rune_at(src, pos) == 35:
             deliverance scan_directive(src, n);
         ;
-        verdict is_ws(string::char_at(src, pos)) == 1:
+        verdict is_ws(chain<->rune_at(src, pos)) == 1:
             col = col + 1;
             pos = pos + 1;
             cycle_shift;
@@ -968,7 +980,7 @@ invoke scan(src: inscription, n: origin_integer32) -> origin_integer32:
     sl = line;
     sc = col + 1;
     ts = pos;
-    establish origin_integer32 k = string::char_at(src, pos);
+    establish origin_integer32 k = chain<->rune_at(src, pos);
     verdict k == 102:
         verdict peek(src, n, pos, 1) == 34:
             pos = pos + 1;
@@ -1027,6 +1039,11 @@ invoke scan(src: inscription, n: origin_integer32) -> origin_integer32:
         deliverance emit_fill(1, 1);
     ;
     verdict k == 60:
+        verdict peek(src, n, pos, 1) == 45:
+            verdict peek(src, n, pos, 2) == 62:
+                deliverance emit_fill(92, 3);
+            ;
+        ;
         verdict peek(src, n, pos, 1) == 60:
             deliverance emit_fill(28, 2);
         ;
@@ -1081,9 +1098,6 @@ invoke scan(src: inscription, n: origin_integer32) -> origin_integer32:
         deliverance emit_fill(45, 1);
     ;
     verdict k == 58:
-        verdict peek(src, n, pos, 1) == 58:
-            deliverance emit_fill(92, 2);
-        ;
         deliverance emit_fill(46, 1);
     ;
     verdict k == 46:
@@ -1143,6 +1157,22 @@ invoke tlen(m: spatial_link_core_to origin_integer32) -> origin_integer32:
         deliverance 0;
     ;
     deliverance *(m + 4 * tp + 3) - *(m + 4 * tp + 2);
+;
+
+// Vị trí đầu (trong nguồn) của token hiện tại; 0 nếu hết token. Dùng để lưu văn bản tên.
+// Vị trí cuối (exclusive) của token tp trong chuỗi nguồn; literal lưu ở slot 9 của nút.
+invoke tend(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    verdict tp >= ntk:
+        deliverance 0;
+    ;
+    deliverance *(m + 4 * tp + 3);
+;
+
+invoke tstart(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    verdict tp >= ntk:
+        deliverance 0;
+    ;
+    deliverance *(m + 4 * tp + 2);
 ;
 
 // Tiêu thụ token nếu đúng loại ty (trả 1), không thì trả 0.
@@ -1214,25 +1244,27 @@ invoke mk(m: spatial_link_core_to origin_integer32, kind: origin_integer32, op: 
     ;
     establish origin_integer32 id = nn;
     nn = nn + 1;
-    *(m + NB + 10 * id) = kind;
-    *(m + NB + 10 * id + 1) = op;
-    *(m + NB + 10 * id + 2) = h1;
-    *(m + NB + 10 * id + 3) = 0;
-    *(m + NB + 10 * id + 4) = 0;
-    *(m + NB + 10 * id + 5) = 0 - 1;
-    *(m + NB + 10 * id + 6) = 0 - 1;
-    *(m + NB + 10 * id + 7) = 0 - 1;
-    *(m + NB + 10 * id + 8) = 0 - 1;
-    *(m + NB + 10 * id + 9) = 0;
+    *(m + NB + 12 * id) = kind;
+    *(m + NB + 12 * id + 1) = op;
+    *(m + NB + 12 * id + 2) = h1;
+    *(m + NB + 12 * id + 3) = 0;
+    *(m + NB + 12 * id + 4) = 0;
+    *(m + NB + 12 * id + 5) = 0 - 1;
+    *(m + NB + 12 * id + 6) = 0 - 1;
+    *(m + NB + 12 * id + 7) = 0 - 1;
+    *(m + NB + 12 * id + 8) = 0 - 1;
+    *(m + NB + 12 * id + 9) = 0;
+    *(m + NB + 12 * id + 10) = 0;
+    *(m + NB + 12 * id + 11) = 0;
     deliverance id;
 ;
 
 invoke nget(m: spatial_link_core_to origin_integer32, id: origin_integer32, k: origin_integer32) -> origin_integer32:
-    deliverance *(m + NB + 10 * id + k);
+    deliverance *(m + NB + 12 * id + k);
 ;
 
 invoke nset(m: spatial_link_core_to origin_integer32, id: origin_integer32, k: origin_integer32, v: origin_integer32):
-    *(m + NB + 10 * id + k) = v;
+    *(m + NB + 12 * id + k) = v;
 ;
 
 // Gắn c vào cuối danh sách con của p.
@@ -1517,8 +1549,13 @@ invoke p_arraylit(src: inscription, m: spatial_link_core_to origin_integer32) ->
 invoke p_primary(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
     verdict tty(m) == TK_IntLit:
         establish origin_integer32 hh = thh(m);
+        establish origin_integer32 hst = tstart(m);
+        establish origin_integer32 hen = tend(m);
         tp = tp + 1;
-        deliverance mk(m, NK_Literal, LK_Int, hh);
+        establish origin_integer32 lit = mk(m, NK_Literal, LK_Int, hh);
+        nset(m, lit, 4, hst);
+        nset(m, lit, 9, hen);
+        deliverance lit;
     ;
     verdict tty(m) == TK_FloatLit:
         establish origin_integer32 hh = thh(m);
@@ -1527,8 +1564,13 @@ invoke p_primary(src: inscription, m: spatial_link_core_to origin_integer32) -> 
     ;
     verdict tty(m) == TK_BoolLit:
         establish origin_integer32 hh = thh(m);
+        establish origin_integer32 hst = tstart(m);
+        establish origin_integer32 hen = tend(m);
         tp = tp + 1;
-        deliverance mk(m, NK_Literal, LK_Bool, hh);
+        establish origin_integer32 blit = mk(m, NK_Literal, LK_Bool, hh);
+        nset(m, blit, 4, hst);
+        nset(m, blit, 9, hen);
+        deliverance blit;
     ;
     verdict tty(m) == TK_CharLit:
         establish origin_integer32 hh = thh(m);
@@ -1537,8 +1579,13 @@ invoke p_primary(src: inscription, m: spatial_link_core_to origin_integer32) -> 
     ;
     verdict tty(m) == TK_StringLit:
         establish origin_integer32 hh = thh(m);
+        establish origin_integer32 hst = tstart(m);
+        establish origin_integer32 hen = tend(m);
         tp = tp + 1;
-        deliverance mk(m, NK_Literal, LK_String, hh);
+        establish origin_integer32 slit = mk(m, NK_Literal, LK_String, hh);
+        nset(m, slit, 4, hst);
+        nset(m, slit, 9, hen);
+        deliverance slit;
     ;
     verdict tty(m) == TK_FStringLit:
         establish origin_integer32 fs = p_fstring(src, m);
@@ -1556,20 +1603,23 @@ invoke p_primary(src: inscription, m: spatial_link_core_to origin_integer32) -> 
     ;
     verdict is_tname(m) == 1:
         establish origin_integer32 h = thh(m);
+        establish origin_integer32 hst = tstart(m);
         tp = tp + 1;
         verdict accept(m, TK_LParen) == 1:
             establish origin_integer32 call = mk(m, NK_FuncCall, 0, h);
+            nset(m, call, 4, hst);
             p_call_args(src, m, call);
             deliverance p_postfix(src, m, call);
         ;
         establish origin_integer32 idn = mk(m, NK_Identifier, 0, h);
+        nset(m, idn, 4, hst);
         deliverance p_postfix(src, m, idn);
     ;
     perr_set(2);
     deliverance 0;
 ;
 
-// Hậu tố: (. | ::) tên [ (args) ], rồi [ ] lặp, rồi ++ / --.
+// Hậu tố: (. | <->) tên [ (args) ], rồi [ ] lặp, rồi ++ / --.
 invoke p_postfix(src: inscription, m: spatial_link_core_to origin_integer32, e0: origin_integer32) -> origin_integer32:
     establish origin_integer32 e = e0;
     endure 1 == 1:
@@ -1592,14 +1642,16 @@ invoke p_postfix(src: inscription, m: spatial_link_core_to origin_integer32, e0:
         ;
         establish origin_integer32 h = thh(m);
         establish origin_integer32 hl = tlen(m);
+        establish origin_integer32 hs = tstart(m);
         tp = tp + 1;
         establish origin_integer32 is_call = accept(m, TK_LParen);
         verdict is_call == 1:
             establish origin_integer32 call = mk(m, NK_FuncCall, 1, h);
+            nset(m, call, 4, hs);
             addchild(m, call, e);
             verdict dotted == 2:
                 verdict nget(m, e, 0) == NK_Identifier:
-                    qual = hcat(hcat(nget(m, e, 2), hlit("::"), 2), h, hl);
+                    qual = hcat(hcat(nget(m, e, 2), hlit("<->"), 3), h, hl);
                 ;
                 verdict nget(m, e, 0) != NK_Identifier:
                     qual = h;
@@ -1611,6 +1663,7 @@ invoke p_postfix(src: inscription, m: spatial_link_core_to origin_integer32, e0:
         ;
         verdict is_call == 0:
             establish origin_integer32 mem = mk(m, NK_MemberExpr, 0, h);
+            nset(m, mem, 4, hs);
             addchild(m, mem, e);
             e = mem;
         ;
@@ -1640,9 +1693,10 @@ invoke p_postfix(src: inscription, m: spatial_link_core_to origin_integer32, e0:
 // ---------- f-string: "rune_fusion(văn bản, biểu thức, ...)" ----------
 // Đoạn con {biểu thức} được tokenize lại trên hậu tố của src (giới hạn độ dài), rồi phân tích.
 invoke p_sub_expr(src: inscription, m: spatial_link_core_to origin_integer32, a: origin_integer32, b: origin_integer32) -> origin_integer32:
-    establish inscription rest = string::substr(src, a);
+    establish inscription rest = chain<->fragment(src, a);
     establish origin_integer32 outer_tp = tp;
     establish origin_integer32 outer_ntk = ntk;
+    establish origin_integer32 nstart = nn;
     lex_reset();
     establish origin_integer32 lx = lex_all(rest, b - a, m);
     verdict lx < 0:
@@ -1653,6 +1707,16 @@ invoke p_sub_expr(src: inscription, m: spatial_link_core_to origin_integer32, a:
     ;
     tp = outer_ntk;
     establish origin_integer32 r = p_expression(rest, m);
+    // Vị trí tên trong `rest` đưa về vị trí trong nguồn gốc (cộng a), để typechecker đọc đúng tên.
+    establish origin_integer32 q = nstart;
+    endure q < nn:
+        nset(m, q, 4, nget(m, q, 4) + a);
+        // Literal còn giữ đầu/cuối token ở slot 9: cũng phải cộng a (C++ không có vị trí, nhưng Gen đọc giá trị từ đây).
+        verdict nget(m, q, 0) == NK_Literal:
+            nset(m, q, 9, nget(m, q, 9) + a);
+        ;
+        q = q + 1;
+    ;
     tp = outer_tp;
     ntk = outer_ntk;
     deliverance r;
@@ -1669,7 +1733,7 @@ invoke p_fstring(src: inscription, m: spatial_link_core_to origin_integer32) -> 
         establish origin_integer32 brace = i;
         establish origin_integer32 found = 0;
         endure brace < ce:
-            verdict string::char_at(src, brace) == 123:
+            verdict chain<->rune_at(src, brace) == 123:
                 found = 1;
                 absolute_severance;
             ;
@@ -1688,10 +1752,10 @@ invoke p_fstring(src: inscription, m: spatial_link_core_to origin_integer32) -> 
             verdict depth == 0:
                 absolute_severance;
             ;
-            verdict string::char_at(src, en) == 123:
+            verdict chain<->rune_at(src, en) == 123:
                 depth = depth + 1;
             ;
-            verdict string::char_at(src, en) == 125:
+            verdict chain<->rune_at(src, en) == 125:
                 depth = depth - 1;
             ;
             en = en + 1;
@@ -1708,8 +1772,13 @@ invoke p_fstring(src: inscription, m: spatial_link_core_to origin_integer32) -> 
 ;
 
 // Literal chuỗi từ src[a..b).
+// Phần chuỗi của f-string không có nháy trong nguồn: đặt vị trí lùi một ô đầu và tiến một ô cuối,
+// để Gen đọc đúng src[a..b) khi bỏ hai đầu như với literal thường.
 invoke mk_strlit(m: spatial_link_core_to origin_integer32, src: inscription, a: origin_integer32, b: origin_integer32) -> origin_integer32:
-    deliverance mk(m, NK_Literal, LK_String, hsh(src, a, b));
+    establish origin_integer32 lit = mk(m, NK_Literal, LK_String, hsh(src, a, b));
+    nset(m, lit, 4, a - 1);
+    nset(m, lit, 9, b + 1);
+    deliverance lit;
 ;
 
 
@@ -1824,28 +1893,79 @@ invoke prefix_missing(m: spatial_link_core_to origin_integer32) -> origin_intege
 
 // Kiểu: tiền tố (*, &, ~ -> con trỏ; ref -> bond), tên cơ sở, generic, hậu tố [].
 // Trả băm của chuỗi kiểu; độ dài đặt vào tylen.
-invoke p_type(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+// ---------- văn bản kiểu (arena): mỗi byte một slot, bắt đầu tại TA ----------
+// Trường 10 (tyoff) và 11 (tylen) của nút giữ vị trí văn bản kiểu canonical, khớp băm ở trường cũ.
+invoke ta_putc(m: spatial_link_core_to origin_integer32, c: origin_integer32):
+    verdict tacur < TAMAX:
+        *(m + TA + tacur) = c;
+        tacur = tacur + 1;
+    ;
+    verdict tacur >= TAMAX:
+        perr_set(4);
+    ;
+;
+
+invoke ta_putlit(m: spatial_link_core_to origin_integer32, s: inscription):
+    establish origin_integer32 n = chain<->cardinality(s);
+    establish origin_integer32 i = 0;
+    endure i < n:
+        ta_putc(m, chain<->rune_at(s, i));
+        i = i + 1;
+    ;
+;
+
+invoke ta_putsrc(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32, l: origin_integer32):
+    establish origin_integer32 i = 0;
+    endure i < l:
+        ta_putc(m, chain<->rune_at(src, s + i));
+        i = i + 1;
+    ;
+;
+
+// Chép l byte đã có trong arena (từ vị trí from) xuống cuối arena.
+invoke ta_copy(m: spatial_link_core_to origin_integer32, from: origin_integer32, l: origin_integer32):
+    establish origin_integer32 i = 0;
+    endure i < l:
+        ta_putc(m, *(m + TA + from + i));
+        i = i + 1;
+    ;
+;
+
+// Lưu kiểu vào nút: trường k = băm (như trước), trường 10/11 = văn bản kiểu. Gọi ngay sau p_type.
+invoke tset(m: spatial_link_core_to origin_integer32, node: origin_integer32, k: origin_integer32, th: origin_integer32):
+    nset(m, node, k, th);
+    nset(m, node, 10, tyoff);
+    nset(m, node, 11, tylen);
+;
+
+// Kiểu: băm + văn bản canonical (cùng quy tắc với C++ parse_type). Đặt tyoff/tylen cho lần gọi này.
+invoke p_type(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
     establish origin_integer32 pk = tty(m);
     establish origin_integer32 has_pfx = 0;
+    establish origin_integer32 pfx = 0;
     establish origin_integer32 ph = 0;
     establish origin_integer32 pl = 0;
     verdict pk == TK_Ptr:
         has_pfx = 1;
+        pfx = 1;
         ph = hlit("spatial_link_core_to ");
         pl = llit("spatial_link_core_to ");
     ;
     verdict pk == TK_BitAnd:
         has_pfx = 1;
+        pfx = 1;
         ph = hlit("spatial_link_core_to ");
         pl = llit("spatial_link_core_to ");
     ;
     verdict pk == TK_Mul:
         has_pfx = 1;
+        pfx = 1;
         ph = hlit("spatial_link_core_to ");
         pl = llit("spatial_link_core_to ");
     ;
     verdict pk == TK_Ref:
         has_pfx = 1;
+        pfx = 2;
         ph = hlit("bond ");
         pl = llit("bond ");
     ;
@@ -1855,10 +1975,12 @@ invoke p_type(m: spatial_link_core_to origin_integer32) -> origin_integer32:
     verdict is_tname(m) == 0:
         perr_set(2);
         tylen = 0;
+        tyoff = 0;
         deliverance 0;
     ;
     establish origin_integer32 bh = thh(m);
     establish origin_integer32 bl = tlen(m);
+    establish origin_integer32 bs = *(m + 4 * tp + 2);
     tp = tp + 1;
     establish origin_integer32 h = bh;
     establish origin_integer32 l = bl;
@@ -1867,18 +1989,26 @@ invoke p_type(m: spatial_link_core_to origin_integer32) -> origin_integer32:
         l = pl + bl;
     ;
     // Kiểu generic: uncertainty<T>, causality<T,U> (chỉ khi không có tiền tố).
+    establish origin_integer32 gen = 0;
+    establish origin_integer32 c1o = 0;
+    establish origin_integer32 c1l = 0;
+    establish origin_integer32 c2o = 0;
+    establish origin_integer32 c2l = 0;
     verdict has_pfx == 0:
         verdict bl == 11:
             verdict bh == hlit("uncertainty"):
                 verdict tty(m) == TK_Lt:
                     tp = tp + 1;
-                    establish origin_integer32 f1 = p_type(m);
+                    establish origin_integer32 f1 = p_type(src, m);
                     establish origin_integer32 fl = tylen;
+                    c1o = tyoff;
+                    c1l = tylen;
                     verdict accept(m, TK_Gt) == 0:
                         perr_set(2);
                     ;
                     h = hcat(hcat(hlit("uncertainty<"), f1, fl), hlit(">"), 1);
                     l = llit("uncertainty<") + fl + 1;
+                    gen = 1;
                 ;
             ;
         ;
@@ -1886,24 +2016,29 @@ invoke p_type(m: spatial_link_core_to origin_integer32) -> origin_integer32:
             verdict bh == hlit("causality"):
                 verdict tty(m) == TK_Lt:
                     tp = tp + 1;
-                    establish origin_integer32 g1 = p_type(m);
+                    establish origin_integer32 g1 = p_type(src, m);
                     establish origin_integer32 g1l = tylen;
+                    c1o = tyoff;
+                    c1l = tylen;
                     verdict accept(m, TK_Comma) == 0:
                         perr_set(2);
                     ;
-                    establish origin_integer32 g2 = p_type(m);
+                    establish origin_integer32 g2 = p_type(src, m);
                     establish origin_integer32 g2l = tylen;
+                    c2o = tyoff;
+                    c2l = tylen;
                     verdict accept(m, TK_Gt) == 0:
                         perr_set(2);
                     ;
                     h = hcat(hcat(hcat(hcat(hlit("causality<"), g1, g1l), hlit(","), 1), g2, g2l), hlit(">"), 1);
                     l = llit("causality<") + g1l + 1 + g2l + 1;
+                    gen = 2;
                 ;
             ;
         ;
     ;
-    tylen = l;
-    // Hậu tố mảng: T[] -> array[T]
+    // Hậu tố mảng: T[] -> array[T] (đếm trước, ghi văn bản sau).
+    establish origin_integer32 arr = 0;
     endure 1 == 1:
         verdict tty(m) != TK_LBracket:
             absolute_severance;
@@ -1916,8 +2051,45 @@ invoke p_type(m: spatial_link_core_to origin_integer32) -> origin_integer32:
         l = llit("array[") + l;
         h = hcat(h, hlit("]"), 1);
         l = l + 1;
+        arr = arr + 1;
     ;
-    tylen = l;
+    // Văn bản canonical: tiền tố + tên gốc (hoặc generic) + các lớp array[...].
+    establish origin_integer32 toff = tacur;
+    verdict pfx == 1:
+        ta_putlit(m, "spatial_link_core_to ");
+    ;
+    verdict pfx == 2:
+        ta_putlit(m, "bond ");
+    ;
+    verdict gen == 0:
+        ta_putsrc(m, src, bs, bl);
+    ;
+    verdict gen == 1:
+        ta_putlit(m, "uncertainty<");
+        ta_copy(m, c1o, c1l);
+        ta_putlit(m, ">");
+    ;
+    verdict gen == 2:
+        ta_putlit(m, "causality<");
+        ta_copy(m, c1o, c1l);
+        ta_putlit(m, ",");
+        ta_copy(m, c2o, c2l);
+        ta_putlit(m, ">");
+    ;
+    establish origin_integer32 cur_o = toff;
+    establish origin_integer32 cur_l = tacur - toff;
+    establish origin_integer32 k = 0;
+    endure k < arr:
+        establish origin_integer32 no = tacur;
+        ta_putlit(m, "array[");
+        ta_copy(m, cur_o, cur_l);
+        ta_putlit(m, "]");
+        cur_o = no;
+        cur_l = tacur - no;
+        k = k + 1;
+    ;
+    tyoff = cur_o;
+    tylen = cur_l;
     deliverance h;
 ;
 
@@ -1930,6 +2102,7 @@ invoke p_incorporate(m: spatial_link_core_to origin_integer32) -> origin_integer
         perr_set(2);
     ;
     nset(m, item, 2, thh(m));
+    nset(m, item, 4, tstart(m));
     tp = tp + 1;
     verdict accept(m, TK_Only) == 1:
         nset(m, item, 1, 1);
@@ -1959,6 +2132,7 @@ invoke p_namespace(src: inscription, m: spatial_link_core_to origin_integer32) -
         perr_set(2);
     ;
     establish origin_integer32 ns = mk(m, NK_NamespaceDecl, 0, thh(m));
+    nset(m, ns, 4, tstart(m));
     tp = tp + 1;
     verdict accept(m, TK_Colon) == 0:
         perr_set(2);
@@ -2059,6 +2233,7 @@ invoke p_sanction(m: spatial_link_core_to origin_integer32) -> origin_integer32:
                 absolute_severance;
             ;
             establish origin_integer32 nh = thh(m);
+            establish origin_integer32 nhs = tstart(m);
             establish origin_integer32 nl = tlen(m);
             tp = tp + 1;
             verdict accept(m, TK_DoubleColon) == 1:
@@ -2066,8 +2241,8 @@ invoke p_sanction(m: spatial_link_core_to origin_integer32) -> origin_integer32:
                     perr_set(2);
                     absolute_severance;
                 ;
-                nh = hcat(hcat(nh, hlit("::"), 2), thh(m), tlen(m));
-                nl = nl + 2 + tlen(m);
+                nh = hcat(hcat(nh, hlit("<->"), 3), thh(m), tlen(m));
+                nl = nl + 3 + tlen(m);
                 tp = tp + 1;
             ;
             establish origin_integer32 isf = accept(m, TK_LParen);
@@ -2080,14 +2255,18 @@ invoke p_sanction(m: spatial_link_core_to origin_integer32) -> origin_integer32:
                     perr_set(2);
                     absolute_severance;
                 ;
-                addaux(m, san, mk(m, KSTR, 1, nh));
+                establish origin_integer32 sk1 = mk(m, KSTR, 1, nh);
+                nset(m, sk1, 4, nhs);
+                addaux(m, san, sk1);
             ;
             verdict isf == 0:
                 verdict san_dup(m, san, nh, 0) == 1:
                     perr_set(2);
                     absolute_severance;
                 ;
-                addaux(m, san, mk(m, KSTR, 0, nh));
+                establish origin_integer32 sk0 = mk(m, KSTR, 0, nh);
+                nset(m, sk0, 4, nhs);
+                addaux(m, san, sk0);
             ;
             verdict accept(m, TK_Semi) == 0:
                 perr_set(2);
@@ -2154,6 +2333,7 @@ invoke p_decl(src: inscription, m: spatial_link_core_to origin_integer32) -> ori
             perr_set(2);
         ;
         nset(m, f, 2, thh(m));
+        nset(m, f, 4, tstart(m));
         tp = tp + 1;
         verdict accept(m, TK_LParen) == 1:
             endure 1 == 1:
@@ -2168,13 +2348,15 @@ invoke p_decl(src: inscription, m: spatial_link_core_to origin_integer32) -> ori
                     absolute_severance;
                 ;
                 establish origin_integer32 pname = thh(m);
+                establish origin_integer32 pst = tstart(m);
                 tp = tp + 1;
                 verdict accept(m, TK_Colon) == 0:
                     perr_set(2);
                 ;
-                establish origin_integer32 pty = p_type(m);
+                establish origin_integer32 pty = p_type(src, m);
                 establish origin_integer32 prm = mk(m, KPARAM, 0, pname);
-                nset(m, prm, 3, pty);
+                nset(m, prm, 4, pst);
+                tset(m, prm, 3, pty);
                 addaux(m, f, prm);
                 verdict accept(m, TK_Comma) == 1:
                     cycle_shift;
@@ -2186,7 +2368,7 @@ invoke p_decl(src: inscription, m: spatial_link_core_to origin_integer32) -> ori
             ;
         ;
         verdict accept(m, TK_RArrow) == 1:
-            nset(m, f, 3, p_type(m));
+            tset(m, f, 3, p_type(src, m));
         ;
         verdict isx == 1:
             verdict accept(m, TK_Semi) == 0:
@@ -2211,6 +2393,7 @@ invoke p_decl(src: inscription, m: spatial_link_core_to origin_integer32) -> ori
             perr_set(2);
         ;
         nset(m, cg, 3, thh(m));
+        nset(m, cg, 1, tstart(m));
         tp = tp + 1;
         verdict accept(m, TK_Colon) == 0:
             perr_set(2);
@@ -2229,6 +2412,7 @@ invoke p_decl(src: inscription, m: spatial_link_core_to origin_integer32) -> ori
             perr_set(2);
         ;
         nset(m, sg, 3, thh(m));
+        nset(m, sg, 1, tstart(m));
         tp = tp + 1;
         verdict accept(m, TK_Colon) == 0:
             perr_set(2);
@@ -2246,11 +2430,12 @@ invoke p_decl(src: inscription, m: spatial_link_core_to origin_integer32) -> ori
         verdict is_tname(m) == 0:
             perr_set(2);
         ;
-        nset(m, vg, 4, p_type(m));
+        tset(m, vg, 4, p_type(src, m));
         verdict tty(m) != TK_Ident:
             perr_set(2);
         ;
         nset(m, vg, 3, thh(m));
+        nset(m, vg, 1, tstart(m));
         tp = tp + 1;
         verdict accept(m, TK_Assign) == 1:
             addchild(m, vg, p_expression(src, m));
@@ -2318,11 +2503,12 @@ invoke p_vardecl(src: inscription, m: spatial_link_core_to origin_integer32, mut
     verdict is_tname(m) == 0:
         perr_set(2);
     ;
-    nset(m, decl, 3, p_type(m));
+    tset(m, decl, 3, p_type(src, m));
     verdict tty(m) != TK_Ident:
         perr_set(2);
     ;
     nset(m, decl, 2, thh(m));
+    nset(m, decl, 4, tstart(m));
     tp = tp + 1;
     verdict accept(m, TK_Assign) == 1:
         addchild(m, decl, p_expression(src, m));
@@ -2470,6 +2656,7 @@ invoke p_statement(src: inscription, m: spatial_link_core_to origin_integer32) -
             perr_set(2);
         ;
         establish origin_integer32 fn = mk(m, NK_ForStmt, 0, thh(m));
+        nset(m, fn, 4, tstart(m));
         tp = tp + 1;
         verdict accept(m, TK_In) == 1:
             addchild(m, fn, p_expression(src, m));
@@ -2730,6 +2917,7 @@ invoke p_recognition(src: inscription, m: spatial_link_core_to origin_integer32)
                     perr_set(2);
                     absolute_severance;
                 ;
+                nset(m, cl, 4, tstart(m));
                 nset(m, cl, 3, thh(m));
                 tp = tp + 1;
                 verdict accept(m, TK_RParen) == 0:
@@ -2758,7 +2946,7 @@ invoke p_recognition(src: inscription, m: spatial_link_core_to origin_integer32)
 ;
 
 // ---------- chương trình ----------
-// Vòng lặp cấp cao nhất (NodeKind Program), giống Parser::parse().
+// Vòng lặp cấp cao nhất (NodeKind Program), giống Parser<->parse().
 invoke p_program(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
     establish origin_integer32 prog = mk(m, NK_Program, 0, 0);
     endure tty(m) != TK_Eof:
@@ -3449,7 +3637,7 @@ invoke sv_stmt(m: spatial_link_core_to origin_integer32, s: origin_integer32):
 ;
 
 // Khai báo (check_declarations): hàm và class/struct do người dùng viết phải có Sanc_* tương ứng.
-// Trong realm thì luôn lỗi, vì tên đầy đủ "ns::f" không thể khớp với Sanc_* (chỉ nhận định danh).
+// Trong realm thì luôn lỗi, vì tên đầy đủ "ns<->f" không thể khớp với Sanc_* (chỉ nhận định danh).
 invoke sv_decl_kids(m: spatial_link_core_to origin_integer32, nd: origin_integer32, inrealm: origin_integer32):
     establish origin_integer32 c = nget(m, nd, 5);
     endure c != 0 - 1:
@@ -3515,6 +3703,23 @@ invoke sv_decl(m: spatial_link_core_to origin_integer32, nd: origin_integer32, i
             verdict k == NK_NamespaceDecl:
                 sv_decl_kids(m, nd, 1);
             ;
+            verdict k == NK_IfStmt:
+                sv_decl_kids(m, nd, inrealm);
+            ;
+            verdict k == NK_WhileStmt:
+                sv_decl_kids(m, nd, inrealm);
+            ;
+            verdict k == NK_ForStmt:
+                sv_decl_kids(m, nd, inrealm);
+            ;
+            verdict k == NK_SwitchStmt:
+                sv_decl_kids(m, nd, inrealm);
+                establish origin_integer32 dx = nget(m, nd, 8);
+                endure dx != 0 - 1:
+                    sv_decl_kids(m, dx, inrealm);
+                    dx = nget(m, dx, 7);
+                ;
+            ;
         ;
     ;
 ;
@@ -3535,9 +3740,10 @@ invoke validate_sanctions(m: spatial_link_core_to origin_integer32, root: origin
 
 // ---------- main ----------
 invoke main() -> origin_integer32:
-    establish inscription src = io::read_file(argv(0));
-    establish origin_integer32 n = string::str_len(src);
-    establish spatial_link_core_to origin_integer32 m = bare_genesis(POOL * 4);
+    establish inscription src = revelation<->read_archive(invocation_arguments(0));
+    establish origin_integer32 n = chain<->cardinality(src);
+    // Cấp theo BYTE: vùng i32 cần tới TA + TAMAX ô (xem bố cục ở trên).
+    establish spatial_link_core_to origin_integer32 m = bare_genesis((TA + TAMAX + 16) * 4);
     establish origin_integer32 lx = lex_all(src, n, m);
     verdict lx < 0:
         revelation(0 - 1);

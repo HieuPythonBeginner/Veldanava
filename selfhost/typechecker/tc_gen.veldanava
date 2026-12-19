@@ -1,0 +1,425 @@
+// Mã ASCII -> chuỗi một ký tự. Sinh bởi gen_tables.py: không sửa tay.
+// Mã 34 (") và 92 (\) không có trong tên hay kiểu, nên bỏ qua (trả chuỗi rỗng).
+invoke tc_chr(c: origin_integer32) -> inscription:
+    verdict c == 32:
+        deliverance " ";
+    ;
+    verdict c == 33:
+        deliverance "!";
+    ;
+    verdict c == 35:
+        deliverance "#";
+    ;
+    verdict c == 36:
+        deliverance "$";
+    ;
+    verdict c == 37:
+        deliverance "%";
+    ;
+    verdict c == 38:
+        deliverance "&";
+    ;
+    verdict c == 39:
+        deliverance "'";
+    ;
+    verdict c == 40:
+        deliverance "(";
+    ;
+    verdict c == 41:
+        deliverance ")";
+    ;
+    verdict c == 42:
+        deliverance "*";
+    ;
+    verdict c == 43:
+        deliverance "+";
+    ;
+    verdict c == 44:
+        deliverance ",";
+    ;
+    verdict c == 45:
+        deliverance "-";
+    ;
+    verdict c == 46:
+        deliverance ".";
+    ;
+    verdict c == 47:
+        deliverance "/";
+    ;
+    verdict c == 48:
+        deliverance "0";
+    ;
+    verdict c == 49:
+        deliverance "1";
+    ;
+    verdict c == 50:
+        deliverance "2";
+    ;
+    verdict c == 51:
+        deliverance "3";
+    ;
+    verdict c == 52:
+        deliverance "4";
+    ;
+    verdict c == 53:
+        deliverance "5";
+    ;
+    verdict c == 54:
+        deliverance "6";
+    ;
+    verdict c == 55:
+        deliverance "7";
+    ;
+    verdict c == 56:
+        deliverance "8";
+    ;
+    verdict c == 57:
+        deliverance "9";
+    ;
+    verdict c == 58:
+        deliverance ":";
+    ;
+    verdict c == 59:
+        deliverance ";";
+    ;
+    verdict c == 60:
+        deliverance "<";
+    ;
+    verdict c == 61:
+        deliverance "=";
+    ;
+    verdict c == 62:
+        deliverance ">";
+    ;
+    verdict c == 63:
+        deliverance "?";
+    ;
+    verdict c == 64:
+        deliverance "@";
+    ;
+    verdict c == 65:
+        deliverance "A";
+    ;
+    verdict c == 66:
+        deliverance "B";
+    ;
+    verdict c == 67:
+        deliverance "C";
+    ;
+    verdict c == 68:
+        deliverance "D";
+    ;
+    verdict c == 69:
+        deliverance "E";
+    ;
+    verdict c == 70:
+        deliverance "F";
+    ;
+    verdict c == 71:
+        deliverance "G";
+    ;
+    verdict c == 72:
+        deliverance "H";
+    ;
+    verdict c == 73:
+        deliverance "I";
+    ;
+    verdict c == 74:
+        deliverance "J";
+    ;
+    verdict c == 75:
+        deliverance "K";
+    ;
+    verdict c == 76:
+        deliverance "L";
+    ;
+    verdict c == 77:
+        deliverance "M";
+    ;
+    verdict c == 78:
+        deliverance "N";
+    ;
+    verdict c == 79:
+        deliverance "O";
+    ;
+    verdict c == 80:
+        deliverance "P";
+    ;
+    verdict c == 81:
+        deliverance "Q";
+    ;
+    verdict c == 82:
+        deliverance "R";
+    ;
+    verdict c == 83:
+        deliverance "S";
+    ;
+    verdict c == 84:
+        deliverance "T";
+    ;
+    verdict c == 85:
+        deliverance "U";
+    ;
+    verdict c == 86:
+        deliverance "V";
+    ;
+    verdict c == 87:
+        deliverance "W";
+    ;
+    verdict c == 88:
+        deliverance "X";
+    ;
+    verdict c == 89:
+        deliverance "Y";
+    ;
+    verdict c == 90:
+        deliverance "Z";
+    ;
+    verdict c == 91:
+        deliverance "[";
+    ;
+    verdict c == 93:
+        deliverance "]";
+    ;
+    verdict c == 94:
+        deliverance "^";
+    ;
+    verdict c == 95:
+        deliverance "_";
+    ;
+    verdict c == 96:
+        deliverance "`";
+    ;
+    verdict c == 97:
+        deliverance "a";
+    ;
+    verdict c == 98:
+        deliverance "b";
+    ;
+    verdict c == 99:
+        deliverance "c";
+    ;
+    verdict c == 100:
+        deliverance "d";
+    ;
+    verdict c == 101:
+        deliverance "e";
+    ;
+    verdict c == 102:
+        deliverance "f";
+    ;
+    verdict c == 103:
+        deliverance "g";
+    ;
+    verdict c == 104:
+        deliverance "h";
+    ;
+    verdict c == 105:
+        deliverance "i";
+    ;
+    verdict c == 106:
+        deliverance "j";
+    ;
+    verdict c == 107:
+        deliverance "k";
+    ;
+    verdict c == 108:
+        deliverance "l";
+    ;
+    verdict c == 109:
+        deliverance "m";
+    ;
+    verdict c == 110:
+        deliverance "n";
+    ;
+    verdict c == 111:
+        deliverance "o";
+    ;
+    verdict c == 112:
+        deliverance "p";
+    ;
+    verdict c == 113:
+        deliverance "q";
+    ;
+    verdict c == 114:
+        deliverance "r";
+    ;
+    verdict c == 115:
+        deliverance "s";
+    ;
+    verdict c == 116:
+        deliverance "t";
+    ;
+    verdict c == 117:
+        deliverance "u";
+    ;
+    verdict c == 118:
+        deliverance "v";
+    ;
+    verdict c == 119:
+        deliverance "w";
+    ;
+    verdict c == 120:
+        deliverance "x";
+    ;
+    verdict c == 121:
+        deliverance "y";
+    ;
+    verdict c == 122:
+        deliverance "z";
+    ;
+    verdict c == 123:
+        deliverance "{";
+    ;
+    verdict c == 124:
+        deliverance "|";
+    ;
+    verdict c == 125:
+        deliverance "}";
+    ;
+    verdict c == 126:
+        deliverance "~";
+    ;
+    deliverance "";
+;
+
+// Bảng native (g_native_registry). Sinh từ main.cpp bởi gen_tables.py: không sửa tay.
+invoke tc_init_natives(m: spatial_link_core_to origin_integer32):
+    tc_nat_begin(m, tx_lit(m, "revelation"), tx_lit(m, "nihility"), 1, 1, 1);
+    tc_nat_begin(m, tx_lit(m, "akashic_record"), tx_lit(m, "nihility"), 1, 1, 1);
+    tc_nat_begin(m, tx_lit(m, "domain_span"), tx_lit(m, "origin_integer32"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "cardinality"), tx_lit(m, "origin_integer32"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "array"));
+    tc_nat_begin(m, tx_lit(m, "cataclysm_of_fatality"), tx_lit(m, "nihility"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_begin(m, tx_lit(m, "math<->sqrt"), tx_lit(m, "origin_integer32"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "math<->abs"), tx_lit(m, "origin_integer32"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "math<->floor"), tx_lit(m, "origin_integer32"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "math<->ceil"), tx_lit(m, "origin_integer32"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "math<->pow"), tx_lit(m, "origin_integer32"), 2, 0, 0);
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "math<->min"), tx_lit(m, "origin_integer32"), 2, 0, 0);
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "math<->max"), tx_lit(m, "origin_integer32"), 2, 0, 0);
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "chain<->cardinality"), tx_lit(m, "origin_integer32"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_begin(m, tx_lit(m, "chain<->rune_fusion"), tx_lit(m, "inscription"), 2, 0, 0);
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_begin(m, tx_lit(m, "chain<->concordance"), tx_lit(m, "origin_integer32"), 2, 0, 0);
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_begin(m, tx_lit(m, "chain<->fragment"), tx_lit(m, "inscription"), 2, 0, 0);
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "chain<->seek_rune"), tx_lit(m, "origin_integer32"), 2, 0, 0);
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_begin(m, tx_lit(m, "chain<->rune_at"), tx_lit(m, "origin_integer32"), 2, 0, 0);
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "origin_integer<->to_inscription"), tx_lit(m, "inscription"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "revelation<->receive_line"), tx_lit(m, "inscription"), 0, 0, 0);
+    tc_nat_begin(m, tx_lit(m, "revelation<->inscribe_archive"), tx_lit(m, "origin_integer32"), 2, 0, 0);
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_begin(m, tx_lit(m, "revelation<->read_archive"), tx_lit(m, "inscription"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_begin(m, tx_lit(m, "revelation<->inscribe_bytes"), tx_lit(m, "origin_integer32"), 2, 0, 0);
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_param(m, tx_lit(m, "array[origin_integer32]"));
+    tc_nat_begin(m, tx_lit(m, "revelation<->inscribe_heap"), tx_lit(m, "origin_integer32"), 2, 0, 0);
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_param(m, tx_lit(m, "heap"));
+    tc_nat_begin(m, tx_lit(m, "invocation_count"), tx_lit(m, "origin_integer32"), 0, 0, 0);
+    tc_nat_begin(m, tx_lit(m, "invocation_arguments"), tx_lit(m, "inscription"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "rune_fusion"), tx_lit(m, "inscription"), 1, 1, 1);
+    tc_nat_begin(m, tx_lit(m, "genesis_memory"), tx_lit(m, "heap"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "manifest"), tx_lit(m, "nihility"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "heap"));
+    tc_nat_begin(m, tx_lit(m, "bare_genesis"), tx_lit(m, "spatial_link_core_to origin_integer32"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "primordial_release"), tx_lit(m, "nihility"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "spatial_link_core_to origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "akashic_read"), tx_lit(m, "origin_integer32"), 2, 0, 0);
+    tc_nat_param(m, tx_lit(m, "heap"));
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "akashic_write"), tx_lit(m, "nihility"), 3, 0, 0);
+    tc_nat_param(m, tx_lit(m, "heap"));
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "spatial_measure"), tx_lit(m, "origin_integer32"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "heap"));
+;
+// 34 native.
+
+// Chữ ký hàm module (ModuleLoader). Sinh từ modules/*.veldanava bởi gen_tables.py: không sửa tay.
+invoke tc_init_modules(m: spatial_link_core_to origin_integer32):
+    tc_mod_begin(m, tx_lit(m, "chain"), tx_lit(m, "chain<->cardinality"), tx_lit(m, "cardinality"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_begin(m, tx_lit(m, "chain"), tx_lit(m, "chain<->fragment"), tx_lit(m, "fragment"), tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_begin(m, tx_lit(m, "chain"), tx_lit(m, "chain<->seek_rune"), tx_lit(m, "seek_rune"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_begin(m, tx_lit(m, "chain"), tx_lit(m, "chain<->rune_at"), tx_lit(m, "rune_at"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_begin(m, tx_lit(m, "chain"), tx_lit(m, "chain<->rune_fusion"), tx_lit(m, "rune_fusion"), tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_begin(m, tx_lit(m, "chain"), tx_lit(m, "chain<->concordance"), tx_lit(m, "concordance"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_begin(m, tx_lit(m, "math"), tx_lit(m, "math<->abs"), tx_lit(m, "abs"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_begin(m, tx_lit(m, "math"), tx_lit(m, "math<->min"), tx_lit(m, "min"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_begin(m, tx_lit(m, "math"), tx_lit(m, "math<->max"), tx_lit(m, "max"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_begin(m, tx_lit(m, "math"), tx_lit(m, "math<->floor"), tx_lit(m, "floor"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_begin(m, tx_lit(m, "math"), tx_lit(m, "math<->ceil"), tx_lit(m, "ceil"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_begin(m, tx_lit(m, "math"), tx_lit(m, "math<->sqrt"), tx_lit(m, "sqrt"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_begin(m, tx_lit(m, "math"), tx_lit(m, "math<->pow"), tx_lit(m, "pow"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_begin(m, tx_lit(m, "math"), tx_lit(m, "math<->sin"), tx_lit(m, "sin"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_begin(m, tx_lit(m, "math"), tx_lit(m, "math<->cos"), tx_lit(m, "cos"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_begin(m, tx_lit(m, "math"), tx_lit(m, "math<->tan"), tx_lit(m, "tan"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_begin(m, tx_lit(m, "origin_integer"), tx_lit(m, "origin_integer<->to_inscription"), tx_lit(m, "to_inscription"), tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_begin(m, tx_lit(m, "revelation"), tx_lit(m, "revelation<->receive_line"), tx_lit(m, "receive_line"), tx_lit(m, "inscription"));
+    tc_mod_begin(m, tx_lit(m, "revelation"), tx_lit(m, "revelation<->inscribe_archive"), tx_lit(m, "inscribe_archive"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_begin(m, tx_lit(m, "revelation"), tx_lit(m, "revelation<->read_archive"), tx_lit(m, "read_archive"), tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_begin(m, tx_lit(m, "revelation"), tx_lit(m, "revelation<->inscribe_bytes"), tx_lit(m, "inscribe_bytes"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "array[origin_integer32]"));
+    tc_mod_begin(m, tx_lit(m, "revelation"), tx_lit(m, "revelation<->inscribe_heap"), tx_lit(m, "inscribe_heap"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "heap"));
+;
+// 22 hàm.
