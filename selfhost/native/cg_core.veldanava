@@ -31,8 +31,24 @@ establish origin_integer32 CT_MANI = 0;
 establish origin_integer32 CT_AREAD = 0;
 establish origin_integer32 CT_AWRITE = 0;
 establish origin_integer32 cg_call_t = 0;
+establish origin_integer32 CT_Q_RECV = 0;
+establish origin_integer32 CT_Q_RDARC = 0;
+establish origin_integer32 CT_Q_INSARC = 0;
+establish origin_integer32 CT_Q_INSHEAP = 0;
+establish origin_integer32 CT_Q_CARD = 0;
+establish origin_integer32 CT_Q_TOINS = 0;
+establish origin_integer32 CT_Q_FUSE = 0;
+establish origin_integer32 CT_Q_SEEK = 0;
+establish origin_integer32 CT_Q_CONC = 0;
+establish origin_integer32 CT_Q_FRAG = 0;
+establish origin_integer32 CT_Q_RUNEAT = 0;
 
 // Khởi tạo ID cố định và trạng thái (gọi sau tc_text_init).
+// Băm tên đủ điều kiện mod<->fn như parser (p_postfix: hcat(hcat(H(mod), H("<->"), 3), H(fn), L(fn))).
+invoke cg_qual(a: inscription, b: inscription) -> origin_integer32:
+    deliverance hcat(hcat(hlit(a), hlit("<->"), 3), hlit(b), llit(b));
+;
+
 invoke cg_init(m: spatial_link_core_to origin_integer32):
     CT_REV = tx_lit(m, "revelation");
     CT_MAIN = tx_lit(m, "main");
@@ -47,6 +63,17 @@ invoke cg_init(m: spatial_link_core_to origin_integer32):
     CT_MANI = tx_lit(m, "manifest");
     CT_AREAD = tx_lit(m, "akashic_read");
     CT_AWRITE = tx_lit(m, "akashic_write");
+    CT_Q_RECV = cg_qual("revelation", "receive_line");
+    CT_Q_RDARC = cg_qual("revelation", "read_archive");
+    CT_Q_INSARC = cg_qual("revelation", "inscribe_archive");
+    CT_Q_INSHEAP = cg_qual("revelation", "inscribe_heap");
+    CT_Q_CARD = cg_qual("chain", "cardinality");
+    CT_Q_TOINS = cg_qual("origin_integer", "to_inscription");
+    CT_Q_FUSE = cg_qual("chain", "rune_fusion");
+    CT_Q_SEEK = cg_qual("chain", "seek_rune");
+    CT_Q_CONC = cg_qual("chain", "concordance");
+    CT_Q_FRAG = cg_qual("chain", "fragment");
+    CT_Q_RUNEAT = cg_qual("chain", "rune_at");
     cg_gt_n = 0;
     cg_hid_n = 0;
     cg_failed = 0;
@@ -375,6 +402,9 @@ invoke cg_unary(m: spatial_link_core_to origin_integer32, src: inscription, u: o
 // Lời gọi hàm (C++: call). revelation in ra stdout; hàm người dùng: đẩy tham số theo thứ tự, call, bỏ tham số.
 invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
     establish origin_integer32 name = cg_nname(m, src, c);
+    verdict cg_io_call(m, src, c) == 1:
+        deliverance cg_call_t;
+    ;
     verdict name == CT_REV:
         establish origin_integer32 a = nget(m, c, 5);
         establish origin_integer32 first = 1;
@@ -396,25 +426,27 @@ invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, 
         deliverance T_NIH;
     ;
     verdict name == CT_CARD:
-        establish origin_integer32 a = nget(m, c, 5);
-        establish origin_integer32 cl = 0 - 1;
-        verdict a >= 0:
-            verdict nget(m, a, 0) == NK_Identifier:
-                establish origin_integer32 rr = cg_resolve(m, cg_nname(m, src, a));
-                verdict rr >= 0:
-                    verdict cg_var_type(m, rr) == CT_ARR:
-                        cl = *(m + CG_LT + 8 * rr + 4);
+        verdict nget(m, c, 3) == 0:
+            establish origin_integer32 a = nget(m, c, 5);
+            establish origin_integer32 cl = 0 - 1;
+            verdict a >= 0:
+                verdict nget(m, a, 0) == NK_Identifier:
+                    establish origin_integer32 rr = cg_resolve(m, cg_nname(m, src, a));
+                    verdict rr != CG_NONE:
+                        verdict cg_var_type(m, rr) == CT_ARR:
+                            cl = *(m + CG_LT + 8 * rr + 4);
+                        ;
                     ;
                 ;
             ;
+            verdict cl < 0:
+                cg_fail(m, "len khi biên dịch native chỉ nhận mảng array[origin_integer32] cục bộ");
+            ;
+            verdict cl >= 0:
+                cg_mov_rax_imm(m, cl);
+            ;
+            deliverance T_I32;
         ;
-        verdict cl < 0:
-            cg_fail(m, "len khi biên dịch native chỉ nhận mảng array[origin_integer32] cục bộ");
-        ;
-        verdict cl >= 0:
-            cg_mov_rax_imm(m, cl);
-        ;
-        deliverance T_I32;
     ;
     verdict cg_heap_call(m, src, c, name) == 1:
         deliverance cg_call_t;
@@ -429,7 +461,7 @@ invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, 
     establish origin_integer32 ret = *(m + CG_FN + 4 * fi + 2);
     establish origin_integer32 np = nget(m, fnode, 9);
     establish origin_integer32 na = 0;
-    establish origin_integer32 a2 = nget(m, c, 5);
+    establish origin_integer32 a2 = cg_first_arg(m, c);
     endure a2 >= 0:
         na = na + 1;
         a2 = nget(m, a2, 7);
@@ -438,7 +470,7 @@ invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, 
         cg_fail(m, "số đối số không khớp khi biên dịch native");
         deliverance ret;
     ;
-    a2 = nget(m, c, 5);
+    a2 = cg_first_arg(m, c);
     establish origin_integer32 p2 = nget(m, fnode, 8);
     establish origin_integer32 j = 0;
     endure j < np:
@@ -1563,7 +1595,7 @@ invoke cg_index_addr(m: spatial_link_core_to origin_integer32, src: inscription,
         r = cg_resolve(m, cg_nname(m, src, obj));
     ;
     establish origin_integer32 isarr = 0;
-    verdict r >= 0:
+    verdict r != CG_NONE:
         verdict cg_var_type(m, r) == CT_ARR:
             isarr = 1;
         ;
@@ -1793,8 +1825,8 @@ invoke cg_ptr_arith(m: spatial_link_core_to origin_integer32, op: origin_integer
 
 // Builtin heap và con trỏ (C++: heap_builtin, bare_genesis, primordial_release). Trả 1 nếu xử lý, kết quả ở cg_call_t.
 invoke cg_heap_call(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32, name: origin_integer32) -> origin_integer32:
-    establish origin_integer32 na = cg_count_children(m, c);
-    establish origin_integer32 a0 = nget(m, c, 5);
+    establish origin_integer32 na = cg_count_args(m, c);
+    establish origin_integer32 a0 = cg_first_arg(m, c);
     establish origin_integer32 a1 = 0;
     establish origin_integer32 a2 = 0;
     verdict a0 >= 0:
@@ -1946,6 +1978,371 @@ invoke cg_heap_call(m: spatial_link_core_to origin_integer32, src: inscription, 
 // Kiểu mảng array[origin_integer32] (C++: is_arr, phần i32).
 invoke cg_is_arr_type(t: origin_integer32) -> origin_integer32:
     verdict t == CT_ARR:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Kiểu inscription (C++: is_str).
+// Nút đầu tiên của đối số lời gọi (C++: args). Lời gọi kiểu mod<->f(..) hoặc obj.f(..) (op = 1)
+// có nút người gọi làm con đầu, đối số đứng sau; lời gọi thường (op = 0) bắt đầu ngay ở con đầu.
+invoke cg_first_arg(m: spatial_link_core_to origin_integer32, c: origin_integer32) -> origin_integer32:
+    verdict nget(m, c, 1) == 1:
+        deliverance nget(m, nget(m, c, 5), 7);
+    ;
+    deliverance nget(m, c, 5);
+;
+// Số đối số của lời gọi (không kể người gọi).
+invoke cg_count_args(m: spatial_link_core_to origin_integer32, c: origin_integer32) -> origin_integer32:
+    establish origin_integer32 k = 0;
+    establish origin_integer32 a = cg_first_arg(m, c);
+    endure a >= 0:
+        k = k + 1;
+        a = nget(m, a, 7);
+    ;
+    deliverance k;
+;
+invoke cg_is_str(t: origin_integer32) -> origin_integer32:
+    verdict t == T_INS:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Đẩy hai chuỗi: rdi/r9 = vế phải, rsi/r8 = vế trái (C++: two_strings). Trả 1 nếu đủ hai inscription.
+invoke cg_two_strings(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
+    establish origin_integer32 a0 = cg_first_arg(m, c);
+    establish origin_integer32 a1 = nget(m, a0, 7);
+    establish origin_integer32 ta = cg_expr(m, src, a0);
+    verdict cg_is_str(ta) == 0:
+        cg_fail(m, "hàm chuỗi cần inscription ở đối số 1");
+        deliverance 0;
+    ;
+    cg_push_val(m, ta);
+    establish origin_integer32 tb = cg_expr(m, src, a1);
+    verdict cg_is_str(tb) == 0:
+        cg_fail(m, "hàm chuỗi cần inscription ở đối số 2");
+        deliverance 0;
+    ;
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 199);            // mov rdi, rax
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 209);            // mov r9, rdx
+    cg_b(m, 94);                                        // pop rsi (địa chỉ vế trái)
+    cg_b(m, 65); cg_b(m, 88);                           // pop r8 (độ dài vế trái)
+    deliverance 1;
+;
+
+// Ghi file: ngăn xếp [len][buf][plen][paddr] (C++: emit_open_write). rax = kết quả ghi, rsp dọn 32 byte.
+invoke cg_emit_open_write(m: spatial_link_core_to origin_integer32):
+    establish origin_integer32 bad = cg_new_label(m);
+    establish origin_integer32 end = cg_new_label(m);
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 116); cg_b(m, 36); cg_b(m, 24);   // mov rsi, [rsp+24]
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 76); cg_b(m, 36); cg_b(m, 16);    // mov rcx, [rsp+16]
+    cg_call(m, L_cstr);                                 // rax = đường dẫn NUL-terminated
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 199);            // mov rdi, rax
+    cg_b(m, 190); cg_imm32(m, 577);                     // mov esi, 0x241 (O_WRONLY|O_CREAT|O_TRUNC)
+    cg_b(m, 186); cg_imm32(m, 420);                     // mov edx, 0644
+    cg_b(m, 184); cg_imm32(m, 2);                       // mov eax, 2 (open)
+    cg_b(m, 15); cg_b(m, 5);                            // syscall
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 192);            // test rax, rax
+    cg_jcc(m, 136, bad);                                // js
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 192);            // mov r8, rax (fd)
+    cg_b(m, 76); cg_b(m, 139); cg_b(m, 84); cg_b(m, 36); cg_b(m, 8);     // mov r10, [rsp+8] (buf)
+    cg_b(m, 76); cg_b(m, 139); cg_b(m, 12); cg_b(m, 36);                 // mov r9, [rsp] (len)
+    cg_call(m, L_write_all);
+    cg_b(m, 80);                                        // push rax
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 199);            // mov rdi, r8
+    cg_b(m, 184); cg_imm32(m, 3);                       // mov eax, 3 (close)
+    cg_b(m, 15); cg_b(m, 5);                            // syscall
+    cg_b(m, 88);                                        // pop rax
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 196); cg_b(m, 32);                // add rsp, 32
+    cg_jmp(m, end);
+    cg_bind(m, bad);
+    cg_b(m, 49); cg_b(m, 192);                          // xor eax, eax
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 196); cg_b(m, 32);                // add rsp, 32
+    cg_bind(m, end);
+;
+
+// revelation<->read_archive(path): đọc cả tệp, rax = địa chỉ, rdx = độ dài; lỗi mở thì chuỗi rỗng (C++: io_intrinsic).
+invoke cg_read_archive(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32):
+    establish origin_integer32 a0 = cg_first_arg(m, c);
+    establish origin_integer32 ta = cg_expr(m, src, a0);
+    verdict cg_is_str(ta) == 0:
+        cg_fail(m, "revelation<->read_archive cần inscription");
+    ;
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 198);            // mov rsi, rax
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 209);            // mov rcx, rdx
+    cg_call(m, L_cstr);                                 // rax = đường dẫn NUL-terminated
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 199);            // mov rdi, rax
+    cg_b(m, 49); cg_b(m, 246);                          // xor esi, esi (O_RDONLY)
+    cg_b(m, 49); cg_b(m, 210);                          // xor edx, edx
+    cg_b(m, 184); cg_imm32(m, 2);                       // mov eax, 2 (open)
+    cg_b(m, 15); cg_b(m, 5);
+    establish origin_integer32 nofile = cg_new_label(m);
+    establish origin_integer32 sz_ok = cg_new_label(m);
+    establish origin_integer32 loop = cg_new_label(m);
+    establish origin_integer32 rd_done = cg_new_label(m);
+    establish origin_integer32 after = cg_new_label(m);
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 192);            // test rax, rax
+    cg_jcc(m, 136, nofile);                             // js: không mở được -> chuỗi rỗng
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 192);            // mov r8, rax (fd)
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 199);            // mov rdi, r8
+    cg_b(m, 49); cg_b(m, 246);                          // xor esi, esi
+    cg_b(m, 186); cg_imm32(m, 2);                       // mov edx, 2 (SEEK_END)
+    cg_b(m, 184); cg_imm32(m, 8);                       // mov eax, 8 (lseek)
+    cg_b(m, 15); cg_b(m, 5);
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 193);            // mov r9, rax (kích thước)
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 199);            // mov rdi, r8
+    cg_b(m, 49); cg_b(m, 246);                          // xor esi, esi
+    cg_b(m, 49); cg_b(m, 210);                          // xor edx, edx (SEEK_SET)
+    cg_b(m, 184); cg_imm32(m, 8);                       // mov eax, 8 (lseek)
+    cg_b(m, 15); cg_b(m, 5);
+    cg_b(m, 77); cg_b(m, 133); cg_b(m, 201);            // test r9, r9
+    cg_jcc(m, 137, sz_ok);                              // jns
+    cg_b(m, 69); cg_b(m, 49); cg_b(m, 201);             // xor r9d, r9d
+    cg_bind(m, sz_ok);
+    cg_b(m, 65); cg_b(m, 81);                           // push r9
+    cg_b(m, 65); cg_b(m, 80);                           // push r8
+    cg_b(m, 73); cg_b(m, 141); cg_b(m, 65); cg_b(m, 1); // lea rax, [r9+1]
+    cg_call(m, L_raw_alloc);
+    cg_b(m, 65); cg_b(m, 88);                           // pop r8
+    cg_b(m, 65); cg_b(m, 89);                           // pop r9
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 194);            // mov r10, rax (con trỏ ghi)
+    cg_b(m, 80);                                        // push rax (buf)
+    cg_b(m, 65); cg_b(m, 81);                           // push r9 (kích thước)
+    cg_bind(m, loop);
+    cg_b(m, 77); cg_b(m, 133); cg_b(m, 201);            // test r9, r9
+    cg_jcc(m, 132, rd_done);                            // jz
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 199);            // mov rdi, r8
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 214);            // mov rsi, r10
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 202);            // mov rdx, r9
+    cg_b(m, 49); cg_b(m, 192);                          // xor eax, eax (read)
+    cg_b(m, 15); cg_b(m, 5);
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 192);            // test rax, rax
+    cg_jcc(m, 142, rd_done);                            // jle: EOF hoặc lỗi
+    cg_b(m, 73); cg_b(m, 1); cg_b(m, 194);              // add r10, rax
+    cg_b(m, 73); cg_b(m, 41); cg_b(m, 193);             // sub r9, rax
+    cg_jmp(m, loop);
+    cg_bind(m, rd_done);
+    cg_b(m, 89);                                        // pop rcx (kích thước)
+    cg_b(m, 76); cg_b(m, 41); cg_b(m, 201);             // sub rcx, r9 (số byte đã đọc)
+    cg_b(m, 88);                                        // pop rax (buf)
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 202);            // mov rdx, rcx
+    cg_b(m, 80); cg_b(m, 82);                           // push rax; push rdx
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 199);            // mov rdi, r8
+    cg_b(m, 184); cg_imm32(m, 3);                       // mov eax, 3 (close)
+    cg_b(m, 15); cg_b(m, 5);
+    cg_b(m, 90); cg_b(m, 88);                           // pop rdx; pop rax
+    cg_jmp(m, after);
+    cg_bind(m, nofile);
+    cg_b(m, 49); cg_b(m, 192); cg_b(m, 49); cg_b(m, 210);   // xor eax, eax; xor edx, edx
+    cg_bind(m, after);
+;
+
+// Intrinsic có tên đủ điều kiện (C++: io_intrinsic, string_intrinsic). Trả 1 nếu xử lý, kết quả ở cg_call_t.
+invoke cg_io_call(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
+    establish origin_integer32 q = nget(m, c, 3);
+    establish origin_integer32 na = cg_count_args(m, c);
+    establish origin_integer32 a0 = cg_first_arg(m, c);
+    establish origin_integer32 ta = 0;
+    verdict q == CT_Q_RECV:
+        verdict na != 0:
+            cg_fail(m, "'revelation<->receive_line' cần 0 đối số");
+        ;
+        cg_call(m, L_read_line);
+        cg_call_t = T_INS;
+        deliverance 1;
+    ;
+    verdict q == CT_Q_RDARC:
+        verdict na != 1:
+            cg_fail(m, "'revelation<->read_archive' cần 1 đối số");
+        ;
+        cg_read_archive(m, src, c);
+        cg_call_t = T_INS;
+        deliverance 1;
+    ;
+    verdict q == CT_Q_INSARC:
+        verdict na != 2:
+            cg_fail(m, "'revelation<->inscribe_archive' cần 2 đối số");
+            cg_call_t = T_I32;
+            deliverance 1;
+        ;
+        ta = cg_expr(m, src, a0);
+        verdict cg_is_str(ta) == 0:
+            cg_fail(m, "revelation<->inscribe_archive cần inscription ở đối số 1");
+        ;
+        cg_push_val(m, ta);
+        establish origin_integer32 tb = cg_expr(m, src, nget(m, a0, 7));
+        verdict cg_is_str(tb) == 0:
+            cg_fail(m, "revelation<->inscribe_archive cần inscription ở đối số 2");
+        ;
+        cg_push_val(m, tb);
+        cg_emit_open_write(m);
+        cg_call_t = T_I32;
+        deliverance 1;
+    ;
+    verdict q == CT_Q_INSHEAP:
+        verdict na != 2:
+            cg_fail(m, "'revelation<->inscribe_heap' cần 2 đối số");
+            cg_call_t = T_I32;
+            deliverance 1;
+        ;
+        ta = cg_expr(m, src, a0);
+        verdict cg_is_str(ta) == 0:
+            cg_fail(m, "revelation<->inscribe_heap cần inscription ở đối số 1");
+        ;
+        cg_push_val(m, ta);
+        establish origin_integer32 th = cg_expr(m, src, nget(m, a0, 7));
+        verdict th != T_HEAP:
+            cg_fail(m, "revelation<->inscribe_heap cần heap ở đối số 2");
+        ;
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 198);            // mov rsi, rax (base)
+        cg_b(m, 72); cg_b(m, 139); cg_b(m, 66); cg_b(m, 8); // mov rax, [rdx+8] (hi)
+        cg_b(m, 72); cg_b(m, 43); cg_b(m, 2);               // sub rax, [rdx] (lo)
+        cg_b(m, 72); cg_b(m, 193); cg_b(m, 232); cg_b(m, 2); // shr rax, 2
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);            // mov rcx, rax (số phần tử)
+        cg_call(m, L_pack);                                 // rax = buf byte, rdx = 1 nếu mọi phần tử 0..255
+        establish origin_integer32 bad17 = cg_new_label(m);
+        establish origin_integer32 end17 = cg_new_label(m);
+        cg_b(m, 72); cg_b(m, 133); cg_b(m, 210);            // test rdx, rdx
+        cg_jcc(m, 132, bad17);                              // jz: có phần tử ngoài 0..255
+        cg_b(m, 80); cg_b(m, 81);                           // push rax (buf); push rcx (len)
+        cg_emit_open_write(m);
+        cg_jmp(m, end17);
+        cg_bind(m, bad17);
+        cg_b(m, 72); cg_b(m, 131); cg_b(m, 196); cg_b(m, 16);   // add rsp, 16 (bỏ đường dẫn)
+        cg_b(m, 49); cg_b(m, 192);                          // xor eax, eax
+        cg_bind(m, end17);
+        cg_call_t = T_I32;
+        deliverance 1;
+    ;
+    verdict q == CT_Q_CARD:
+        verdict na != 1:
+            cg_fail(m, "'chain<->cardinality' cần 1 đối số");
+        ;
+        ta = cg_expr(m, src, a0);
+        verdict cg_is_str(ta) == 0:
+            cg_fail(m, "'chain<->cardinality' cần inscription");
+        ;
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 208);            // mov rax, rdx (độ dài)
+        cg_call_t = T_I32;
+        deliverance 1;
+    ;
+    verdict q == CT_Q_TOINS:
+        verdict na != 1:
+            cg_fail(m, "'origin_integer<->to_inscription' cần 1 đối số");
+        ;
+        ta = cg_expr(m, src, a0);
+        verdict cg_is_int(ta) == 0:
+            cg_fail(m, "'origin_integer<->to_inscription' cần số nguyên");
+        ;
+        verdict ta == T_I32:
+            cg_b(m, 72); cg_b(m, 99); cg_b(m, 192);         // movsxd rax, eax
+        ;
+        cg_call(m, L_int_to_str);
+        cg_call_t = T_INS;
+        deliverance 1;
+    ;
+    verdict q == CT_Q_FUSE:
+        verdict na != 2:
+            cg_fail(m, "'chain<->rune_fusion' cần 2 đối số");
+        ;
+        cg_two_strings(m, src, c);
+        cg_call(m, L_str_concat);
+        cg_call_t = T_INS;
+        deliverance 1;
+    ;
+    verdict q == CT_Q_SEEK:
+        verdict na != 2:
+            cg_fail(m, "'chain<->seek_rune' cần 2 đối số");
+        ;
+        cg_two_strings(m, src, c);
+        cg_call(m, L_str_index);
+        cg_call_t = T_I32;
+        deliverance 1;
+    ;
+    verdict q == CT_Q_CONC:
+        verdict na != 2:
+            cg_fail(m, "'chain<->concordance' cần 2 đối số");
+        ;
+        cg_two_strings(m, src, c);
+        establish origin_integer32 cne = cg_new_label(m);
+        establish origin_integer32 cdone = cg_new_label(m);
+        cg_b(m, 77); cg_b(m, 57); cg_b(m, 200);             // cmp r8, r9
+        cg_jcc(m, 133, cne);                                // jne
+        cg_b(m, 76); cg_b(m, 137); cg_b(m, 193);            // mov rcx, r8
+        cg_b(m, 243); cg_b(m, 166);                         // repe cmpsb
+        cg_b(m, 15); cg_b(m, 148); cg_b(m, 192);            // sete al
+        cg_b(m, 15); cg_b(m, 182); cg_b(m, 192);            // movzx eax, al
+        cg_jmp(m, cdone);
+        cg_bind(m, cne);
+        cg_b(m, 49); cg_b(m, 192);                          // xor eax, eax
+        cg_bind(m, cdone);
+        cg_call_t = T_I32;
+        deliverance 1;
+    ;
+    verdict q == CT_Q_FRAG:
+        verdict na != 2:
+            cg_fail(m, "'chain<->fragment' cần 2 đối số");
+        ;
+        ta = cg_expr(m, src, a0);
+        verdict cg_is_str(ta) == 0:
+            cg_fail(m, "'chain<->fragment' cần inscription");
+        ;
+        cg_push_val(m, ta);
+        establish origin_integer32 st = cg_expr(m, src, nget(m, a0, 7));
+        verdict cg_is_int(st) == 0:
+            cg_fail(m, "chỉ số của substr cần số nguyên");
+        ;
+        verdict st == T_I32:
+            cg_b(m, 72); cg_b(m, 99); cg_b(m, 192);         // movsxd rax, eax
+        ;
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);            // mov rcx, rax (start)
+        cg_b(m, 88);                                        // pop rax (địa chỉ)
+        cg_b(m, 90);                                        // pop rdx (độ dài)
+        establish origin_integer32 fok1 = cg_new_label(m);
+        establish origin_integer32 fok2 = cg_new_label(m);
+        cg_b(m, 72); cg_b(m, 133); cg_b(m, 201);            // test rcx, rcx
+        cg_jcc(m, 137, fok1);                               // jns
+        cg_b(m, 49); cg_b(m, 201);                          // xor ecx, ecx
+        cg_bind(m, fok1);
+        cg_b(m, 72); cg_b(m, 57); cg_b(m, 209);             // cmp rcx, rdx
+        cg_jcc(m, 134, fok2);                               // jbe
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 209);            // mov rcx, rdx
+        cg_bind(m, fok2);
+        cg_b(m, 72); cg_b(m, 1); cg_b(m, 200);              // add rax, rcx
+        cg_b(m, 72); cg_b(m, 41); cg_b(m, 202);             // sub rdx, rcx
+        cg_call_t = T_INS;
+        deliverance 1;
+    ;
+    verdict q == CT_Q_RUNEAT:
+        verdict na != 2:
+            cg_fail(m, "'chain<->rune_at' cần 2 đối số");
+        ;
+        ta = cg_expr(m, src, a0);
+        verdict cg_is_str(ta) == 0:
+            cg_fail(m, "'chain<->rune_at' cần inscription");
+        ;
+        cg_push_val(m, ta);
+        establish origin_integer32 it = cg_expr(m, src, nget(m, a0, 7));
+        verdict cg_is_int(it) == 0:
+            cg_fail(m, "chỉ số của char_at cần số nguyên");
+        ;
+        verdict it == T_I32:
+            cg_b(m, 72); cg_b(m, 99); cg_b(m, 192);         // movsxd rax, eax
+        ;
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);            // mov rcx, rax (idx)
+        cg_b(m, 88);                                        // pop rax (địa chỉ)
+        cg_b(m, 90);                                        // pop rdx (độ dài)
+        establish origin_integer32 rzero = cg_new_label(m);
+        establish origin_integer32 rdone = cg_new_label(m);
+        cg_b(m, 72); cg_b(m, 57); cg_b(m, 209);             // cmp rcx, rdx
+        cg_jcc(m, 131, rzero);                              // jae (không dấu: idx < 0 cũng vào đây)
+        cg_b(m, 15); cg_b(m, 182); cg_b(m, 4); cg_b(m, 8);  // movzx eax, byte [rax+rcx]
+        cg_jmp(m, rdone);
+        cg_bind(m, rzero);
+        cg_b(m, 49); cg_b(m, 192);                          // xor eax, eax
+        cg_bind(m, rdone);
+        cg_call_t = T_I32;
         deliverance 1;
     ;
     deliverance 0;
