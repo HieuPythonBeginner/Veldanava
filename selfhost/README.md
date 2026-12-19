@@ -13,7 +13,7 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
 | 1 | Bộ phân tích từ vựng (`lexer.cpp`) | Xong: `selfhost/lexer/lexer.veldanava` |
 | 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction) |
 | 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (đối chiếu 154/155 ca với C++; ca lệch `test_ref_mutation` do C++ dừng ở pass ownership trước), ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava` (158/158 khớp, kèm ca tự viết) |
-| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Đang làm: bộ ghi ELF xong; bộ mã hóa `Asm` và runtime khớp từng byte; chưa port `Gen` |
+| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Đang làm: bộ ghi ELF, `Asm`, runtime khớp từng byte; `Gen` mới có lát `hello` (1/24 ca) |
 | 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Chưa bắt đầu |
 
 ## Giai đoạn 2: bộ phân tích cú pháp và AST
@@ -98,8 +98,14 @@ Chạy đối chiếu thủ công (từ gốc repo):
     rel32, dữ liệu chuỗi, BSS, `imm64`, `write_stdout` với độ dài 0.
   - `rt`: `cg_rt.veldanava` (11 routine `emit_*`, theo thứ tự `Gen::run()`). Khớp (1128 byte).
     Tệp này được sinh tự động bởi `gen_runtime.py` từ `native_codegen.cpp`; không sửa tay.
-  - Chưa port: `Gen` (khung hàm, biểu thức, lệnh, builtin), `_start`, và `tests/native/` (43 ca).
-    `cg_core.veldanava` là bản nháp chưa kiểm chứng, chưa đưa vào kiểm tra.
+  - `Gen` (đang làm): `cg_core.veldanava` có hàm không tham số, khối, `return`, số nguyên, chuỗi hằng,
+    `revelation`, số học nguyên, `_start`, duyệt chương trình. `tests/native/hello.veldanava` khớp
+    từng byte (1766 byte) và chạy đúng `hello.expected`.
+  - Trình biên dịch tự chủ: `cg_main.veldanava` (lex → parse → sanction → gen → ELF), ghép bằng
+    `build_gen.py` (`VELDANC=… python3 selfhost/native/build_gen.py /tmp/gen/cg.veldanava`).
+    Đối chiếu: `check_gen.py <cg.veldanava.bin>` so từng byte với C++ trên `tests/native/*.veldanava`
+    (24 ca, hiện khớp 1). Chưa port: biến cục bộ, gán, `if`/`endure`/`traverse`, tham số và lời gọi
+    hàm, mảng, con trỏ và heap, i64, chuỗi, `read_line`, `fate`/`recognition`, lớp.
 - Lưu ý: tệp `native/` ghép với tc_text và tc_chr (tc_gen). Chuỗi literal Veldanava giữ nguyên
   dạng thô (`\n` là hai ký tự), đúng với C++; ký tự xuống dòng trong bộ nhớ lấy bằng `tx_put(m, 10)`.
   Chương trình tự host biên dịch bằng `--native`, không qua VM (VM giới hạn 16 biến toàn cục).
