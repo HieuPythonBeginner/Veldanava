@@ -13,8 +13,8 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
 | 1 | Bộ phân tích từ vựng (`lexer.cpp`) | Xong: `selfhost/lexer/lexer.veldanava` |
 | 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction) |
 | 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (đối chiếu 154/155 ca với C++; ca lệch `test_ref_mutation` do C++ dừng ở pass ownership trước), ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava` (158/158 khớp, kèm ca tự viết) |
-| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Đang làm: `check_gen` 24/24; `errcmp.py` 175/175 khớp; còn khoảng cách mảng `array[origin_integer64]` làm tham số (xem mục giai đoạn 4). Driver `cg_main` đủ chuỗi: lex → parse → sanction → ownership thường → heap → typecheck → sinh mã → ELF |
-| 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Chưa bắt đầu (điều kiện: mục 4 còn khoảng cách bên dưới) |
+| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Xong theo bộ đối chiếu: `check_gen` 25/25; `errcmp.py` 176/176 khớp (mã thoát và, khi thành công, ELF từng byte). Driver `cg_main` đủ chuỗi: lex → parse → sanction → ownership thường → heap → typecheck → sinh mã → ELF |
+| 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Chưa bắt đầu (điều kiện: giai đoạn 4 xong) |
 
 ## Giai đoạn 2: bộ phân tích cú pháp và AST
 
@@ -72,10 +72,10 @@ Chạy đối chiếu thủ công (từ gốc repo):
 
 Kiểm chứng (từ gốc repo, cần `VELDANC`):
 
-- `build_gen.py /tmp/gen/cg.veldanava` rồi `check_gen.py /tmp/gen/cg.veldanava.bin`: 24/24 ca
+- `build_gen.py /tmp/gen/cg.veldanava` rồi `check_gen.py /tmp/gen/cg.veldanava.bin`: 25/25 ca
   `tests/native` khớp ELF C++ từng byte và đầu ra với `.expected`.
 - `make_elf_case.py`, `check_blocks.py`: khối `Asm`, runtime và bộ ghi ELF khớp từng byte.
-- `errcmp.py` (`VELDANC=… GEN=cg.veldanava.bin`): 175/175 ca khớp mã thoát và, khi cả hai thành công,
+- `errcmp.py` (`VELDANC=… GEN=cg.veldanava.bin`): 176/176 ca khớp mã thoát và, khi cả hai thành công,
   khớp ELF từng byte (trên `tests/negative`, `tests/ownership`, `tests/native_errors`, `tests/positive`,
   `tests/native`).
 
@@ -92,13 +92,18 @@ chuỗi (`chain<->*`, `origin_integer<->to_inscription`, nối `+`, f-string), i
 lớp `genus`/`composaggregate`: trường `origin_integer32`, method có `self`, khởi tạo `Lớp(...)` trên khung,
 đọc/ghi trường, truyền lớp làm tham số, gọi method (self là ô đầu tiên, như C++ `method_call`).
 
-Khoảng cách đã biết (bản tự host báo `NATIVE ERROR` thay vì sinh mã sai):
+Các dạng C++ từ chối mà bản tự host cũng từ chối (khớp mã thoát, đã kiểm trên probe):
 
-- Mảng `array[origin_integer64]` làm tham số hàm: C++ chấp nhận (`is_arr`), bản tự host báo lỗi.
-  Toàn cục: C++ từ chối (`emit_global_init`), bản tự host cũng từ chối. Lấy địa chỉ `&a[i]` và
-  `a[i] op= v` trên mảng i64 cũng bị từ chối ở cả hai. Không có ca nào trong `tests/` dùng các dạng này.
+- Mảng `array[origin_integer64]` toàn cục (`emit_global_init`), `&a[i]` và `a[i] op= v` trên mảng i64.
+- `genesis deliverance` bên trong nhánh `fatebound`/`baseline` (C++ báo PARSE ERROR).
 
-Trạng thái: giai đoạn 4 CHƯA hoàn thành về mặt đầy đủ tính năng: còn mảng i64 làm tham số (mục trên). Mọi ca trong `tests/native` và các ca lỗi/ownership đối chiếu đã khớp với C++.
+Mảng `array[origin_integer64]` làm tham số đã được port (ca `tests/native/i64_array_param`).
+
+Khác biệt chỉ ở thông điệp: bản tự host không in thông điệp cho lỗi cú pháp (`PARSE ERROR`).
+Chỉ mã thoát được đối chiếu cho các ca này.
+
+Trạng thái: giai đoạn 4 hoàn thành theo bộ đối chiếu trên (`check_gen` 25/25, `errcmp` 176/176).
+Phạm vi chưa được đối chiếu là các đường C++ không có trong `tests/` và không nằm trong các probe đã kiểm.
 
 Ghi chú:
 - `cg_fail` ghi đè thông báo lỗi trước đó, nên thông báo cuối có thể không phải lỗi gốc.

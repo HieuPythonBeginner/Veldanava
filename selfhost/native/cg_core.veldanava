@@ -1664,6 +1664,9 @@ invoke cg_vardecl(m: spatial_link_core_to origin_integer32, src: inscription, n:
             cg_fail(m, "không gán được kiểu cho biến khi biên dịch native");
         ;
         verdict scoped >= 0:
+            verdict cg_is_cls_entry(m, scoped) == 1 alternity cg_is_pair(m, *(m + CG_LT + 8 * scoped + 1)) == 1 alternity cg_is_arr_type(*(m + CG_LT + 8 * scoped + 1)) == 1 alternity *(m + CG_LT + 8 * scoped + 5) == 1:
+                cg_fail(m, "khai báo lại biến trong phạm vi con (kiểu này) chưa hỗ trợ khi biên dịch native");
+            ;
             verdict cg_is_pair(m, vt2) == 0:
                 cg_store_local(m, *(m + CG_LT + 8 * scoped + 2));
             ;
@@ -4002,6 +4005,7 @@ invoke cg_declare_cls(m: spatial_link_core_to origin_integer32, src: inscription
     establish origin_integer32 ci = cg_cls_find(m, ty);
     establish origin_integer32 init = nget(m, n, 5);
     establish origin_integer32 okc = 0;
+    establish origin_integer32 dup = cg_find_scoped(m, name);
     verdict init >= 0:
         verdict nget(m, init, 0) == NK_FuncCall conjunction nget(m, init, 1) == 0:
             verdict cg_nname(m, src, init) == *(m + CG_CL + 4 * ci):
@@ -4012,7 +4016,10 @@ invoke cg_declare_cls(m: spatial_link_core_to origin_integer32, src: inscription
     verdict okc == 0:
         cg_fail(m, "biến kiểu lớp khi biên dịch native phải khởi tạo bằng Lớp(...)");
     ;
-    verdict okc == 1:
+    verdict dup >= 0:
+        cg_fail(m, "khai báo lại biến kiểu lớp khi biên dịch native chưa hỗ trợ");
+    ;
+    verdict okc == 1 conjunction dup < 0:
         establish origin_integer32 nf = *(m + CG_CL + 4 * ci + 1);
         verdict cg_count_args(m, init) != nf:
             cg_fail(m, "hàm dựng của lớp cần đúng một đối số cho mỗi trường khi biên dịch native");
