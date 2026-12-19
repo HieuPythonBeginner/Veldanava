@@ -32,7 +32,7 @@ MAIN_FILE = os.environ.get("CG_MAIN", "native/cg_main.veldanava")  # gi·ªØ nguy√
 EXTRA_SANC = ["revelation();", "revelation<->inscribe_heap();", "revelation<->read_archive();",
               "revelation<->inscribe_archive();", "genesis_memory();", "akashic_write();", "akashic_read();",
               "bare_genesis();", "primordial_release();", "chain<->rune_at();", "chain<->cardinality();",
-              "chain<->rune_fusion();", "invocation_arguments();", "invocation_count();",
+              "chain<->rune_fusion();", "chain<->seek_rune();", "chain<->fragment();", "invocation_arguments();", "invocation_count();",
               "unification;", "separation;", "amplification;", "fragmentation;", "modulusesidue;",
               "metatron_and;", "uriel_or;", "sariel_xor;", "celestial_shift;", "inverse_shift;"]
 

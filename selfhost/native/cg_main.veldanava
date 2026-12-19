@@ -8,6 +8,7 @@ invoke main() -> origin_integer32:
     establish inscription src = revelation<->read_archive(invocation_arguments(0));
     establish origin_integer32 n = chain<->cardinality(src);
     establish spatial_link_core_to origin_integer32 m = bare_genesis((TC_END + 64) * 4);
+    establish origin_integer32 nkw0 = nkw;   // trạng thái bảng từ khóa trước khi phân tích (để nạp module như lần đầu)
     establish origin_integer32 lx = lex_all(src, n, m);
     verdict lx < 0:
         primordial_release(m);
@@ -42,8 +43,38 @@ invoke main() -> origin_integer32:
         primordial_release(m);
         deliverance 1;
     ;
+    // Module math (chỉ khi có Incorporate math): đọc, chèn khối Genesis, phân tích như C++ module loader.
+    establish inscription msrc = src;
+    establish origin_integer32 mroot = 0 - 1;
+    verdict cg_uses_math(m, root) == 1:
+        establish inscription mtext = cg_math_module_text(revelation<->read_archive("modules/math.veldanava"));
+        verdict chain<->cardinality(mtext) == 0:
+            primordial_release(m);
+            deliverance 1;
+        ;
+        msrc = mtext;
+        establish origin_integer32 mn = chain<->cardinality(msrc);
+        lex_reset();
+        nkw = nkw0;
+        tp = ntk;
+        perr = 0;
+        god = 0;
+        basic = 0;
+        sovereign = 0;
+        pdepth = 0;
+        establish origin_integer32 mlx = lex_all(msrc, mn, m);
+        verdict mlx < 0:
+            primordial_release(m);
+            deliverance 1;
+        ;
+        mroot = p_program(msrc, m);
+        verdict perr != 0:
+            primordial_release(m);
+            deliverance 1;
+        ;
+    ;
     cg_init(m);
-    cg_program(m, src, root);
+    cg_program(m, src, root, msrc, mroot);
     verdict cg_failed == 1:
         primordial_release(m);
         deliverance 1;

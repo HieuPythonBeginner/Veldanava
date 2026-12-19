@@ -146,13 +146,14 @@ invoke cg_push_val(m: spatial_link_core_to origin_integer32, t: origin_integer32
 
 // ---------------------------------------------------- bảng hàm ----
 
-// Mục bảng hàm: 4 ô ở CG_FN [tên, nhãn, kiểu trả về, nút FuncDef].
+// Mục bảng hàm: 5 ô ở CG_FN [tên, nhãn, kiểu trả về, nút FuncDef, cờ module (1 = thân từ module math)].
 invoke cg_fn_add(m: spatial_link_core_to origin_integer32, name: origin_integer32, node: origin_integer32, ret: origin_integer32):
-    establish origin_integer32 base = CG_FN + 4 * cg_fn_n;
+    establish origin_integer32 base = CG_FN + 5 * cg_fn_n;
     *(m + base) = name;
     *(m + base + 1) = cg_new_label(m);
     *(m + base + 2) = ret;
     *(m + base + 3) = node;
+    *(m + base + 4) = 0;
     cg_fn_n = cg_fn_n + 1;
 ;
 
@@ -160,7 +161,7 @@ invoke cg_fn_add(m: spatial_link_core_to origin_integer32, name: origin_integer3
 invoke cg_fn_find(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = 0;
     endure i < cg_fn_n:
-        verdict *(m + CG_FN + 4 * i) == name:
+        verdict *(m + CG_FN + 5 * i) == name:
             deliverance i;
         ;
         i = i + 1;
@@ -977,14 +978,18 @@ invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, 
     verdict cg_heap_call(m, src, c, name) == 1:
         deliverance cg_call_t;
     ;
-    establish origin_integer32 fi = cg_fn_find(m, name);
+    establish origin_integer32 fkey = name;
+    verdict nget(m, c, 1) == 1:
+        fkey = nget(m, c, 3);                              // băm 'mod<->tên' (C++: qualified_name)
+    ;
+    establish origin_integer32 fi = cg_fn_find(m, fkey);
     verdict fi < 0:
         cg_fail(m, "hàm này chưa được hỗ trợ khi biên dịch native");
         deliverance T_NIH;
     ;
-    establish origin_integer32 fnode = *(m + CG_FN + 4 * fi + 3);
-    establish origin_integer32 label = *(m + CG_FN + 4 * fi + 1);
-    establish origin_integer32 ret = *(m + CG_FN + 4 * fi + 2);
+    establish origin_integer32 fnode = *(m + CG_FN + 5 * fi + 3);
+    establish origin_integer32 label = *(m + CG_FN + 5 * fi + 1);
+    establish origin_integer32 ret = *(m + CG_FN + 5 * fi + 2);
     establish origin_integer32 np = nget(m, fnode, 9);
     establish origin_integer32 na = 0;
     establish origin_integer32 a2 = cg_first_arg(m, c);
@@ -1321,33 +1326,122 @@ invoke cg_math_body(h: origin_integer32) -> origin_integer32:
     deliverance 0;
 ;
 
-// Incorporate math (cả bản đầy đủ lẫn chọn tên có hàm thân) -> NATIVE ERROR. Module khác không phát mã thêm.
-invoke cg_incorporate_check(m: spatial_link_core_to origin_integer32, s: origin_integer32):
-    establish origin_integer32 it = nget(m, s, 8);
-    endure it != 0 - 1:
-        verdict nget(m, it, 2) == hlit("math"):
-            verdict nget(m, it, 1) == 0:
-                cg_fail(m, "Incorporate math chưa hỗ trợ khi biên dịch native");
-            ;
-            verdict nget(m, it, 1) == 1:
-                establish origin_integer32 sy = nget(m, it, 8);
-                endure sy != 0 - 1:
-                    verdict cg_math_body(nget(m, sy, 2)) == 1:
-                        cg_fail(m, "Incorporate math chưa hỗ trợ khi biên dịch native");
-                    ;
-                    sy = nget(m, sy, 7);
+// Module có thân hàm được biên dịch: chỉ math (các hàm trong cg_math_body). Module khác không phát mã thêm.
+// Thứ tự nạp theo vị trí Incorporate trong chương trình, như C++ (incorporate).
+
+// Có Incorporate math trong chương trình không.
+invoke cg_uses_math(m: spatial_link_core_to origin_integer32, root: origin_integer32) -> origin_integer32:
+    establish origin_integer32 s = nget(m, root, 5);
+    endure s >= 0:
+        verdict nget(m, s, 0) == NK_IncorporateStmt:
+            establish origin_integer32 it = nget(m, s, 8);
+            endure it >= 0:
+                verdict nget(m, it, 2) == hlit("math"):
+                    deliverance 1;
                 ;
+                it = nget(m, it, 7);
+            ;
+        ;
+        s = nget(m, s, 7);
+    ;
+    deliverance 0;
+;
+
+// Mục có được chọn bởi Incorporate không: đầy đủ (mode 0) hoặc tên nằm trong danh sách chọn (mode 1).
+invoke cg_sym_pick(m: spatial_link_core_to origin_integer32, it: origin_integer32, g: origin_integer32) -> origin_integer32:
+    verdict nget(m, it, 1) == 0:
+        deliverance 1;
+    ;
+    establish origin_integer32 sy = nget(m, it, 8);
+    endure sy >= 0:
+        verdict nget(m, sy, 2) == nget(m, g, 2):
+            deliverance 1;
+        ;
+        sy = nget(m, sy, 7);
+    ;
+    deliverance 0;
+;
+
+// Băm khóa hàm module 'math<->tên' (cùng cách parser băm lời gọi đủ điều kiện: hcat(hcat(băm mod, "<->", 3), băm tên, độ dài)).
+invoke cg_mod_key(m: spatial_link_core_to origin_integer32, msrc: inscription, g: origin_integer32) -> origin_integer32:
+    establish origin_integer32 p = nget(m, g, 4);
+    establish origin_integer32 e = p;
+    endure tc_isword(chain<->rune_at(msrc, e)) == 1:
+        e = e + 1;
+    ;
+    deliverance hcat(hcat(hlit("math"), hlit("<->"), 3), nget(m, g, 2), e - p);
+;
+
+// Thêm hàm thân module vào bảng (bỏ qua nếu đã có).
+invoke cg_mod_add(m: spatial_link_core_to origin_integer32, msrc: inscription, g: origin_integer32):
+    establish origin_integer32 key = cg_mod_key(m, msrc, g);
+    verdict cg_fn_find(m, key) < 0:
+        establish origin_integer32 ret = tc_ntype(m, g);
+        verdict ret == T_EMPTY:
+            ret = T_NIH;
+        ;
+        cg_fn_add(m, key, g, ret);
+        *(m + CG_FN + 5 * (cg_fn_n - 1) + 4) = 1;
+    ;
+;
+
+// Incorporate math: duyệt các khai báo của 'realm math' trong mroot, nạp hàm proclaim (không extern) có thân.
+invoke cg_incorporate_mod(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32, msrc: inscription, mroot: origin_integer32):
+    establish origin_integer32 it = nget(m, s, 8);
+    endure it >= 0:
+        // C++ load_module: module không nạp được (không có tệp hoặc không có hàm) là lỗi biên dịch.
+        verdict tc_mod_loaded(m, tc_name_at(m, src, nget(m, it, 4))) == 0:
+            cg_fail(m, "không tải được module khi Incorporate");
+        ;
+        verdict nget(m, it, 2) == hlit("math"):
+            establish origin_integer32 f = nget(m, mroot, 5);
+            endure f >= 0:
+                verdict nget(m, f, 0) == NK_NamespaceDecl:
+                    establish origin_integer32 g = nget(m, f, 5);
+                    endure g >= 0:
+                        verdict nget(m, g, 0) == NK_FuncDef:
+                            verdict nget(m, g, 1) == 2:                 // proclaim (expo=1), không extern
+                                verdict cg_math_body(nget(m, g, 2)) == 1:
+                                    verdict cg_sym_pick(m, it, g) == 1:
+                                        cg_mod_add(m, msrc, g);
+                                    ;
+                                ;
+                            ;
+                        ;
+                        g = nget(m, g, 7);
+                    ;
+                ;
+                f = nget(m, f, 7);
             ;
         ;
         it = nget(m, it, 7);
     ;
 ;
 
-invoke cg_program(m: spatial_link_core_to origin_integer32, src: inscription, root: origin_integer32):
+// Văn bản module math đã chèn khối Genesis (C++: auto_genesis_block) ngay sau dòng #Beginning_Eden.
+// Tiền tố (hai dòng cổng + khối Genesis) đọc từ selfhost/native/math_prefix.txt vì lexer Veldanava
+// không giải mã "\n" trong chuỗi. Chỉ hỗ trợ module có đúng hai dòng cổng đầu tệp như modules/math.veldanava;
+// khác thì trả chuỗi rỗng (cg_main báo lỗi).
+invoke cg_math_module_text(raw: inscription) -> inscription:
+    verdict chain<->seek_rune(raw, "#Pre_Descent Primordial_Regalia") != 0:
+        deliverance "";
+    ;
+    establish origin_integer32 eden = chain<->seek_rune(raw, "#Beginning_Eden");
+    verdict eden != 32:
+        deliverance "";
+    ;
+    verdict chain<->rune_at(raw, eden + 15) != 10:
+        deliverance "";
+    ;
+    establish inscription pre = revelation<->read_archive("selfhost/native/math_prefix.txt");
+    deliverance chain<->rune_fusion(pre, chain<->fragment(raw, eden + 16));
+;
+
+invoke cg_program(m: spatial_link_core_to origin_integer32, src: inscription, root: origin_integer32, msrc: inscription, mroot: origin_integer32):
     establish origin_integer32 s = nget(m, root, 5);
     endure s >= 0:
         verdict nget(m, s, 0) == NK_IncorporateStmt:
-            cg_incorporate_check(m, s);
+            cg_incorporate_mod(m, src, s, msrc, mroot);
         ;
         verdict nget(m, s, 0) == NK_FuncDef:
             // C++: hàm extern (genesis foreign) không có thân, bỏ qua; bit 0 của slot 1 là isx.
@@ -1366,12 +1460,12 @@ invoke cg_program(m: spatial_link_core_to origin_integer32, src: inscription, ro
         cg_fail(m, "không có hàm main");
     ;
     verdict mi >= 0:
-        cg_emit_all(m, src, mi, root);
+        cg_emit_all(m, src, mi, root, msrc);
     ;
 ;
 
 // Phần sau khi đã tìm thấy main: nhãn runtime, _start, thân hàm, runtime, ghép dữ liệu.
-invoke cg_emit_all(m: spatial_link_core_to origin_integer32, src: inscription, mi: origin_integer32, root: origin_integer32):
+invoke cg_emit_all(m: spatial_link_core_to origin_integer32, src: inscription, mi: origin_integer32, root: origin_integer32, msrc: inscription):
     L_print_int = cg_new_label(m);
     L_raw_alloc = cg_new_label(m);
     L_raw_free = cg_new_label(m);
@@ -1383,10 +1477,15 @@ invoke cg_emit_all(m: spatial_link_core_to origin_integer32, src: inscription, m
     L_pack = cg_new_label(m);
     L_write_all = cg_new_label(m);
     L_read_line = cg_new_label(m);
-    cg_start(m, src, root, *(m + CG_FN + 4 * mi + 1), *(m + CG_FN + 4 * mi + 2));
+    cg_start(m, src, root, *(m + CG_FN + 5 * mi + 1), *(m + CG_FN + 5 * mi + 2));
     establish origin_integer32 i = 0;
     endure i < cg_fn_n:
-        cg_function(m, src, *(m + CG_FN + 4 * i + 3), *(m + CG_FN + 4 * i + 1));
+        verdict *(m + CG_FN + 5 * i + 4) == 1:
+            cg_function(m, msrc, *(m + CG_FN + 5 * i + 3), *(m + CG_FN + 5 * i + 1));   // hàm module: nguồn của module
+        ;
+        verdict *(m + CG_FN + 5 * i + 4) == 0:
+            cg_function(m, src, *(m + CG_FN + 5 * i + 3), *(m + CG_FN + 5 * i + 1));
+        ;
         i = i + 1;
     ;
     cg_emit_print_int(m);
