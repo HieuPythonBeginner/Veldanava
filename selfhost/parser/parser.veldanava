@@ -1621,6 +1621,7 @@ invoke p_postfix(src: inscription, m: spatial_link_core_to origin_integer32, e0:
         ;
         establish origin_integer32 h = thh(m);
         establish origin_integer32 hl = tlen(m);
+        establish origin_integer32 hs = tstart(m);
         tp = tp + 1;
         establish origin_integer32 is_call = accept(m, TK_LParen);
         verdict is_call == 1:
@@ -1640,6 +1641,7 @@ invoke p_postfix(src: inscription, m: spatial_link_core_to origin_integer32, e0:
         ;
         verdict is_call == 0:
             establish origin_integer32 mem = mk(m, NK_MemberExpr, 0, h);
+            nset(m, mem, 4, hs);
             addchild(m, mem, e);
             e = mem;
         ;
@@ -2062,6 +2064,7 @@ invoke p_incorporate(m: spatial_link_core_to origin_integer32) -> origin_integer
         perr_set(2);
     ;
     nset(m, item, 2, thh(m));
+    nset(m, item, 4, tstart(m));
     tp = tp + 1;
     verdict accept(m, TK_Only) == 1:
         nset(m, item, 1, 1);
@@ -2091,6 +2094,7 @@ invoke p_namespace(src: inscription, m: spatial_link_core_to origin_integer32) -
         perr_set(2);
     ;
     establish origin_integer32 ns = mk(m, NK_NamespaceDecl, 0, thh(m));
+    nset(m, ns, 4, tstart(m));
     tp = tp + 1;
     verdict accept(m, TK_Colon) == 0:
         perr_set(2);
@@ -2191,6 +2195,7 @@ invoke p_sanction(m: spatial_link_core_to origin_integer32) -> origin_integer32:
                 absolute_severance;
             ;
             establish origin_integer32 nh = thh(m);
+            establish origin_integer32 nhs = tstart(m);
             establish origin_integer32 nl = tlen(m);
             tp = tp + 1;
             verdict accept(m, TK_DoubleColon) == 1:
@@ -2212,14 +2217,18 @@ invoke p_sanction(m: spatial_link_core_to origin_integer32) -> origin_integer32:
                     perr_set(2);
                     absolute_severance;
                 ;
-                addaux(m, san, mk(m, KSTR, 1, nh));
+                establish origin_integer32 sk1 = mk(m, KSTR, 1, nh);
+                nset(m, sk1, 4, nhs);
+                addaux(m, san, sk1);
             ;
             verdict isf == 0:
                 verdict san_dup(m, san, nh, 0) == 1:
                     perr_set(2);
                     absolute_severance;
                 ;
-                addaux(m, san, mk(m, KSTR, 0, nh));
+                establish origin_integer32 sk0 = mk(m, KSTR, 0, nh);
+                nset(m, sk0, 4, nhs);
+                addaux(m, san, sk0);
             ;
             verdict accept(m, TK_Semi) == 0:
                 perr_set(2);
@@ -2346,6 +2355,7 @@ invoke p_decl(src: inscription, m: spatial_link_core_to origin_integer32) -> ori
             perr_set(2);
         ;
         nset(m, cg, 3, thh(m));
+        nset(m, cg, 1, tstart(m));
         tp = tp + 1;
         verdict accept(m, TK_Colon) == 0:
             perr_set(2);
@@ -2364,6 +2374,7 @@ invoke p_decl(src: inscription, m: spatial_link_core_to origin_integer32) -> ori
             perr_set(2);
         ;
         nset(m, sg, 3, thh(m));
+        nset(m, sg, 1, tstart(m));
         tp = tp + 1;
         verdict accept(m, TK_Colon) == 0:
             perr_set(2);
@@ -2386,6 +2397,7 @@ invoke p_decl(src: inscription, m: spatial_link_core_to origin_integer32) -> ori
             perr_set(2);
         ;
         nset(m, vg, 3, thh(m));
+        nset(m, vg, 1, tstart(m));
         tp = tp + 1;
         verdict accept(m, TK_Assign) == 1:
             addchild(m, vg, p_expression(src, m));
