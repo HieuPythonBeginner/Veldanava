@@ -1564,8 +1564,13 @@ invoke p_primary(src: inscription, m: spatial_link_core_to origin_integer32) -> 
     ;
     verdict tty(m) == TK_BoolLit:
         establish origin_integer32 hh = thh(m);
+        establish origin_integer32 hst = tstart(m);
+        establish origin_integer32 hen = tend(m);
         tp = tp + 1;
-        deliverance mk(m, NK_Literal, LK_Bool, hh);
+        establish origin_integer32 blit = mk(m, NK_Literal, LK_Bool, hh);
+        nset(m, blit, 4, hst);
+        nset(m, blit, 9, hen);
+        deliverance blit;
     ;
     verdict tty(m) == TK_CharLit:
         establish origin_integer32 hh = thh(m);

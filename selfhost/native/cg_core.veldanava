@@ -13,6 +13,10 @@ establish origin_integer32 cg_fn_n = 0;
 establish origin_integer32 cg_frame_max = 0;
 establish origin_integer32 CT_REV = 0;
 establish origin_integer32 CT_MAIN = 0;
+establish origin_integer32 cg_lt_n = 0;
+establish origin_integer32 cg_sc_n = 0;
+establish origin_integer32 cg_lp_n = 0;
+establish origin_integer32 cg_slots = 0;
 
 // Khởi tạo ID cố định và trạng thái (gọi sau tc_text_init).
 invoke cg_init(m: spatial_link_core_to origin_integer32):
@@ -113,38 +117,45 @@ invoke cg_is_strlit(m: spatial_link_core_to origin_integer32, n: origin_integer3
 ;
 
 // Giá trị chữ số thập phân trong nguồn [s, e).
-invoke cg_lit_value(src: inscription, s: origin_integer32, e: origin_integer32) -> origin_integer32:
-    establish origin_integer32 v = 0;
-    establish origin_integer32 i = s;
-    endure i < e:
-        v = v * 10 + chain<->rune_at(src, i) - 48;
-        i = i + 1;
-    ;
-    deliverance v;
-;
 
 // Đúng khi nút là hằng nguyên có giá trị 2147483648 (chỉ hợp lệ ngay dưới dấu trừ).
+// Đúng khi n là literal đúng chuỗi "2147483648" (chỉ hợp lệ ngay dưới dấu trừ, C++: operand->value == "2147483648").
 invoke cg_is_min_lit(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
-    verdict nget(m, n, 0) == NK_Literal:
-        verdict nget(m, n, 1) == LK_Int:
-            verdict cg_lit_value(src, nget(m, n, 4), nget(m, n, 9)) == 2147483648:
-                deliverance 1;
-            ;
-        ;
+    verdict nget(m, n, 0) != NK_Literal:
+        deliverance 0;
     ;
-    deliverance 0;
+    verdict nget(m, n, 1) != LK_Int:
+        deliverance 0;
+    ;
+    verdict nget(m, n, 9) - nget(m, n, 4) != 10:
+        deliverance 0;
+    ;
+    cg_lit_limbs(m, src, nget(m, n, 4), nget(m, n, 9));
+    establish origin_integer32 ok = 1;
+    establish origin_integer32 k = 0;
+    endure k < 8:
+        establish origin_integer32 want = 0;
+        verdict k == 3:
+            want = 128;
+        ;
+        verdict *(m + CG_SCR + k) != want:
+            ok = 0;
+        ;
+        k = k + 1;
+    ;
+    deliverance ok;
 ;
 
+// Biểu thức: kết quả ở rax (và rdx với chuỗi). Trả về ID kiểu (C++: expr).
 // Biểu thức: kết quả ở rax (và rdx với chuỗi). Trả về ID kiểu (C++: expr).
 invoke cg_expr(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
     verdict nget(m, n, 0) == NK_Literal:
         verdict nget(m, n, 1) == LK_Int:
-            establish origin_integer32 v = cg_lit_value(src, nget(m, n, 4), nget(m, n, 9));
-            cg_mov_rax_imm(m, v);
-            verdict v < 0 - 2147483648 alternity v > 2147483647:
-                deliverance T_I64;
+            // Hằng vừa i32 có kiểu i32; hằng lớn hơn có kiểu i64 (C++: trả về origin_integer64).
+            verdict cg_mov_rax_lit(m, src, nget(m, n, 4), nget(m, n, 9)) == 1:
+                deliverance T_I32;
             ;
-            deliverance T_I32;
+            deliverance T_I64;
         ;
         verdict nget(m, n, 1) == LK_String:
             establish origin_integer32 sid = tx_src(m, src, nget(m, n, 4) + 1, nget(m, n, 9) - 1);
@@ -153,7 +164,26 @@ invoke cg_expr(m: spatial_link_core_to origin_integer32, src: inscription, n: or
             cg_b(m, 186); cg_imm32(m, tx_slen(m, sid));  // mov edx, len
             deliverance T_INS;
         ;
+        verdict nget(m, n, 1) == LK_Bool:
+            // veracious (9 ký tự) → 1; fallacious (10 ký tự) → 0. Lexer chỉ sinh hai dạng này.
+            verdict nget(m, n, 9) - nget(m, n, 4) == 9:
+                cg_mov_rax_imm(m, 1);
+            ;
+            verdict nget(m, n, 9) - nget(m, n, 4) != 9:
+                cg_mov_rax_imm(m, 0);
+            ;
+            deliverance T_JUDG;
+        ;
         cg_fail(m, "biểu thức literal này chưa được hỗ trợ khi biên dịch native");
+        deliverance T_I32;
+    ;
+    verdict nget(m, n, 0) == NK_Identifier:
+        establish origin_integer32 li = cg_find_local(m, cg_nname(m, src, n));
+        verdict li >= 0:
+            cg_load_local(m, *(m + CG_LT + 16 * li + 2));
+            deliverance *(m + CG_LT + 16 * li + 1);
+        ;
+        cg_fail(m, "biến không tồn tại trong phạm vi hiện tại khi biên dịch native");
         deliverance T_I32;
     ;
     verdict nget(m, n, 0) == NK_BinaryExpr:
@@ -170,8 +200,20 @@ invoke cg_expr(m: spatial_link_core_to origin_integer32, src: inscription, n: or
 ;
 
 // Nhị phân số học (C++: binary + arith cho số nguyên). Kết quả i32 cắt về 32 bit.
+// Nhị phân (C++: binary + arith). Gán, logic được xử lý trước khi tính hai vế.
 invoke cg_binary(m: spatial_link_core_to origin_integer32, src: inscription, b: origin_integer32) -> origin_integer32:
     establish origin_integer32 op = nget(m, b, 1);
+    verdict op == BO_Assign:
+        deliverance cg_assign(m, src, b);
+    ;
+    verdict op == BO_And alternity op == BO_Or:
+        deliverance cg_logical(m, src, b);
+    ;
+    verdict op >= BO_AddAssign:
+        verdict op <= BO_ModAssign:
+            deliverance cg_compound(m, src, b);
+        ;
+    ;
     establish origin_integer32 left = nget(m, b, 5);
     establish origin_integer32 right = nget(m, left, 7);
     establish origin_integer32 lt = cg_expr(m, src, left);
@@ -180,43 +222,10 @@ invoke cg_binary(m: spatial_link_core_to origin_integer32, src: inscription, b: 
     cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);             // mov rcx, rax
     cg_b(m, 88);                                         // pop rax
     verdict cg_is_int(lt) == 0 alternity cg_is_int(rt) == 0:
-        cg_fail(m, "toán tử số học cần số nguyên");
+        cg_fail(m, "toán tử này cần số nguyên khi biên dịch native");
         deliverance T_I32;
     ;
-    establish origin_integer32 w = cg_wide(lt, rt);
-    establish origin_integer32 handled = 0;
-    verdict op == BO_Add:
-        cg_b(m, 72); cg_b(m, 1); cg_b(m, 200);           // add rax, rcx
-        handled = 1;
-    ;
-    verdict op == BO_Sub:
-        cg_b(m, 72); cg_b(m, 41); cg_b(m, 200);          // sub rax, rcx
-        handled = 1;
-    ;
-    verdict op == BO_Mul:
-        cg_b(m, 72); cg_b(m, 15); cg_b(m, 175); cg_b(m, 193);   // imul rax, rcx
-        handled = 1;
-    ;
-    verdict op == BO_Div alternity op == BO_Mod:
-        establish origin_integer32 is_mod = 0;
-        verdict op == BO_Mod:
-            is_mod = 1;
-        ;
-        establish origin_integer32 is_wide = 0;
-        verdict w == T_I64:
-            is_wide = 1;
-        ;
-        cg_div_sequence(m, is_mod, is_wide);
-        deliverance w;
-    ;
-    verdict handled == 0:
-        cg_fail(m, "toán tử này chưa được hỗ trợ khi biên dịch native");
-        deliverance T_I32;
-    ;
-    verdict w == T_I32:
-        cg_movsxd_eax(m);
-    ;
-    deliverance w;
+    deliverance cg_arith(m, op, lt, rt);
 ;
 
 invoke cg_movsxd_eax(m: spatial_link_core_to origin_integer32):
@@ -254,36 +263,59 @@ invoke cg_div_sequence(m: spatial_link_core_to origin_integer32, mod: origin_int
 ;
 
 // Toán tử một ngôi: hiện chỉ có âm (C++: unary, Neg).
+// Toán tử một ngôi: âm, !, ~ (C++: unary).
 invoke cg_unary(m: spatial_link_core_to origin_integer32, src: inscription, u: origin_integer32) -> origin_integer32:
     establish origin_integer32 op = nget(m, u, 1);
     establish origin_integer32 operand = nget(m, u, 5);
-    verdict op != UO_Neg:
-        cg_fail(m, "toán tử một ngôi này chưa được hỗ trợ khi biên dịch native");
-        deliverance T_I32;
+    verdict op == UO_Neg:
+        verdict cg_is_min_lit(m, src, operand) == 1:
+            cg_b(m, 184); cg_imm32(m, 0 - 2147483647 - 1);   // mov eax, INT_MIN
+            cg_movsxd_eax(m);
+            deliverance T_I32;
+        ;
+        establish origin_integer32 t = cg_expr(m, src, operand);
+        verdict cg_is_int(t) == 0:
+            cg_fail(m, "toán tử '-' cần số nguyên");
+            deliverance T_I32;
+        ;
+        cg_b(m, 72); cg_b(m, 247); cg_b(m, 216);         // neg rax
+        verdict t == T_I32:
+            cg_movsxd_eax(m);
+            deliverance T_I32;
+        ;
+        deliverance t;
     ;
-    verdict cg_is_min_lit(m, src, operand) == 1:
-        cg_b(m, 184); cg_imm32(m, 0 - 2147483647 - 1);       // mov eax, INT_MIN
-        cg_movsxd_eax(m);
-        deliverance T_I32;
+    verdict op == UO_Not:
+        establish origin_integer32 tn = cg_expr(m, src, operand);
+        verdict cg_is_int(tn) == 0:
+            cg_fail(m, "toán tử '!' cần bool hoặc số nguyên");
+            deliverance T_JUDG;
+        ;
+        cg_test_rax(m);
+        cg_b(m, 15); cg_b(m, 148); cg_b(m, 192);         // sete al
+        cg_b(m, 15); cg_b(m, 182); cg_b(m, 192);         // movzx eax, al
+        deliverance T_JUDG;
     ;
-    establish origin_integer32 t = cg_expr(m, src, operand);
-    verdict cg_is_int(t) == 0:
-        cg_fail(m, "toán tử '-' cần số nguyên");
-        deliverance T_I32;
+    verdict op == UO_BitNot:
+        establish origin_integer32 tb = cg_expr(m, src, operand);
+        verdict cg_is_int(tb) == 0:
+            cg_fail(m, "toán tử '~' cần số nguyên");
+            deliverance T_I32;
+        ;
+        cg_b(m, 72); cg_b(m, 247); cg_b(m, 208);         // not rax
+        deliverance tb;
     ;
-    cg_b(m, 72); cg_b(m, 247); cg_b(m, 216);             // neg rax
-    verdict t == T_I32:
-        cg_movsxd_eax(m);
-        deliverance T_I32;
-    ;
-    deliverance t;
+    cg_fail(m, "toán tử một ngôi này chưa được hỗ trợ khi biên dịch native");
+    deliverance T_I32;
 ;
 
 // ---------------------------------------------------- lời gọi ----
 
 // Lời gọi hàm (C++: call). Hiện chỉ có revelation (in ra stdout).
+// Lời gọi hàm (C++: call). revelation in ra stdout; hàm người dùng: đẩy tham số theo thứ tự, call, bỏ tham số.
 invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
-    verdict cg_nname(m, src, c) == CT_REV:
+    establish origin_integer32 name = cg_nname(m, src, c);
+    verdict name == CT_REV:
         establish origin_integer32 a = nget(m, c, 5);
         establish origin_integer32 first = 1;
         endure a >= 0:
@@ -303,8 +335,45 @@ invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, 
         cg_b(m, 49); cg_b(m, 192);                       // xor eax, eax
         deliverance T_NIH;
     ;
-    cg_fail(m, "hàm này chưa được hỗ trợ khi biên dịch native");
-    deliverance T_NIH;
+    establish origin_integer32 fi = cg_fn_find(m, name);
+    verdict fi < 0:
+        cg_fail(m, "hàm này chưa được hỗ trợ khi biên dịch native");
+        deliverance T_NIH;
+    ;
+    establish origin_integer32 fnode = *(m + CG_FN + 4 * fi + 3);
+    establish origin_integer32 label = *(m + CG_FN + 4 * fi + 1);
+    establish origin_integer32 ret = *(m + CG_FN + 4 * fi + 2);
+    establish origin_integer32 np = nget(m, fnode, 9);
+    establish origin_integer32 na = 0;
+    establish origin_integer32 a2 = nget(m, c, 5);
+    endure a2 >= 0:
+        na = na + 1;
+        a2 = nget(m, a2, 7);
+    ;
+    verdict na != np:
+        cg_fail(m, "số đối số không khớp khi biên dịch native");
+        deliverance ret;
+    ;
+    a2 = nget(m, c, 5);
+    establish origin_integer32 p2 = nget(m, fnode, 8);
+    establish origin_integer32 j = 0;
+    endure j < np:
+        establish origin_integer32 pty = tc_ntype(m, p2);
+        establish origin_integer32 t = cg_expr(m, src, a2);
+        verdict cg_assignable(pty, t) == 0:
+            cg_fail(m, "đối số sai kiểu khi biên dịch native");
+        ;
+        cg_b(m, 80);                                     // push rax
+        a2 = nget(m, a2, 7);
+        p2 = nget(m, p2, 7);
+        j = j + 1;
+    ;
+    cg_call(m, label);
+    verdict np > 0:
+        cg_b(m, 72); cg_b(m, 129); cg_b(m, 196);         // add rsp, imm32
+        cg_imm32(m, 8 * np);
+    ;
+    deliverance ret;
 ;
 
 // Ghi văn bản hằng (C++: write_text). Chuỗi rỗng thì không làm gì.
@@ -344,16 +413,56 @@ invoke cg_print_value(m: spatial_link_core_to origin_integer32, src: inscription
 
 // ---------------------------------------------------- lệnh ----
 
+// Câu lệnh (C++: stmt).
 invoke cg_stmt(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
     verdict nget(m, n, 0) == NK_Block:
+        cg_sc_push(m);
         establish origin_integer32 s = nget(m, n, 5);
         endure s >= 0:
             cg_stmt(m, src, s);
             s = nget(m, s, 7);
         ;
+        cg_sc_pop(m);
+    ;
+    verdict nget(m, n, 0) == NK_VarDecl:
+        cg_vardecl(m, src, n, nget(m, n, 4));
+    ;
+    verdict nget(m, n, 0) == NK_GenesisDecl:
+        // Chỉ khai báo vessel_of_creation (biến var) được hỗ trợ trong thân hàm (C++: GenesisDecl).
+        verdict nget(m, n, 2) != hlit("vessel_of_creation"):
+            cg_fail(m, "khai báo trong thân hàm chưa được hỗ trợ khi biên dịch native");
+        ;
+        verdict nget(m, n, 2) == hlit("vessel_of_creation"):
+            cg_vardecl(m, src, n, nget(m, n, 1));
+        ;
+    ;
+    verdict nget(m, n, 0) == NK_IfStmt:
+        cg_if(m, src, n);
+    ;
+    verdict nget(m, n, 0) == NK_WhileStmt:
+        cg_while(m, src, n);
+    ;
+    verdict nget(m, n, 0) == NK_BreakStmt:
+        verdict cg_lp_n == 0:
+            cg_fail(m, "'break' ngoài vòng lặp");
+        ;
+        verdict cg_lp_n > 0:
+            cg_jmp(m, *(m + CG_LP + 2 * cg_lp_n - 2));
+        ;
+    ;
+    verdict nget(m, n, 0) == NK_ContinueStmt:
+        verdict cg_lp_n == 0:
+            cg_fail(m, "'continue' ngoài vòng lặp");
+        ;
+        verdict cg_lp_n > 0:
+            cg_jmp(m, *(m + CG_LP + 2 * cg_lp_n - 1));
+        ;
     ;
     verdict nget(m, n, 0) == NK_ExprStmt:
         cg_expr(m, src, nget(m, n, 5));
+    ;
+    verdict nget(m, n, 0) == NK_BinaryExpr alternity nget(m, n, 0) == NK_FuncCall alternity nget(m, n, 0) == NK_UnaryExpr:
+        cg_expr(m, src, n);
     ;
     verdict nget(m, n, 0) == NK_ReturnStmt:
         verdict nget(m, n, 5) >= 0:
@@ -365,12 +474,8 @@ invoke cg_stmt(m: spatial_link_core_to origin_integer32, src: inscription, n: or
         ;
         cg_epilogue(m);
     ;
-    verdict nget(m, n, 0) != NK_Block:
-        verdict nget(m, n, 0) != NK_ExprStmt:
-            verdict nget(m, n, 0) != NK_ReturnStmt:
-                cg_fail(m, "lệnh này chưa được hỗ trợ khi biên dịch native");
-            ;
-        ;
+    verdict cg_stmt_known(m, n) == 0:
+        cg_fail(m, "lệnh này chưa được hỗ trợ khi biên dịch native");
     ;
 ;
 
@@ -381,6 +486,7 @@ invoke cg_epilogue(m: spatial_link_core_to origin_integer32):
 ;
 
 // Hàm không tham số (C++: gen_function). Khung làm tròn 16; thiếu return thì trả 0.
+// Hàm (C++: gen_function). Tham số vô hướng: tham số i ở rbp+16+8*(n-1-i). Thiếu return thì trả 0.
 invoke cg_function(m: spatial_link_core_to origin_integer32, src: inscription, f: origin_integer32, label: origin_integer32):
     cg_bind(m, label);
     cg_b(m, 85);                                         // push rbp
@@ -388,12 +494,28 @@ invoke cg_function(m: spatial_link_core_to origin_integer32, src: inscription, f
     cg_b(m, 72); cg_b(m, 129); cg_b(m, 236);             // sub rsp, imm32
     establish origin_integer32 frame_at = cg_cb_n;
     cg_imm32(m, 0);
-    cg_frame_max = 0;
+    cg_slots = 0;
+    cg_lt_n = 0;
+    cg_sc_n = 0;
+    cg_lp_n = 0;
+    cg_sc_push(m);
+    establish origin_integer32 np = nget(m, f, 9);
+    establish origin_integer32 p = nget(m, f, 8);
+    establish origin_integer32 i = 0;
+    endure i < np:
+        establish origin_integer32 pt = tc_ntype(m, p);
+        verdict cg_is_int(pt) == 0:
+            cg_fail(m, "tham số kiểu này chưa được hỗ trợ khi biên dịch native");
+        ;
+        cg_lt_add(m, cg_nname(m, src, p), pt, 16 + 8 * (np - 1 - i));
+        p = nget(m, p, 7);
+        i = i + 1;
+    ;
     cg_stmt(m, src, nget(m, f, 5));
     cg_b(m, 49); cg_b(m, 192);                           // xor eax, eax
     cg_b(m, 49); cg_b(m, 210);                           // xor edx, edx
     cg_epilogue(m);
-    cg_patch32(m, frame_at, (8 * cg_frame_max + 15) & (0 - 16));
+    cg_patch32(m, frame_at, (8 * cg_slots + 15) & (0 - 16));
 ;
 
 // Điểm vào _start (C++: run, bước 2): lưu rsp, gọi main, thoát bằng syscall 60.
@@ -465,4 +587,417 @@ invoke cg_emit_all(m: spatial_link_core_to origin_integer32, src: inscription, m
     cg_emit_write_all(m);
     cg_emit_read_line(m);
     cg_finish(m);
+;
+
+// Đọc biến cục bộ vô hướng vào rax: mov rax, [rbp+disp].
+invoke cg_load_local(m: spatial_link_core_to origin_integer32, disp: origin_integer32):
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 133);
+    cg_imm32(m, disp);
+;
+
+// Ghi rax vào biến cục bộ: mov [rbp+disp], rax.
+invoke cg_store_local(m: spatial_link_core_to origin_integer32, disp: origin_integer32):
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 133);
+    cg_imm32(m, disp);
+;
+
+// Mở phạm vi mới: ghi số biến cục bộ hiện có làm đáy phạm vi (C++: scopes_.emplace_back).
+invoke cg_sc_push(m: spatial_link_core_to origin_integer32):
+    *(m + CG_SC + cg_sc_n) = cg_lt_n;
+    cg_sc_n = cg_sc_n + 1;
+;
+
+// Đóng phạm vi: bỏ các biến khai báo trong phạm vi đó (C++: scopes_.pop_back).
+invoke cg_sc_pop(m: spatial_link_core_to origin_integer32):
+    cg_sc_n = cg_sc_n - 1;
+    cg_lt_n = *(m + CG_SC + cg_sc_n);
+;
+
+// Thêm biến cục bộ: 4 ô mỗi mục ở CG_LT [tên, kiểu, disp, độ sâu phạm vi].
+invoke cg_lt_add(m: spatial_link_core_to origin_integer32, name: origin_integer32, ty: origin_integer32, disp: origin_integer32):
+    establish origin_integer32 base = CG_LT + 16 * cg_lt_n;
+    *(m + base) = name;
+    *(m + base + 1) = ty;
+    *(m + base + 2) = disp;
+    *(m + base + 3) = cg_sc_n;
+    cg_lt_n = cg_lt_n + 1;
+;
+
+// Biến cục bộ tên name, tìm từ trong ra ngoài; trả chỉ số mục LT, -1 nếu không có.
+invoke cg_find_local(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+    establish origin_integer32 i = cg_lt_n - 1;
+    endure i >= 0:
+        verdict *(m + CG_LT + 16 * i) == name:
+            deliverance i;
+        ;
+        i = i - 1;
+    ;
+    deliverance 0 - 1;
+;
+
+// Biến tên name trong phạm vi hiện tại (C++: find_scoped_local); -1 nếu không có.
+invoke cg_find_scoped(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+    establish origin_integer32 base = *(m + CG_SC + cg_sc_n - 1);
+    establish origin_integer32 i = cg_lt_n - 1;
+    endure i >= base:
+        verdict *(m + CG_LT + 16 * i) == name:
+            deliverance i;
+        ;
+        i = i - 1;
+    ;
+    deliverance 0 - 1;
+;
+
+// Cấp một ô khung mới (8 byte), trả về disp âm. Ô không bao giờ được giải phóng trong hàm.
+invoke cg_new_slot(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    cg_slots = cg_slots + 1;
+    deliverance 0 - 8 * cg_slots;
+;
+
+// Gán được từ kiểu from sang to (C++: assignable, không xét pair/Option ở lát này).
+invoke cg_assignable(to: origin_integer32, from: origin_integer32) -> origin_integer32:
+    verdict to == from:
+        deliverance 1;
+    ;
+    verdict to == T_I64:
+        deliverance cg_is_int(from);
+    ;
+    verdict from == T_I64:
+        deliverance 0;
+    ;
+    deliverance cg_is_int(to) * cg_is_int(from);
+;
+
+// Nhảy tới lbl nếu điều kiện cond bằng 0 (C++: cond_jump_if_false).
+invoke cg_cond_false(m: spatial_link_core_to origin_integer32, src: inscription, cond: origin_integer32, lbl: origin_integer32):
+    establish origin_integer32 t = cg_expr(m, src, cond);
+    verdict cg_is_int(t) == 0:
+        cg_fail(m, "điều kiện phải là số nguyên hoặc bool");
+    ;
+    cg_test_rax(m);
+    cg_jcc(m, 132, lbl);
+;
+
+// Khai báo biến cục bộ (C++: declare). Khai báo lại trong cùng phạm vi thì gán vào biến cũ.
+invoke cg_vardecl(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32, name_at: origin_integer32):
+    establish origin_integer32 name = tc_name_at(m, src, name_at);
+    establish origin_integer32 init = nget(m, n, 5);
+    establish origin_integer32 dty = tc_ntype(m, n);
+    establish origin_integer32 scoped = cg_find_scoped(m, name);
+    verdict init < 0:
+        verdict scoped < 0:
+            cg_mov_rax_imm(m, 0);
+            cg_b(m, 49); cg_b(m, 210);                      // xor edx, edx
+            establish origin_integer32 vt = dty;
+            verdict dty == T_EMPTY:
+                vt = T_I32;
+            ;
+            establish origin_integer32 disp = cg_new_slot(m);
+            cg_store_local(m, disp);
+            cg_lt_add(m, name, vt, disp);
+        ;
+    ;
+    verdict init >= 0:
+        establish origin_integer32 t = cg_expr(m, src, init);
+        establish origin_integer32 vt2 = dty;
+        verdict dty == T_EMPTY:
+            vt2 = t;
+        ;
+        verdict cg_assignable(vt2, t) == 0:
+            cg_fail(m, "không gán được kiểu cho biến khi biên dịch native");
+        ;
+        verdict scoped >= 0:
+            cg_store_local(m, *(m + CG_LT + 16 * scoped + 2));
+        ;
+        verdict scoped < 0:
+            establish origin_integer32 disp2 = cg_new_slot(m);
+            cg_store_local(m, disp2);
+            cg_lt_add(m, name, vt2, disp2);
+        ;
+    ;
+;
+
+// if / nextlaw / otherwise (C++: if_stmt). Con của nút: cặp (điều kiện, khối), khối else cuối.
+invoke cg_if(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    establish origin_integer32 end_l = cg_new_label(m);
+    establish origin_integer32 next_l = cg_new_label(m);
+    establish origin_integer32 kid = nget(m, n, 5);
+    endure kid >= 0:
+        establish origin_integer32 blk = nget(m, kid, 7);
+        verdict blk >= 0:
+            cg_cond_false(m, src, kid, next_l);
+            cg_stmt(m, src, blk);
+            cg_jmp(m, end_l);
+            cg_bind(m, next_l);
+            next_l = cg_new_label(m);
+            kid = nget(m, blk, 7);
+        ;
+        verdict blk < 0:
+            cg_stmt(m, src, kid);
+            kid = 0 - 1;
+        ;
+    ;
+    cg_bind(m, end_l);
+;
+
+// endure (C++: WhileStmt). Con: điều kiện, rồi khối thân.
+invoke cg_while(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    establish origin_integer32 top = cg_new_label(m);
+    establish origin_integer32 end_l = cg_new_label(m);
+    establish origin_integer32 cond = nget(m, n, 5);
+    cg_bind(m, top);
+    cg_cond_false(m, src, cond, end_l);
+    *(m + CG_LP + 2 * cg_lp_n) = end_l;
+    *(m + CG_LP + 2 * cg_lp_n + 1) = top;
+    cg_lp_n = cg_lp_n + 1;
+    cg_stmt(m, src, nget(m, cond, 7));
+    cg_lp_n = cg_lp_n - 1;
+    cg_jmp(m, top);
+    cg_bind(m, end_l);
+;
+
+// && và || với ngắn mạch (C++: logical). Kết quả judgment.
+invoke cg_logical(m: spatial_link_core_to origin_integer32, src: inscription, b: origin_integer32) -> origin_integer32:
+    establish origin_integer32 is_and = 0;
+    verdict nget(m, b, 1) == BO_And:
+        is_and = 1;
+    ;
+    establish origin_integer32 short_l = cg_new_label(m);
+    establish origin_integer32 end_l = cg_new_label(m);
+    establish origin_integer32 left = nget(m, b, 5);
+    establish origin_integer32 lt = cg_expr(m, src, left);
+    verdict cg_is_int(lt) == 0:
+        cg_fail(m, "toán tử logic cần bool");
+    ;
+    cg_test_rax(m);
+    verdict is_and == 1:
+        cg_jcc(m, 132, short_l);                             // jz
+    ;
+    verdict is_and == 0:
+        cg_jcc(m, 133, short_l);                             // jnz
+    ;
+    establish origin_integer32 rt = cg_expr(m, src, nget(m, left, 7));
+    verdict cg_is_int(rt) == 0:
+        cg_fail(m, "toán tử logic cần bool");
+    ;
+    cg_test_rax(m);
+    cg_b(m, 15); cg_b(m, 149); cg_b(m, 192);                 // setne al
+    cg_b(m, 15); cg_b(m, 182); cg_b(m, 192);                 // movzx eax, al
+    cg_jmp(m, end_l);
+    cg_bind(m, short_l);
+    verdict is_and == 1:
+        cg_mov_rax_imm(m, 0);
+    ;
+    verdict is_and == 0:
+        cg_mov_rax_imm(m, 1);
+    ;
+    cg_bind(m, end_l);
+    deliverance T_JUDG;
+;
+
+// Gán vào biến cục bộ (C++: assign, nhánh định danh; kiểu vô hướng).
+invoke cg_assign(m: spatial_link_core_to origin_integer32, src: inscription, b: origin_integer32) -> origin_integer32:
+    establish origin_integer32 lhs = nget(m, b, 5);
+    establish origin_integer32 rhs = nget(m, lhs, 7);
+    verdict nget(m, lhs, 0) != NK_Identifier:
+        cg_fail(m, "gán vào biểu thức này chưa được hỗ trợ khi biên dịch native");
+        deliverance T_I32;
+    ;
+    establish origin_integer32 li = cg_find_local(m, cg_nname(m, src, lhs));
+    verdict li < 0:
+        cg_fail(m, "biến không tồn tại trong phạm vi hiện tại khi biên dịch native");
+        deliverance T_I32;
+    ;
+    establish origin_integer32 lt = *(m + CG_LT + 16 * li + 1);
+    establish origin_integer32 rt = cg_expr(m, src, rhs);
+    verdict cg_assignable(lt, rt) == 0:
+        cg_fail(m, "không gán được kiểu này cho biến khi biên dịch native");
+    ;
+    cg_store_local(m, *(m + CG_LT + 16 * li + 2));
+    deliverance lt;
+;
+
+// So sánh số nguyên: cmp rax, rcx; setcc al; movzx eax, al. op là BO_Lt..BO_Ne.
+invoke cg_compare(m: spatial_link_core_to origin_integer32, op: origin_integer32):
+    establish origin_integer32 cc = 0;
+    verdict op == BO_Lt:
+        cc = 12;
+    ;
+    verdict op == BO_Gt:
+        cc = 15;
+    ;
+    verdict op == BO_Le:
+        cc = 14;
+    ;
+    verdict op == BO_Ge:
+        cc = 13;
+    ;
+    verdict op == BO_Eq:
+        cc = 4;
+    ;
+    verdict op == BO_Ne:
+        cc = 5;
+    ;
+    cg_b(m, 72); cg_b(m, 57); cg_b(m, 200);                  // cmp rax, rcx
+    cg_b(m, 15); cg_b(m, 144 + cc); cg_b(m, 192);            // setcc al
+    cg_b(m, 15); cg_b(m, 182); cg_b(m, 192);                 // movzx eax, al
+;
+
+// Đúng khi loại nút là một lệnh mà cg_stmt xử lý.
+invoke cg_stmt_known(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+    verdict nget(m, n, 0) == NK_Block alternity nget(m, n, 0) == NK_VarDecl alternity nget(m, n, 0) == NK_IfStmt alternity nget(m, n, 0) == NK_WhileStmt alternity nget(m, n, 0) == NK_BreakStmt alternity nget(m, n, 0) == NK_ContinueStmt alternity nget(m, n, 0) == NK_ExprStmt alternity nget(m, n, 0) == NK_BinaryExpr alternity nget(m, n, 0) == NK_FuncCall alternity nget(m, n, 0) == NK_UnaryExpr alternity nget(m, n, 0) == NK_ReturnStmt alternity nget(m, n, 0) == NK_GenesisDecl:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Phép toán số học/bit/so sánh trên rax (trái) và rcx (phải). Trả kiểu kết quả (C++: arith).
+invoke cg_arith(m: spatial_link_core_to origin_integer32, op: origin_integer32, lt: origin_integer32, rt: origin_integer32) -> origin_integer32:
+    establish origin_integer32 w = cg_wide(lt, rt);
+    verdict op == BO_Add:
+        cg_b(m, 72); cg_b(m, 1); cg_b(m, 200);           // add rax, rcx
+        verdict w == T_I32:
+            cg_movsxd_eax(m);
+        ;
+        deliverance w;
+    ;
+    verdict op == BO_Sub:
+        cg_b(m, 72); cg_b(m, 41); cg_b(m, 200);          // sub rax, rcx
+        verdict w == T_I32:
+            cg_movsxd_eax(m);
+        ;
+        deliverance w;
+    ;
+    verdict op == BO_Mul:
+        cg_b(m, 72); cg_b(m, 15); cg_b(m, 175); cg_b(m, 193);   // imul rax, rcx
+        verdict w == T_I32:
+            cg_movsxd_eax(m);
+        ;
+        deliverance w;
+    ;
+    verdict op == BO_Div alternity op == BO_Mod:
+        establish origin_integer32 is_mod = 0;
+        verdict op == BO_Mod:
+            is_mod = 1;
+        ;
+        establish origin_integer32 is_wide = 0;
+        verdict w == T_I64:
+            is_wide = 1;
+        ;
+        cg_div_sequence(m, is_mod, is_wide);
+        deliverance w;
+    ;
+    verdict op == BO_BitAnd:
+        cg_b(m, 72); cg_b(m, 33); cg_b(m, 200);          // and rax, rcx
+        deliverance w;
+    ;
+    verdict op == BO_BitOr:
+        cg_b(m, 72); cg_b(m, 9); cg_b(m, 200);           // or rax, rcx
+        deliverance w;
+    ;
+    verdict op == BO_BitXor:
+        cg_b(m, 72); cg_b(m, 49); cg_b(m, 200);          // xor rax, rcx
+        deliverance w;
+    ;
+    verdict op == BO_Shl:
+        cg_b(m, 72); cg_b(m, 211); cg_b(m, 224);         // shl rax, cl
+        verdict w == T_I32:
+            cg_movsxd_eax(m);
+        ;
+        deliverance w;
+    ;
+    verdict op == BO_Shr:
+        cg_b(m, 72); cg_b(m, 211); cg_b(m, 248);         // sar rax, cl
+        deliverance w;
+    ;
+    verdict op >= BO_Lt:
+        verdict op <= BO_Ne:
+            cg_compare(m, op);
+            deliverance T_JUDG;
+        ;
+    ;
+    cg_fail(m, "toán tử này chưa được hỗ trợ khi biên dịch native");
+    deliverance T_I32;
+;
+
+// Gán ghép trên biến cục bộ: x op= v (C++: compound, nhánh định danh vô hướng). Phép gốc = op - 5.
+invoke cg_compound(m: spatial_link_core_to origin_integer32, src: inscription, b: origin_integer32) -> origin_integer32:
+    establish origin_integer32 base = nget(m, b, 1) - BO_AddAssign;
+    establish origin_integer32 lhs = nget(m, b, 5);
+    verdict nget(m, lhs, 0) != NK_Identifier:
+        cg_fail(m, "gán ghép chỉ áp dụng cho biến hoặc phần tử mảng khi biên dịch native");
+        deliverance T_I32;
+    ;
+    establish origin_integer32 li = cg_find_local(m, cg_nname(m, src, lhs));
+    verdict li < 0:
+        cg_fail(m, "biến không tồn tại trong phạm vi hiện tại khi biên dịch native");
+        deliverance T_I32;
+    ;
+    establish origin_integer32 lt = *(m + CG_LT + 16 * li + 1);
+    establish origin_integer32 disp = *(m + CG_LT + 16 * li + 2);
+    cg_load_local(m, disp);
+    cg_push_val(m, lt);
+    establish origin_integer32 rt = cg_expr(m, src, nget(m, lhs, 7));
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);             // mov rcx, rax
+    cg_b(m, 88);                                         // pop rax
+    establish origin_integer32 res = cg_arith(m, base, lt, rt);
+    verdict cg_assignable(lt, res) == 0:
+        cg_fail(m, "kết quả không gán được cho biến khi biên dịch native");
+    ;
+    cg_store_local(m, disp);
+    deliverance lt;
+;
+
+// Đổi literal thập phân src[s,e) thành 8 byte little-endian ở CG_SCR (nhân 10 rồi cộng từng chữ số). Không dùng số 64-bit để tránh tràn.
+invoke cg_lit_limbs(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32, e: origin_integer32):
+    establish origin_integer32 k = 0;
+    endure k < 8:
+        *(m + CG_SCR + k) = 0;
+        k = k + 1;
+    ;
+    establish origin_integer32 i = s;
+    endure i < e:
+        establish origin_integer32 carry = chain<->rune_at(src, i) - 48;
+        k = 0;
+        endure k < 8:
+            establish origin_integer32 t = *(m + CG_SCR + k) * 10 + carry;
+            *(m + CG_SCR + k) = t & 255;
+            carry = t >> 8;
+            k = k + 1;
+        ;
+        i = i + 1;
+    ;
+;
+
+// Phát mov rax, literal src[s,e) (C++: mov_rax_imm). Trả 1 nếu hằng vừa i32 (mov rax, simm32), 0 nếu dùng movabs.
+invoke cg_mov_rax_lit(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32, e: origin_integer32) -> origin_integer32:
+    cg_lit_limbs(m, src, s, e);
+    establish origin_integer32 fits = 1;
+    verdict *(m + CG_SCR + 3) >= 128:
+        fits = 0;
+    ;
+    establish origin_integer32 k = 4;
+    endure k < 8:
+        verdict *(m + CG_SCR + k) != 0:
+            fits = 0;
+        ;
+        k = k + 1;
+    ;
+    verdict fits == 1:
+        cg_b(m, 72); cg_b(m, 199); cg_b(m, 192);         // mov rax, simm32
+        k = 0;
+        endure k < 4:
+            cg_b(m, *(m + CG_SCR + k));
+            k = k + 1;
+        ;
+    ;
+    verdict fits == 0:
+        cg_b(m, 72); cg_b(m, 184);                       // movabs rax, imm64
+        k = 0;
+        endure k < 8:
+            cg_b(m, *(m + CG_SCR + k));
+            k = k + 1;
+        ;
+    ;
+    deliverance fits;
 ;
