@@ -25,7 +25,14 @@ establish origin_integer32 CT_DOMAIN = 0;
 establish origin_integer32 CT_ARR = 0;
 establish origin_integer32 CT_CARD = 0;
 establish origin_integer32 CT_PTR = 0;
-establish origin_integer32 CT_BOND = 0;   // bond origin_integer32 (tham chiếu cục bộ; lưu như CT_PTR, cờ ở ô 5 của LT)
+establish origin_integer32 CT_BOND = 0;
+establish origin_integer32 CT_UNC = 0;     // "uncertainty<"
+establish origin_integer32 CT_CAUS = 0;    // "causality<"
+establish origin_integer32 CT_GT = 0;      // ">"
+establish origin_integer32 CT_QGT = 0;     // "?>"
+establish origin_integer32 CT_COMMA_Q = 0; // ",?>"
+establish origin_integer32 CT_Q_COMMA = 0; // "?,"
+establish origin_integer32 CT_Q = 0;       // "?" (tham số kiểu chưa biết)   // bond origin_integer32 (tham chiếu cục bộ; lưu như CT_PTR, cờ ở ô 5 của LT)
 establish origin_integer32 CT_BARE = 0;
 establish origin_integer32 CT_PRIM = 0;
 establish origin_integer32 CT_GMEM = 0;
@@ -65,6 +72,13 @@ invoke cg_init(m: spatial_link_core_to origin_integer32):
     CT_CARD = tx_lit(m, "cardinality");
     CT_PTR = tx_lit(m, "spatial_link_core_to origin_integer32");
     CT_BOND = tx_lit(m, "bond origin_integer32");
+    CT_UNC = tx_lit(m, "uncertainty<");
+    CT_CAUS = tx_lit(m, "causality<");
+    CT_GT = tx_lit(m, ">");
+    CT_QGT = tx_lit(m, "?>");
+    CT_COMMA_Q = tx_lit(m, ",?>");
+    CT_Q_COMMA = tx_lit(m, "?,");
+    CT_Q = tx_lit(m, "?");
     CT_BARE = tx_lit(m, "bare_genesis");
     CT_PRIM = tx_lit(m, "primordial_release");
     CT_GMEM = tx_lit(m, "genesis_memory");
@@ -121,7 +135,7 @@ invoke cg_wide(lt: origin_integer32, rt: origin_integer32) -> origin_integer32:
 
 // Đẩy vế trái: pair (chuỗi) thì push rdx trước, rồi push rax (C++: push_val).
 invoke cg_push_val(m: spatial_link_core_to origin_integer32, t: origin_integer32):
-    verdict cg_is_pair(t) == 1:
+    verdict cg_is_pair(m, t) == 1:
         cg_b(m, 82);                                      // push rdx
     ;
     cg_b(m, 80);                                          // push rax
@@ -515,6 +529,367 @@ invoke cg_plain_intrinsic(m: spatial_link_core_to origin_integer32, src: inscrip
 
 // Lời gọi hàm (C++: call). Hiện chỉ có revelation (in ra stdout).
 // Lời gọi hàm (C++: call). revelation in ra stdout; hàm người dùng: đẩy tham số theo thứ tự, call, bỏ tham số.
+// ---------------------------------------------------- Option/Result (C++: is_opt, opt_match, type_args_of, option_builtin) ----
+// uncertainty<T> (tag 0 = void, 1 = existent), causality<T,E> (tag 1 = fulfilled, 2 = breached).
+invoke cg_is_opt(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
+    verdict tx_starts(m, t, CT_UNC) == 1:
+        deliverance 1;
+    ;
+    deliverance tx_starts(m, t, CT_CAUS);
+;
+
+// Tham số kiểu thứ k (từ 0) của t, tách theo ',' ở cấp ngoài; -1 nếu không có (C++: type_args_of).
+invoke cg_type_arg(m: spatial_link_core_to origin_integer32, t: origin_integer32, k: origin_integer32) -> origin_integer32:
+    establish inscription s = tc_s(m, t);
+    establish origin_integer32 n = chain<->cardinality(s);
+    establish origin_integer32 i = 0;
+    endure i < n:
+        verdict chain<->rune_at(s, i) == 60:
+            absolute_severance;
+        ;
+        i = i + 1;
+    ;
+    establish origin_integer32 depth = 0;
+    establish origin_integer32 idx = 0;
+    establish origin_integer32 a0 = i + 1;
+    establish origin_integer32 j = i + 1;
+    endure j < n:
+        establish origin_integer32 c = chain<->rune_at(s, j);
+        verdict c == 60:
+            depth = depth + 1;
+        ;
+        verdict c == 62:
+            verdict depth == 0:
+                absolute_severance;
+            ;
+            depth = depth - 1;
+        ;
+        verdict c == 44:
+            verdict depth == 0:
+                verdict idx == k:
+                    deliverance tx_src(m, s, a0, j);
+                ;
+                idx = idx + 1;
+                a0 = j + 1;
+            ;
+        ;
+        j = j + 1;
+    ;
+    verdict idx == k:
+        deliverance tx_src(m, s, a0, j);
+    ;
+    deliverance 0 - 1;
+;
+
+// Khớp Option/Result; '?' trong kiểu nguồn là tham số chưa biết (C++: opt_match).
+invoke cg_opt_match(m: spatial_link_core_to origin_integer32, to: origin_integer32, from: origin_integer32) -> origin_integer32:
+    verdict to == from:
+        deliverance 1;
+    ;
+    verdict cg_is_opt(m, to) == 0:
+        deliverance 0;
+    ;
+    verdict cg_is_opt(m, from) == 0:
+        deliverance 0;
+    ;
+    verdict tx_starts(m, to, CT_UNC) != tx_starts(m, from, CT_UNC):
+        deliverance 0;
+    ;
+    establish origin_integer32 nargs = 2;
+    verdict tx_starts(m, to, CT_UNC) == 1:
+        nargs = 1;
+    ;
+    establish origin_integer32 k = 0;
+    endure k < nargs:
+        establish origin_integer32 b = cg_type_arg(m, from, k);
+        verdict b != CT_Q:
+            verdict cg_type_arg(m, to, k) != b:
+                deliverance 0;
+            ;
+        ;
+        k = k + 1;
+    ;
+    deliverance 1;
+;
+
+// Hàm dựng và hàm kiểm tra/mở Option/Result (C++: option_builtin). Trả 1 nếu xử lý, kết quả ở cg_call_t.
+invoke cg_option_builtin(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
+    verdict nget(m, c, 3) != 0:
+        deliverance 0;
+    ;
+    establish origin_integer32 q = nget(m, c, 2);
+    verdict q == hlit("void"):
+        verdict cg_count_args(m, c) != 0:
+            cg_fail(m, "'void' cần 0 đối số");
+        ;
+        cg_b(m, 49); cg_b(m, 192);                          // xor eax, eax
+        cg_b(m, 49); cg_b(m, 210);                          // xor edx, edx (tag 0)
+        cg_call_t = tx_cat(m, CT_UNC, CT_QGT);
+        deliverance 1;
+    ;
+    verdict q == hlit("existent") alternity q == hlit("fulfilled") alternity q == hlit("breached"):
+        verdict cg_count_args(m, c) != 1:
+            cg_fail(m, "hàm dựng Option/Result cần 1 đối số");
+            cg_call_t = T_NIH;
+            deliverance 1;
+        ;
+        establish origin_integer32 t = cg_expr(m, src, cg_first_arg(m, c));
+        verdict cg_is_int(t) == 0:
+            cg_fail(m, "hàm dựng Option/Result cần số nguyên");
+        ;
+        verdict t == T_I32:
+            cg_movsxd_eax(m);
+        ;
+        verdict q == hlit("breached"):
+            cg_b(m, 186); cg_imm32(m, 2);                   // mov edx, 2
+            cg_call_t = tx_cat(m, CT_CAUS, tx_cat(m, CT_Q_COMMA, tx_cat(m, t, CT_GT)));
+        ;
+        verdict q != hlit("breached"):
+            cg_b(m, 186); cg_imm32(m, 1);                   // mov edx, 1
+            verdict q == hlit("existent"):
+                cg_call_t = tx_cat(m, CT_UNC, tx_cat(m, t, CT_GT));
+            ;
+            verdict q == hlit("fulfilled"):
+                cg_call_t = tx_cat(m, CT_CAUS, tx_cat(m, t, CT_COMMA_Q));
+            ;
+        ;
+        deliverance 1;
+    ;
+    verdict q == hlit("has_essence") alternity q == hlit("is_void") alternity q == hlit("is_sanctioned") alternity q == hlit("is_breached"):
+        verdict cg_count_args(m, c) != 1:
+            cg_fail(m, "hàm kiểm tra Option/Result cần 1 đối số");
+            cg_call_t = T_JUDG;
+            deliverance 1;
+        ;
+        establish origin_integer32 ft = cg_expr(m, src, cg_first_arg(m, c));
+        establish origin_integer32 want = 0;
+        verdict q == hlit("has_essence") alternity q == hlit("is_void"):
+            verdict tx_starts(m, ft, CT_UNC) == 0:
+                cg_fail(m, "hàm này cần uncertainty<T>");
+            ;
+            want = 1;
+            verdict q == hlit("is_void"):
+                want = 0;
+            ;
+        ;
+        verdict q == hlit("is_sanctioned") alternity q == hlit("is_breached"):
+            verdict tx_starts(m, ft, CT_CAUS) == 0:
+                cg_fail(m, "hàm này cần causality<T,E>");
+            ;
+            want = 1;
+            verdict q == hlit("is_breached"):
+                want = 2;
+            ;
+        ;
+        cg_b(m, 49); cg_b(m, 201);                          // xor ecx, ecx
+        cg_b(m, 72); cg_b(m, 131); cg_b(m, 250); cg_b(m, want);   // cmp rdx, want
+        cg_b(m, 15); cg_b(m, 148); cg_b(m, 193);            // sete cl
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 200);            // mov rax, rcx
+        cg_call_t = T_JUDG;
+        deliverance 1;
+    ;
+    verdict q == hlit("unseal") alternity q == hlit("fallback_extract"):
+        verdict q == hlit("unseal") conjunction cg_count_args(m, c) != 1:
+            cg_fail(m, "'unseal' cần 1 đối số");
+        ;
+        verdict q == hlit("fallback_extract") conjunction cg_count_args(m, c) != 2:
+            cg_fail(m, "'fallback_extract' cần 2 đối số");
+        ;
+        establish origin_integer32 ut = cg_expr(m, src, cg_first_arg(m, c));
+        verdict tx_starts(m, ut, CT_UNC) == 0:
+            cg_fail(m, "unseal/fallback_extract cần uncertainty<T>");
+            cg_call_t = T_I32;
+            deliverance 1;
+        ;
+        establish origin_integer32 inner = cg_type_arg(m, ut, 0);
+        verdict cg_is_int(inner) == 0:
+            cg_fail(m, "unseal/fallback_extract cần Option có kiểu nguyên xác định");
+        ;
+        verdict q == hlit("unseal"):
+            cg_b(m, 72); cg_b(m, 131); cg_b(m, 250); cg_b(m, 1);   // cmp rdx, 1
+            establish origin_integer32 okl = cg_new_label(m);
+            cg_jcc(m, 132, okl);                            // je
+            cg_die_with(m, "runtime error: unwrap() called on None");
+            cg_bind(m, okl);
+            verdict inner == T_I32:
+                cg_movsxd_eax(m);
+            ;
+        ;
+        verdict q == hlit("fallback_extract"):
+            cg_push_val(m, ut);                             // đẩy rdx (tag) rồi rax (payload)
+            establish origin_integer32 dt = cg_expr(m, src, nget(m, cg_first_arg(m, c), 7));
+            verdict cg_assignable(m, inner, dt) == 0:
+                cg_fail(m, "unwrap_or: kiểu giá trị mặc định không khớp");
+            ;
+            cg_b(m, 80);                                    // push rax (giá trị mặc định)
+            cg_b(m, 89);                                    // pop rcx
+            cg_b(m, 88);                                    // pop rax (payload)
+            cg_b(m, 90);                                    // pop rdx (tag)
+            cg_b(m, 72); cg_b(m, 131); cg_b(m, 250); cg_b(m, 1);   // cmp rdx, 1
+            cg_b(m, 72); cg_b(m, 15); cg_b(m, 69); cg_b(m, 193);   // cmovne rax, rcx
+            verdict inner == T_I32:
+                cg_movsxd_eax(m);
+            ;
+        ;
+        cg_call_t = inner;
+        deliverance 1;
+    ;
+    verdict q == hlit("unseal_virtue") alternity q == hlit("unseal_error"):
+        verdict cg_count_args(m, c) != 1:
+            cg_fail(m, "'unseal_virtue'/'unseal_error' cần 1 đối số");
+        ;
+        establish origin_integer32 rt = cg_expr(m, src, cg_first_arg(m, c));
+        verdict tx_starts(m, rt, CT_CAUS) == 0:
+            cg_fail(m, "unseal_virtue/unseal_error cần causality<T,E>");
+            cg_call_t = T_I32;
+            deliverance 1;
+        ;
+        establish origin_integer32 rinner = 0;
+        verdict q == hlit("unseal_virtue"):
+            rinner = cg_type_arg(m, rt, 0);
+        ;
+        verdict q == hlit("unseal_error"):
+            rinner = cg_type_arg(m, rt, 1);
+        ;
+        verdict cg_is_int(rinner) == 0:
+            cg_fail(m, "unseal_virtue/unseal_error cần Result có kiểu nguyên xác định");
+        ;
+        establish origin_integer32 want2 = 2;
+        verdict q == hlit("unseal_virtue"):
+            want2 = 1;
+        ;
+        cg_b(m, 72); cg_b(m, 131); cg_b(m, 250); cg_b(m, want2);   // cmp rdx, want
+        establish origin_integer32 okr = cg_new_label(m);
+        cg_jcc(m, 132, okr);                                // je
+        verdict q == hlit("unseal_virtue"):
+            cg_die_with(m, "runtime error: unwrap_ok() called on Err");
+        ;
+        verdict q == hlit("unseal_error"):
+            cg_die_with(m, "runtime error: unwrap_err() called on Ok");
+        ;
+        cg_bind(m, okr);
+        verdict rinner == T_I32:
+            cg_movsxd_eax(m);
+        ;
+        cg_call_t = rinner;
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// recognition (C++: recognition_stmt): khớp theo tag của uncertainty/causality, bind payload vào biến mới.
+invoke cg_recog_payload(m: spatial_link_core_to origin_integer32, ctor: origin_integer32, option: origin_integer32, p0: origin_integer32, p1: origin_integer32) -> origin_integer32:
+    verdict option == 1 conjunction ctor == hlit("existent"):
+        deliverance p0;
+    ;
+    verdict option == 0 conjunction ctor == hlit("fulfilled"):
+        deliverance p0;
+    ;
+    verdict option == 0 conjunction ctor == hlit("breached"):
+        deliverance p1;
+    ;
+    deliverance 0 - 1;
+;
+
+invoke cg_recognition(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    cg_sc_push(m);
+    establish origin_integer32 st = cg_expr(m, src, nget(m, n, 5));
+    verdict cg_is_opt(m, st) == 0:
+        cg_fail(m, "recognition cần uncertainty<T> hoặc causality<T,E>");
+    ;
+    verdict cg_is_opt(m, st) == 1:
+        establish origin_integer32 option = tx_starts(m, st, CT_UNC);
+        establish origin_integer32 p0 = cg_type_arg(m, st, 0);
+        establish origin_integer32 p1 = -1;
+        verdict option == 0:
+            p1 = cg_type_arg(m, st, 1);
+        ;
+        cg_slots = cg_slots + 2;
+        establish origin_integer32 subj = 0 - 8 * cg_slots;
+        cg_store_local(m, subj);
+        cg_store_local_rdx(m, subj + 8);
+        establish origin_integer32 nc = nget(m, n, 9);
+        establish origin_integer32 first = cg_lb_n;
+        establish origin_integer32 kk = 0;
+        endure kk < nc:
+            cg_new_label(m);
+            kk = kk + 1;
+        ;
+        establish origin_integer32 end_l = cg_new_label(m);
+        establish origin_integer32 default_idx = 0 - 1;
+        establish origin_integer32 c = nget(m, n, 8);
+        kk = 0;
+        endure c >= 0:
+            verdict nget(m, c, 1) == 1:
+                verdict default_idx >= 0:
+                    cg_fail(m, "recognition có nhiều nhánh baseline");
+                ;
+                default_idx = kk;
+            ;
+            verdict nget(m, c, 1) != 1:
+                establish origin_integer32 tag = 0 - 1;
+                verdict option == 1 conjunction nget(m, c, 2) == hlit("void"):
+                    tag = 0;
+                ;
+                verdict option == 1 conjunction nget(m, c, 2) == hlit("existent"):
+                    tag = 1;
+                ;
+                verdict option == 0 conjunction nget(m, c, 2) == hlit("fulfilled"):
+                    tag = 1;
+                ;
+                verdict option == 0 conjunction nget(m, c, 2) == hlit("breached"):
+                    tag = 2;
+                ;
+                verdict tag < 0:
+                    cg_fail(m, "mẫu recognition không khớp kiểu của biểu thức");
+                ;
+                verdict tag >= 0:
+                    cg_b(m, 72); cg_b(m, 139); cg_b(m, 141);   // mov rcx, [rbp+subj+8]
+                    cg_imm32(m, subj + 8);
+                    cg_b(m, 72); cg_b(m, 131); cg_b(m, 249); cg_b(m, tag);   // cmp rcx, tag
+                    cg_jcc(m, 132, first + kk);                 // je
+                ;
+            ;
+            kk = kk + 1;
+            c = nget(m, c, 7);
+        ;
+        verdict default_idx >= 0:
+            cg_jmp(m, first + default_idx);
+        ;
+        verdict default_idx < 0:
+            cg_jmp(m, end_l);
+        ;
+        c = nget(m, n, 8);
+        kk = 0;
+        endure c >= 0:
+            cg_bind(m, first + kk);
+            *(m + CG_LP + 2 * cg_lp_n) = end_l;
+            *(m + CG_LP + 2 * cg_lp_n + 1) = 0 - 1;
+            cg_lp_n = cg_lp_n + 1;
+            cg_sc_push(m);
+            verdict nget(m, c, 1) != 1 conjunction nget(m, c, 3) != 0:
+                establish origin_integer32 pay = cg_recog_payload(m, nget(m, c, 2), option, p0, p1);
+                verdict pay >= 0:
+                    cg_b(m, 72); cg_b(m, 139); cg_b(m, 133);   // mov rax, [rbp+subj]
+                    cg_imm32(m, subj);
+                    verdict pay == T_I32:
+                        cg_movsxd_eax(m);
+                    ;
+                    cg_new_var(m, tc_name_at(m, src, nget(m, c, 4)), pay);
+                ;
+            ;
+            cg_stmt(m, src, nget(m, c, 5));
+            cg_sc_pop(m);
+            cg_lp_n = cg_lp_n - 1;
+            cg_jmp(m, end_l);
+            kk = kk + 1;
+            c = nget(m, c, 7);
+        ;
+        cg_bind(m, end_l);
+    ;
+    cg_sc_pop(m);
+;
+
 // f-string (C++: rune_fusion không đủ điều kiện): nối các phần, phần số đổi sang chuỗi thập phân.
 invoke cg_fstring(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
     cg_b(m, 49); cg_b(m, 192);                           // xor eax, eax (chuỗi rỗng)
@@ -556,6 +931,9 @@ invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, 
         ;
     ;
     verdict cg_io_call(m, src, c) == 1:
+        deliverance cg_call_t;
+    ;
+    verdict cg_option_builtin(m, src, c) == 1:
         deliverance cg_call_t;
     ;
     verdict name == CT_REV:
@@ -619,7 +997,7 @@ invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, 
         ;
         verdict cg_is_arr_type(pty) == 0:
             establish origin_integer32 t = cg_expr(m, src, a2);
-            verdict cg_assignable(pty, t) == 0:
+            verdict cg_assignable(m, pty, t) == 0:
                 cg_fail(m, "đối số sai kiểu khi biên dịch native");
             ;
             cg_push_val(m, t);
@@ -808,7 +1186,7 @@ invoke cg_function(m: spatial_link_core_to origin_integer32, src: inscription, f
     endure i < np:
         establish origin_integer32 p = cg_param_at(m, f, i);
         establish origin_integer32 pt = tc_ntype(m, p);
-        establish origin_integer32 pair = cg_is_pair(pt);
+        establish origin_integer32 pair = cg_is_pair(m, pt);
         establish origin_integer32 arr = cg_is_arr_type(pt);
         verdict arr == 1:
             establish origin_integer32 aoff = 16 + 8 * (total - before - 2);
@@ -1065,9 +1443,12 @@ invoke cg_new_slot(m: spatial_link_core_to origin_integer32) -> origin_integer32
 ;
 
 // Gán được từ kiểu from sang to (C++: assignable, không xét pair/Option ở lát này).
-invoke cg_assignable(to: origin_integer32, from: origin_integer32) -> origin_integer32:
+invoke cg_assignable(m: spatial_link_core_to origin_integer32, to: origin_integer32, from: origin_integer32) -> origin_integer32:
     verdict to == from:
         deliverance 1;
+    ;
+    verdict cg_is_opt(m, to) == 1 alternity cg_is_opt(m, from) == 1:
+        deliverance cg_opt_match(m, to, from);
     ;
     verdict to == T_I64:
         deliverance cg_is_int(from);
@@ -1121,14 +1502,14 @@ invoke cg_vardecl(m: spatial_link_core_to origin_integer32, src: inscription, n:
         verdict dty == T_EMPTY:
             vt2 = t;
         ;
-        verdict cg_assignable(vt2, t) == 0:
+        verdict cg_assignable(m, vt2, t) == 0:
             cg_fail(m, "không gán được kiểu cho biến khi biên dịch native");
         ;
         verdict scoped >= 0:
-            verdict cg_is_pair(vt2) == 0:
+            verdict cg_is_pair(m, vt2) == 0:
                 cg_store_local(m, *(m + CG_LT + 8 * scoped + 2));
             ;
-            verdict cg_is_pair(vt2) == 1:
+            verdict cg_is_pair(m, vt2) == 1:
                 cg_fail(m, "khai báo lại con trỏ trong phạm vi con chưa hỗ trợ khi biên dịch native");
             ;
         ;
@@ -1242,7 +1623,7 @@ invoke cg_assign(m: spatial_link_core_to origin_integer32, src: inscription, b: 
     ;
     verdict nget(m, lhs, 0) == NK_IndexExpr:
         establish origin_integer32 rv = cg_expr(m, src, rhs);
-        verdict cg_assignable(T_I32, rv) == 0:
+        verdict cg_assignable(m, T_I32, rv) == 0:
             cg_fail(m, "phần tử mảng cần origin_integer32");
         ;
         cg_b(m, 80);                                        // push rax (giá trị)
@@ -1284,7 +1665,7 @@ invoke cg_assign(m: spatial_link_core_to origin_integer32, src: inscription, b: 
         deliverance T_I32;
     ;
     verdict r < 0:
-        verdict cg_is_pair(lt) == 1:
+        verdict cg_is_pair(m, lt) == 1:
             verdict cg_gptr_ok(m, src, rhs) == 0:
                 cg_fail(m, "con trỏ toàn cục khi biên dịch native chỉ nhận địa chỉ phần tử của mảng toàn cục hoặc con trỏ toàn cục khác (không sở hữu bộ nhớ)");
             ;
@@ -1292,7 +1673,7 @@ invoke cg_assign(m: spatial_link_core_to origin_integer32, src: inscription, b: 
     ;
     establish origin_integer32 rd = cg_stack_depth(m, src, rhs);
     establish origin_integer32 rt = cg_expr(m, src, rhs);
-    verdict cg_assignable(lt, rt) == 0:
+    verdict cg_assignable(m, lt, rt) == 0:
         cg_fail(m, "không gán được kiểu này cho biến khi biên dịch native");
     ;
     verdict rd >= 0:
@@ -1436,7 +1817,7 @@ invoke cg_compound(m: spatial_link_core_to origin_integer32, src: inscription, b
         cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);             // mov rcx, rax
         cg_b(m, 88);                                         // pop rax (old)
         establish origin_integer32 resi = cg_arith(m, base, T_I32, rti);
-        verdict cg_assignable(T_I32, resi) == 0:
+        verdict cg_assignable(m, T_I32, resi) == 0:
             cg_fail(m, "kết quả không gán được cho phần tử mảng origin_integer32");
         ;
         cg_b(m, 90);                                         // pop rdx (addr)
@@ -1458,7 +1839,7 @@ invoke cg_compound(m: spatial_link_core_to origin_integer32, src: inscription, b
             cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);         // mov rcx, rax
             cg_b(m, 88);                                     // pop rax (old)
             establish origin_integer32 resd = cg_arith(m, base, T_I32, rtd);
-            verdict cg_assignable(T_I32, resd) == 0:
+            verdict cg_assignable(m, T_I32, resd) == 0:
                 cg_fail(m, "kết quả không gán được cho '*con_trỏ' origin_integer32");
             ;
             cg_b(m, 90);                                     // pop rdx (addr)
@@ -1485,11 +1866,11 @@ invoke cg_compound(m: spatial_link_core_to origin_integer32, src: inscription, b
     establish origin_integer32 rt = cg_expr(m, src, rhs);
     cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);             // mov rcx, rax
     cg_b(m, 88);                                         // pop rax
-    verdict cg_is_pair(lt) == 1:
+    verdict cg_is_pair(m, lt) == 1:
         cg_b(m, 90);                                     // pop rdx
     ;
     establish origin_integer32 res = cg_arith(m, base, lt, rt);
-    verdict cg_assignable(lt, res) == 0:
+    verdict cg_assignable(m, lt, res) == 0:
         cg_fail(m, "kết quả không gán được cho biến khi biên dịch native");
     ;
     cg_store_var(m, r);
@@ -1606,13 +1987,13 @@ invoke cg_load_var(m: spatial_link_core_to origin_integer32, r: origin_integer32
     establish origin_integer32 disp = *(m + cg_r_base(m, r) + 2);
     verdict r >= 0:
         cg_load_local(m, disp);
-        verdict cg_is_pair(*(m + CG_LT + 8 * r + 1)) == 1:
+        verdict cg_is_pair(m, *(m + CG_LT + 8 * r + 1)) == 1:
             cg_load_local_rdx(m, disp + 8);
         ;
     ;
     verdict r < 0:
         cg_load_global(m, disp);
-        verdict cg_is_pair(*(m + CG_GT + 8 * (0 - 1 - r) + 1)) == 1:
+        verdict cg_is_pair(m, *(m + CG_GT + 8 * (0 - 1 - r) + 1)) == 1:
             cg_b(m, 72); cg_b(m, 139); cg_b(m, 21);          // mov rdx, [rip+off+8]
             cg_bss_ref(m, disp + 8);
         ;
@@ -1624,13 +2005,13 @@ invoke cg_store_var(m: spatial_link_core_to origin_integer32, r: origin_integer3
     establish origin_integer32 disp = *(m + cg_r_base(m, r) + 2);
     verdict r >= 0:
         cg_store_local(m, disp);
-        verdict cg_is_pair(*(m + CG_LT + 8 * r + 1)) == 1:
+        verdict cg_is_pair(m, *(m + CG_LT + 8 * r + 1)) == 1:
             cg_store_local_rdx(m, disp + 8);
         ;
     ;
     verdict r < 0:
         cg_store_global(m, disp);
-        verdict cg_is_pair(*(m + CG_GT + 8 * (0 - 1 - r) + 1)) == 1:
+        verdict cg_is_pair(m, *(m + CG_GT + 8 * (0 - 1 - r) + 1)) == 1:
             cg_b(m, 72); cg_b(m, 137); cg_b(m, 21);          // mov [rip+off+8], rdx
             cg_bss_ref(m, disp + 8);
         ;
@@ -1755,7 +2136,7 @@ invoke cg_tname(m: spatial_link_core_to origin_integer32, src: inscription, n: o
 // fate (C++: switch_stmt). Mỗi nhãn fatebound so sánh với giá trị; baseline là mặc định.
 invoke cg_switch(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
     verdict nget(m, n, 1) == 1:
-        cg_fail(m, "recognition chưa được hỗ trợ khi biên dịch native");
+        cg_recognition(m, src, n);
     ;
     verdict nget(m, n, 1) != 1:
         cg_sc_push(m);
@@ -1877,7 +2258,7 @@ invoke cg_declare_array(m: spatial_link_core_to origin_integer32, src: inscripti
             establish origin_integer32 i = 0;
             endure c >= 0:
                 establish origin_integer32 et = cg_expr(m, src, c);
-                verdict cg_assignable(T_I32, et) == 0:
+                verdict cg_assignable(m, T_I32, et) == 0:
                     cg_fail(m, "phần tử mảng cần origin_integer32");
                 ;
                 cg_b(m, 137); cg_b(m, 133);                  // mov [rbp+disp], eax
@@ -1957,8 +2338,11 @@ invoke cg_index_addr(m: spatial_link_core_to origin_integer32, src: inscription,
 ;
 
 // Kiểu chiếm hai ô (rax, rdx): con trỏ, heap, inscription (C++: is_pair, không gồm Option).
-invoke cg_is_pair(t: origin_integer32) -> origin_integer32:
+invoke cg_is_pair(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
     verdict t == CT_PTR:
+        deliverance 1;
+    ;
+    verdict cg_is_opt(m, t) == 1:      // Option/Result: cặp (payload, tag)
         deliverance 1;
     ;
     verdict t == T_INS:
@@ -1991,13 +2375,13 @@ invoke cg_lea_local_rdx(m: spatial_link_core_to origin_integer32, disp: origin_i
 // Cấp ô khung cho biến mới (2 ô nếu là cặp) và ghi giá trị từ rax/rdx (C++: declare, nhánh mới).
 invoke cg_new_var(m: spatial_link_core_to origin_integer32, name: origin_integer32, ty: origin_integer32):
     establish origin_integer32 disp = 0;
-    verdict cg_is_pair(ty) == 1:
+    verdict cg_is_pair(m, ty) == 1:
         cg_slots = cg_slots + 2;
         disp = 0 - 8 * cg_slots;
         cg_store_local(m, disp);
         cg_store_local_rdx(m, disp + 8);
     ;
-    verdict cg_is_pair(ty) == 0:
+    verdict cg_is_pair(m, ty) == 0:
         cg_slots = cg_slots + 1;
         disp = 0 - 8 * cg_slots;
         cg_store_local(m, disp);
@@ -2083,13 +2467,13 @@ invoke cg_param_slots(m: spatial_link_core_to origin_integer32, f: origin_intege
     establish origin_integer32 k = 0;
     endure k < np:
         establish origin_integer32 pt = tc_ntype(m, p);
-        verdict cg_is_pair(pt) == 1:
+        verdict cg_is_pair(m, pt) == 1:
             total = total + 2;
         ;
         verdict cg_is_arr_type(pt) == 1:
             total = total + 2;
         ;
-        verdict cg_is_pair(pt) == 0:
+        verdict cg_is_pair(m, pt) == 0:
             verdict cg_is_arr_type(pt) == 0:
                 total = total + 1;
             ;
@@ -2980,7 +3364,7 @@ invoke cg_global_arr(m: spatial_link_core_to origin_integer32, src: inscription,
     establish origin_integer32 k = 0;
     endure c >= 0:
         establish origin_integer32 et = cg_expr(m, src, c);
-        verdict cg_assignable(T_I32, et) == 0:
+        verdict cg_assignable(m, T_I32, et) == 0:
             cg_fail(m, "phần tử mảng cần origin_integer32");
         ;
         cg_b(m, 137); cg_b(m, 5);                                 // mov [rip+bss], eax
@@ -3078,7 +3462,7 @@ invoke cg_global_scalar(m: spatial_link_core_to origin_integer32, src: inscripti
             ty = t;
         ;
         verdict ty != T_EMPTY:
-            verdict cg_assignable(ty, t) == 0:
+            verdict cg_assignable(m, ty, t) == 0:
                 cg_fail(m, "không gán được kiểu cho biến toàn cục khi biên dịch native");
             ;
         ;
