@@ -24,9 +24,8 @@ invoke elf_put(h: heap, off: origin_integer32, v: origin_integer32, nbytes: orig
     ;
 ;
 
-// Dựng ảnh ELF trong h (phải có đủ 120 + n ô). base là địa chỉ nạp, bss_size là vùng BSS thêm vào.
-invoke elf_build(h: heap, code: origin_integer32[], base: origin_integer32, bss_size: origin_integer32):
-    establish origin_integer32 n = cardinality(code);
+// Ghi header ELF (120 byte) vào h cho mã dài n byte. base là địa chỉ nạp, bss_size là vùng BSS.
+invoke elf_header(h: heap, n: origin_integer32, base: origin_integer32, bss_size: origin_integer32):
     establish origin_integer32 total = 120 + n;
     akashic_write(h, 0, 127);
     akashic_write(h, 1, 69);
@@ -57,6 +56,12 @@ invoke elf_build(h: heap, code: origin_integer32[], base: origin_integer32, bss_
     elf_put(h, 96, total, 8);
     elf_put(h, 104, total + bss_size, 8);
     elf_put(h, 112, 4096, 8);
+;
+
+// Dựng ảnh ELF trong h (phải có đủ 120 + n ô) từ mảng mã code.
+invoke elf_build(h: heap, code: origin_integer32[], base: origin_integer32, bss_size: origin_integer32):
+    establish origin_integer32 n = cardinality(code);
+    elf_header(h, n, base, bss_size);
     establish origin_integer32 i = 0;
     endure i < n:
         akashic_write(h, 120 + i, code[i]);

@@ -51,6 +51,7 @@ Sanction:
     Sanc_invoke thh;
     Sanc_invoke tlen;
     Sanc_invoke tstart;
+    Sanc_invoke tend;
     Sanc_invoke accept;
     Sanc_invoke is_tname;
     Sanc_invoke mk;
@@ -1159,6 +1160,14 @@ invoke tlen(m: spatial_link_core_to origin_integer32) -> origin_integer32:
 ;
 
 // Vị trí đầu (trong nguồn) của token hiện tại; 0 nếu hết token. Dùng để lưu văn bản tên.
+// Vị trí cuối (exclusive) của token tp trong chuỗi nguồn; literal lưu ở slot 9 của nút.
+invoke tend(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    verdict tp >= ntk:
+        deliverance 0;
+    ;
+    deliverance *(m + 4 * tp + 3);
+;
+
 invoke tstart(m: spatial_link_core_to origin_integer32) -> origin_integer32:
     verdict tp >= ntk:
         deliverance 0;
@@ -1541,9 +1550,11 @@ invoke p_primary(src: inscription, m: spatial_link_core_to origin_integer32) -> 
     verdict tty(m) == TK_IntLit:
         establish origin_integer32 hh = thh(m);
         establish origin_integer32 hst = tstart(m);
+        establish origin_integer32 hen = tend(m);
         tp = tp + 1;
         establish origin_integer32 lit = mk(m, NK_Literal, LK_Int, hh);
         nset(m, lit, 4, hst);
+        nset(m, lit, 9, hen);
         deliverance lit;
     ;
     verdict tty(m) == TK_FloatLit:
@@ -1563,8 +1574,13 @@ invoke p_primary(src: inscription, m: spatial_link_core_to origin_integer32) -> 
     ;
     verdict tty(m) == TK_StringLit:
         establish origin_integer32 hh = thh(m);
+        establish origin_integer32 hst = tstart(m);
+        establish origin_integer32 hen = tend(m);
         tp = tp + 1;
-        deliverance mk(m, NK_Literal, LK_String, hh);
+        establish origin_integer32 slit = mk(m, NK_Literal, LK_String, hh);
+        nset(m, slit, 4, hst);
+        nset(m, slit, 9, hen);
+        deliverance slit;
     ;
     verdict tty(m) == TK_FStringLit:
         establish origin_integer32 fs = p_fstring(src, m);

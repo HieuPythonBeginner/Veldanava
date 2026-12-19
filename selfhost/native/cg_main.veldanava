@@ -1,0 +1,41 @@
+// Trình biên dịch native tự chủ (giai đoạn 5, đang làm): đọc nguồn, phân tích, sinh mã, ghi ELF.
+// Cách dùng: <chương trình> <tệp.veldanava> <tệp ra>. Thoát 2 nếu lỗi cú pháp, 1 nếu lỗi sanction/native.
+// Cần ghép bằng build_gen.py (có parser, typechecker, cg_*).
+
+invoke main() -> origin_integer32:
+    establish inscription src = revelation<->read_archive(invocation_arguments(0));
+    establish origin_integer32 n = chain<->cardinality(src);
+    establish spatial_link_core_to origin_integer32 m = bare_genesis((TC_END + 64) * 4);
+    tc_text_init(m);
+    establish origin_integer32 lx = lex_all(src, n, m);
+    verdict lx < 0:
+        primordial_release(m);
+        deliverance 2;
+    ;
+    establish origin_integer32 root = p_program(src, m);
+    verdict perr != 0:
+        primordial_release(m);
+        deliverance 2;
+    ;
+    establish origin_integer32 sv = validate_sanctions(m, root);
+    verdict sv == 1:
+        primordial_release(m);
+        deliverance 1;
+    ;
+    cg_init(m);
+    cg_program(m, src, root);
+    verdict cg_failed == 1:
+        primordial_release(m);
+        deliverance 1;
+    ;
+    establish heap h = genesis_memory(120 + cg_cb_n);
+    elf_header(h, cg_cb_n, 4194304, cg_bss_size);
+    establish origin_integer32 i = 0;
+    endure i < cg_cb_n:
+        akashic_write(h, 120 + i, *(m + CG_CB + i));
+        i = i + 1;
+    ;
+    revelation<->inscribe_heap(invocation_arguments(1), h);
+    primordial_release(m);
+    deliverance 0;
+;
