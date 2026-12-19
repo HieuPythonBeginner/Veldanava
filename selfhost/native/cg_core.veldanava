@@ -815,9 +815,69 @@ invoke cg_start(m: spatial_link_core_to origin_integer32, src: inscription, root
 
 // Duyệt chương trình (C++: run, bước 1 và 3–4). root là nút Program; src là nguồn.
 // Thứ tự: hàm (theo xuất hiện) -> _start -> thân hàm -> runtime -> ghép dữ liệu.
+// Hàm thân của module math (C++: kModuleBodyFuncs) chưa port sang native: báo lỗi thay vì bỏ qua.
+invoke cg_math_body(h: origin_integer32) -> origin_integer32:
+    verdict h == hlit("abs"):
+        deliverance 1;
+    ;
+    verdict h == hlit("min"):
+        deliverance 1;
+    ;
+    verdict h == hlit("max"):
+        deliverance 1;
+    ;
+    verdict h == hlit("floor"):
+        deliverance 1;
+    ;
+    verdict h == hlit("ceil"):
+        deliverance 1;
+    ;
+    verdict h == hlit("sqrt"):
+        deliverance 1;
+    ;
+    verdict h == hlit("pow"):
+        deliverance 1;
+    ;
+    verdict h == hlit("sin"):
+        deliverance 1;
+    ;
+    verdict h == hlit("cos"):
+        deliverance 1;
+    ;
+    verdict h == hlit("tan"):
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Incorporate math (cả bản đầy đủ lẫn chọn tên có hàm thân) -> NATIVE ERROR. Module khác không phát mã thêm.
+invoke cg_incorporate_check(m: spatial_link_core_to origin_integer32, s: origin_integer32):
+    establish origin_integer32 it = nget(m, s, 8);
+    endure it != 0 - 1:
+        verdict nget(m, it, 2) == hlit("math"):
+            verdict nget(m, it, 1) == 0:
+                cg_fail(m, "Incorporate math chưa hỗ trợ khi biên dịch native");
+            ;
+            verdict nget(m, it, 1) == 1:
+                establish origin_integer32 sy = nget(m, it, 8);
+                endure sy != 0 - 1:
+                    verdict cg_math_body(nget(m, sy, 2)) == 1:
+                        cg_fail(m, "Incorporate math chưa hỗ trợ khi biên dịch native");
+                    ;
+                    sy = nget(m, sy, 7);
+                ;
+            ;
+        ;
+        it = nget(m, it, 7);
+    ;
+;
+
 invoke cg_program(m: spatial_link_core_to origin_integer32, src: inscription, root: origin_integer32):
     establish origin_integer32 s = nget(m, root, 5);
     endure s >= 0:
+        verdict nget(m, s, 0) == NK_IncorporateStmt:
+            cg_incorporate_check(m, s);
+        ;
         verdict nget(m, s, 0) == NK_FuncDef:
             establish origin_integer32 ret = tc_ntype(m, s);
             verdict ret == T_EMPTY:
