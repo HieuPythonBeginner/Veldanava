@@ -34,7 +34,11 @@ establish origin_integer32 OPB = 14606936;      // toán tử đã sanction (the
 establish origin_integer32 OPMAX = 256;
 establish origin_integer32 ARGB = 14607192;     // ngăn xếp đối số kiểu (tách type_args): ARGMAX ô
 establish origin_integer32 ARGMAX = 65536;
-establish origin_integer32 TC_END = 14672728;
+establish origin_integer32 SCBB = 14672728;    // đáy mỗi scope (chỉ số mục trong ENT): SCBMAX ô
+establish origin_integer32 SCBMAX = 1024;
+establish origin_integer32 MODB = 14673752;    // hàm module: MODMAX * 6 ô (module, tên đầy đủ, tên, kiểu trả về, pstart, npar)
+establish origin_integer32 MODMAX = 512;
+establish origin_integer32 TC_END = 14676824;
 
 // Trạng thái văn bản.
 establish origin_integer32 tx_top = 0;          // ô tiếp theo trong TXA (tính từ TXA)
