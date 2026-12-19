@@ -1,0 +1,33 @@
+// ---------- main (typechecker) ----------
+// Đọc tệp nguồn, phân tích cú pháp như parser, rồi kiểm tra kiểu. In các dòng [TYPE ERROR].
+
+invoke main() -> origin_integer32:
+    establish inscription src = revelation<->read_archive(invocation_arguments(0));
+    establish origin_integer32 n = chain<->cardinality(src);
+    establish spatial_link_core_to origin_integer32 m = bare_genesis((TC_END + 64) * 4);
+    establish origin_integer32 lx = lex_all(src, n, m);
+    verdict lx < 0:
+        revelation(0 - 1);
+        primordial_release(m);
+        deliverance 2;
+    ;
+    establish origin_integer32 root = p_program(src, m);
+    verdict perr != 0:
+        revelation(0 - 1);
+        primordial_release(m);
+        deliverance 2;
+    ;
+    establish origin_integer32 sv = validate_sanctions(m, root);
+    verdict sv == 1:
+        revelation(0 - 1);
+        primordial_release(m);
+        deliverance 1;
+    ;
+    tc_text_init(m);
+    tc_tables_init(m);
+    tc_init_natives(m);
+    tc_init_modules(m);
+    tc_program(m, src, root);
+    primordial_release(m);
+    deliverance 0;
+;

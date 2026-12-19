@@ -1,0 +1,745 @@
+// Typechecker Veldanava, phần 5: duyệt khai báo, kiểm tra biểu thức và câu lệnh, driver
+// (port của collect_declarations, validate_expression, mark_mutation, validate_statement, type_check).
+//
+// Biểu diễn AST (selfhost/parser/parser.veldanava):
+//  - FuncDef: f1 = expo*2+isx; tên tại f4; kiểu trả về tại tyoff; tham số là aux KPARAM (tên f4, kiểu tyoff);
+//    thân là con đầu (không có khi extern).
+//  - GenesisDecl: f1 = vị trí tên; f2 = hash kind ("genus", "composaggregate", "invoke", "vessel_of_creation").
+//  - ForStmt: f4 = vị trí tên biến; 2 con: con đầu là biểu thức lặp, con cuối là thân.
+//  - IncorporateStmt: aux KITEM (f4 = vị trí tên module; f1 = 1 khi có danh sách symbol là aux KSTR f2=hash).
+//  - SanctionBlock: aux KSTR với f2 = hash tên được cấp phép.
+// cur_ret = kiểu trả về hiện tại (C++ current_function_return_type); -1 = rỗng.
+// Không có borrow count (C++ set_borrow_count không bao giờ được gọi nên luôn 0).
+
+establish origin_integer32 cur_ret = 0 - 1;
+
+// ---------- tiện ích ----------
+
+// Số phần tử aux của nút n.
+invoke tc_naux(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+    establish origin_integer32 c = nget(m, n, 8);
+    establish origin_integer32 k = 0;
+    endure c != 0 - 1:
+        k = k + 1;
+        c = nget(m, c, 7);
+    ;
+    deliverance k;
+;
+
+// Phần tử aux thứ k của nút n (-1 nếu không có).
+invoke tc_aux_at(m: spatial_link_core_to origin_integer32, n: origin_integer32, k: origin_integer32) -> origin_integer32:
+    establish origin_integer32 c = nget(m, n, 8);
+    establish origin_integer32 i = 0;
+    endure i < k:
+        verdict c == 0 - 1:
+            deliverance 0 - 1;
+        ;
+        c = nget(m, c, 7);
+        i = i + 1;
+    ;
+    deliverance c;
+;
+
+// Kiểu văn bản của nút n (tyoff/tylen trong arena TA); T_EMPTY nếu không có.
+invoke tc_ntype(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+    establish origin_integer32 len = nget(m, n, 11);
+    verdict len <= 0:
+        deliverance T_EMPTY;
+    ;
+    establish origin_integer32 start = tx_top;
+    establish origin_integer32 off = nget(m, n, 10);
+    establish origin_integer32 i = 0;
+    endure i < len:
+        tx_put(m, *(m + TA + off + i));
+        i = i + 1;
+    ;
+    deliverance tx_intern_top(m, start);
+;
+
+invoke tc_ms(m: spatial_link_core_to origin_integer32, a: inscription, id: origin_integer32) -> inscription:
+    deliverance chain<->rune_fusion(a, tx_ins(m, id));
+;
+
+invoke tc_gname(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
+    deliverance tc_name_at(m, src, nget(m, n, 1));
+;
+
+// Kind của GenesisDecl so với hash của chuỗi kind.
+invoke tc_is_kind(m: spatial_link_core_to origin_integer32, n: origin_integer32, kind: inscription) -> origin_integer32:
+    verdict nget(m, n, 2) == hlit(kind):
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Số tham số của FuncDef/GenesisDecl (aux KPARAM).
+invoke tc_nparams(m: spatial_link_core_to origin_integer32, fn: origin_integer32) -> origin_integer32:
+    deliverance tc_naux(m, fn);
+;
+
+// Kiểu trả về (hoặc origin_integer32 nếu không có).
+invoke tc_ret_or_default(m: spatial_link_core_to origin_integer32, fn: origin_integer32) -> origin_integer32:
+    establish origin_integer32 t = tc_ntype(m, fn);
+    verdict t == T_EMPTY:
+        deliverance T_I32;
+    ;
+    deliverance t;
+;
+
+// ---------- tên builtin ----------
+
+invoke tc_check_name(m: spatial_link_core_to origin_integer32, nm: origin_integer32):
+    verdict tc_nat_index(m, nm) >= 0 alternity tc_is_enum_builtin(m, nm) == 1:
+        tc_err(chain<->rune_fusion(tc_ms(m, "tên '", nm), "' trùng hàm dựng sẵn (builtin), không dùng làm tên biến hoặc tham số"));
+    ;
+;
+
+// ---------- sanction toán tử ----------
+
+// Mã sanction của toán tử (0 = không cần): 1 unification, 2 separation, 3 amplification, 4 fragmentation,
+// 5 modulusesidue, 6 metatron_and, 7 uriel_or, 8 sariel_xor, 9 celestial_shift, 10 inverse_shift.
+invoke tc_op_need(op: origin_integer32) -> origin_integer32:
+    verdict op == BO_Add alternity op == BO_AddAssign:
+        deliverance 1;
+    ;
+    verdict op == BO_Sub alternity op == BO_SubAssign:
+        deliverance 2;
+    ;
+    verdict op == BO_Mul alternity op == BO_MulAssign:
+        deliverance 3;
+    ;
+    verdict op == BO_Div alternity op == BO_DivAssign:
+        deliverance 4;
+    ;
+    verdict op == BO_Mod alternity op == BO_ModAssign:
+        deliverance 5;
+    ;
+    verdict op == BO_BitAnd:
+        deliverance 6;
+    ;
+    verdict op == BO_BitOr:
+        deliverance 7;
+    ;
+    verdict op == BO_BitXor:
+        deliverance 8;
+    ;
+    verdict op == BO_Shl:
+        deliverance 9;
+    ;
+    verdict op == BO_Shr:
+        deliverance 10;
+    ;
+    deliverance 0;
+;
+
+// Tên sanction của mã k (tên gốc C++ operator_sanction_name).
+invoke tc_op_name(m: spatial_link_core_to origin_integer32, k: origin_integer32) -> origin_integer32:
+    verdict k == 1:
+        deliverance tx_lit(m, "unification");
+    ;
+    verdict k == 2:
+        deliverance tx_lit(m, "separation");
+    ;
+    verdict k == 3:
+        deliverance tx_lit(m, "amplification");
+    ;
+    verdict k == 4:
+        deliverance tx_lit(m, "fragmentation");
+    ;
+    verdict k == 5:
+        deliverance tx_lit(m, "modulusesidue");
+    ;
+    verdict k == 6:
+        deliverance tx_lit(m, "metatron_and");
+    ;
+    verdict k == 7:
+        deliverance tx_lit(m, "uriel_or");
+    ;
+    verdict k == 8:
+        deliverance tx_lit(m, "sariel_xor");
+    ;
+    verdict k == 9:
+        deliverance tx_lit(m, "celestial_shift");
+    ;
+    deliverance tx_lit(m, "inverse_shift");
+;
+
+// Hash của tên sanction (để so với KSTR của khối Sanction).
+invoke tc_op_hash(m: spatial_link_core_to origin_integer32, k: origin_integer32) -> origin_integer32:
+    deliverance hlit(tc_s(m, tc_op_name(m, k)));
+;
+
+// ---------- lvalue ----------
+
+invoke tc_is_lvalue(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+    establish origin_integer32 kd = 0 - 1;
+    verdict n >= 0:
+        kd = nget(m, n, 0);
+    ;
+    verdict kd == NK_UnaryExpr:
+        verdict nget(m, n, 1) == UO_Deref:
+            deliverance 1;
+        ;
+        deliverance 0;
+    ;
+    verdict kd == NK_Identifier alternity kd == NK_MemberExpr alternity kd == NK_IndexExpr:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// ---------- validate_expression ----------
+
+invoke tc_validate_expr(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    establish origin_integer32 kd = 0 - 1;
+    verdict n >= 0:
+        kd = nget(m, n, 0);
+    ;
+    verdict kd == NK_BinaryExpr:
+        tc_validate_expr(m, src, tc_kid(m, n, 0));
+        tc_validate_expr(m, src, tc_kid(m, n, 1));
+        establish origin_integer32 op = nget(m, n, 1);
+        establish origin_integer32 need = tc_op_need(op);
+        verdict need > 0:
+            verdict tc_op_has(m, tc_op_hash(m, need)) == 0:
+                tc_err(tc_ms(m, "Operator not sanctioned: ", tc_op_name(m, need)));
+            ;
+        ;
+        verdict op == BO_Assign:
+            establish origin_integer32 lt = tc_infer(m, src, tc_kid(m, n, 0));
+            establish origin_integer32 rt = tc_infer(m, src, tc_kid(m, n, 1));
+            verdict tc_compat(m, lt, rt) == 0:
+                tc_err(chain<->rune_fusion(chain<->rune_fusion("Type mismatch: cannot assign ", tc_s(m, rt)), chain<->rune_fusion(" to ", tc_s(m, lt))));
+            ;
+        ;
+        verdict op != BO_Assign:
+            establish origin_integer32 bt = tc_infer(m, src, n);
+        ;
+    ;
+    verdict kd == NK_UnaryExpr:
+        tc_validate_expr(m, src, tc_kid(m, n, 0));
+        verdict nget(m, n, 1) == UO_AddressOf:
+            verdict tc_is_lvalue(m, tc_kid(m, n, 0)) == 0:
+                tc_err("Address-of requires an lvalue");
+            ;
+        ;
+        verdict nget(m, n, 1) == UO_Deref:
+            establish origin_integer32 ot = tc_infer(m, src, tc_kid(m, n, 0));
+            verdict tc_ptr(m, ot) == 0 conjunction tc_ref(m, ot) == 0:
+                tc_err(chain<->rune_fusion("Deref requires pointer or reference, got ", tc_s(m, ot)));
+            ;
+        ;
+    ;
+    verdict kd == NK_MemberExpr:
+        tc_validate_expr(m, src, tc_kid(m, n, 0));
+        establish origin_integer32 mt = tc_infer(m, src, n);
+    ;
+    verdict kd == NK_FuncCall:
+        establish origin_integer32 off = 0;
+        verdict nget(m, n, 1) == 1:
+            off = 1;
+            tc_validate_expr(m, src, tc_kid(m, n, 0));
+        ;
+        establish origin_integer32 nargs = tc_nargs(m, n, off);
+        establish origin_integer32 k = 0;
+        endure k < nargs:
+            tc_validate_expr(m, src, tc_arg(m, n, off, k));
+            k = k + 1;
+        ;
+        establish origin_integer32 ct = tc_infer(m, src, n);
+    ;
+    verdict kd >= 0 conjunction kd != NK_BinaryExpr conjunction kd != NK_UnaryExpr conjunction kd != NK_MemberExpr conjunction kd != NK_FuncCall:
+        establish origin_integer32 dt = tc_infer(m, src, n);
+    ;
+;
+
+// ---------- mark_mutation ----------
+
+invoke tc_mark_mutation(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    establish origin_integer32 kd = 0 - 1;
+    verdict n >= 0:
+        kd = nget(m, n, 0);
+    ;
+    verdict kd == NK_Identifier:
+        establish origin_integer32 nm = tc_nname(m, src, n);
+        verdict tc_is_mutable(m, nm) == 0:
+            tc_err(chain<->rune_fusion(tc_ms(m, "Cannot assign to const variable '", nm), "'"));
+        ;
+    ;
+    verdict kd == NK_UnaryExpr:
+        verdict nget(m, n, 1) == UO_Deref:
+            establish origin_integer32 pt = tc_infer(m, src, tc_kid(m, n, 0));
+            verdict tc_ref(m, pt) == 1:
+                tc_err("Cannot assign through immutable reference");
+            ;
+        ;
+    ;
+;
+
+// ---------- validate_statement ----------
+
+invoke tc_validate_stmt(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    establish origin_integer32 kd = 0 - 1;
+    verdict n >= 0:
+        kd = nget(m, n, 0);
+    ;
+    verdict kd == NK_VarDecl:
+        establish origin_integer32 declared = tc_ntype(m, n);
+        establish origin_integer32 has_init = 0;
+        verdict tc_nkids(m, n) > 0:
+            has_init = 1;
+        ;
+        verdict declared != T_EMPTY conjunction tc_known(m, declared) == 0:
+            tc_err(tc_ms(m, "Unknown type: ", declared));
+        ;
+        establish origin_integer32 inferred = tx_lit(m, "nihility");
+        verdict has_init == 1:
+            tc_validate_expr(m, src, tc_kid(m, n, 0));
+            inferred = tc_infer(m, src, tc_kid(m, n, 0));
+        ;
+        verdict declared == T_EMPTY:
+            declared = inferred;
+        ;
+        verdict declared != T_EMPTY conjunction tc_known(m, declared) == 0:
+            tc_err(tc_ms(m, "Unknown type: ", declared));
+        ;
+        verdict has_init == 1 conjunction tc_compat(m, declared, inferred) == 0:
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("Type mismatch: cannot assign ", tc_s(m, inferred)), chain<->rune_fusion(" to ", tc_s(m, declared))));
+        ;
+        establish origin_integer32 vnm = tc_nname(m, src, n);
+        tc_check_name(m, vnm);
+        tc_declare(m, vnm, declared, nget(m, n, 1) % 2);
+    ;
+    verdict kd == NK_BinaryExpr:
+        tc_validate_expr(m, src, n);
+        establish origin_integer32 op = nget(m, n, 1);
+        verdict op == BO_Assign alternity op == BO_AddAssign alternity op == BO_SubAssign alternity op == BO_MulAssign alternity op == BO_DivAssign alternity op == BO_ModAssign:
+            tc_mark_mutation(m, src, tc_kid(m, n, 0));
+        ;
+    ;
+    verdict kd == NK_Block:
+        tc_push_scope(m);
+        establish origin_integer32 c = nget(m, n, 5);
+        endure c != 0 - 1:
+            tc_validate_stmt(m, src, c);
+            c = nget(m, c, 7);
+        ;
+        tc_pop_scope(m);
+    ;
+    verdict kd == NK_IfStmt:
+        establish origin_integer32 nk = tc_nkids(m, n);
+        tc_validate_expr(m, src, tc_kid(m, n, 0));
+        tc_validate_stmt(m, src, tc_kid(m, n, 1));
+        establish origin_integer32 i = 2;
+        endure i + 1 < nk:
+            tc_validate_expr(m, src, tc_kid(m, n, i));
+            establish origin_integer32 et = tc_infer(m, src, tc_kid(m, n, i));
+            verdict et != T_JUDG:
+                tc_err(chain<->rune_fusion("Elif condition must be bool, got ", tc_s(m, et)));
+            ;
+            tc_validate_stmt(m, src, tc_kid(m, n, i + 1));
+            i = i + 2;
+        ;
+        verdict i < nk:
+            tc_validate_stmt(m, src, tc_kid(m, n, i));
+        ;
+    ;
+    verdict kd == NK_WhileStmt:
+        tc_validate_expr(m, src, tc_kid(m, n, 0));
+        tc_validate_stmt(m, src, tc_kid(m, n, 1));
+    ;
+    verdict kd == NK_ForStmt:
+        establish origin_integer32 nk = tc_nkids(m, n);
+        verdict nk == 2:
+            tc_validate_expr(m, src, tc_kid(m, n, 0));
+        ;
+        tc_push_scope(m);
+        establish origin_integer32 iv = tc_nname(m, src, n);
+        tc_check_name(m, iv);
+        tc_declare(m, iv, T_I32, 1);
+        tc_validate_stmt(m, src, tc_kid(m, n, nk - 1));
+        tc_pop_scope(m);
+    ;
+    verdict kd == NK_ReturnStmt:
+        verdict tc_nkids(m, n) > 0:
+            tc_validate_expr(m, src, tc_kid(m, n, 0));
+        ;
+        verdict cur_ret != 0 - 1 conjunction cur_ret != tx_lit(m, "nihility"):
+            establish origin_integer32 rt = tx_lit(m, "nihility");
+            verdict tc_nkids(m, n) > 0:
+                rt = tc_infer(m, src, tc_kid(m, n, 0));
+            ;
+            verdict tc_compat(m, cur_ret, rt) == 0:
+                tc_err(chain<->rune_fusion(chain<->rune_fusion("Return type mismatch: expected ", tc_s(m, cur_ret)), chain<->rune_fusion(", got ", tc_s(m, rt))));
+            ;
+        ;
+    ;
+    verdict kd == NK_ExprStmt:
+        tc_validate_stmt(m, src, tc_kid(m, n, 0));
+    ;
+    verdict kd == NK_SwitchStmt:
+        tc_validate_switch(m, src, n);
+    ;
+    verdict kd == NK_FuncCall alternity kd == NK_Identifier alternity kd == NK_MemberExpr alternity kd == NK_UnaryExpr:
+        tc_validate_expr(m, src, n);
+    ;
+    verdict kd == NK_ConstDecl:
+        verdict tc_nkids(m, n) > 0:
+            tc_validate_expr(m, src, tc_kid(m, n, 0));
+        ;
+        establish origin_integer32 cnm = tc_nname(m, src, n);
+        tc_check_name(m, cnm);
+        establish origin_integer32 ct = tc_ntype(m, n);
+        verdict ct == T_EMPTY:
+            ct = T_I32;
+        ;
+        tc_declare(m, cnm, ct, 0);
+    ;
+    verdict kd == NK_SanctionBlock:
+        establish origin_integer32 sc = nget(m, n, 8);
+        endure sc != 0 - 1:
+            tc_op_add(m, nget(m, sc, 2));
+            sc = nget(m, sc, 7);
+        ;
+    ;
+    verdict kd == NK_FuncDef:
+        tc_validate_func(m, src, n);
+    ;
+    verdict kd == NK_GenesisDecl:
+        tc_validate_genesis(m, src, n);
+    ;
+;
+
+// Hàm (FuncDef, hoặc invoke trong GenesisDecl): tham số, thân, kiểu trả về hiện tại.
+invoke tc_validate_func(m: spatial_link_core_to origin_integer32, src: inscription, fn: origin_integer32):
+    verdict nget(m, fn, 1) % 2 == 1:
+        tc_check_extern(m, src, fn);
+    ;
+    tc_push_scope(m);
+    establish origin_integer32 saved = cur_ret;
+    cur_ret = tc_ret_or_default(m, fn);
+    establish origin_integer32 k = 0;
+    endure k < tc_nparams(m, fn):
+        establish origin_integer32 pr = tc_aux_at(m, fn, k);
+        establish origin_integer32 pt = tc_ntype(m, pr);
+        establish origin_integer32 pn = tc_nname(m, src, pr);
+        verdict tc_known(m, pt) == 0:
+            tc_err(tc_ms(m, "Unknown parameter type: ", pt));
+        ;
+        tc_check_name(m, pn);
+        tc_declare(m, pn, pt, 1);
+        k = k + 1;
+    ;
+    verdict tc_kid(m, fn, 0) >= 0:
+        tc_validate_stmt(m, src, tc_kid(m, fn, 0));
+    ;
+    tc_pop_scope(m);
+    cur_ret = saved;
+;
+
+// Chữ ký extern: không thân, tối đa 6 tham số, chỉ kiểu nguyên (FFI).
+invoke tc_check_extern(m: spatial_link_core_to origin_integer32, src: inscription, fn: origin_integer32):
+    establish inscription fname = tc_s(m, tc_nname(m, src, fn));
+    verdict tc_kid(m, fn, 0) >= 0:
+        tc_err(chain<->rune_fusion("extern func '", chain<->rune_fusion(fname, "' must not have a body")));
+    ;
+    verdict tc_nparams(m, fn) > 6:
+        tc_err(chain<->rune_fusion("extern func '", chain<->rune_fusion(fname, "': at most 6 parameters are supported")));
+    ;
+    establish origin_integer32 k = 0;
+    endure k < tc_nparams(m, fn):
+        establish origin_integer32 pr = tc_aux_at(m, fn, k);
+        establish origin_integer32 pt = tc_ntype(m, pr);
+        verdict tc_ffi_ok(m, pt) == 0:
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("extern func '", chain<->rune_fusion(fname, "': parameter '")), chain<->rune_fusion(tc_s(m, tc_nname(m, src, pr)), chain<->rune_fusion("' has type ", chain<->rune_fusion(tc_s(m, pt), "; FFI supports only origin_integer32, origin_integer64, origin_unsigned32, origin_unsigned64, bool")))));
+        ;
+        k = k + 1;
+    ;
+    establish origin_integer32 rt = tc_ntype(m, fn);
+    verdict rt != T_EMPTY conjunction rt != tx_lit(m, "nihility") conjunction tc_ffi_ok(m, rt) == 0:
+        tc_err(chain<->rune_fusion(chain<->rune_fusion("extern func '", chain<->rune_fusion(fname, "': return type ")), chain<->rune_fusion(tc_s(m, rt), " is not supported by FFI")));
+    ;
+;
+
+// Kiểu nguyên đi qua thanh ghi integer của C ABI (C++ is_ffi_integer_type).
+invoke tc_ffi_ok(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
+    verdict t == T_I32 alternity t == T_I64 alternity t == tx_lit(m, "origin_unsigned32") alternity t == tx_lit(m, "origin_unsigned64") alternity t == T_JUDG:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// GenesisDecl: genus/composaggregate (thân là các method), invoke, vessel_of_creation.
+invoke tc_validate_genesis(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    verdict tc_is_kind(m, n, "genus") alternity tc_is_kind(m, n, "composaggregate"):
+        establish origin_integer32 body = tc_kid(m, n, 0);
+        verdict body >= 0 conjunction nget(m, body, 0) == NK_Block:
+            establish origin_integer32 st = nget(m, body, 5);
+            endure st != 0 - 1:
+                verdict nget(m, st, 0) == NK_FuncDef:
+                    tc_validate_func(m, src, st);
+                ;
+                verdict nget(m, st, 0) == NK_GenesisDecl conjunction tc_is_kind(m, st, "invoke") == 1:
+                    tc_validate_func(m, src, st);
+                ;
+                st = nget(m, st, 7);
+            ;
+        ;
+    ;
+    verdict tc_is_kind(m, n, "vessel_of_creation"):
+        establish origin_integer32 declared = tc_ntype(m, n);
+        establish origin_integer32 inferred = tx_lit(m, "nihility");
+        verdict tc_nkids(m, n) > 0:
+            tc_validate_expr(m, src, tc_kid(m, n, 0));
+            inferred = tc_infer(m, src, tc_kid(m, n, 0));
+        ;
+        verdict declared != T_EMPTY conjunction tc_known(m, declared) == 0:
+            tc_err(tc_ms(m, "Unknown type: ", declared));
+        ;
+        verdict declared == T_EMPTY:
+            declared = inferred;
+        ;
+        verdict tc_nkids(m, n) > 0 conjunction tc_compat(m, declared, inferred) == 0:
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("Type mismatch: cannot assign ", tc_s(m, inferred)), chain<->rune_fusion(" to ", tc_s(m, declared))));
+        ;
+        tc_check_name(m, tc_gname(m, src, n));
+        tc_declare(m, tc_gname(m, src, n), declared, 1);
+    ;
+    verdict tc_is_kind(m, n, "invoke"):
+        tc_validate_func(m, src, n);
+    ;
+;
+
+
+// ---------- khai báo (C++ collect_declarations, collect_class_body) ----------
+
+// Thêm hàm/method vào FNB với các tham số (tên, kiểu) của nút fn; trả về chỉ số bản ghi.
+invoke tc_add_fn(m: spatial_link_core_to origin_integer32, src: inscription, fn: origin_integer32, qual: origin_integer32, owner: origin_integer32) -> origin_integer32:
+    establish origin_integer32 idx = tc_fn_add(m, qual, tc_ret_or_default(m, fn), owner);
+    establish origin_integer32 k = 0;
+    endure k < tc_nparams(m, fn):
+        establish origin_integer32 pr = tc_aux_at(m, fn, k);
+        tc_fn_par(m, idx, tc_nname(m, src, pr), tc_ntype(m, pr));
+        k = k + 1;
+    ;
+    deliverance idx;
+;
+
+// Method của lớp: thêm vào FNB với owner = lớp; kiểm tra tham số self đứng đầu.
+invoke tc_collect_method(m: spatial_link_core_to origin_integer32, src: inscription, cls: origin_integer32, fn: origin_integer32, nm: origin_integer32):
+    establish origin_integer32 idx = tc_add_fn(m, src, fn, nm, cls);
+    verdict tc_nparams(m, fn) == 0:
+        tc_err(chain<->rune_fusion(chain<->rune_fusion("method '", tc_s(m, nm)), chain<->rune_fusion("' of class '", chain<->rune_fusion(tc_s(m, cls), "' must take 'self' as its first parameter"))));
+    ;
+    verdict tc_nparams(m, fn) > 0 conjunction tc_nname(m, src, tc_aux_at(m, fn, 0)) != tx_lit(m, "self"):
+        tc_err(chain<->rune_fusion(chain<->rune_fusion("method '", tc_s(m, nm)), chain<->rune_fusion("' of class '", chain<->rune_fusion(tc_s(m, cls), "' must take 'self' as its first parameter"))));
+    ;
+;
+
+invoke tc_collect_class(m: spatial_link_core_to origin_integer32, src: inscription, cls: origin_integer32, body: origin_integer32):
+    verdict body >= 0 conjunction nget(m, body, 0) == NK_Block:
+        establish origin_integer32 st = nget(m, body, 5);
+        endure st != 0 - 1:
+            verdict nget(m, st, 0) == NK_VarDecl:
+                establish origin_integer32 ft = tc_ntype(m, st);
+                verdict ft == T_EMPTY:
+                    ft = T_I32;
+                ;
+                tc_fld_add(m, cls, tc_nname(m, src, st), ft);
+            ;
+            verdict nget(m, st, 0) == NK_FuncDef:
+                tc_collect_method(m, src, cls, st, tc_nname(m, src, st));
+            ;
+            verdict nget(m, st, 0) == NK_GenesisDecl conjunction tc_is_kind(m, st, "invoke") == 1:
+                tc_collect_method(m, src, cls, st, tc_gname(m, src, st));
+            ;
+            st = nget(m, st, 7);
+        ;
+    ;
+;
+
+invoke tc_collect(m: spatial_link_core_to origin_integer32, src: inscription, root: origin_integer32):
+    establish origin_integer32 st = nget(m, root, 5);
+    endure st != 0 - 1:
+        verdict nget(m, st, 0) == NK_GenesisDecl:
+            verdict tc_is_kind(m, st, "invoke") == 1:
+                tc_add_fn(m, src, st, tc_gname(m, src, st), T_EMPTY);
+            ;
+            verdict tc_is_kind(m, st, "genus") alternity tc_is_kind(m, st, "composaggregate"):
+                tc_cl_add(m, tc_gname(m, src, st));
+                tc_collect_class(m, src, tc_gname(m, src, st), tc_kid(m, st, 0));
+            ;
+        ;
+        verdict nget(m, st, 0) == NK_FuncDef:
+            tc_add_fn(m, src, st, tc_nname(m, src, st), T_EMPTY);
+        ;
+        verdict nget(m, st, 0) == NK_NamespaceDecl:
+            establish origin_integer32 ns = tc_nname(m, src, st);
+            establish origin_integer32 c = nget(m, st, 5);
+            endure c != 0 - 1:
+                verdict nget(m, c, 0) == NK_FuncDef:
+                    establish origin_integer32 qn = tx_cat(m, tx_cat(m, ns, T_LSEP), tc_nname(m, src, c));
+                    tc_add_fn(m, src, c, qn, T_EMPTY);
+                    verdict nget(m, c, 1) / 2 == 1:
+                        tc_add_fn(m, src, c, tc_nname(m, src, c), T_EMPTY);
+                    ;
+                ;
+                c = nget(m, c, 7);
+            ;
+        ;
+        st = nget(m, st, 7);
+    ;
+;
+
+// ---------- import (C++ type_check, khối IncorporateStmt) ----------
+
+invoke tc_incorporate_one(m: spatial_link_core_to origin_integer32, src: inscription, item: origin_integer32):
+    establish origin_integer32 modn = tc_name_at(m, src, nget(m, item, 4));
+    tc_im_add(m, modn, modn);
+    verdict tc_mod_loaded(m, modn) == 1 conjunction nget(m, item, 1) == 0:
+        establish origin_integer32 e = 0;
+        endure e < mod_n:
+            verdict *(m + MODB + 6 * e) == modn:
+                tc_add_mod_fn(m, e);
+            ;
+            e = e + 1;
+        ;
+    ;
+    verdict tc_mod_loaded(m, modn) == 1 conjunction nget(m, item, 1) == 1:
+        establish origin_integer32 sy = nget(m, item, 8);
+        endure sy != 0 - 1:
+            establish origin_integer32 e = 0;
+            establish origin_integer32 found = 0;
+            endure e < mod_n conjunction found == 0:
+                verdict *(m + MODB + 6 * e) == modn conjunction tc_hash_name(m, *(m + MODB + 6 * e + 2)) == nget(m, sy, 2):
+                    tc_add_mod_fn(m, e);
+                    found = 1;
+                ;
+                e = e + 1;
+            ;
+            sy = nget(m, sy, 7);
+        ;
+    ;
+;
+
+// Hash của tên (so với KSTR của danh sách symbol).
+invoke tc_hash_name(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+    deliverance hlit(tc_s(m, name));
+;
+
+// Thêm hàm module thứ e vào bảng hàm (tên đầy đủ, kiểu trả về, tham số có tên = kiểu).
+invoke tc_add_mod_fn(m: spatial_link_core_to origin_integer32, e: origin_integer32):
+    establish origin_integer32 b = MODB + 6 * e;
+    establish origin_integer32 idx = tc_fn_add(m, *(m + b + 1), *(m + b + 3), T_EMPTY);
+    establish origin_integer32 k = 0;
+    endure k < *(m + b + 5):
+        establish origin_integer32 pt = *(m + PRB + 2 * (*(m + b + 4) + k) + 1);
+        tc_fn_par(m, idx, pt, pt);
+        k = k + 1;
+    ;
+;
+
+// ---------- driver (C++ type_check) ----------
+
+invoke tc_program(m: spatial_link_core_to origin_integer32, src: inscription, root: origin_integer32):
+    tc_collect(m, src, root);
+    establish origin_integer32 st = nget(m, root, 5);
+    endure st != 0 - 1:
+        verdict nget(m, st, 0) == NK_IncorporateStmt:
+            establish origin_integer32 it = nget(m, st, 8);
+            endure it != 0 - 1:
+                tc_incorporate_one(m, src, it);
+                it = nget(m, it, 7);
+            ;
+        ;
+        st = nget(m, st, 7);
+    ;
+    st = nget(m, root, 5);
+    endure st != 0 - 1:
+        tc_validate_stmt(m, src, st);
+        st = nget(m, st, 7);
+    ;
+;
+
+// ---------- switch / recognition ----------
+
+// Tên ctor của recognition theo hash (0 nếu không phải ctor đã biết).
+invoke tc_recog_name(m: spatial_link_core_to origin_integer32, h: origin_integer32) -> origin_integer32:
+    verdict h == hlit("existent"):
+        deliverance tx_lit(m, "existent");
+    ;
+    verdict h == hlit("void"):
+        deliverance tx_lit(m, "void");
+    ;
+    verdict h == hlit("fulfilled"):
+        deliverance tx_lit(m, "fulfilled");
+    ;
+    deliverance tx_lit(m, "breached");
+;
+
+// C++ recognition_payload_type: kiểu bên trong của subject ứng với ctor h; T_EMPTY nếu không khớp.
+invoke tc_recog_payload(m: spatial_link_core_to origin_integer32, subject: origin_integer32, h: origin_integer32) -> origin_integer32:
+    establish origin_integer32 head = tc_ctor(m, subject);
+    establish origin_integer32 st = tc_args(m, subject);
+    establish origin_integer32 cnt = ta_cnt;
+    arg_top = st;
+    verdict head == tx_lit(m, "uncertainty") conjunction cnt == 1 conjunction h == hlit("existent"):
+        deliverance tc_targ(m, subject, 0);
+    ;
+    verdict head == tx_lit(m, "causality") conjunction cnt == 2 conjunction h == hlit("fulfilled"):
+        deliverance tc_targ(m, subject, 0);
+    ;
+    verdict head == tx_lit(m, "causality") conjunction cnt == 2 conjunction h == hlit("breached"):
+        deliverance tc_targ(m, subject, 1);
+    ;
+    deliverance T_EMPTY;
+;
+
+// Số phần tử aux KCASE của switch n, và nhánh thứ k.
+invoke tc_switch_case(m: spatial_link_core_to origin_integer32, sw: origin_integer32, k: origin_integer32) -> origin_integer32:
+    deliverance tc_aux_at(m, sw, k);
+;
+
+// Thân của nhánh: con cuối của KCASE.
+invoke tc_case_body(m: spatial_link_core_to origin_integer32, kc: origin_integer32) -> origin_integer32:
+    deliverance tc_kid(m, kc, tc_nkids(m, kc) - 1);
+;
+
+invoke tc_validate_switch(m: spatial_link_core_to origin_integer32, src: inscription, sw: origin_integer32):
+    tc_validate_expr(m, src, tc_kid(m, sw, 0));
+    establish origin_integer32 nc = tc_naux(m, sw);
+    verdict nget(m, sw, 1) == 1:
+        establish origin_integer32 subject = tc_infer(m, src, tc_kid(m, sw, 0));
+        establish origin_integer32 k = 0;
+        endure k < nc:
+            establish origin_integer32 kc = tc_aux_at(m, sw, k);
+            tc_push_scope(m);
+            establish origin_integer32 isdef = nget(m, kc, 1) % 2;
+            establish origin_integer32 bind = T_EMPTY;
+            verdict isdef == 0 conjunction nget(m, kc, 2) != hlit("void"):
+                bind = tc_nname(m, src, kc);
+                establish origin_integer32 inner = tc_recog_payload(m, subject, nget(m, kc, 2));
+                verdict inner == T_EMPTY:
+                    tc_err(chain<->rune_fusion(chain<->rune_fusion("recognition: '", tc_s(m, tc_recog_name(m, nget(m, kc, 2)))), chain<->rune_fusion("' không khớp với kiểu '", chain<->rune_fusion(tc_s(m, subject), "'"))));
+                    inner = T_Q;
+                ;
+                tc_check_name(m, bind);
+                tc_declare(m, bind, inner, 1);
+            ;
+            tc_validate_stmt(m, src, tc_case_body(m, kc));
+            tc_pop_scope(m);
+            k = k + 1;
+        ;
+    ;
+    verdict nget(m, sw, 1) == 0:
+        establish origin_integer32 k = 0;
+        endure k < nc:
+            establish origin_integer32 kc = tc_aux_at(m, sw, k);
+            verdict nget(m, kc, 1) % 4 >= 2:
+                tc_validate_expr(m, src, tc_kid(m, kc, 0));
+            ;
+            tc_validate_stmt(m, src, tc_case_body(m, kc));
+            k = k + 1;
+        ;
+    ;
+;

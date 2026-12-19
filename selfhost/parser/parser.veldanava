@@ -1626,6 +1626,7 @@ invoke p_postfix(src: inscription, m: spatial_link_core_to origin_integer32, e0:
         establish origin_integer32 is_call = accept(m, TK_LParen);
         verdict is_call == 1:
             establish origin_integer32 call = mk(m, NK_FuncCall, 1, h);
+            nset(m, call, 4, hs);
             addchild(m, call, e);
             verdict dotted == 2:
                 verdict nget(m, e, 0) == NK_Identifier:
@@ -1674,6 +1675,7 @@ invoke p_sub_expr(src: inscription, m: spatial_link_core_to origin_integer32, a:
     establish inscription rest = chain<->fragment(src, a);
     establish origin_integer32 outer_tp = tp;
     establish origin_integer32 outer_ntk = ntk;
+    establish origin_integer32 nstart = nn;
     lex_reset();
     establish origin_integer32 lx = lex_all(rest, b - a, m);
     verdict lx < 0:
@@ -1684,6 +1686,12 @@ invoke p_sub_expr(src: inscription, m: spatial_link_core_to origin_integer32, a:
     ;
     tp = outer_ntk;
     establish origin_integer32 r = p_expression(rest, m);
+    // Vị trí tên trong `rest` đưa về vị trí trong nguồn gốc (cộng a), để typechecker đọc đúng tên.
+    establish origin_integer32 q = nstart;
+    endure q < nn:
+        nset(m, q, 4, nget(m, q, 4) + a);
+        q = q + 1;
+    ;
     tp = outer_tp;
     ntk = outer_ntk;
     deliverance r;
@@ -2879,6 +2887,7 @@ invoke p_recognition(src: inscription, m: spatial_link_core_to origin_integer32)
                     perr_set(2);
                     absolute_severance;
                 ;
+                nset(m, cl, 4, tstart(m));
                 nset(m, cl, 3, thh(m));
                 tp = tp + 1;
                 verdict accept(m, TK_RParen) == 0:

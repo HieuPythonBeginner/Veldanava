@@ -53,7 +53,11 @@ invoke tc_nkids(m: spatial_link_core_to origin_integer32, n: origin_integer32) -
 
 // Tên của nút (tên định danh tại nget(n,4)).
 invoke tc_nname(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
-    establish origin_integer32 pos = nget(m, n, 4);
+    deliverance tc_name_at(m, src, nget(m, n, 4));
+;
+
+// Tên định danh bắt đầu tại pos trong nguồn (T_EMPTY nếu pos < 0).
+invoke tc_name_at(m: spatial_link_core_to origin_integer32, src: inscription, pos: origin_integer32) -> origin_integer32:
     verdict pos < 0:
         deliverance T_EMPTY;
     ;
@@ -334,6 +338,10 @@ invoke tc_enum_builtin(m: spatial_link_core_to origin_integer32, src: inscriptio
 
 invoke tc_call(m: spatial_link_core_to origin_integer32, src: inscription, call: origin_integer32) -> origin_integer32:
     establish origin_integer32 name = tc_nname(m, src, call);
+    // Lời gọi rune_fusion do f-string sinh ra không có vị trí tên trong nguồn: nhận diện bằng hash.
+    verdict name == T_EMPTY conjunction nget(m, call, 2) == hlit("rune_fusion"):
+        name = tx_lit(m, "rune_fusion");
+    ;
     establish origin_integer32 hasrecv = nget(m, call, 1);
     establish origin_integer32 off = 0;
     establish origin_integer32 recv = 0 - 1;
