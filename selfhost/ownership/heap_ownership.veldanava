@@ -1,0 +1,1487 @@
+// Kiểm tra quyền sở hữu con trỏ heap (port của middle/ownership/heap_ownership.cpp).
+//
+// Tệp này KHÔNG chạy độc lập: check.py ghép nó vào sau parser.veldanava (bỏ hàm main của
+// parser), và chèn các dòng `//@sanction ` vào khối Sanction của parser. Vì vậy các tên
+// ho_* dùng chung một khối nhớ `m` với AST của parser.
+//
+// Khác biệt có chủ đích so với C++:
+//  - Không dùng ngoại lệ: lỗi đầu tiên được in ra stdout (C++ in ra stderr) rồi thoát mã 1.
+//    Pass 1 (suy luận hàm trả về con trỏ sở hữu) chạy yên lặng, cờ ho_bad dừng mọi việc.
+//  - Tối đa 512 con trỏ theo dõi mỗi hàm, 8192 tên và scope lồng tối đa 1024. Vượt giới hạn
+//    báo lỗi "bộ nhớ kiểm tra đầy" thay vì tiếp tục.
+//  - Tên được lấy từ nguồn qua trường 4 của nút (vị trí đầu tên), so sánh theo văn bản.
+//
+// Trạng thái con trỏ: -1 vắng mặt, 0 không sở hữu, 1 sở hữu (Live), 2 đã chuyển quyền
+// (Moved), 3 đã free (Freed). Giá trị bind: 0 Other, 1 Owned.
+
+// ---------- bố cục khối nhớ kiểm tra (ô i32, nối sau vùng của parser) ----------
+//@sanction-begin
+//@sanction     chain<->rune_fusion();
+//@sanction     Sanc_invoke ho_eqlit;
+//@sanction     Sanc_invoke ho_wlen;
+//@sanction     Sanc_invoke ho_neq;
+//@sanction     Sanc_invoke ho_child;
+//@sanction     Sanc_invoke ho_isptr;
+//@sanction     Sanc_invoke ho_char;
+//@sanction     Sanc_invoke ho_name;
+//@sanction     Sanc_invoke ho_where;
+//@sanction     Sanc_invoke ho_emit;
+//@sanction     Sanc_invoke ho_fail;
+//@sanction     Sanc_invoke ho_snap;
+//@sanction     Sanc_invoke ho_snap_load;
+//@sanction     Sanc_invoke ho_snap_diff;
+//@sanction     Sanc_invoke ho_lpush;
+//@sanction     Sanc_invoke ho_newid;
+//@sanction     Sanc_invoke ho_nspush;
+//@sanction     Sanc_invoke ho_owpush;
+//@sanction     Sanc_invoke ho_push;
+//@sanction     Sanc_invoke ho_pop;
+//@sanction     Sanc_invoke ho_leak_from;
+//@sanction     Sanc_invoke ho_resolve;
+//@sanction     Sanc_invoke ho_tracked;
+//@sanction     Sanc_invoke ho_use_check;
+//@sanction     Sanc_invoke ho_add_param;
+//@sanction     Sanc_invoke ho_eval;
+//@sanction     Sanc_invoke ho_andor;
+//@sanction     Sanc_invoke ho_bind;
+//@sanction     Sanc_invoke ho_call;
+//@sanction     Sanc_invoke ho_eval_args;
+//@sanction     Sanc_invoke ho_retowned;
+//@sanction     Sanc_invoke ho_canon;
+//@sanction     Sanc_invoke ho_is_zero;
+//@sanction     Sanc_invoke ho_assign;
+//@sanction     Sanc_invoke ho_declare;
+//@sanction     Sanc_invoke ho_merge;
+//@sanction     Sanc_invoke ho_run_branch;
+//@sanction     Sanc_invoke ho_if;
+//@sanction     Sanc_invoke ho_cx_push;
+//@sanction     Sanc_invoke ho_req_cs;
+//@sanction     Sanc_invoke ho_req_snap;
+//@sanction     Sanc_invoke ho_loop;
+//@sanction     Sanc_invoke ho_switch;
+//@sanction     Sanc_invoke ho_jump;
+//@sanction     Sanc_invoke ho_return;
+//@sanction     Sanc_invoke ho_stmt;
+//@sanction     Sanc_invoke ho_process;
+//@sanction     Sanc_invoke ho_collect;
+//@sanction     Sanc_invoke ho_collect_node;
+//@sanction     Sanc_invoke ho_known_stmt;
+//@sanction     Sanc_invoke ho_reset;
+//@sanction     Sanc_invoke ho_check_fn;
+//@sanction     Sanc_invoke ho_check_top;
+//@sanction     Sanc_invoke ho_check_all;
+//@sanction-end
+
+establish origin_integer32 HO_B = 7200600;      // = TA + TAMAX đã làm tròn (vùng parser ở dưới)
+establish origin_integer32 HO_CS = 7200600;     // trạng thái hiện tại theo id: 512 ô
+establish origin_integer32 HO_IDS = 7201112;    // vị trí đầu tên theo id: 512 ô
+establish origin_integer32 HO_NS = 7201624;     // ngăn xếp tên: (vị trí đầu, id), 8192 mục
+establish origin_integer32 HO_SC = 7218008;     // ngăn xếp scope: (đỉnh tên, đỉnh owner), 1024 mục
+establish origin_integer32 HO_OW = 7220056;     // ngăn xếp owner: id, 8192 mục
+establish origin_integer32 HO_CX = 7228248;     // ngăn xếp ctx: (is_loop, depth, brk, cnt), 256 mục
+establish origin_integer32 HO_BRK = 7229272;    // danh sách break (offset snapshot), 16384 ô
+establish origin_integer32 HO_CNT = 7245656;    // danh sách continue, 16384 ô
+establish origin_integer32 HO_LST = 7262040;    // danh sách ứng viên khi gộp nhánh, 16384 ô
+establish origin_integer32 HO_FN = 7278424;     // danh sách FuncDef (id nút), 4096 ô
+establish origin_integer32 HO_FO = 7282520;     // cờ "trả về con trỏ sở hữu" theo chỉ số hàm, 4096 ô
+establish origin_integer32 HO_SP = 7286616;     // pool snapshot: 8192 * 512 ô
+establish origin_integer32 HO_END = 11480920;
+
+establish origin_integer32 HO_NIDMAX = 512;
+establish origin_integer32 HO_NSMAX = 8192;
+establish origin_integer32 HO_SCMAX = 1024;
+establish origin_integer32 HO_OWMAX = 8192;
+establish origin_integer32 HO_CXMAX = 256;
+establish origin_integer32 HO_LSTMAX = 16384;
+establish origin_integer32 HO_FNMAX = 4096;
+establish origin_integer32 HO_SPMAX = 4194304;
+
+// Trạng thái chạy (đặt lại trong ho_reset).
+establish origin_integer32 ho_nid = 0;
+establish origin_integer32 ho_live = 1;
+establish origin_integer32 ho_cur_ret = 0;
+establish origin_integer32 ho_saw = 0;
+establish origin_integer32 ho_bad = 0;
+establish origin_integer32 ho_quiet = 0;
+establish origin_integer32 ho_nst = 0;
+establish origin_integer32 ho_sct = 0;
+establish origin_integer32 ho_owt = 0;
+establish origin_integer32 ho_cxt = 0;
+establish origin_integer32 ho_brt = 0;
+establish origin_integer32 ho_cnt = 0;
+establish origin_integer32 ho_lst = 0;
+establish origin_integer32 ho_sp = 0;
+establish origin_integer32 ho_nf = 0;
+
+// ---------- chuỗi và tên ----------
+
+// 1 nếu văn bản tại s (một tên) đúng bằng lit.
+invoke ho_eqlit(src: inscription, s: origin_integer32, lit: inscription) -> origin_integer32:
+    establish origin_integer32 l1 = ho_wlen(src, s);
+    establish origin_integer32 l2 = chain<->cardinality(lit);
+    verdict l1 != l2:
+        deliverance 0;
+    ;
+    establish origin_integer32 i = 0;
+    endure i < l1:
+        verdict chain<->rune_at(src, s + i) != chain<->rune_at(lit, i):
+            deliverance 0;
+        ;
+        i = i + 1;
+    ;
+    deliverance 1;
+;
+
+// Độ dài của một tên (dãy ký tự từ, bắt đầu từ s).
+invoke ho_wlen(src: inscription, s: origin_integer32) -> origin_integer32:
+    establish origin_integer32 n = chain<->cardinality(src);
+    establish origin_integer32 i = s;
+    endure i < n:
+        verdict isword(chain<->rune_at(src, i)) == 0:
+            absolute_severance;
+        ;
+        i = i + 1;
+    ;
+    deliverance i - s;
+;
+
+// 1 nếu hai tên bắt đầu ở s1 và s2 giống nhau về văn bản.
+invoke ho_neq(src: inscription, s1: origin_integer32, s2: origin_integer32) -> origin_integer32:
+    establish origin_integer32 l1 = ho_wlen(src, s1);
+    establish origin_integer32 l2 = ho_wlen(src, s2);
+    verdict l1 != l2:
+        deliverance 0;
+    ;
+    establish origin_integer32 i = 0;
+    endure i < l1:
+        verdict chain<->rune_at(src, s1 + i) != chain<->rune_at(src, s2 + i):
+            deliverance 0;
+        ;
+        i = i + 1;
+    ;
+    deliverance 1;
+;
+
+// Con thứ i của nút n (-1 nếu không có).
+invoke ho_child(m: spatial_link_core_to origin_integer32, n: origin_integer32, i: origin_integer32) -> origin_integer32:
+    verdict n == 0 - 1:
+        deliverance 0 - 1;
+    ;
+    establish origin_integer32 c = nget(m, n, 5);
+    establish origin_integer32 k = i;
+    endure k > 0:
+        verdict c == 0 - 1:
+            deliverance 0 - 1;
+        ;
+        c = nget(m, c, 7);
+        k = k - 1;
+    ;
+    deliverance c;
+;
+
+// 1 nếu kiểu của nút (văn bản ở trường 10/11) bắt đầu bằng "spatial_link_core_to " (con trỏ).
+invoke ho_isptr(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+    establish origin_integer32 tl = nget(m, n, 11);
+    verdict tl < 21:
+        deliverance 0;
+    ;
+    establish inscription pl = "spatial_link_core_to ";
+    establish origin_integer32 off = nget(m, n, 10);
+    establish origin_integer32 i = 0;
+    endure i < 21:
+        verdict *(m + TA + off + i) != chain<->rune_at(pl, i):
+            deliverance 0;
+        ;
+        i = i + 1;
+    ;
+    deliverance 1;
+;
+
+// Một ký tự (tên Veldanava chỉ gồm chữ, số, '_').
+invoke ho_char(c: origin_integer32) -> inscription:
+    verdict c == 97:
+        deliverance "a";
+    ;
+    verdict c == 98:
+        deliverance "b";
+    ;
+    verdict c == 99:
+        deliverance "c";
+    ;
+    verdict c == 100:
+        deliverance "d";
+    ;
+    verdict c == 101:
+        deliverance "e";
+    ;
+    verdict c == 102:
+        deliverance "f";
+    ;
+    verdict c == 103:
+        deliverance "g";
+    ;
+    verdict c == 104:
+        deliverance "h";
+    ;
+    verdict c == 105:
+        deliverance "i";
+    ;
+    verdict c == 106:
+        deliverance "j";
+    ;
+    verdict c == 107:
+        deliverance "k";
+    ;
+    verdict c == 108:
+        deliverance "l";
+    ;
+    verdict c == 109:
+        deliverance "m";
+    ;
+    verdict c == 110:
+        deliverance "n";
+    ;
+    verdict c == 111:
+        deliverance "o";
+    ;
+    verdict c == 112:
+        deliverance "p";
+    ;
+    verdict c == 113:
+        deliverance "q";
+    ;
+    verdict c == 114:
+        deliverance "r";
+    ;
+    verdict c == 115:
+        deliverance "s";
+    ;
+    verdict c == 116:
+        deliverance "t";
+    ;
+    verdict c == 117:
+        deliverance "u";
+    ;
+    verdict c == 118:
+        deliverance "v";
+    ;
+    verdict c == 119:
+        deliverance "w";
+    ;
+    verdict c == 120:
+        deliverance "x";
+    ;
+    verdict c == 121:
+        deliverance "y";
+    ;
+    verdict c == 122:
+        deliverance "z";
+    ;
+    verdict c == 65:
+        deliverance "A";
+    ;
+    verdict c == 66:
+        deliverance "B";
+    ;
+    verdict c == 67:
+        deliverance "C";
+    ;
+    verdict c == 68:
+        deliverance "D";
+    ;
+    verdict c == 69:
+        deliverance "E";
+    ;
+    verdict c == 70:
+        deliverance "F";
+    ;
+    verdict c == 71:
+        deliverance "G";
+    ;
+    verdict c == 72:
+        deliverance "H";
+    ;
+    verdict c == 73:
+        deliverance "I";
+    ;
+    verdict c == 74:
+        deliverance "J";
+    ;
+    verdict c == 75:
+        deliverance "K";
+    ;
+    verdict c == 76:
+        deliverance "L";
+    ;
+    verdict c == 77:
+        deliverance "M";
+    ;
+    verdict c == 78:
+        deliverance "N";
+    ;
+    verdict c == 79:
+        deliverance "O";
+    ;
+    verdict c == 80:
+        deliverance "P";
+    ;
+    verdict c == 81:
+        deliverance "Q";
+    ;
+    verdict c == 82:
+        deliverance "R";
+    ;
+    verdict c == 83:
+        deliverance "S";
+    ;
+    verdict c == 84:
+        deliverance "T";
+    ;
+    verdict c == 85:
+        deliverance "U";
+    ;
+    verdict c == 86:
+        deliverance "V";
+    ;
+    verdict c == 87:
+        deliverance "W";
+    ;
+    verdict c == 88:
+        deliverance "X";
+    ;
+    verdict c == 89:
+        deliverance "Y";
+    ;
+    verdict c == 90:
+        deliverance "Z";
+    ;
+    verdict c == 48:
+        deliverance "0";
+    ;
+    verdict c == 49:
+        deliverance "1";
+    ;
+    verdict c == 50:
+        deliverance "2";
+    ;
+    verdict c == 51:
+        deliverance "3";
+    ;
+    verdict c == 52:
+        deliverance "4";
+    ;
+    verdict c == 53:
+        deliverance "5";
+    ;
+    verdict c == 54:
+        deliverance "6";
+    ;
+    verdict c == 55:
+        deliverance "7";
+    ;
+    verdict c == 56:
+        deliverance "8";
+    ;
+    verdict c == 57:
+        deliverance "9";
+    ;
+    verdict c == 95:
+        deliverance "_";
+    ;
+    deliverance "?";
+;
+
+// Văn bản của tên bắt đầu ở s ("" nếu s < 0).
+invoke ho_name(src: inscription, s: origin_integer32) -> inscription:
+    establish inscription acc = "";
+    verdict s < 0:
+        deliverance acc;
+    ;
+    establish origin_integer32 l = ho_wlen(src, s);
+    establish origin_integer32 i = 0;
+    endure i < l:
+        acc = chain<->rune_fusion(acc, ho_char(chain<->rune_at(src, s + i)));
+        i = i + 1;
+    ;
+    deliverance acc;
+;
+
+// Phần mô tả trong thông báo (w: 1 nhánh if, 2 nhánh switch, 3 thoát vòng lặp,
+// 4 thân vòng lặp, 5 continue trong vòng lặp).
+invoke ho_where(w: origin_integer32) -> inscription:
+    verdict w == 1:
+        deliverance "các nhánh if";
+    ;
+    verdict w == 2:
+        deliverance "các nhánh switch";
+    ;
+    verdict w == 3:
+        deliverance "thoát vòng lặp";
+    ;
+    verdict w == 4:
+        deliverance "thân vòng lặp";
+    ;
+    deliverance "continue trong vòng lặp";
+;
+
+// Dựng thông báo lỗi đầy đủ (cùng nội dung với C++). code: xem ho_fail.
+invoke ho_emit(src: inscription, code: origin_integer32, s: origin_integer32, w: origin_integer32) -> inscription:
+    establish inscription nm = ho_name(src, s);
+    establish inscription out = "[OWNERSHIP ERROR] ";
+    verdict code == 1:
+        out = chain<->rune_fusion(out, "con trỏ '");
+        out = chain<->rune_fusion(out, nm);
+        out = chain<->rune_fusion(out, "' vẫn sở hữu bộ nhớ khi ra khỏi phạm vi (rò rỉ): hãy raw_free trước khi kết thúc khối");
+    ;
+    verdict code == 2:
+        out = chain<->rune_fusion(out, "con trỏ '");
+        out = chain<->rune_fusion(out, nm);
+        out = chain<->rune_fusion(out, "' vẫn sở hữu bộ nhớ khi thoát khỏi phạm vi (return/break/continue gây rò rỉ): hãy raw_free trước");
+    ;
+    verdict code == 3:
+        out = chain<->rune_fusion(out, "con trỏ '");
+        out = chain<->rune_fusion(out, nm);
+        out = chain<->rune_fusion(out, "' đã được chuyển quyền (move), không dùng lại được");
+    ;
+    verdict code == 4:
+        out = chain<->rune_fusion(out, "con trỏ '");
+        out = chain<->rune_fusion(out, nm);
+        out = chain<->rune_fusion(out, "' đã được free, không dùng lại được");
+    ;
+    verdict code == 5:
+        out = chain<->rune_fusion(out, "trạng thái con trỏ thay đổi trong vế phải của and/or (có thể không chạy)");
+    ;
+    verdict code == 6:
+        out = chain<->rune_fusion(out, "con trỏ sở hữu (từ raw_alloc hoặc hàm trả về con trỏ sở hữu) phải được gán vào biến, nếu không sẽ rò rỉ");
+    ;
+    verdict code == 7:
+        out = chain<->rune_fusion(out, "raw_free chỉ nhận một biến con trỏ sở hữu");
+    ;
+    verdict code == 8:
+        out = chain<->rune_fusion(out, "raw_free cần biến con trỏ, '");
+        out = chain<->rune_fusion(out, nm);
+        out = chain<->rune_fusion(out, "' không phải con trỏ theo dõi");
+    ;
+    verdict code == 9:
+        out = chain<->rune_fusion(out, "raw_free: '");
+        out = chain<->rune_fusion(out, nm);
+        out = chain<->rune_fusion(out, "' không sở hữu bộ nhớ (chỉ free con trỏ từ raw_alloc hoặc hàm trả về con trỏ sở hữu)");
+    ;
+    verdict code == 10:
+        out = chain<->rune_fusion(out, "con trỏ sở hữu phải được gán vào biến con trỏ, '");
+        out = chain<->rune_fusion(out, nm);
+        out = chain<->rune_fusion(out, "' không phải");
+    ;
+    verdict code == 11:
+        out = chain<->rune_fusion(out, "ghi đè con trỏ '");
+        out = chain<->rune_fusion(out, nm);
+        out = chain<->rune_fusion(out, "' khi đang sở hữu bộ nhớ: rò rỉ, hãy raw_free trước");
+    ;
+    verdict code == 12:
+        out = chain<->rune_fusion(out, "con trỏ sở hữu phải được gán vào biến (không ghi vào ô nhớ được)");
+    ;
+    verdict code == 13:
+        out = chain<->rune_fusion(out, "con trỏ '");
+        out = chain<->rune_fusion(out, nm);
+        out = chain<->rune_fusion(out, "' có trạng thái khác nhau giữa các đường đi (");
+        out = chain<->rune_fusion(out, ho_where(w));
+        out = chain<->rune_fusion(out, "): mọi nhánh phải free/chuyển quyền giống nhau");
+    ;
+    verdict code == 14:
+        out = chain<->rune_fusion(out, "con trỏ '");
+        out = chain<->rune_fusion(out, nm);
+        out = chain<->rune_fusion(out, "' đổi trạng thái trong ");
+        out = chain<->rune_fusion(out, ho_where(w));
+        out = chain<->rune_fusion(out, ": vòng lặp phải trả về đúng trạng thái lúc vào");
+    ;
+    verdict code == 15:
+        out = chain<->rune_fusion(out, "hàm trả về con trỏ sở hữu: mọi return phải trả về con trỏ sở hữu (raw_alloc, biến sở hữu, hoặc hàm trả về con trỏ sở hữu)");
+    ;
+    verdict code == 16:
+        out = chain<->rune_fusion(out, "bộ nhớ kiểm tra quyền sở hữu bị đầy (quá nhiều con trỏ, biến hoặc khối lồng nhau trong một hàm)");
+    ;
+    deliverance out;
+;
+
+// Ghi lỗi đầu tiên (ra stdout, mã thoát 1 do ho_check_all báo). Ở chế độ yên lặng chỉ đặt cờ.
+invoke ho_fail(src: inscription, code: origin_integer32, s: origin_integer32, w: origin_integer32):
+    verdict ho_bad == 0:
+        ho_bad = 1;
+        verdict ho_quiet == 0:
+            revelation(ho_emit(src, code, s, w));
+        ;
+    ;
+;
+
+// ---------- snapshot trạng thái ----------
+
+// Chụp CS vào pool; trả về chỉ số tuyệt đối trong khối nhớ.
+invoke ho_snap(m: spatial_link_core_to origin_integer32, src: inscription) -> origin_integer32:
+    verdict ho_sp + 512 > HO_SPMAX:
+        ho_fail(src, 16, 0 - 1, 0 - 1);
+        ho_sp = 0;
+    ;
+    establish origin_integer32 off = HO_SP + ho_sp;
+    establish origin_integer32 i = 0;
+    endure i < 512:
+        *(m + off + i) = *(m + HO_CS + i);
+        i = i + 1;
+    ;
+    ho_sp = ho_sp + 512;
+    deliverance off;
+;
+
+invoke ho_snap_load(m: spatial_link_core_to origin_integer32, off: origin_integer32):
+    establish origin_integer32 i = 0;
+    endure i < 512:
+        *(m + HO_CS + i) = *(m + off + i);
+        i = i + 1;
+    ;
+;
+
+// 1 nếu CS khác snapshot off.
+invoke ho_snap_diff(m: spatial_link_core_to origin_integer32, off: origin_integer32) -> origin_integer32:
+    establish origin_integer32 i = 0;
+    endure i < 512:
+        verdict *(m + HO_CS + i) != *(m + off + i):
+            deliverance 1;
+        ;
+        i = i + 1;
+    ;
+    deliverance 0;
+;
+
+invoke ho_lpush(m: spatial_link_core_to origin_integer32, src: inscription, off: origin_integer32):
+    verdict ho_lst >= HO_LSTMAX:
+        ho_fail(src, 16, 0 - 1, 0 - 1);
+    ;
+    verdict ho_lst < HO_LSTMAX:
+        *(m + HO_LST + ho_lst) = off;
+        ho_lst = ho_lst + 1;
+    ;
+;
+
+// ---------- định danh, tên, owner, scope ----------
+
+// Cấp id mới cho một con trỏ theo dõi có tên bắt đầu ở s.
+invoke ho_newid(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32) -> origin_integer32:
+    establish origin_integer32 id = ho_nid;
+    verdict ho_nid >= HO_NIDMAX:
+        ho_fail(src, 16, 0 - 1, 0 - 1);
+        id = HO_NIDMAX - 1;
+    ;
+    verdict ho_nid < HO_NIDMAX:
+        ho_nid = ho_nid + 1;
+    ;
+    *(m + HO_IDS + id) = s;
+    deliverance id;
+;
+
+invoke ho_nspush(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32, id: origin_integer32):
+    verdict ho_nst >= HO_NSMAX:
+        ho_fail(src, 16, 0 - 1, 0 - 1);
+    ;
+    verdict ho_nst < HO_NSMAX:
+        *(m + HO_NS + 2 * ho_nst) = s;
+        *(m + HO_NS + 2 * ho_nst + 1) = id;
+        ho_nst = ho_nst + 1;
+    ;
+;
+
+invoke ho_owpush(m: spatial_link_core_to origin_integer32, src: inscription, id: origin_integer32):
+    verdict ho_owt >= HO_OWMAX:
+        ho_fail(src, 16, 0 - 1, 0 - 1);
+    ;
+    verdict ho_owt < HO_OWMAX:
+        *(m + HO_OW + ho_owt) = id;
+        ho_owt = ho_owt + 1;
+    ;
+;
+
+invoke ho_push(m: spatial_link_core_to origin_integer32, src: inscription):
+    verdict ho_sct >= HO_SCMAX:
+        ho_fail(src, 16, 0 - 1, 0 - 1);
+    ;
+    verdict ho_sct < HO_SCMAX:
+        *(m + HO_SC + 2 * ho_sct) = ho_nst;
+        *(m + HO_SC + 2 * ho_sct + 1) = ho_owt;
+        ho_sct = ho_sct + 1;
+    ;
+;
+
+// Thoát scope: owner còn sống là rò rỉ (chỉ khi luồng còn tới được), rồi xóa tên và trạng thái.
+invoke ho_pop(m: spatial_link_core_to origin_integer32, src: inscription):
+    ho_sct = ho_sct - 1;
+    establish origin_integer32 nb = *(m + HO_SC + 2 * ho_sct);
+    establish origin_integer32 ob = *(m + HO_SC + 2 * ho_sct + 1);
+    verdict ho_live == 1:
+        establish origin_integer32 q = ob;
+        endure q < ho_owt:
+            establish origin_integer32 oid = *(m + HO_OW + q);
+            verdict *(m + HO_CS + oid) == 1:
+                ho_fail(src, 1, *(m + HO_IDS + oid), 0 - 1);
+            ;
+            q = q + 1;
+        ;
+    ;
+    establish origin_integer32 r = nb;
+    endure r < ho_nst:
+        establish origin_integer32 nid = *(m + HO_NS + 2 * r + 1);
+        verdict nid >= 0:
+            *(m + HO_CS + nid) = 0 - 1;
+        ;
+        r = r + 1;
+    ;
+    ho_nst = nb;
+    ho_owt = ob;
+;
+
+// Trước return/break/continue: mọi scope từ depth trở đi không được còn con trỏ sống.
+invoke ho_leak_from(m: spatial_link_core_to origin_integer32, src: inscription, d: origin_integer32):
+    establish origin_integer32 i = d;
+    endure i < ho_sct:
+        establish origin_integer32 ob = *(m + HO_SC + 2 * i + 1);
+        establish origin_integer32 oe = ho_owt;
+        verdict i + 1 < ho_sct:
+            oe = *(m + HO_SC + 2 * (i + 1) + 1);
+        ;
+        establish origin_integer32 q = ob;
+        endure q < oe:
+            establish origin_integer32 lid = *(m + HO_OW + q);
+            verdict *(m + HO_CS + lid) == 1:
+                ho_fail(src, 2, *(m + HO_IDS + lid), 0 - 1);
+            ;
+            q = q + 1;
+        ;
+        i = i + 1;
+    ;
+;
+
+// id của mục tên gần nhất khớp s (-1 nếu không có, hoặc tên không theo dõi).
+invoke ho_resolve(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32) -> origin_integer32:
+    establish origin_integer32 r = ho_nst - 1;
+    endure r >= 0:
+        verdict ho_neq(src, *(m + HO_NS + 2 * r), s) == 1:
+            deliverance *(m + HO_NS + 2 * r + 1);
+        ;
+        r = r - 1;
+    ;
+    deliverance 0 - 1;
+;
+
+// id nếu tên là con trỏ đang theo dõi (có trạng thái), -1 nếu không.
+invoke ho_tracked(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32) -> origin_integer32:
+    establish origin_integer32 id = ho_resolve(m, src, s);
+    verdict id >= 0:
+        verdict *(m + HO_CS + id) >= 0:
+            deliverance id;
+        ;
+    ;
+    deliverance 0 - 1;
+;
+
+invoke ho_use_check(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32):
+    establish origin_integer32 id = ho_tracked(m, src, s);
+    verdict id >= 0:
+        verdict *(m + HO_CS + id) == 2:
+            ho_fail(src, 3, s, 0 - 1);
+        ;
+        verdict *(m + HO_CS + id) == 3:
+            ho_fail(src, 4, s, 0 - 1);
+        ;
+    ;
+;
+
+// Tham số: con trỏ là mượn (NotOwner), kiểu khác không theo dõi.
+invoke ho_add_param(m: spatial_link_core_to origin_integer32, src: inscription, p: origin_integer32):
+    establish origin_integer32 s = nget(m, p, 4);
+    verdict ho_isptr(m, p) == 0:
+        ho_nspush(m, src, s, 0 - 1);
+    ;
+    verdict ho_isptr(m, p) == 1:
+        establish origin_integer32 pid = ho_newid(m, src, s);
+        *(m + HO_CS + pid) = 0;
+        ho_owpush(m, src, pid);
+        ho_nspush(m, src, s, pid);
+    ;
+;
+
+// ---------- biểu thức ----------
+
+// Ngữ cảnh KHÔNG gán: con trỏ sở hữu bị bỏ rơi là lỗi.
+invoke ho_eval(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    verdict n != 0 - 1:
+        establish origin_integer32 k = nget(m, n, 0);
+        verdict k == NK_Identifier:
+            ho_use_check(m, src, nget(m, n, 4));
+        ;
+        verdict k == NK_BinaryExpr:
+            establish origin_integer32 op = nget(m, n, 1);
+            verdict op == BO_Assign:
+                ho_assign(m, src, ho_child(m, n, 0), ho_child(m, n, 1));
+            ;
+            verdict op == BO_And:
+                ho_andor(m, src, n);
+            ;
+            verdict op == BO_Or:
+                ho_andor(m, src, n);
+            ;
+            verdict op != BO_Assign:
+                verdict op != BO_And:
+                    verdict op != BO_Or:
+                        ho_eval(m, src, ho_child(m, n, 0));
+                        ho_eval(m, src, ho_child(m, n, 1));
+                    ;
+                ;
+            ;
+        ;
+        verdict k == NK_UnaryExpr:
+            ho_eval(m, src, ho_child(m, n, 0));
+        ;
+        verdict k == NK_AddressOfExpr:
+            ho_eval(m, src, ho_child(m, n, 0));
+        ;
+        verdict k == NK_DerefExpr:
+            ho_eval(m, src, ho_child(m, n, 0));
+        ;
+        verdict k == NK_MemberExpr:
+            ho_eval(m, src, ho_child(m, n, 0));
+        ;
+        verdict k == NK_IndexExpr:
+            ho_eval(m, src, ho_child(m, n, 0));
+            ho_eval(m, src, ho_child(m, n, 1));
+        ;
+        verdict k == NK_ArrayLit:
+            ho_eval_args(m, src, n, 0);
+        ;
+        verdict k == NK_FormatString:
+            ho_eval_args(m, src, n, 0);
+        ;
+        verdict k == NK_FuncCall:
+            verdict ho_call(m, src, n) == 1:
+                ho_fail(src, 6, 0 - 1, 0 - 1);
+            ;
+        ;
+    ;
+;
+
+// and/or: vế phải có thể không chạy, nên trạng thái không được đổi.
+invoke ho_andor(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    ho_eval(m, src, ho_child(m, n, 0));
+    establish origin_integer32 off = ho_snap(m, src);
+    ho_eval(m, src, ho_child(m, n, 1));
+    verdict ho_snap_diff(m, off) == 1:
+        ho_fail(src, 5, 0 - 1, 0 - 1);
+    ;
+;
+
+// Ngữ cảnh GÁN: kết quả có thể là con trỏ sở hữu được chuyển quyền. Trả 1 nếu Owned.
+invoke ho_bind(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
+    verdict n == 0 - 1:
+        deliverance 0;
+    ;
+    verdict nget(m, n, 0) == NK_Identifier:
+        establish origin_integer32 s = nget(m, n, 4);
+        establish origin_integer32 id = ho_tracked(m, src, s);
+        verdict id >= 0:
+            ho_use_check(m, src, s);
+            verdict *(m + HO_CS + id) == 1:
+                *(m + HO_CS + id) = 2;
+                deliverance 1;
+            ;
+        ;
+        deliverance 0;
+    ;
+    verdict nget(m, n, 0) == NK_FuncCall:
+        deliverance ho_call(m, src, n);
+    ;
+    ho_eval(m, src, n);
+    deliverance 0;
+;
+
+// Lời gọi hàm. Trả 1 nếu kết quả là con trỏ sở hữu mới.
+invoke ho_call(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
+    verdict nget(m, c, 1) == 1:
+        ho_eval(m, src, ho_child(m, c, 0));
+        ho_eval_args(m, src, c, 1);
+        deliverance 0;
+    ;
+    establish origin_integer32 s = nget(m, c, 4);
+    verdict ho_eqlit(src, s, "primordial_release") == 1:
+        establish origin_integer32 nc = chlen(m, c);
+        verdict nc != 1:
+            ho_eval_args(m, src, c, 0);
+            deliverance 0;
+        ;
+        establish origin_integer32 a = ho_child(m, c, 0);
+        verdict ho_is_zero(m, src, a) == 1:
+            deliverance 0;
+        ;
+        verdict nget(m, a, 0) != NK_Identifier:
+            ho_fail(src, 7, 0 - 1, 0 - 1);
+            deliverance 0;
+        ;
+        establish origin_integer32 ax = nget(m, a, 4);
+        establish origin_integer32 fid = ho_tracked(m, src, ax);
+        verdict fid < 0:
+            ho_fail(src, 8, ax, 0 - 1);
+            deliverance 0;
+        ;
+        ho_use_check(m, src, ax);
+        verdict *(m + HO_CS + fid) == 0:
+            ho_fail(src, 9, ax, 0 - 1);
+            deliverance 0;
+        ;
+        *(m + HO_CS + fid) = 3;
+        deliverance 0;
+    ;
+    ho_eval_args(m, src, c, 0);
+    verdict ho_eqlit(src, s, "bare_genesis") == 1:
+        deliverance 1;
+    ;
+    deliverance ho_retowned(m, src, s);
+;
+
+invoke ho_eval_args(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32, start: origin_integer32):
+    establish origin_integer32 nc = chlen(m, c);
+    establish origin_integer32 k = start;
+    endure k < nc:
+        ho_eval(m, src, ho_child(m, c, k));
+        k = k + 1;
+    ;
+;
+
+// 1 nếu hàm tên s trả về con trỏ sở hữu (cờ của chỉ số đầu tiên cùng tên).
+invoke ho_retowned(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32) -> origin_integer32:
+    establish origin_integer32 i = 0;
+    endure i < ho_nf:
+        verdict ho_neq(src, nget(m, *(m + HO_FN + i), 4), s) == 1:
+            deliverance *(m + HO_FO + i);
+        ;
+        i = i + 1;
+    ;
+    deliverance 0;
+;
+
+// Chỉ số (trong HO_FN) của hàm đầu tiên cùng tên với hàm f.
+invoke ho_canon(m: spatial_link_core_to origin_integer32, src: inscription, f: origin_integer32) -> origin_integer32:
+    establish origin_integer32 i = 0;
+    endure i < ho_nf:
+        verdict ho_neq(src, nget(m, *(m + HO_FN + i), 4), nget(m, f, 4)) == 1:
+            deliverance i;
+        ;
+        i = i + 1;
+    ;
+    deliverance 0;
+;
+
+// Literal "0" (free(0) không làm gì).
+invoke ho_is_zero(m: spatial_link_core_to origin_integer32, src: inscription, a: origin_integer32) -> origin_integer32:
+    verdict nget(m, a, 0) != NK_Literal:
+        deliverance 0;
+    ;
+    verdict nget(m, a, 1) != LK_Int:
+        deliverance 0;
+    ;
+    establish origin_integer32 zs = nget(m, a, 4);
+    verdict ho_wlen(src, zs) == 1:
+        verdict chain<->rune_at(src, zs) == 48:
+            deliverance 1;
+        ;
+    ;
+    deliverance 0;
+;
+
+// ---------- gán, khai báo ----------
+
+invoke ho_assign(m: spatial_link_core_to origin_integer32, src: inscription, lhs: origin_integer32, rhs: origin_integer32):
+    verdict nget(m, lhs, 0) == NK_Identifier:
+        establish origin_integer32 s = nget(m, lhs, 4);
+        establish origin_integer32 id = ho_tracked(m, src, s);
+        establish origin_integer32 v = ho_bind(m, src, rhs);
+        verdict id < 0:
+            verdict v == 1:
+                ho_fail(src, 10, s, 0 - 1);
+            ;
+        ;
+        verdict id >= 0:
+            verdict *(m + HO_CS + id) == 1:
+                ho_fail(src, 11, s, 0 - 1);
+            ;
+            verdict v == 1:
+                *(m + HO_CS + id) = 1;
+            ;
+            verdict v == 0:
+                *(m + HO_CS + id) = 0;
+            ;
+        ;
+    ;
+    verdict nget(m, lhs, 0) != NK_Identifier:
+        ho_eval(m, src, lhs);
+        verdict ho_bind(m, src, rhs) == 1:
+            ho_fail(src, 12, 0 - 1, 0 - 1);
+        ;
+    ;
+;
+
+invoke ho_declare(m: spatial_link_core_to origin_integer32, src: inscription, d: origin_integer32):
+    establish origin_integer32 ini = ho_child(m, d, 0);
+    establish origin_integer32 v = ho_bind(m, src, ini);
+    establish origin_integer32 s = nget(m, d, 4);
+    establish origin_integer32 tr = 0;
+    verdict ho_isptr(m, d) == 1:
+        tr = 1;
+    ;
+    verdict v == 1:
+        tr = 1;
+    ;
+    establish origin_integer32 vid = 0 - 1;
+    verdict tr == 1:
+        vid = ho_newid(m, src, s);
+        verdict v == 1:
+            *(m + HO_CS + vid) = 1;
+        ;
+        verdict v == 0:
+            *(m + HO_CS + vid) = 0;
+        ;
+        ho_owpush(m, src, vid);
+    ;
+    ho_nspush(m, src, s, vid);
+;
+
+// ---------- gộp nhánh và vòng lặp ----------
+
+// Gộp các ứng viên LST[lb..ho_lst) vào trạng thái hiện tại; mọi ứng viên phải đồng nhất.
+invoke ho_merge(m: spatial_link_core_to origin_integer32, src: inscription, base: origin_integer32, lb: origin_integer32, w: origin_integer32):
+    verdict ho_lst == lb:
+        ho_live = 0;
+        ho_snap_load(m, base);
+    ;
+    verdict ho_lst != lb:
+        ho_snap_load(m, base);
+        establish origin_integer32 i = 0;
+        endure i < 512:
+            establish origin_integer32 bv = *(m + base + i);
+            verdict bv >= 0:
+                establish origin_integer32 agreed = *(m + *(m + HO_LST + lb) + i);
+                verdict agreed < 0:
+                    agreed = bv;
+                ;
+                establish origin_integer32 j = lb;
+                endure j < ho_lst:
+                    establish origin_integer32 cv = *(m + *(m + HO_LST + j) + i);
+                    verdict cv < 0:
+                        cv = bv;
+                    ;
+                    verdict cv != agreed:
+                        ho_fail(src, 13, *(m + HO_IDS + i), w);
+                    ;
+                    j = j + 1;
+                ;
+                *(m + HO_CS + i) = agreed;
+            ;
+            i = i + 1;
+        ;
+        ho_live = 1;
+    ;
+;
+
+// Một nhánh từ trạng thái base; ghi lại trạng thái cuối nếu còn sống.
+invoke ho_run_branch(m: spatial_link_core_to origin_integer32, src: inscription, base: origin_integer32, body: origin_integer32):
+    ho_snap_load(m, base);
+    ho_live = 1;
+    ho_process(m, src, body);
+    verdict ho_live == 1:
+        ho_lpush(m, src, ho_snap(m, src));
+    ;
+;
+
+// if / nextlaw / otherwise. Các điều kiện nextlaw được đánh giá trước các nhánh (như C++).
+invoke ho_if(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    ho_eval(m, src, ho_child(m, n, 0));
+    establish origin_integer32 nc = chlen(m, n);
+    establish origin_integer32 pairs = nc / 2;
+    establish origin_integer32 hasels = nc % 2;
+    establish origin_integer32 pi = 1;
+    endure pi < pairs:
+        ho_eval(m, src, ho_child(m, n, 2 * pi));
+        pi = pi + 1;
+    ;
+    establish origin_integer32 base = ho_snap(m, src);
+    establish origin_integer32 lb = ho_lst;
+    ho_run_branch(m, src, base, ho_child(m, n, 1));
+    pi = 1;
+    endure pi < pairs:
+        ho_run_branch(m, src, base, ho_child(m, n, 2 * pi + 1));
+        pi = pi + 1;
+    ;
+    verdict hasels == 1:
+        ho_run_branch(m, src, base, ho_child(m, n, nc - 1));
+    ;
+    verdict hasels == 0:
+        ho_lpush(m, src, base);
+    ;
+    ho_merge(m, src, base, lb, 1);
+;
+
+invoke ho_cx_push(m: spatial_link_core_to origin_integer32, src: inscription, isloop: origin_integer32, depth: origin_integer32, bb: origin_integer32, cb: origin_integer32):
+    verdict ho_cxt >= HO_CXMAX:
+        ho_fail(src, 16, 0 - 1, 0 - 1);
+    ;
+    verdict ho_cxt < HO_CXMAX:
+        *(m + HO_CX + 4 * ho_cxt) = isloop;
+        *(m + HO_CX + 4 * ho_cxt + 1) = depth;
+        *(m + HO_CX + 4 * ho_cxt + 2) = bb;
+        *(m + HO_CX + 4 * ho_cxt + 3) = cb;
+        ho_cxt = ho_cxt + 1;
+    ;
+;
+
+// Thân vòng lặp: CS phải bằng base (ô đang có trạng thái không đổi).
+invoke ho_req_cs(m: spatial_link_core_to origin_integer32, src: inscription, base: origin_integer32, w: origin_integer32):
+    establish origin_integer32 i = 0;
+    endure i < 512:
+        establish origin_integer32 bv = *(m + base + i);
+        verdict bv >= 0:
+            establish origin_integer32 cv = *(m + HO_CS + i);
+            verdict cv < 0:
+                cv = bv;
+            ;
+            verdict cv != bv:
+                ho_fail(src, 14, *(m + HO_IDS + i), w);
+            ;
+        ;
+        i = i + 1;
+    ;
+;
+
+invoke ho_req_snap(m: spatial_link_core_to origin_integer32, src: inscription, base: origin_integer32, snap: origin_integer32, w: origin_integer32):
+    establish origin_integer32 i = 0;
+    endure i < 512:
+        establish origin_integer32 bv2 = *(m + base + i);
+        verdict bv2 >= 0:
+            establish origin_integer32 cv2 = *(m + snap + i);
+            verdict cv2 < 0:
+                cv2 = bv2;
+            ;
+            verdict cv2 != bv2:
+                ho_fail(src, 14, *(m + HO_IDS + i), w);
+            ;
+        ;
+        i = i + 1;
+    ;
+;
+
+// while / for. its = vị trí đầu tên biến lặp của for, -1 nếu while.
+invoke ho_loop(m: spatial_link_core_to origin_integer32, src: inscription, cond: origin_integer32, body: origin_integer32, its: origin_integer32):
+    ho_eval(m, src, cond);
+    establish origin_integer32 base = ho_snap(m, src);
+    establish origin_integer32 depth = ho_sct;
+    establish origin_integer32 bb = ho_brt;
+    establish origin_integer32 cb = ho_cnt;
+    ho_cx_push(m, src, 1, depth, bb, cb);
+    ho_push(m, src);
+    verdict its != 0 - 1:
+        ho_nspush(m, src, its, 0 - 1);
+    ;
+    ho_process(m, src, body);
+    verdict ho_live == 1:
+        ho_req_cs(m, src, base, 4);
+    ;
+    ho_cxt = ho_cxt - 1;
+    establish origin_integer32 q = cb;
+    endure q < ho_cnt:
+        ho_req_snap(m, src, base, *(m + HO_CNT + q), 5);
+        q = q + 1;
+    ;
+    ho_pop(m, src);
+    establish origin_integer32 lb = ho_lst;
+    q = bb;
+    endure q < ho_brt:
+        ho_lpush(m, src, *(m + HO_BRK + q));
+        q = q + 1;
+    ;
+    ho_lpush(m, src, base);
+    ho_merge(m, src, base, lb, 3);
+    ho_brt = bb;
+    ho_cnt = cb;
+;
+
+// fate / recognition. Nhánh mặc định: bit 0 của op bằng 1; mẫu (nếu có) là con đầu tiên.
+invoke ho_switch(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    ho_eval(m, src, ho_child(m, n, 0));
+    establish origin_integer32 base = ho_snap(m, src);
+    establish origin_integer32 bb = ho_brt;
+    establish origin_integer32 cb = ho_cnt;
+    ho_cx_push(m, src, 0, ho_sct, bb, cb);
+    establish origin_integer32 lb = ho_lst;
+    establish origin_integer32 has_def = 0;
+    establish origin_integer32 cs = nget(m, n, 8);
+    endure cs != 0 - 1:
+        verdict nget(m, cs, 1) % 2 == 1:
+            has_def = 1;
+        ;
+        ho_snap_load(m, base);
+        ho_live = 1;
+        verdict chlen(m, cs) == 2:
+            ho_eval(m, src, ho_child(m, cs, 0));
+        ;
+        ho_process(m, src, ho_child(m, cs, chlen(m, cs) - 1));
+        verdict ho_live == 1:
+            ho_lpush(m, src, ho_snap(m, src));
+        ;
+        cs = nget(m, cs, 7);
+    ;
+    ho_cxt = ho_cxt - 1;
+    verdict has_def == 0:
+        ho_lpush(m, src, base);
+    ;
+    establish origin_integer32 q = bb;
+    endure q < ho_brt:
+        ho_lpush(m, src, *(m + HO_BRK + q));
+        q = q + 1;
+    ;
+    ho_merge(m, src, base, lb, 2);
+    ho_brt = bb;
+    ho_cnt = cb;
+;
+
+// break (is_break = 1) hoặc continue (0).
+invoke ho_jump(m: spatial_link_core_to origin_integer32, src: inscription, is_break: origin_integer32):
+    establish origin_integer32 target = 0 - 1;
+    establish origin_integer32 q = ho_cxt - 1;
+    endure q >= 0:
+        verdict target < 0:
+            verdict is_break == 1:
+                target = q;
+            ;
+            verdict is_break == 0:
+                verdict *(m + HO_CX + 4 * q) == 1:
+                    target = q;
+                ;
+            ;
+        ;
+        q = q - 1;
+    ;
+    verdict target >= 0:
+        ho_leak_from(m, src, *(m + HO_CX + 4 * target + 1));
+        verdict is_break == 1:
+            *(m + HO_BRK + ho_brt) = ho_snap(m, src);
+            ho_brt = ho_brt + 1;
+        ;
+        verdict is_break == 0:
+            *(m + HO_CNT + ho_cnt) = ho_snap(m, src);
+            ho_cnt = ho_cnt + 1;
+        ;
+    ;
+    ho_live = 0;
+;
+
+invoke ho_return(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    establish origin_integer32 v = ho_bind(m, src, ho_child(m, n, 0));
+    verdict ho_cur_ret == 1:
+        verdict v == 0:
+            ho_fail(src, 15, 0 - 1, 0 - 1);
+        ;
+    ;
+    verdict ho_bad == 0:
+        verdict v == 1:
+            ho_saw = 1;
+        ;
+    ;
+    ho_leak_from(m, src, 0);
+    ho_live = 0;
+;
+
+// ---------- câu lệnh ----------
+
+invoke ho_stmt(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    establish origin_integer32 k = nget(m, n, 0);
+    verdict k == NK_VarDecl:
+        ho_declare(m, src, n);
+    ;
+    verdict k == NK_Block:
+        ho_push(m, src);
+        establish origin_integer32 bi = 0;
+        endure bi < chlen(m, n):
+            ho_process(m, src, ho_child(m, n, bi));
+            bi = bi + 1;
+        ;
+        ho_pop(m, src);
+    ;
+    verdict k == NK_ExprStmt:
+        ho_eval(m, src, ho_child(m, n, 0));
+    ;
+    verdict k == NK_IfStmt:
+        ho_if(m, src, n);
+    ;
+    verdict k == NK_WhileStmt:
+        ho_loop(m, src, ho_child(m, n, 0), ho_child(m, n, 1), 0 - 1);
+    ;
+    verdict k == NK_ForStmt:
+        verdict chlen(m, n) == 2:
+            ho_loop(m, src, ho_child(m, n, 0), ho_child(m, n, 1), nget(m, n, 4));
+        ;
+        verdict chlen(m, n) != 2:
+            ho_loop(m, src, 0 - 1, ho_child(m, n, 0), nget(m, n, 4));
+        ;
+    ;
+    verdict k == NK_SwitchStmt:
+        ho_switch(m, src, n);
+    ;
+    verdict k == NK_ReturnStmt:
+        ho_return(m, src, n);
+    ;
+    verdict k == NK_BreakStmt:
+        ho_jump(m, src, 1);
+    ;
+    verdict k == NK_ContinueStmt:
+        ho_jump(m, src, 0);
+    ;
+    verdict k == NK_NamespaceDecl:
+        establish origin_integer32 ni = 0;
+        endure ni < chlen(m, n):
+            ho_process(m, src, ho_child(m, n, ni));
+            ni = ni + 1;
+        ;
+    ;
+    verdict k == NK_ExportDecl:
+        ho_process(m, src, ho_child(m, n, 0));
+    ;
+    verdict ho_known_stmt(k) == 0:
+        ho_eval(m, src, n);
+    ;
+;
+
+// Các loại câu lệnh không cần kiểm tra biểu thức ở đây (hàm, khai báo, cấu hình).
+invoke ho_known_stmt(k: origin_integer32) -> origin_integer32:
+    verdict k == NK_VarDecl:
+        deliverance 1;
+    ;
+    verdict k == NK_Block:
+        deliverance 1;
+    ;
+    verdict k == NK_ExprStmt:
+        deliverance 1;
+    ;
+    verdict k == NK_IfStmt:
+        deliverance 1;
+    ;
+    verdict k == NK_WhileStmt:
+        deliverance 1;
+    ;
+    verdict k == NK_ForStmt:
+        deliverance 1;
+    ;
+    verdict k == NK_SwitchStmt:
+        deliverance 1;
+    ;
+    verdict k == NK_ReturnStmt:
+        deliverance 1;
+    ;
+    verdict k == NK_BreakStmt:
+        deliverance 1;
+    ;
+    verdict k == NK_ContinueStmt:
+        deliverance 1;
+    ;
+    verdict k == NK_NamespaceDecl:
+        deliverance 1;
+    ;
+    verdict k == NK_ExportDecl:
+        deliverance 1;
+    ;
+    verdict k == NK_FuncDef:
+        deliverance 1;
+    ;
+    verdict k == NK_GenesisDecl:
+        deliverance 1;
+    ;
+    verdict k == NK_IncorporateStmt:
+        deliverance 1;
+    ;
+    verdict k == NK_SanctionBlock:
+        deliverance 1;
+    ;
+    verdict k == NK_GenesisKeywordBlock:
+        deliverance 1;
+    ;
+    verdict k == NK_InitializeHeavenStmt:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Một câu lệnh: chỉ xử lý khi luồng còn tới được và chưa có lỗi.
+invoke ho_process(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    verdict n != 0 - 1:
+        verdict ho_live == 1:
+            verdict ho_bad == 0:
+                ho_stmt(m, src, n);
+            ;
+        ;
+    ;
+;
+
+// ---------- hàm, chương trình ----------
+
+// Thu thập FuncDef theo thứ tự xuất hiện (Program, NamespaceDecl, ExportDecl).
+invoke ho_collect(m: spatial_link_core_to origin_integer32, n: origin_integer32):
+    verdict n != 0 - 1:
+        ho_collect_node(m, n);
+    ;
+;
+
+invoke ho_collect_node(m: spatial_link_core_to origin_integer32, n: origin_integer32):
+    establish origin_integer32 k = nget(m, n, 0);
+    verdict k == NK_Program:
+        establish origin_integer32 ci = 0;
+        endure ci < chlen(m, n):
+            ho_collect(m, ho_child(m, n, ci));
+            ci = ci + 1;
+        ;
+    ;
+    verdict k == NK_NamespaceDecl:
+        establish origin_integer32 cj = 0;
+        endure cj < chlen(m, n):
+            ho_collect(m, ho_child(m, n, cj));
+            cj = cj + 1;
+        ;
+    ;
+    verdict k == NK_ExportDecl:
+        ho_collect(m, ho_child(m, n, 0));
+    ;
+    verdict k == NK_FuncDef:
+        *(m + HO_FN + ho_nf) = n;
+        ho_nf = ho_nf + 1;
+    ;
+;
+
+invoke ho_reset(m: spatial_link_core_to origin_integer32):
+    ho_nid = 0;
+    ho_live = 1;
+    ho_saw = 0;
+    ho_nst = 0;
+    ho_sct = 0;
+    ho_owt = 0;
+    ho_cxt = 0;
+    ho_brt = 0;
+    ho_cnt = 0;
+    ho_lst = 0;
+    ho_sp = 0;
+    establish origin_integer32 ri = 0;
+    endure ri < 512:
+        *(m + HO_CS + ri) = 0 - 1;
+        ri = ri + 1;
+    ;
+;
+
+// Kiểm tra một hàm (bỏ qua hàm extern không có thân).
+invoke ho_check_fn(m: spatial_link_core_to origin_integer32, src: inscription, f: origin_integer32):
+    ho_saw = 0;
+    verdict chlen(m, f) != 0:
+        ho_reset(m);
+        ho_cur_ret = 0;
+        verdict ho_isptr(m, f) == 1:
+            verdict ho_retowned(m, src, nget(m, f, 4)) == 1:
+                ho_cur_ret = 1;
+            ;
+        ;
+        ho_push(m, src);
+        establish origin_integer32 pa = nget(m, f, 8);
+        endure pa != 0 - 1:
+            ho_add_param(m, src, pa);
+            pa = nget(m, pa, 7);
+        ;
+        ho_process(m, src, ho_child(m, f, 0));
+        ho_pop(m, src);
+    ;
+;
+
+// Các câu lệnh ở mức đầu chương trình.
+invoke ho_check_top(m: spatial_link_core_to origin_integer32, src: inscription, prog: origin_integer32):
+    ho_reset(m);
+    ho_cur_ret = 0;
+    ho_push(m, src);
+    establish origin_integer32 ti = 0;
+    endure ti < chlen(m, prog):
+        ho_process(m, src, ho_child(m, prog, ti));
+        ti = ti + 1;
+    ;
+    ho_pop(m, src);
+;
+
+// Điểm vào: pass 1 tìm hàm trả về con trỏ sở hữu (lặp tới điểm cố định), pass 2 kiểm tra đầy đủ.
+invoke ho_check_all(m: spatial_link_core_to origin_integer32, src: inscription, prog: origin_integer32):
+    ho_nf = 0;
+    ho_collect(m, prog);
+    establish origin_integer32 i = 0;
+    endure i < ho_nf:
+        *(m + HO_FO + i) = 0;
+        i = i + 1;
+    ;
+    establish origin_integer32 it = 0;
+    endure it <= ho_nf:
+        establish origin_integer32 changed = 0;
+        i = 0;
+        endure i < ho_nf:
+            establish origin_integer32 f = *(m + HO_FN + i);
+            verdict ho_isptr(m, f) == 1:
+                establish origin_integer32 ci = ho_canon(m, src, f);
+                verdict *(m + HO_FO + ci) == 0:
+                    ho_bad = 0;
+                    ho_quiet = 1;
+                    ho_check_fn(m, src, f);
+                    verdict ho_saw == 1:
+                        *(m + HO_FO + ci) = 1;
+                        changed = 1;
+                    ;
+                ;
+            ;
+            i = i + 1;
+        ;
+        verdict changed == 0:
+            absolute_severance;
+        ;
+        it = it + 1;
+    ;
+    ho_quiet = 0;
+    ho_bad = 0;
+    i = 0;
+    endure i < ho_nf:
+        ho_check_fn(m, src, *(m + HO_FN + i));
+        i = i + 1;
+    ;
+    ho_check_top(m, src, prog);
+;
+
+// ---------- main ----------
+invoke main() -> origin_integer32:
+    establish inscription src = revelation<->read_archive(invocation_arguments(0));
+    establish origin_integer32 n = chain<->cardinality(src);
+    establish spatial_link_core_to origin_integer32 m = bare_genesis(HO_END * 4 + 64);
+    establish origin_integer32 lx = lex_all(src, n, m);
+    verdict lx < 0:
+        revelation(0 - 1);
+        primordial_release(m);
+        deliverance 2;
+    ;
+    establish origin_integer32 root = p_program(src, m);
+    verdict perr != 0:
+        revelation(0 - 1);
+        primordial_release(m);
+        deliverance 2;
+    ;
+    establish origin_integer32 sv = validate_sanctions(m, root);
+    verdict sv == 1:
+        revelation(0 - 1);
+        primordial_release(m);
+        deliverance 1;
+    ;
+    ho_check_all(m, src, root);
+    primordial_release(m);
+    verdict ho_bad == 1:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
