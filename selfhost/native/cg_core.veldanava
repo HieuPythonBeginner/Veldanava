@@ -19,6 +19,8 @@ establish origin_integer32 cg_lt_n = 0;
 establish origin_integer32 cg_sc_n = 0;
 establish origin_integer32 cg_lp_n = 0;
 establish origin_integer32 cg_slots = 0;
+establish origin_integer32 cg_cl_n = 0;     // số lớp đã đăng ký trong CG_CL
+establish origin_integer32 cg_fd_n = 0;     // số trường đã đăng ký trong CG_FD
 establish origin_integer32 cg_gt_n = 0;
 establish origin_integer32 cg_hid_n = 0;
 establish origin_integer32 CT_DOMAIN = 0;
@@ -263,6 +265,13 @@ invoke cg_expr(m: spatial_link_core_to origin_integer32, src: inscription, n: or
         deliverance T_I32;
     ;
     verdict nget(m, n, 0) == NK_Identifier:
+        establish origin_integer32 lcl = cg_find_local(m, cg_nname(m, src, n));
+        verdict lcl >= 0:
+            verdict cg_is_cls_entry(m, lcl) == 1:
+                cg_fail(m, "biến kiểu lớp chưa dùng được như giá trị khi biên dịch native");
+                deliverance T_I32;
+            ;
+        ;
         establish origin_integer32 r = cg_resolve(m, cg_nname(m, src, n));
         verdict r != CG_NONE:
             verdict cg_var_type(m, r) == CT_ARR:
@@ -302,6 +311,9 @@ invoke cg_expr(m: spatial_link_core_to origin_integer32, src: inscription, n: or
             cg_b(m, 72); cg_b(m, 99); cg_b(m, 0);           // movsxd rax, dword [rax]
         ;
         deliverance et;
+    ;
+    verdict nget(m, n, 0) == NK_MemberExpr:
+        deliverance cg_field_read(m, src, n);
     ;
     cg_fail(m, "biểu thức này chưa được hỗ trợ khi biên dịch native");
     deliverance T_I32;
@@ -940,6 +952,11 @@ invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, 
             deliverance cg_call_t;
         ;
     ;
+    verdict nget(m, c, 1) == 1 conjunction nget(m, c, 3) == 0:
+        verdict cg_recv_is_cls(m, src, c) == 1:
+            deliverance cg_method_call(m, src, c);
+        ;
+    ;
     verdict cg_io_call(m, src, c) == 1:
         deliverance cg_call_t;
     ;
@@ -1005,17 +1022,7 @@ invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, 
     establish origin_integer32 p2 = nget(m, fnode, 8);
     establish origin_integer32 j = 0;
     endure j < np:
-        establish origin_integer32 pty = tc_ntype(m, p2);
-        verdict cg_is_arr_type(pty) == 1:
-            cg_push_array_arg(m, src, a2);
-        ;
-        verdict cg_is_arr_type(pty) == 0:
-            establish origin_integer32 t = cg_expr(m, src, a2);
-            verdict cg_assignable(m, pty, t) == 0:
-                cg_fail(m, "đối số sai kiểu khi biên dịch native");
-            ;
-            cg_push_val(m, t);
-        ;
+        cg_push_one(m, src, a2, tc_ntype(m, p2));
         a2 = nget(m, a2, 7);
         p2 = nget(m, p2, 7);
         j = j + 1;
@@ -1098,7 +1105,12 @@ invoke cg_stmt(m: spatial_link_core_to origin_integer32, src: inscription, n: or
         ;
         verdict vt != CT_ARR:
             verdict vt != CT_ARR64:
-                cg_vardecl(m, src, n, nget(m, n, 4));
+                verdict cg_cls_find(m, vt) >= 0:
+                    cg_declare_cls(m, src, n);
+                ;
+                verdict cg_cls_find(m, vt) < 0:
+                    cg_vardecl(m, src, n, nget(m, n, 4));
+                ;
             ;
         ;
     ;
@@ -1231,7 +1243,14 @@ invoke cg_function(m: spatial_link_core_to origin_integer32, src: inscription, f
             *(m + CG_LT + 8 * ai + 7) = 1;
             before = before + 2;
         ;
-        verdict arr == 0:
+        establish origin_integer32 ci0 = cg_cls_find(m, pt);
+        verdict ci0 >= 0:
+            cg_lt_add(m, cg_nname(m, src, p), pt, 16 + 8 * (total - before - 1));
+            *(m + CG_LT + 8 * (cg_lt_n - 1) + 4) = ci0;
+            *(m + CG_LT + 8 * (cg_lt_n - 1) + 7) = 3;
+            before = before + 1;
+        ;
+        verdict arr == 0 conjunction ci0 < 0:
             verdict cg_is_int(pt) == 0:
                 verdict pair == 0:
                     cg_fail(m, "tham số kiểu này chưa được hỗ trợ khi biên dịch native");
@@ -1442,6 +1461,11 @@ invoke cg_program(m: spatial_link_core_to origin_integer32, src: inscription, ro
     endure s >= 0:
         verdict nget(m, s, 0) == NK_IncorporateStmt:
             cg_incorporate_mod(m, src, s, msrc, mroot);
+        ;
+        verdict nget(m, s, 0) == NK_GenesisDecl:
+            verdict tc_is_kind(m, s, "genus") alternity tc_is_kind(m, s, "composaggregate"):
+                cg_class_add(m, src, s);
+            ;
         ;
         verdict nget(m, s, 0) == NK_FuncDef:
             // C++: hàm extern (genesis foreign) không có thân, bỏ qua; bit 0 của slot 1 là isx.
@@ -1732,6 +1756,9 @@ invoke cg_logical(m: spatial_link_core_to origin_integer32, src: inscription, b:
 invoke cg_assign(m: spatial_link_core_to origin_integer32, src: inscription, b: origin_integer32) -> origin_integer32:
     establish origin_integer32 lhs = nget(m, b, 5);
     establish origin_integer32 rhs = nget(m, lhs, 7);
+    verdict nget(m, lhs, 0) == NK_MemberExpr:
+        deliverance cg_field_write(m, src, b);
+    ;
     verdict nget(m, lhs, 0) == NK_UnaryExpr:
         verdict nget(m, lhs, 1) == UO_Deref:
             establish origin_integer32 dv = cg_expr(m, src, rhs);
@@ -2179,6 +2206,9 @@ invoke cg_global_one(m: spatial_link_core_to origin_integer32, src: inscription,
     ;
     establish origin_integer32 init = nget(m, n, 5);
     establish origin_integer32 ty = tc_ntype(m, n);
+    verdict cg_cls_find(m, ty) >= 0:
+        cg_fail(m, "biến kiểu lớp toàn cục chưa hỗ trợ khi biên dịch native");
+    ;
     verdict ty == CT_ARR:
         cg_global_arr_top(m, src, name, init);
     ;
@@ -2209,7 +2239,11 @@ invoke cg_global_inits(m: spatial_link_core_to origin_integer32, src: inscriptio
                 cg_global_one(m, src, s, nget(m, s, 1));
             ;
             verdict nget(m, s, 2) != hlit("vessel_of_creation"):
-                cg_fail(m, "khai báo top-level chưa được hỗ trợ khi biên dịch native");
+                verdict tc_is_kind(m, s, "genus") == 0:
+                    verdict tc_is_kind(m, s, "composaggregate") == 0:
+                        cg_fail(m, "khai báo top-level chưa được hỗ trợ khi biên dịch native");
+                    ;
+                ;
             ;
         ;
         s = nget(m, s, 7);
@@ -3717,4 +3751,285 @@ invoke cg_param_at(m: spatial_link_core_to origin_integer32, f: origin_integer32
         j = j + 1;
     ;
     deliverance p;
+;
+
+// ---------------------------------------------------- lớp (genus / composaggregate) ----
+// C++: register_class, cls_var/cls_base/cls_field, field_read/field_write, push_struct_arg,
+// method_call, declare_cls. Bảng CG_CL (4 ô mỗi lớp): [0] tên, [1] số trường, [2] vị trí trường trong CG_FD.
+// Bảng CG_FD (2 ô mỗi trường): [0] tên, [1] kiểu (origin_integer32). Biến cục bộ kiểu lớp trong CG_LT:
+// ô 1 = id lớp, ô 4 = chỉ số lớp, ô 7 = 2 (khối trường nằm trên khung) hoặc 3 (con trỏ tới khối, tham số).
+
+// Chỉ số lớp có tên t trong CG_CL; -1 nếu t không phải lớp.
+invoke cg_cls_find(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
+    establish origin_integer32 i = 0;
+    endure i < cg_cl_n:
+        verdict *(m + CG_CL + 4 * i) == t:
+            deliverance i;
+        ;
+        i = i + 1;
+    ;
+    deliverance 0 - 1;
+;
+
+// Khóa method "Lớp.tên" (ID văn bản), dùng làm tên mục trong CG_FN.
+invoke cg_method_key(m: spatial_link_core_to origin_integer32, cls: origin_integer32, meth: origin_integer32) -> origin_integer32:
+    deliverance tx_cat(m, tx_cat(m, cls, tx_lit(m, ".")), meth);
+;
+
+// Đăng ký lớp và method (C++: register_class). Chỉ trường origin_integer32 được hỗ trợ.
+invoke cg_class_add(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32):
+    verdict cg_cl_n >= CG_CLMAX:
+        cg_fail(m, "quá nhiều lớp khi biên dịch native");
+    ;
+    verdict cg_cl_n < CG_CLMAX:
+        establish origin_integer32 cname = tc_gname(m, src, s);
+        establish origin_integer32 base = CG_CL + 4 * cg_cl_n;
+        *(m + base) = cname;
+        *(m + base + 1) = 0;
+        *(m + base + 2) = cg_fd_n;
+        establish origin_integer32 body = tc_kid(m, s, 0);
+        verdict body >= 0 conjunction nget(m, body, 0) == NK_Block:
+            establish origin_integer32 st = nget(m, body, 5);
+            endure st != 0 - 1:
+                verdict nget(m, st, 0) == NK_VarDecl:
+                    verdict tc_ntype(m, st) != T_I32:
+                        cg_fail(m, "trường lớp chỉ hỗ trợ origin_integer32 khi biên dịch native");
+                    ;
+                    verdict tc_ntype(m, st) == T_I32:
+                        *(m + CG_FD + 2 * cg_fd_n) = tc_nname(m, src, st);
+                        *(m + CG_FD + 2 * cg_fd_n + 1) = T_I32;
+                        cg_fd_n = cg_fd_n + 1;
+                        *(m + base + 1) = *(m + base + 1) + 1;
+                    ;
+                ;
+                verdict nget(m, st, 0) == NK_FuncDef:
+                    establish origin_integer32 mret = tc_ntype(m, st);
+                    verdict mret == T_EMPTY:
+                        mret = T_NIH;
+                    ;
+                    cg_fn_add(m, cg_method_key(m, cname, tc_nname(m, src, st)), st, mret);
+                ;
+                verdict nget(m, st, 0) != NK_VarDecl conjunction nget(m, st, 0) != NK_FuncDef:
+                    cg_fail(m, "thành phần này của lớp chưa được hỗ trợ khi biên dịch native");
+                ;
+                st = nget(m, st, 7);
+            ;
+        ;
+        cg_cl_n = cg_cl_n + 1;
+    ;
+;
+
+// Chỉ số trường fname trong lớp ci; -1 nếu không có (C++: cls_field).
+invoke cg_fld_index(m: spatial_link_core_to origin_integer32, ci: origin_integer32, fname: origin_integer32) -> origin_integer32:
+    establish origin_integer32 off = *(m + CG_CL + 4 * ci + 2);
+    establish origin_integer32 nf = *(m + CG_CL + 4 * ci + 1);
+    establish origin_integer32 j = 0;
+    endure j < nf:
+        verdict *(m + CG_FD + 2 * (off + j)) == fname:
+            deliverance j;
+        ;
+        j = j + 1;
+    ;
+    deliverance 0 - 1;
+;
+
+// Mục CG_LT có phải biến kiểu lớp (cục bộ hoặc tham số) không.
+invoke cg_is_cls_entry(m: spatial_link_core_to origin_integer32, li: origin_integer32) -> origin_integer32:
+    verdict *(m + CG_LT + 8 * li + 7) == 2:
+        deliverance 1;
+    ;
+    verdict *(m + CG_LT + 8 * li + 7) == 3:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Biến kiểu lớp từ nút Identifier obj; trả chỉ số mục CG_LT, báo lỗi nếu không phải (C++: cls_var).
+invoke cg_cls_local(m: spatial_link_core_to origin_integer32, src: inscription, obj: origin_integer32) -> origin_integer32:
+    verdict nget(m, obj, 0) != NK_Identifier:
+        cg_fail(m, "truy cập lớp khi biên dịch native chỉ nhận tên một biến kiểu lớp");
+        deliverance 0;
+    ;
+    establish origin_integer32 li = cg_find_local(m, cg_nname(m, src, obj));
+    verdict li < 0:
+        cg_fail(m, "biến kiểu lớp không tồn tại trong phạm vi hiện tại khi biên dịch native");
+        deliverance 0;
+    ;
+    verdict cg_is_cls_entry(m, li) == 0:
+        cg_fail(m, "biến này không phải kiểu lớp khi biên dịch native");
+    ;
+    deliverance li;
+;
+
+// Lời gọi c có receiver là biến kiểu lớp không (1/0).
+invoke cg_recv_is_cls(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
+    establish origin_integer32 r = nget(m, c, 5);
+    verdict r < 0:
+        deliverance 0;
+    ;
+    verdict nget(m, r, 0) != NK_Identifier:
+        deliverance 0;
+    ;
+    establish origin_integer32 li = cg_find_local(m, cg_nname(m, src, r));
+    verdict li < 0:
+        deliverance 0;
+    ;
+    deliverance cg_is_cls_entry(m, li);
+;
+
+// rax = địa chỉ khối trường: biến cục bộ dùng lea, tham số đọc con trỏ trong ô (C++: cls_base).
+invoke cg_cls_base(m: spatial_link_core_to origin_integer32, li: origin_integer32):
+    verdict *(m + CG_LT + 8 * li + 7) == 3:
+        cg_load_local(m, *(m + CG_LT + 8 * li + 2));
+    ;
+    verdict *(m + CG_LT + 8 * li + 7) == 2:
+        cg_lea_local(m, *(m + CG_LT + 8 * li + 2));
+    ;
+;
+
+// Đọc trường: movsxd rax, dword [base + 4*idx] (C++: field_read).
+invoke cg_field_read(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
+    establish origin_integer32 li = cg_cls_local(m, src, nget(m, n, 5));
+    establish origin_integer32 ci = *(m + CG_LT + 8 * li + 4);
+    establish origin_integer32 idx = cg_fld_index(m, ci, tc_name_at(m, src, nget(m, n, 4)));
+    verdict idx < 0:
+        cg_fail(m, "lớp không có trường này khi biên dịch native");
+    ;
+    verdict idx >= 0:
+        cg_cls_base(m, li);
+        cg_b(m, 72); cg_b(m, 99); cg_b(m, 128);          // movsxd rax, dword [rax+disp32]
+        cg_imm32(m, 4 * idx);
+    ;
+    deliverance T_I32;
+;
+
+// Ghi trường: giá trị vào [base + 4*idx] (C++: field_write). Trả kiểu i32.
+invoke cg_field_write(m: spatial_link_core_to origin_integer32, src: inscription, b: origin_integer32) -> origin_integer32:
+    establish origin_integer32 lhs = nget(m, b, 5);
+    establish origin_integer32 rhs = nget(m, lhs, 7);
+    establish origin_integer32 li = cg_cls_local(m, src, nget(m, lhs, 5));
+    establish origin_integer32 ci = *(m + CG_LT + 8 * li + 4);
+    establish origin_integer32 idx = cg_fld_index(m, ci, tc_name_at(m, src, nget(m, lhs, 4)));
+    verdict idx < 0:
+        cg_fail(m, "lớp không có trường này khi biên dịch native");
+    ;
+    establish origin_integer32 rt = cg_expr(m, src, rhs);
+    verdict cg_assignable(m, T_I32, rt) == 0:
+        cg_fail(m, "không gán được kiểu cho trường khi biên dịch native");
+    ;
+    cg_b(m, 80);                                         // push rax (giá trị)
+    cg_cls_base(m, li);
+    cg_b(m, 89);                                         // pop rcx
+    cg_b(m, 137); cg_b(m, 136);                          // mov [rax+disp32], ecx
+    cg_imm32(m, 4 * idx);
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 200);             // mov rax, rcx
+    deliverance T_I32;
+;
+
+// Đẩy biến kiểu lớp a làm đối số kiểu pty: địa chỉ khối trường, 1 ô (C++: push_struct_arg).
+invoke cg_push_cls_arg(m: spatial_link_core_to origin_integer32, src: inscription, a: origin_integer32, pty: origin_integer32):
+    establish origin_integer32 li = cg_cls_local(m, src, a);
+    verdict *(m + CG_LT + 8 * li + 1) != pty:
+        cg_fail(m, "đối số kiểu lớp không khớp kiểu tham số khi biên dịch native");
+    ;
+    cg_cls_base(m, li);
+    cg_b(m, 80);                                         // push rax
+;
+
+// Đẩy một đối số theo kiểu tham số pty: lớp, mảng, hoặc giá trị vô hướng/cặp.
+invoke cg_push_one(m: spatial_link_core_to origin_integer32, src: inscription, a: origin_integer32, pty: origin_integer32):
+    verdict cg_cls_find(m, pty) >= 0:
+        cg_push_cls_arg(m, src, a, pty);
+    ;
+    verdict cg_cls_find(m, pty) < 0:
+        verdict cg_is_arr_type(pty) == 1:
+            cg_push_array_arg(m, src, a);
+        ;
+        verdict cg_is_arr_type(pty) == 0:
+            establish origin_integer32 t = cg_expr(m, src, a);
+            verdict cg_assignable(m, pty, t) == 0:
+                cg_fail(m, "đối số sai kiểu khi biên dịch native");
+            ;
+            cg_push_val(m, t);
+        ;
+    ;
+;
+
+// Gọi method c của biến kiểu lớp: self là ô đầu, rồi các đối số (C++: method_call).
+invoke cg_method_call(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
+    establish origin_integer32 li = cg_cls_local(m, src, nget(m, c, 5));
+    establish origin_integer32 ci = *(m + CG_LT + 8 * li + 4);
+    establish origin_integer32 fi = cg_fn_find(m, cg_method_key(m, *(m + CG_CL + 4 * ci), cg_nname(m, src, c)));
+    verdict fi < 0:
+        cg_fail(m, "method này chưa được hỗ trợ khi biên dịch native");
+        deliverance T_NIH;
+    ;
+    establish origin_integer32 fnode = *(m + CG_FN + 5 * fi + 3);
+    establish origin_integer32 label = *(m + CG_FN + 5 * fi + 1);
+    establish origin_integer32 ret = *(m + CG_FN + 5 * fi + 2);
+    establish origin_integer32 np = nget(m, fnode, 9);
+    establish origin_integer32 na = cg_count_args(m, c);
+    verdict na + 1 != np:
+        cg_fail(m, "số đối số method không khớp khi biên dịch native");
+        deliverance ret;
+    ;
+    cg_cls_base(m, li);
+    cg_b(m, 80);                                         // push self (địa chỉ khối trường)
+    establish origin_integer32 a2 = cg_first_arg(m, c);
+    establish origin_integer32 p2 = nget(m, nget(m, fnode, 8), 7);   // bỏ self
+    establish origin_integer32 j = 1;
+    endure j < np:
+        cg_push_one(m, src, a2, tc_ntype(m, p2));
+        a2 = nget(m, a2, 7);
+        p2 = nget(m, p2, 7);
+        j = j + 1;
+    ;
+    cg_call(m, label);
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 196);             // add rsp, imm32
+    cg_imm32(m, 8 * cg_param_slots(m, fnode));
+    deliverance ret;
+;
+
+// Khai báo biến kiểu lớp trong thân hàm: khối trường trên khung, khởi tạo Lớp(a, b, ...) (C++: declare_cls).
+invoke cg_declare_cls(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    establish origin_integer32 name = tc_name_at(m, src, nget(m, n, 4));
+    establish origin_integer32 ty = tc_ntype(m, n);
+    establish origin_integer32 ci = cg_cls_find(m, ty);
+    establish origin_integer32 init = nget(m, n, 5);
+    establish origin_integer32 okc = 0;
+    verdict init >= 0:
+        verdict nget(m, init, 0) == NK_FuncCall conjunction nget(m, init, 1) == 0:
+            verdict cg_nname(m, src, init) == *(m + CG_CL + 4 * ci):
+                okc = 1;
+            ;
+        ;
+    ;
+    verdict okc == 0:
+        cg_fail(m, "biến kiểu lớp khi biên dịch native phải khởi tạo bằng Lớp(...)");
+    ;
+    verdict okc == 1:
+        establish origin_integer32 nf = *(m + CG_CL + 4 * ci + 1);
+        verdict cg_count_args(m, init) != nf:
+            cg_fail(m, "hàm dựng của lớp cần đúng một đối số cho mỗi trường khi biên dịch native");
+        ;
+        establish origin_integer32 nslots = (4 * nf + 7) / 8;
+        cg_slots = cg_slots + nslots;
+        establish origin_integer32 disp = 0 - 8 * cg_slots;
+        establish origin_integer32 a = cg_first_arg(m, init);
+        establish origin_integer32 k = 0;
+        endure a >= 0:
+            establish origin_integer32 t = cg_expr(m, src, a);
+            verdict cg_assignable(m, T_I32, t) == 0:
+                cg_fail(m, "đối số hàm dựng không gán được cho trường khi biên dịch native");
+            ;
+            cg_b(m, 137); cg_b(m, 133);                  // mov [rbp+disp32], eax
+            cg_imm32(m, disp + 4 * k);
+            k = k + 1;
+            a = nget(m, a, 7);
+        ;
+        cg_lt_add(m, name, ty, disp);
+        establish origin_integer32 li = cg_lt_n - 1;
+        *(m + CG_LT + 8 * li + 4) = ci;
+        *(m + CG_LT + 8 * li + 7) = 2;
+    ;
 ;

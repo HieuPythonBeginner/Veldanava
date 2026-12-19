@@ -13,7 +13,7 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
 | 1 | Bộ phân tích từ vựng (`lexer.cpp`) | Xong: `selfhost/lexer/lexer.veldanava` |
 | 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction) |
 | 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (đối chiếu 154/155 ca với C++; ca lệch `test_ref_mutation` do C++ dừng ở pass ownership trước), ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava` (158/158 khớp, kèm ca tự viết) |
-| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Đang làm: `check_gen` 24/24; `errcmp.py` 168/175 (7 ca còn lại: `Incorporate math`, lớp/struct, xem mục giai đoạn 4). Driver `cg_main` đủ chuỗi: lex → parse → sanction → ownership thường → heap → typecheck → sinh mã → ELF |
+| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Đang làm: `check_gen` 24/24; `errcmp.py` 175/175 khớp; còn khoảng cách mảng `array[origin_integer64]` làm tham số (xem mục giai đoạn 4). Driver `cg_main` đủ chuỗi: lex → parse → sanction → ownership thường → heap → typecheck → sinh mã → ELF |
 | 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Chưa bắt đầu (điều kiện: mục 4 còn khoảng cách bên dưới) |
 
 ## Giai đoạn 2: bộ phân tích cú pháp và AST
@@ -75,9 +75,9 @@ Kiểm chứng (từ gốc repo, cần `VELDANC`):
 - `build_gen.py /tmp/gen/cg.veldanava` rồi `check_gen.py /tmp/gen/cg.veldanava.bin`: 24/24 ca
   `tests/native` khớp ELF C++ từng byte và đầu ra với `.expected`.
 - `make_elf_case.py`, `check_blocks.py`: khối `Asm`, runtime và bộ ghi ELF khớp từng byte.
-- `errcmp.py` (`VELDANC=… GEN=cg.veldanava.bin`): 168/175 ca khớp mã thoát và, khi cả hai thành công,
+- `errcmp.py` (`VELDANC=… GEN=cg.veldanava.bin`): 175/175 ca khớp mã thoát và, khi cả hai thành công,
   khớp ELF từng byte (trên `tests/negative`, `tests/ownership`, `tests/native_errors`, `tests/positive`,
-  `tests/native`). 7 ca lệch, đều là "C++ biên dịch được, bản tự host báo `NATIVE ERROR`" (xem dưới).
+  `tests/native`).
 
 Phần đã port trong `cg_core.veldanava`: số học 32/64 bit, so sánh, logic, hàm người dùng, biến cục bộ
 và toàn cục (vô hướng, con trỏ, mảng literal), mảng cục bộ tĩnh `array[origin_integer32]` và
@@ -87,22 +87,18 @@ con trỏ `ptr` (`&`, `*`, số học, kiểm tra truy cập, kiểm tra phạm 
 `revelation` (in, `receive_line`, `read_archive`, `inscribe_archive`, `inscribe_bytes`, `inscribe_heap`),
 chuỗi (`chain<->*`, `origin_integer<->to_inscription`, nối `+`, f-string), in con trỏ, `invocation_count`,
 `invocation_arguments`, `labs`, `recognition`, Option/Result (`uncertainty`, `causality`),
-`initialize_heaven`, và khai báo Sanction trong thân.
+`initialize_heaven`, khai báo Sanction trong thân, `Incorporate math` (module `math` nạp từ
+`math_prefix.txt` cộng thân hàm từ `modules/math.veldanava`; kiểm module không nạp được là lỗi), và
+lớp `genus`/`composaggregate`: trường `origin_integer32`, method có `self`, khởi tạo `Lớp(...)` trên khung,
+đọc/ghi trường, truyền lớp làm tham số, gọi method (self là ô đầu tiên, như C++ `method_call`).
 
-Khoảng cách đã biết (bản tự host báo `NATIVE ERROR` thay vì sinh mã sai). 7 ca lệch:
+Khoảng cách đã biết (bản tự host báo `NATIVE ERROR` thay vì sinh mã sai):
 
-- `Incorporate math` (`abs`, `min`, `max`, `floor`, `ceil`, `sqrt`, `pow`, `sin`, `cos`, `tan`): C++ nạp
-  các hàm này kể cả khi không gọi; bản tự host chưa phát mã thân hàm. Ca: `test_incorporate`,
-  `test_math_stdlib`, `test_trig_table`, `native_errors/runtime_tan90` (`math<->tan`).
-- Khai báo top-level ngoài biến và hàm (lớp, struct, method): `method_zero_arg_self`,
-  `test_class_struct_backend`, `test_keyword_tour`.
 - Mảng `array[origin_integer64]` làm tham số hàm: C++ chấp nhận (`is_arr`), bản tự host báo lỗi.
   Toàn cục: C++ từ chối (`emit_global_init`), bản tự host cũng từ chối. Lấy địa chỉ `&a[i]` và
   `a[i] op= v` trên mảng i64 cũng bị từ chối ở cả hai. Không có ca nào trong `tests/` dùng các dạng này.
-- `labs`: cả C++ lẫn bản tự host đều từ chối `labs(...)` khi không khai báo `genesis foreign`; ca
-  `test_extern_labs` (có khai báo) khớp từng byte.
 
-Trạng thái: giai đoạn 4 CHƯA hoàn thành. Phần còn lại là 7 ca trên (cần port `Incorporate math` và lớp/struct).
+Trạng thái: giai đoạn 4 CHƯA hoàn thành về mặt đầy đủ tính năng: còn mảng i64 làm tham số (mục trên). Mọi ca trong `tests/native` và các ca lỗi/ownership đối chiếu đã khớp với C++.
 
 Ghi chú:
 - `cg_fail` ghi đè thông báo lỗi trước đó, nên thông báo cuối có thể không phải lỗi gốc.
