@@ -553,7 +553,7 @@ Incorporate math sanctioned_only abs, max;     // chỉ nhập hai hàm này
 | `math` | `modules/math.veldanava` | `abs`, `min`, `max`, `floor`, `ceil`, `sqrt`, `pow`, `sin`, `cos`, `tan` |
 | `chain` | `modules/chain.veldanava` | `rune_at`, `cardinality`, `concordance`, `fragment`, `rune_fusion`, `seek_rune` |
 | `origin_integer` | `modules/origin_integer.veldanava` | `to_inscription` |
-| `revelation` | `modules/revelation.veldanava` | `receive_line`, `read_archive`, `inscribe_archive`, `inscribe_bytes` |
+| `revelation` | `modules/revelation.veldanava` | `receive_line`, `read_archive`, `inscribe_archive`, `inscribe_bytes`, `inscribe_heap` |
 
 Ví dụ:
 

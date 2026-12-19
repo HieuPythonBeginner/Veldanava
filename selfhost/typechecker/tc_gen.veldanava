@@ -338,6 +338,9 @@ invoke tc_init_natives(m: spatial_link_core_to origin_integer32):
     tc_nat_begin(m, tx_lit(m, "revelation<->inscribe_bytes"), tx_lit(m, "origin_integer32"), 2, 0, 0);
     tc_nat_param(m, tx_lit(m, "inscription"));
     tc_nat_param(m, tx_lit(m, "array[origin_integer32]"));
+    tc_nat_begin(m, tx_lit(m, "revelation<->inscribe_heap"), tx_lit(m, "origin_integer32"), 2, 0, 0);
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_param(m, tx_lit(m, "heap"));
     tc_nat_begin(m, tx_lit(m, "invocation_count"), tx_lit(m, "origin_integer32"), 0, 0, 0);
     tc_nat_begin(m, tx_lit(m, "invocation_arguments"), tx_lit(m, "inscription"), 1, 0, 0);
     tc_nat_param(m, tx_lit(m, "origin_integer32"));
@@ -360,7 +363,7 @@ invoke tc_init_natives(m: spatial_link_core_to origin_integer32):
     tc_nat_begin(m, tx_lit(m, "spatial_measure"), tx_lit(m, "origin_integer32"), 1, 0, 0);
     tc_nat_param(m, tx_lit(m, "heap"));
 ;
-// 33 native.
+// 34 native.
 
 // Chữ ký hàm module (ModuleLoader). Sinh từ modules/*.veldanava bởi gen_tables.py: không sửa tay.
 invoke tc_init_modules(m: spatial_link_core_to origin_integer32):
@@ -415,5 +418,8 @@ invoke tc_init_modules(m: spatial_link_core_to origin_integer32):
     tc_mod_begin(m, tx_lit(m, "revelation"), tx_lit(m, "revelation<->inscribe_bytes"), tx_lit(m, "inscribe_bytes"), tx_lit(m, "origin_integer32"));
     tc_mod_param(m, tx_lit(m, "inscription"));
     tc_mod_param(m, tx_lit(m, "array[origin_integer32]"));
+    tc_mod_begin(m, tx_lit(m, "revelation"), tx_lit(m, "revelation<->inscribe_heap"), tx_lit(m, "inscribe_heap"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "heap"));
 ;
-// 21 hàm.
+// 22 hàm.

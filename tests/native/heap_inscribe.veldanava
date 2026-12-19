@@ -1,0 +1,31 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+Incorporate revelation;
+Incorporate chain;
+
+Sanction:
+    revelation();
+    revelation<->inscribe_heap();
+    revelation<->read_archive();
+    chain<->cardinality();
+    chain<->rune_at();
+    genesis_memory();
+    akashic_write();
+    manifest();
+;
+
+genesis invoke main() -> origin_integer32:
+    genesis establish heap h = genesis_memory(4);
+    genesis akashic_write(h, 0, 72);
+    genesis akashic_write(h, 1, 105);
+    genesis akashic_write(h, 2, 10);
+    genesis akashic_write(h, 3, 65);
+    genesis revelation(revelation<->inscribe_heap("heap_inscribe.tmp", h));
+    genesis establish inscription back = revelation<->read_archive("heap_inscribe.tmp");
+    genesis revelation(chain<->cardinality(back));
+    genesis revelation(chain<->rune_at(back, 0), chain<->rune_at(back, 3));
+    genesis akashic_write(h, 2, 256);
+    genesis revelation(revelation<->inscribe_heap("heap_inscribe_bad.tmp", h));
+    genesis manifest(h);
+    genesis deliverance 0;
+;

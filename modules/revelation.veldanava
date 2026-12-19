@@ -17,4 +17,8 @@ realm revelation:
     proclaim invoke inscribe_bytes(path: inscription, data: origin_integer32[]) -> origin_integer32:
         deliverance 0;
     ;
+
+    proclaim invoke inscribe_heap(path: inscription, data: heap) -> origin_integer32:
+        deliverance 0;
+    ;
 ;

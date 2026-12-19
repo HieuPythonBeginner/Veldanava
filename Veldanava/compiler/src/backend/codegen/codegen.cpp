@@ -268,7 +268,7 @@ static std::string required_module_for_function(const std::string& name) {
     // Tên ngắn của hàm module. `cardinality` và `rune_fusion` không có ở đây vì đã là builtin
     // dùng chung (đếm mảng, nối chuỗi); chỉ dùng dạng đủ tên chain<->... cho chúng.
     if (name == "receive_line" || name == "inscribe_archive" || name == "read_archive" ||
-        name == "inscribe_bytes") {
+        name == "inscribe_bytes" || name == "inscribe_heap") {
         return "revelation";
     }
     if (name == "rune_at" || name == "concordance" || name == "fragment" || name == "seek_rune") {

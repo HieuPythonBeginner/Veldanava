@@ -124,6 +124,7 @@ int main(int argc, char** argv) {
             typechecker::register_native_function("revelation<->inscribe_archive", "origin_integer32", 2, false, false, {"inscription", "inscription"});
             typechecker::register_native_function("revelation<->read_archive", "inscription", 1, false, false, {"inscription"});
             typechecker::register_native_function("revelation<->inscribe_bytes", "origin_integer32", 2, false, false, {"inscription", "array[origin_integer32]"});
+            typechecker::register_native_function("revelation<->inscribe_heap", "origin_integer32", 2, false, false, {"inscription", "heap"});
             typechecker::register_native_function("invocation_count", "origin_integer32", 0, false, false, {});
             typechecker::register_native_function("invocation_arguments", "inscription", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("rune_fusion", "inscription", 1, true, true);
@@ -349,6 +350,25 @@ int main(int argc, char** argv) {
                 bytes.reserve(data->size());
                 for (vm::Value b : *data) {
                     // Không cắt ngầm: phần tử ngoài 0..255 là lỗi, không ghi gì.
+                    if (b.tag != vm::Tag::Int || b.n < 0 || b.n > 255) return 0;
+                    bytes.push_back((char)(unsigned char)b.n);
+                }
+                std::ofstream f(path, std::ios::binary);
+                if (!f.is_open()) return 0;
+                f.write(bytes.data(), (std::streamsize)bytes.size());
+                return f.good() ? 1 : 0;
+            }, 2);
+
+            // revelation<->inscribe_heap(path, h): ghi mọi phần tử của khối heap h làm byte.
+            // Mỗi phần tử phải nằm trong 0..255; nếu không, trả 0 và không ghi gì (giống inscribe_bytes).
+            vm.register_function("revelation<->inscribe_heap", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+                if (argc < 2) return 0;
+                std::string path = decode_str(v, argv[0]);
+                auto* block = v->live_block((int)argv[1].n);
+                if (!block) return 0;
+                std::string bytes;
+                bytes.reserve(block->size());
+                for (vm::Value b : *block) {
                     if (b.tag != vm::Tag::Int || b.n < 0 || b.n > 255) return 0;
                     bytes.push_back((char)(unsigned char)b.n);
                 }

@@ -134,7 +134,7 @@ Symbols that are not listed under `sanctioned_only` cannot be called.
 Standard modules in `modules/`:
 
 - `math`: `abs`, `min`, `max`, `floor`, `ceil`, `sqrt`, `pow`, `sin`, `cos`, `tan`
-- `revelation`: `receive_line`, `read_archive`, `inscribe_archive`, `inscribe_bytes`
+- `revelation`: `receive_line`, `read_archive`, `inscribe_archive`, `inscribe_bytes`, `inscribe_heap`
 - `chain`: `cardinality`, `rune_fusion`, `concordance`, `fragment`, `seek_rune`, `rune_at`
 - `origin_integer`: `to_inscription`
 

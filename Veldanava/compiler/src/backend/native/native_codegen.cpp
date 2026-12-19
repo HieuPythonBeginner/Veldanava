@@ -2313,7 +2313,7 @@ private:
     bool io_intrinsic(ast::FuncCallNode* c, std::string& out) {
         const std::string nm = c->qualified_name.empty() ? c->name : c->qualified_name;
         if (c->qualified_name.empty() && funcs_.count(c->name)) return false;  // hàm người dùng
-        static const std::set<std::string> names = {"invocation_count", "invocation_arguments", "labs", "revelation<->receive_line", "revelation<->read_archive", "revelation<->inscribe_archive", "revelation<->inscribe_bytes"};
+        static const std::set<std::string> names = {"invocation_count", "invocation_arguments", "labs", "revelation<->receive_line", "revelation<->read_archive", "revelation<->inscribe_archive", "revelation<->inscribe_bytes", "revelation<->inscribe_heap"};
         if (!names.count(nm)) return false;
         auto need = [&](std::size_t k) {
             if (c->args.size() != k) fail(c, "'" + nm + "' cần " + std::to_string(k) + " đối số, nhận " + std::to_string(c->args.size()));
@@ -2483,6 +2483,34 @@ private:
             if (!is_str(t1)) fail(c, "revelation<->inscribe_archive cần inscription ở đối số 2, nhận '" + t1 + "'");
             bytes({0x50, 0x52});                    // push rax; push rdx (nội dung)
             emit_open_write();
+            out = "origin_integer32";
+            return true;
+        }
+        // revelation<->inscribe_heap(path, h): lấy base và độ dài từ mô tả heap (giống spatial_measure),
+        // rồi đóng gói như inscribe_bytes (mỗi phần tử phải 0..255).
+        if (nm == "revelation<->inscribe_heap") {
+            need(2);
+            std::string t0 = expr(c->args[0].get());
+            if (!is_str(t0)) fail(c, "revelation<->inscribe_heap cần inscription ở đối số 1, nhận '" + t0 + "'");
+            bytes({0x50, 0x52});                        // push rax; push rdx (đường dẫn)
+            std::string t1 = expr(c->args[1].get());
+            if (!is_heap(t1)) fail(c, "revelation<->inscribe_heap cần heap ở đối số 2, nhận '" + t1 + "'");
+            bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax (base)
+            bytes({0x48, 0x8B, 0x42, 0x08});            // mov rax, [rdx+8] (hi)
+            bytes({0x48, 0x2B, 0x02});                  // sub rax, [rdx]   (lo)
+            bytes({0x48, 0xC1, 0xE8, 0x02});            // shr rax, 2
+            bytes({0x48, 0x89, 0xC1});                  // mov rcx, rax (số phần tử)
+            a_.call(L_pack_);                           // rax = buf byte, rdx = 1 nếu mọi phần tử 0..255
+            int bad17 = a_.new_label(), end17 = a_.new_label();
+            bytes({0x48, 0x85, 0xD2});                  // test rdx, rdx
+            a_.jcc(0x84, bad17);                        // jz: có phần tử ngoài 0..255 -> không ghi gì
+            bytes({0x50, 0x51});                        // push rax (buf); push rcx (len)
+            emit_open_write();
+            a_.jmp(end17);
+            a_.bind(bad17);
+            bytes({0x48, 0x83, 0xC4, 0x10});            // add rsp, 16 (bỏ đường dẫn)
+            bytes({0x31, 0xC0});                        // xor eax, eax
+            a_.bind(end17);
             out = "origin_integer32";
             return true;
         }

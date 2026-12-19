@@ -13,7 +13,7 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
 | 1 | Bộ phân tích từ vựng (`lexer.cpp`) | Xong: `selfhost/lexer/lexer.veldanava` |
 | 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction) |
 | 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (đối chiếu 154/155 ca với C++; ca lệch `test_ref_mutation` do C++ dừng ở pass ownership trước), ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava` (158/158 khớp, kèm ca tự viết) |
-| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Bị chặn, chờ quyết định (xem mục dưới) |
+| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Đang làm: đã có builtin ghi byte (xem mục dưới); chưa port bộ sinh mã |
 | 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Chưa bắt đầu |
 
 ## Giai đoạn 2: bộ phân tích cú pháp và AST
@@ -79,3 +79,12 @@ Chạy đối chiếu thủ công (từ gốc repo):
   (`declare_array`, `native_codegen.cpp` dòng 1046). Không có cách tạo mảng có kích thước lúc chạy, nên
   trình biên dịch Veldanava không ghi được ELF tùy kích thước. Giải pháp cần runtime mới (một builtin ghi
   byte từ vùng heap), mà ràng buộc hiện tại là chưa mở rộng runtime.
+
+- Đã xử lý: thêm builtin `revelation<->inscribe_heap(path, h)` (VM, native, typechecker, module stub). Ghi
+  mọi phần tử của khối heap `h` làm byte; phần tử ngoài 0..255 thì trả 0 và không ghi gì. Native dùng lại
+  đường đóng gói của `inscribe_bytes` với base và độ dài lấy từ mô tả heap. Kiểm thử:
+  `tests/native/heap_inscribe.veldanava` (VM và native cho cùng kết quả, `native_test.py` 43/0,
+  `test_runner.py` 119/119, `cmp.py` 155 khớp và 1 lệch đã biết).
+- Việc còn lại của giai đoạn 4: port `native_codegen.cpp` (3019 dòng) và `x64_elf.h` (113 dòng) sang
+  Veldanava, rồi so từng byte với bản C++ trên `tests/native/*.veldanava`, bắt đầu từ `hello.veldanava`
+  (1766 byte).
