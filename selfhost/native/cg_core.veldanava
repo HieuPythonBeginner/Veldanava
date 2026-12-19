@@ -13,6 +13,7 @@ establish origin_integer32 cg_entry_off = 0;
 establish origin_integer32 cg_fn_n = 0;
 establish origin_integer32 cg_frame_max = 0;
 establish origin_integer32 CT_REV = 0;
+establish origin_integer32 CT_FUSE = 0;   // rune_fusion không đủ điều kiện (f-string)
 establish origin_integer32 CT_MAIN = 0;
 establish origin_integer32 cg_lt_n = 0;
 establish origin_integer32 cg_sc_n = 0;
@@ -56,6 +57,7 @@ invoke cg_qual(a: inscription, b: inscription) -> origin_integer32:
 
 invoke cg_init(m: spatial_link_core_to origin_integer32):
     CT_REV = tx_lit(m, "revelation");
+    CT_FUSE = hlit("rune_fusion");       // băm như parser (không phải id văn bản)
     CT_MAIN = tx_lit(m, "main");
     CT_DOMAIN = tx_lit(m, "domain_span");
     CT_ARR = tx_lit(m, "array[origin_integer32]");
@@ -292,6 +294,19 @@ invoke cg_binary(m: spatial_link_core_to origin_integer32, src: inscription, b: 
     establish origin_integer32 lt = cg_expr(m, src, left);
     cg_push_val(m, lt);
     establish origin_integer32 rt = cg_expr(m, src, right);
+    verdict op == BO_Add conjunction (cg_is_str(lt) == 1 alternity cg_is_str(rt) == 1):
+        verdict cg_is_str(lt) == 0 alternity cg_is_str(rt) == 0:
+            cg_fail(m, "nối chuỗi chỉ hỗ trợ giữa hai inscription");
+            deliverance T_INS;
+        ;
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 199);         // mov rdi, rax (địa chỉ vế phải)
+        cg_b(m, 73); cg_b(m, 137); cg_b(m, 209);         // mov r9, rdx  (độ dài vế phải)
+        cg_b(m, 88);                                     // pop rax (địa chỉ vế trái)
+        cg_b(m, 65); cg_b(m, 88);                        // pop r8  (độ dài vế trái)
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 198);         // mov rsi, rax
+        cg_call(m, L_str_concat);
+        deliverance T_INS;
+    ;
     cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);             // mov rcx, rax
     cg_b(m, 88);                                         // pop rax
     verdict cg_is_ptr(lt) == 1:
@@ -490,8 +505,46 @@ invoke cg_plain_intrinsic(m: spatial_link_core_to origin_integer32, src: inscrip
 
 // Lời gọi hàm (C++: call). Hiện chỉ có revelation (in ra stdout).
 // Lời gọi hàm (C++: call). revelation in ra stdout; hàm người dùng: đẩy tham số theo thứ tự, call, bỏ tham số.
+// f-string (C++: rune_fusion không đủ điều kiện): nối các phần, phần số đổi sang chuỗi thập phân.
+invoke cg_fstring(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
+    cg_b(m, 49); cg_b(m, 192);                           // xor eax, eax (chuỗi rỗng)
+    cg_b(m, 80);                                         // push rax (độ dài)
+    cg_b(m, 80);                                         // push rax (địa chỉ)
+    establish origin_integer32 a = nget(m, c, 5);
+    endure a >= 0:
+        establish origin_integer32 t = cg_expr(m, src, a);
+        verdict cg_is_int(t) == 1:
+            verdict t == T_I32:
+                cg_movsxd_eax(m);
+            ;
+            cg_call(m, L_int_to_str);
+        ;
+        verdict cg_is_int(t) == 0 conjunction cg_is_str(t) == 0:
+            cg_fail(m, "f-string không hỗ trợ phần kiểu này khi biên dịch native");
+        ;
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 199);         // mov rdi, rax
+        cg_b(m, 73); cg_b(m, 137); cg_b(m, 209);         // mov r9, rdx
+        cg_b(m, 94);                                     // pop rsi (địa chỉ kết quả đang dựng)
+        cg_b(m, 65); cg_b(m, 88);                        // pop r8 (độ dài kết quả đang dựng)
+        cg_call(m, L_str_concat);
+        cg_b(m, 82);                                     // push rdx
+        cg_b(m, 80);                                     // push rax
+        a = nget(m, a, 7);
+    ;
+    cg_b(m, 88);                                         // pop rax (địa chỉ)
+    cg_b(m, 90);                                         // pop rdx (độ dài)
+    deliverance T_INS;
+;
+
 invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
     establish origin_integer32 name = cg_nname(m, src, c);
+    // f-string: parser đặt băm tên ở slot 2 (hlit) và không đặt vị trí ở slot 4, nên so băm trực tiếp.
+    verdict nget(m, c, 2) == CT_FUSE:
+        verdict nget(m, c, 3) == 0:
+            cg_call_t = cg_fstring(m, src, c);
+            deliverance cg_call_t;
+        ;
+    ;
     verdict cg_io_call(m, src, c) == 1:
         deliverance cg_call_t;
     ;
@@ -599,10 +652,10 @@ invoke cg_print_value(m: spatial_link_core_to origin_integer32, src: inscription
         cg_b(m, 15); cg_b(m, 5);                         // syscall
     ;
     verdict t != T_INS:
-        verdict cg_is_int(t) == 0:
+        verdict cg_is_int(t) == 0 conjunction cg_is_ptr(t) == 0:
             cg_fail(m, "print() không hỗ trợ kiểu này khi biên dịch native");
         ;
-        verdict cg_is_int(t) == 1:
+        verdict cg_is_int(t) == 1 alternity cg_is_ptr(t) == 1:
             cg_call(m, L_print_int);
         ;
     ;
@@ -879,11 +932,14 @@ invoke cg_program(m: spatial_link_core_to origin_integer32, src: inscription, ro
             cg_incorporate_check(m, s);
         ;
         verdict nget(m, s, 0) == NK_FuncDef:
-            establish origin_integer32 ret = tc_ntype(m, s);
-            verdict ret == T_EMPTY:
-                ret = T_NIH;
+            // C++: hàm extern (genesis foreign) không có thân, bỏ qua; bit 0 của slot 1 là isx.
+            verdict nget(m, s, 1) % 2 == 0:
+                establish origin_integer32 ret = tc_ntype(m, s);
+                verdict ret == T_EMPTY:
+                    ret = T_NIH;
+                ;
+                cg_fn_add(m, cg_nname(m, src, s), s, ret);
             ;
-            cg_fn_add(m, cg_nname(m, src, s), s, ret);
         ;
         s = nget(m, s, 7);
     ;

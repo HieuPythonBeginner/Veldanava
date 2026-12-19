@@ -1711,6 +1711,10 @@ invoke p_sub_expr(src: inscription, m: spatial_link_core_to origin_integer32, a:
     establish origin_integer32 q = nstart;
     endure q < nn:
         nset(m, q, 4, nget(m, q, 4) + a);
+        // Literal còn giữ đầu/cuối token ở slot 9: cũng phải cộng a (C++ không có vị trí, nhưng Gen đọc giá trị từ đây).
+        verdict nget(m, q, 0) == NK_Literal:
+            nset(m, q, 9, nget(m, q, 9) + a);
+        ;
         q = q + 1;
     ;
     tp = outer_tp;
@@ -1768,8 +1772,13 @@ invoke p_fstring(src: inscription, m: spatial_link_core_to origin_integer32) -> 
 ;
 
 // Literal chuỗi từ src[a..b).
+// Phần chuỗi của f-string không có nháy trong nguồn: đặt vị trí lùi một ô đầu và tiến một ô cuối,
+// để Gen đọc đúng src[a..b) khi bỏ hai đầu như với literal thường.
 invoke mk_strlit(m: spatial_link_core_to origin_integer32, src: inscription, a: origin_integer32, b: origin_integer32) -> origin_integer32:
-    deliverance mk(m, NK_Literal, LK_String, hsh(src, a, b));
+    establish origin_integer32 lit = mk(m, NK_Literal, LK_String, hsh(src, a, b));
+    nset(m, lit, 4, a - 1);
+    nset(m, lit, 9, b + 1);
+    deliverance lit;
 ;
 
 
