@@ -25,6 +25,7 @@ establish origin_integer32 CT_DOMAIN = 0;
 establish origin_integer32 CT_ARR = 0;
 establish origin_integer32 CT_CARD = 0;
 establish origin_integer32 CT_PTR = 0;
+establish origin_integer32 CT_BOND = 0;   // bond origin_integer32 (tham chiếu cục bộ; lưu như CT_PTR, cờ ở ô 5 của LT)
 establish origin_integer32 CT_BARE = 0;
 establish origin_integer32 CT_PRIM = 0;
 establish origin_integer32 CT_GMEM = 0;
@@ -63,6 +64,7 @@ invoke cg_init(m: spatial_link_core_to origin_integer32):
     CT_ARR = tx_lit(m, "array[origin_integer32]");
     CT_CARD = tx_lit(m, "cardinality");
     CT_PTR = tx_lit(m, "spatial_link_core_to origin_integer32");
+    CT_BOND = tx_lit(m, "bond origin_integer32");
     CT_BARE = tx_lit(m, "bare_genesis");
     CT_PRIM = tx_lit(m, "primordial_release");
     CT_GMEM = tx_lit(m, "genesis_memory");
@@ -250,6 +252,14 @@ invoke cg_expr(m: spatial_link_core_to origin_integer32, src: inscription, n: or
                 deliverance T_I32;
             ;
             cg_load_var(m, r);
+            verdict r >= 0:
+                verdict *(m + CG_LT + 8 * r + 5) == 1:
+                    // đọc tham chiếu = đọc giá trị đích (C++: Identifier với l->bond)
+                    cg_check_access(m);
+                    cg_b(m, 72); cg_b(m, 99); cg_b(m, 0);    // movsxd rax, dword [rax]
+                    deliverance T_I32;
+                ;
+            ;
             deliverance cg_var_type(m, r);
         ;
         cg_fail(m, "biến không tồn tại trong phạm vi hiện tại khi biên dịch native");
@@ -1084,6 +1094,15 @@ invoke cg_vardecl(m: spatial_link_core_to origin_integer32, src: inscription, n:
     establish origin_integer32 init = nget(m, n, 5);
     establish origin_integer32 dty = tc_ntype(m, n);
     establish origin_integer32 scoped = cg_find_scoped(m, name);
+    // bond T (C++: declare): tham chiếu phải khởi tạo bằng địa chỉ; lưu như con trỏ.
+    establish origin_integer32 isbond = 0;
+    verdict dty == CT_BOND:
+        isbond = 1;
+        dty = CT_PTR;
+    ;
+    verdict isbond == 1 conjunction init < 0:
+        cg_fail(m, "tham chiếu 'bond' phải được khởi tạo bằng địa chỉ");
+    ;
     verdict init < 0:
         verdict scoped < 0:
             cg_mov_rax_imm(m, 0);
@@ -1116,6 +1135,7 @@ invoke cg_vardecl(m: spatial_link_core_to origin_integer32, src: inscription, n:
         verdict scoped < 0:
             cg_new_var(m, name, vt2);
             *(m + CG_LT + 8 * (cg_lt_n - 1) + 6) = sd;     // stack_depth của biến mới (C++: l.stack_depth = sd)
+            *(m + CG_LT + 8 * (cg_lt_n - 1) + 5) = isbond;   // cờ bond (ô 5 không dùng cho biến vô hướng)
         ;
     ;
 ;
@@ -1240,6 +1260,23 @@ invoke cg_assign(m: spatial_link_core_to origin_integer32, src: inscription, b: 
     verdict r == CG_NONE:
         cg_fail(m, "biến không tồn tại trong phạm vi hiện tại khi biên dịch native");
         deliverance T_I32;
+    ;
+    verdict r >= 0:
+        verdict *(m + CG_LT + 8 * r + 5) == 1:
+            // gán vào tham chiếu = ghi qua con trỏ (C++: Assign với l->bond)
+            establish origin_integer32 brt = cg_expr(m, src, rhs);
+            verdict cg_is_int(brt) == 0:
+                cg_fail(m, "chỉ ghi được giá trị origin_integer32 qua tham chiếu 'bond'");
+                deliverance T_I32;
+            ;
+            cg_b(m, 80);                                    // push rax (giá trị)
+            cg_load_var(m, r);                              // rax = địa chỉ đích
+            cg_check_access(m);
+            cg_b(m, 89);                                    // pop rcx
+            cg_b(m, 137); cg_b(m, 8);                       // mov [rax], ecx
+            cg_b(m, 72); cg_b(m, 137); cg_b(m, 200);        // mov rax, rcx
+            deliverance T_I32;
+        ;
     ;
     establish origin_integer32 lt = cg_var_type(m, r);
     verdict lt == CT_ARR:
