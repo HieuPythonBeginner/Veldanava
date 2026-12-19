@@ -1230,9 +1230,6 @@ invoke cg_function(m: spatial_link_core_to origin_integer32, src: inscription, f
     endure i < np:
         establish origin_integer32 p = cg_param_at(m, f, i);
         establish origin_integer32 pt = tc_ntype(m, p);
-        verdict pt == CT_ARR64:
-            cg_fail(m, "tham số array[origin_integer64] chưa hỗ trợ khi biên dịch native");
-        ;
         establish origin_integer32 pair = cg_is_pair(m, pt);
         establish origin_integer32 arr = cg_is_arr_type(pt);
         verdict arr == 1:
@@ -1241,13 +1238,16 @@ invoke cg_function(m: spatial_link_core_to origin_integer32, src: inscription, f
             establish origin_integer32 ai = cg_lt_n - 1;
             *(m + CG_LT + 8 * ai + 4) = aoff;
             *(m + CG_LT + 8 * ai + 7) = 1;
+            verdict pt == CT_ARR64:
+                *(m + CG_LT + 8 * ai + 7) = 3;
+            ;
             before = before + 2;
         ;
         establish origin_integer32 ci0 = cg_cls_find(m, pt);
         verdict ci0 >= 0:
             cg_lt_add(m, cg_nname(m, src, p), pt, 16 + 8 * (total - before - 1));
             *(m + CG_LT + 8 * (cg_lt_n - 1) + 4) = ci0;
-            *(m + CG_LT + 8 * (cg_lt_n - 1) + 7) = 3;
+            *(m + CG_LT + 8 * (cg_lt_n - 1) + 7) = 5;
             before = before + 1;
         ;
         verdict arr == 0 conjunction ci0 < 0:
@@ -1279,7 +1279,12 @@ invoke cg_function(m: spatial_link_core_to origin_integer32, src: inscription, f
             cg_store_local(m, d);                            // lo
             cg_b(m, 72); cg_b(m, 139); cg_b(m, 141);         // mov rcx, [rbp+len]
             cg_imm32(m, len_disp);
-            cg_b(m, 72); cg_b(m, 141); cg_b(m, 4); cg_b(m, 136);   // lea rax, [rax+rcx*4]
+            verdict *(m + qb + 7) == 3:
+                cg_b(m, 72); cg_b(m, 141); cg_b(m, 4); cg_b(m, 200);   // lea rax, [rax+rcx*8]
+            ;
+            verdict *(m + qb + 7) != 3:
+                cg_b(m, 72); cg_b(m, 141); cg_b(m, 4); cg_b(m, 136);   // lea rax, [rax+rcx*4]
+            ;
             cg_store_local(m, d + 8);                        // hi
             *(m + qb + 5) = d;
         ;
@@ -2508,7 +2513,7 @@ invoke cg_elem_type(m: spatial_link_core_to origin_integer32, src: inscription, 
         deliverance T_I32;
     ;
     verdict cg_var_type(m, r) == CT_ARR:
-        verdict *(m + CG_LT + 8 * r + 7) == 2:
+        verdict *(m + CG_LT + 8 * r + 7) == 2 alternity *(m + CG_LT + 8 * r + 7) == 3:
             deliverance T_I64;
         ;
     ;
@@ -2535,7 +2540,7 @@ invoke cg_index_addr(m: spatial_link_core_to origin_integer32, src: inscription,
     establish origin_integer32 base = cg_r_base(m, r);
     establish origin_integer32 is64 = 0;
     verdict r >= 0:
-        verdict *(m + base + 7) == 2:
+        verdict *(m + base + 7) == 2 alternity *(m + base + 7) == 3:
             is64 = 1;
         ;
     ;
@@ -2563,23 +2568,23 @@ invoke cg_index_addr(m: spatial_link_core_to origin_integer32, src: inscription,
         cg_bss_ref(m, *(m + base + 5));
     ;
     verdict r >= 0:
-        verdict *(m + base + 7) == 1:
+        verdict *(m + base + 7) == 1 alternity *(m + base + 7) == 3:
             cg_b(m, 72); cg_b(m, 139); cg_b(m, 141);              // mov rcx, [rbp+len]
             cg_imm32(m, *(m + base + 4));
             cg_b(m, 72); cg_b(m, 57); cg_b(m, 202);               // cmp rdx, rcx
         ;
-        verdict *(m + base + 7) != 1:
+        verdict *(m + base + 7) != 1 conjunction *(m + base + 7) != 3:
             cg_b(m, 72); cg_b(m, 129); cg_b(m, 250);              // cmp rdx, len
             cg_imm32(m, *(m + base + 4));
         ;
         cg_jcc(m, 130, ok_l);                                     // jb
         cg_die_with(m, "runtime error: array index out of bounds");
         cg_bind(m, ok_l);
-        verdict *(m + base + 7) == 1:
+        verdict *(m + base + 7) == 1 alternity *(m + base + 7) == 3:
             cg_b(m, 72); cg_b(m, 139); cg_b(m, 133);              // mov rax, [rbp+base]
             cg_imm32(m, *(m + base + 2));
         ;
-        verdict *(m + base + 7) != 1:
+        verdict *(m + base + 7) != 1 conjunction *(m + base + 7) != 3:
             cg_lea_local(m, *(m + base + 2));                     // lea rax, [rbp+disp]
         ;
         verdict is64 == 1:
@@ -2956,7 +2961,7 @@ invoke cg_heap_call(m: spatial_link_core_to origin_integer32, src: inscription, 
 
 // Kiểu mảng array[origin_integer32] (C++: is_arr, phần i32).
 invoke cg_is_arr_type(t: origin_integer32) -> origin_integer32:
-    verdict t == CT_ARR:
+    verdict t == CT_ARR alternity t == CT_ARR64:
         deliverance 1;
     ;
     deliverance 0;
@@ -3507,7 +3512,7 @@ invoke cg_cardinality(m: spatial_link_core_to origin_integer32, src: inscription
         deliverance T_I32;
     ;
     verdict r >= 0:
-        verdict *(m + CG_LT + 8 * r + 7) == 1:
+        verdict *(m + CG_LT + 8 * r + 7) == 1 alternity *(m + CG_LT + 8 * r + 7) == 3:
             cg_b(m, 72); cg_b(m, 139); cg_b(m, 133);         // mov rax, [rbp+len]
             cg_imm32(m, *(m + CG_LT + 8 * r + 4));
             deliverance T_I32;
@@ -3677,7 +3682,7 @@ invoke cg_push_arr_emit(m: spatial_link_core_to origin_integer32, r: origin_inte
         cg_b(m, 80);                                                  // push rax
     ;
     verdict r >= 0:
-        verdict *(m + base + 7) == 1:
+        verdict *(m + base + 7) == 1 alternity *(m + base + 7) == 3:
             cg_b(m, 72); cg_b(m, 139); cg_b(m, 133);                  // mov rax, [rbp+base]
             cg_imm32(m, *(m + base + 2));
             cg_b(m, 80);
@@ -3685,7 +3690,7 @@ invoke cg_push_arr_emit(m: spatial_link_core_to origin_integer32, r: origin_inte
             cg_imm32(m, *(m + base + 4));
             cg_b(m, 80);
         ;
-        verdict *(m + base + 7) == 0:
+        verdict *(m + base + 7) == 0 alternity *(m + base + 7) == 2:
             cg_lea_local(m, *(m + base + 2));
             cg_b(m, 80);
             cg_mov_rax_imm(m, *(m + base + 4));
@@ -3757,7 +3762,7 @@ invoke cg_param_at(m: spatial_link_core_to origin_integer32, f: origin_integer32
 // C++: register_class, cls_var/cls_base/cls_field, field_read/field_write, push_struct_arg,
 // method_call, declare_cls. Bảng CG_CL (4 ô mỗi lớp): [0] tên, [1] số trường, [2] vị trí trường trong CG_FD.
 // Bảng CG_FD (2 ô mỗi trường): [0] tên, [1] kiểu (origin_integer32). Biến cục bộ kiểu lớp trong CG_LT:
-// ô 1 = id lớp, ô 4 = chỉ số lớp, ô 7 = 2 (khối trường nằm trên khung) hoặc 3 (con trỏ tới khối, tham số).
+// ô 1 = id lớp, ô 4 = chỉ số lớp, ô 7 = 4 (khối trường nằm trên khung) hoặc 5 (con trỏ tới khối, tham số). Cờ mảng ô 7: 1 động i32, 2 tĩnh i64, 3 động i64.
 
 // Chỉ số lớp có tên t trong CG_CL; -1 nếu t không phải lớp.
 invoke cg_cls_find(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
@@ -3835,10 +3840,10 @@ invoke cg_fld_index(m: spatial_link_core_to origin_integer32, ci: origin_integer
 
 // Mục CG_LT có phải biến kiểu lớp (cục bộ hoặc tham số) không.
 invoke cg_is_cls_entry(m: spatial_link_core_to origin_integer32, li: origin_integer32) -> origin_integer32:
-    verdict *(m + CG_LT + 8 * li + 7) == 2:
+    verdict *(m + CG_LT + 8 * li + 7) == 4:
         deliverance 1;
     ;
-    verdict *(m + CG_LT + 8 * li + 7) == 3:
+    verdict *(m + CG_LT + 8 * li + 7) == 5:
         deliverance 1;
     ;
     deliverance 0;
@@ -3879,10 +3884,10 @@ invoke cg_recv_is_cls(m: spatial_link_core_to origin_integer32, src: inscription
 
 // rax = địa chỉ khối trường: biến cục bộ dùng lea, tham số đọc con trỏ trong ô (C++: cls_base).
 invoke cg_cls_base(m: spatial_link_core_to origin_integer32, li: origin_integer32):
-    verdict *(m + CG_LT + 8 * li + 7) == 3:
+    verdict *(m + CG_LT + 8 * li + 7) == 5:
         cg_load_local(m, *(m + CG_LT + 8 * li + 2));
     ;
-    verdict *(m + CG_LT + 8 * li + 7) == 2:
+    verdict *(m + CG_LT + 8 * li + 7) == 4:
         cg_lea_local(m, *(m + CG_LT + 8 * li + 2));
     ;
 ;
@@ -4030,6 +4035,6 @@ invoke cg_declare_cls(m: spatial_link_core_to origin_integer32, src: inscription
         cg_lt_add(m, name, ty, disp);
         establish origin_integer32 li = cg_lt_n - 1;
         *(m + CG_LT + 8 * li + 4) = ci;
-        *(m + CG_LT + 8 * li + 7) = 2;
+        *(m + CG_LT + 8 * li + 7) = 4;
     ;
 ;
