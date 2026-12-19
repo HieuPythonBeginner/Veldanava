@@ -70,6 +70,10 @@ establish origin_integer32 T_REFPFX = 0;        // "bond "                  (5 �
 establish origin_integer32 T_ARRPFX = 0;        // "array["                 (6 ô)
 establish origin_integer32 T_LSEP = 0;          // "<->"
 establish origin_integer32 T_DOT = 0;           // "."
+establish origin_integer32 T_GT = 0;            // ">"
+establish origin_integer32 T_RBR = 0;           // "]"
+establish origin_integer32 T_COMMA = 0;         // ","
+establish origin_integer32 T_Q2 = 0;           // "?"
 
 // ---------- span và arena ----------
 
@@ -273,4 +277,8 @@ invoke tc_text_init(m: spatial_link_core_to origin_integer32):
     T_ARRPFX = tx_lit(m, "array[");
     T_LSEP = tx_lit(m, "<->");
     T_DOT = tx_lit(m, ".");
+    T_GT = tx_lit(m, ">");
+    T_RBR = tx_lit(m, "]");
+    T_COMMA = tx_lit(m, ",");
+    T_Q2 = T_Q;
 ;
