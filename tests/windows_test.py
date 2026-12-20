@@ -21,8 +21,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NATIVE_DIR = ROOT / "tests" / "native"
 ERROR_DIR = ROOT / "tests" / "native_errors"
-OS_ONLY = [NATIVE_DIR / "heap_inscribe.veldanava", ROOT / "tests" / "positive" / "test_argv_bytes.veldanava",
-           ROOT / "tests" / "positive" / "test_io_stdlib.veldanava"]
+# Builtin đối số dòng lệnh chưa có trên Windows (file thì đã có). Phải bị từ chối lúc biên dịch.
+OS_ONLY = [ROOT / "tests" / "positive" / "test_argv_bytes.veldanava"]
+# Ca đọc/ghi tệp thật (không nằm trong tests/native): phải khớp .expected.
+FILE_TESTS = [ROOT / "tests" / "positive" / "test_io_stdlib.veldanava"]
 
 
 import struct
@@ -34,7 +36,9 @@ from unicorn.x86_const import UC_X86_REG_RSP, UC_X86_REG_RIP, UC_X86_REG_RAX, UC
 
 PAGE = 0x1000
 STUB = 0x70000000
-STUB_FUNCS = ['GetStdHandle', 'WriteFile', 'ReadFile', 'ExitProcess', 'VirtualAlloc', 'VirtualFree']
+STUB_FUNCS = ['GetStdHandle', 'WriteFile', 'ReadFile', 'ExitProcess', 'VirtualAlloc', 'VirtualFree',
+              'CreateFileA', 'CloseHandle', 'SetFilePointerEx']
+INVALID_HANDLE = 0xFFFFFFFFFFFFFFFF
 STDIN_H, STDOUT_H, STDERR_H = 0x11, 0x12, 0x13
 STACK_TOP = 0x7F000000
 STACK_SIZE = 1 << 20
@@ -92,7 +96,43 @@ def run(path, stdin=b'', max_insn=200_000_000):
 
     out = bytearray()
     inq = bytearray(stdin)
-    st = {'va': VA_NEXT, 'written_bytes': 0, 'calls': {}, 'unsupported': None, 'exit': None}
+    st = {'va': VA_NEXT, 'written_bytes': 0, 'calls': {}, 'unsupported': None, 'exit': None,
+          'files': {}, 'next_h': 0x100}
+
+    def read_cstr(uc, addr):
+        out_b = bytearray()
+        while True:
+            c = bytes(uc.mem_read(addr + len(out_b), 1))
+            if c == b'\0':
+                return out_b.decode('utf-8', 'replace')
+            out_b.extend(c)
+
+    def open_file(path, access, disp):
+        # Tệp thật trên máy chạy kiểm thử; quy ước disposition của CreateFileA.
+        exists = os.path.exists(path)
+        want_w = bool(access & 0x40000000)
+        try:
+            if disp == 2:
+                f = open(path, 'w+b')
+            elif disp == 3:
+                if not exists:
+                    return INVALID_HANDLE
+                f = open(path, 'r+b' if want_w else 'rb')
+            elif disp == 4:
+                f = open(path, 'r+b' if (exists and want_w) else ('rb' if exists else 'w+b'))
+            elif disp == 5:
+                if not exists:
+                    return INVALID_HANDLE
+                f = open(path, 'r+b')
+                f.truncate(0)
+            else:
+                return INVALID_HANDLE
+        except OSError:
+            return INVALID_HANDLE
+        h = st['next_h']
+        st['next_h'] += 4
+        st['files'][h] = f
+        return h
 
     def arg(uc, n):
         """Tham số thứ n (0-based) theo ABI Windows x64, lúc vừa vào stub."""
@@ -122,25 +162,36 @@ def run(path, stdin=b'', max_insn=200_000_000):
         if name == 'GetStdHandle':
             n = arg(uc, 0) & 0xFFFFFFFF
             h = {0xFFFFFFF6: STDIN_H, 0xFFFFFFF5: STDOUT_H, 0xFFFFFFF4: STDERR_H}.get(n)
-            ret(uc, h if h is not None else 0xFFFFFFFFFFFFFFFF)
+            ret(uc, h if h is not None else INVALID_HANDLE)
         elif name == 'WriteFile':
             h, buf, n, pw = arg(uc, 0), arg(uc, 1), arg(uc, 2) & 0xFFFFFFFF, arg(uc, 3)
-            if h not in (STDOUT_H, STDERR_H):
+            data = bytes(uc.mem_read(buf, n))
+            if h in st['files']:
+                try:
+                    st['files'][h].write(data)
+                except OSError:
+                    ret(uc, 0)
+                    return
+            elif h in (STDOUT_H, STDERR_H):
+                out.extend(data)
+            else:
                 st['unsupported'] = 'WriteFile trên handle lạ %x' % h
                 ret(uc, 0)
                 return
-            out.extend(bytes(uc.mem_read(buf, n)))
             if pw:
                 uc.mem_write(pw, struct.pack('<I', n))
             ret(uc, 1)
         elif name == 'ReadFile':
             h, buf, n, pr = arg(uc, 0), arg(uc, 1), arg(uc, 2) & 0xFFFFFFFF, arg(uc, 3)
-            if h != STDIN_H:
+            if h in st['files']:
+                chunk = st['files'][h].read(n)
+            elif h == STDIN_H:
+                chunk = bytes(inq[:n])
+                del inq[:n]
+            else:
                 st['unsupported'] = 'ReadFile trên handle lạ'
                 ret(uc, 0)
                 return
-            chunk = bytes(inq[:n])
-            del inq[:n]
             if chunk:
                 uc.mem_write(buf, chunk)
             if pr:
@@ -174,6 +225,28 @@ def run(path, stdin=b'', max_insn=200_000_000):
             sz = st['regions'].pop(addr)
             uc.mem_unmap(addr, sz)  # giải phóng thật: truy cập sau đó là lỗi bộ nhớ
             st.setdefault('freed', {}).setdefault(sz, []).append(addr)
+            ret(uc, 1)
+        elif name == 'CreateFileA':
+            path = read_cstr(uc, arg(uc, 0))
+            ret(uc, open_file(path, arg(uc, 1) & 0xFFFFFFFF, arg(uc, 4) & 0xFFFFFFFF))
+        elif name == 'CloseHandle':
+            f = st['files'].pop(arg(uc, 0), None)
+            if f is not None:
+                f.close()
+            ret(uc, 1)
+        elif name == 'SetFilePointerEx':
+            h, dist, pnew, method = arg(uc, 0), arg(uc, 1), arg(uc, 2), arg(uc, 3) & 0xFFFFFFFF
+            f = st['files'].get(h)
+            if f is None:
+                ret(uc, 0)
+                return
+            try:
+                f.seek(struct.unpack('<q', struct.pack('<Q', dist))[0], method)
+            except (OSError, ValueError):
+                ret(uc, 0)
+                return
+            if pnew:
+                uc.mem_write(pnew, struct.pack('<Q', f.tell()))
             ret(uc, 1)
 
     mu.hook_add(UC_HOOK_CODE, on_stub, None, STUB, STUB + PAGE - 1)
@@ -232,6 +305,7 @@ def main():
     failures = []
     passed = 0
     with tempfile.TemporaryDirectory() as tmp:
+        os.chdir(tmp)  # tệp tạm của các ca ghi/đọc nằm trong thư mục tạm
         for src in sorted(NATIVE_DIR.glob("*.veldanava")):
             exp_path = src.with_suffix(".expected")
             if not exp_path.exists() or src in OS_ONLY:
@@ -268,6 +342,23 @@ def main():
             msg = exp_path.read_text(encoding="utf-8").strip()
             if r["exit"] != 1 or msg not in r["out"].decode("utf-8", "replace"):
                 failures.append("%s: cần thông báo %r và mã thoát 1 (có %r, mã %s)" % (src.name, msg, r["out"][:80], r["exit"]))
+            else:
+                passed += 1
+
+        for src in FILE_TESTS:
+            exp_path = src.with_suffix(".expected")
+            if not src.exists() or not exp_path.exists():
+                continue
+            exe = Path(tmp) / (src.stem + ".exe")
+            p = compile_win(veldanc, src, exe)
+            if p.returncode != 0:
+                failures.append("%s: không biên dịch được: %s" % (src.name, (p.stdout + p.stderr).strip()[-200:]))
+                continue
+            r = run(exe, b"")
+            if r["err"] or r["unsupported"]:
+                failures.append("%s: mô phỏng lỗi (%s %s)" % (src.name, r["err"], r["unsupported"]))
+            elif r["out"] != exp_path.read_bytes() or r["exit"] != 0:
+                failures.append("%s: stdout khác *.expected hoặc mã thoát khác 0" % src.name)
             else:
                 passed += 1
 

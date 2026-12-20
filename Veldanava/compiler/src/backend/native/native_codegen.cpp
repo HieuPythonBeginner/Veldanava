@@ -51,6 +51,7 @@ public:
     Target target_ = Target::LinuxX64;
     int bare_write_ = -1, bare_read_ = -1, bare_halt_ = -1;  // routine thay syscall (baremetal)
     int win_write_ = -1, win_read_ = -1, win_exit_ = -1, win_mmap_ = -1, win_munmap_ = -1;  // routine Windows
+    int win_open_ = -1, win_close_ = -1, win_lseek_ = -1;
     std::vector<vel::native::PeExtRef> ext_refs_;  // lệnh call [IAT] cần vá khi ghi PE
 
     int new_label() {
@@ -79,7 +80,10 @@ public:
                 case Sys::Exit: call(win_exit_); break;
                 case Sys::Mmap: call(win_mmap_); break;
                 case Sys::Munmap: call(win_munmap_); break;
-                default: bytes({0x0F, 0x0B}); break;  // ud2: thao tác file, không tới được (builtin đã bị từ chối)
+                case Sys::Open: call(win_open_); break;
+                case Sys::Close: call(win_close_); break;
+                case Sys::Lseek: call(win_lseek_); break;
+                default: bytes({0x0F, 0x0B}); break;  // ud2: không tới được (builtin đã bị từ chối)
             }
             return;
         }
@@ -376,6 +380,9 @@ public:
             a_.win_exit_ = a_.new_label();
             a_.win_mmap_ = a_.new_label();
             a_.win_munmap_ = a_.new_label();
+            a_.win_open_ = a_.new_label();
+            a_.win_close_ = a_.new_label();
+            a_.win_lseek_ = a_.new_label();
         }
         entry_off_ = bss_next_;  // ô lưu rsp lúc vào, cấp trước các biến toàn cục
         bss_next_ += 8;
@@ -2405,12 +2412,16 @@ private:
         if (c->qualified_name.empty() && funcs_.count(c->name)) return false;  // hàm người dùng
         static const std::set<std::string> names = {"invocation_count", "invocation_arguments", "labs", "revelation<->receive_line", "revelation<->read_archive", "revelation<->inscribe_archive", "revelation<->inscribe_bytes", "revelation<->inscribe_heap"};
         if (!names.count(nm)) return false;
-        if (target_ != Target::LinuxX64 &&
-            (nm == "invocation_count" || nm == "invocation_arguments" || nm == "revelation<->read_archive" ||
-             nm == "revelation<->inscribe_archive" || nm == "revelation<->inscribe_bytes" || nm == "revelation<->inscribe_heap")) {
+        const bool argv_op = (nm == "invocation_count" || nm == "invocation_arguments");
+        const bool file_op = (nm == "revelation<->read_archive" || nm == "revelation<->inscribe_archive" ||
+                              nm == "revelation<->inscribe_bytes" || nm == "revelation<->inscribe_heap");
+        const bool reject = target_ == Target::BareMetalX64 ? (argv_op || file_op)
+                            : target_ == Target::WindowsX64 ? argv_op
+                                                            : false;
+        if (reject) {
             fail(c, "'" + nm + "' chưa được hỗ trợ trên " +
                         std::string(target_ == Target::BareMetalX64 ? "baremetal-x64" : "windows-x64") +
-                        " (cần file hoặc đối số dòng lệnh)");
+                        (argv_op ? " (cần đối số dòng lệnh)" : " (cần file)"));
         }
         auto need = [&](std::size_t k) {
             if (c->args.size() != k) fail(c, "'" + nm + "' cần " + std::to_string(k) + " đối số, nhận " + std::to_string(c->args.size()));
@@ -3246,65 +3257,79 @@ private:
     }
 
     // Routine Windows (ABI x64) thay syscall. Vào như syscall Linux (rdi, rsi, rdx); ra rax.
-    // Khung: lưu rdi, rsi, rdx, r8, r9, r10; căn rsp 16; shadow space 32 byte; [rsp+32] tham số thứ 5,
-    // [rsp+40] biến cục bộ (số byte đã ghi/đọc). Khôi phục mọi thanh ghi trên, trừ rax.
-    // Slot IAT: 0 GetStdHandle, 1 WriteFile, 2 ReadFile, 3 ExitProcess, 4 VirtualAlloc, 5 VirtualFree.
-    void win_prologue() {
+    // Khung: lưu rdi, rsi, rdx, r8, r9, r10 (rbp-8 .. rbp-48); căn rsp 16; shadow space 32 byte.
+    // [rsp+32..] là tham số thứ 5 trở đi; [rsp+40] là ô cục bộ (số byte, con trỏ kết quả).
+    // Khôi phục mọi thanh ghi trên, trừ rax.
+    // Slot IAT: 0 GetStdHandle, 1 WriteFile, 2 ReadFile, 3 ExitProcess, 4 VirtualAlloc, 5 VirtualFree,
+    //           6 CreateFileA, 7 CloseHandle, 8 SetFilePointerEx.
+    void win_prologue(std::uint8_t frame) {
         bytes({0x55, 0x48, 0x89, 0xE5});                // push rbp; mov rbp, rsp
         bytes({0x57, 0x56, 0x52});                      // push rdi; push rsi; push rdx
         bytes({0x41, 0x50, 0x41, 0x51, 0x41, 0x52});    // push r8; push r9; push r10
         bytes({0x48, 0x83, 0xE4, 0xF0});                // and rsp, -16
-        bytes({0x48, 0x83, 0xEC, 0x30});                // sub rsp, 48
+        bytes({0x48, 0x83, 0xEC, frame});               // sub rsp, frame
     }
     void win_epilogue() {
         bytes({0x48, 0x8D, 0x65, 0xD0});                // lea rsp, [rbp-48]
         bytes({0x41, 0x5A, 0x41, 0x59, 0x41, 0x58});    // pop r10; pop r9; pop r8
         bytes({0x5A, 0x5E, 0x5F, 0x5D, 0xC3});          // pop rdx; pop rsi; pop rdi; pop rbp; ret
     }
+    // Gọi ReadFile/WriteFile với (rcx=handle, rdx=buf [rbp-16], r8=len [rbp-24]); số byte ở [rsp+40].
+    void win_io_call(std::size_t slot) {
+        bytes({0x48, 0x8B, 0x55, 0xF0});                // mov rdx, [rbp-16]  (buf)
+        bytes({0x4C, 0x8B, 0x45, 0xE8});                // mov r8, [rbp-24]   (len)
+        bytes({0x4C, 0x8D, 0x4C, 0x24, 0x28});          // lea r9, [rsp+40]   (&số byte)
+        bytes({0xC7, 0x44, 0x24, 0x28});                // mov dword [rsp+40], 0
+        a_.imm32(0);
+        bytes({0x48, 0xC7, 0x44, 0x24, 0x20});          // mov qword [rsp+32], 0 (lpOverlapped)
+        a_.imm32(0);
+        a_.call_iat(slot);
+        bytes({0x8B, 0x44, 0x24, 0x28});                // mov eax, [rsp+40]
+    }
     void emit_win_io() {
-        // write(fd=rdi, buf=rsi, len=rdx): fd 2 -> STD_ERROR, còn lại -> STD_OUTPUT.
+        // write(fd=rdi, buf=rsi, len=rdx): fd 1 -> STD_OUTPUT, fd 2 -> STD_ERROR, khác -> HANDLE tệp.
         a_.bind(a_.win_write_);
         {
-            int to_out = a_.new_label();
-            win_prologue();
-            bytes({0x48, 0x8B, 0x4D, 0xF8});            // mov rcx, [rbp-8]   (fd)
-            bytes({0x48, 0x83, 0xF9, 0x02});            // cmp rcx, 2
+            int notout = a_.new_label(), handle = a_.new_label(), getstd = a_.new_label(), have = a_.new_label();
+            win_prologue(48);
+            bytes({0x48, 0x8B, 0x45, 0xF8});            // mov rax, [rbp-8]   (fd)
+            bytes({0x48, 0x83, 0xF8, 0x01});            // cmp rax, 1
+            a_.jcc(0x85, notout);                       // jne
             bytes({0xB9});                              // mov ecx, -11 (STD_OUTPUT_HANDLE)
             a_.imm32(-11);
-            a_.jcc(0x85, to_out);                       // jne
+            a_.jmp(getstd);
+            a_.bind(notout);
+            bytes({0x48, 0x83, 0xF8, 0x02});            // cmp rax, 2
+            a_.jcc(0x85, handle);                       // jne
             bytes({0xB9});                              // mov ecx, -12 (STD_ERROR_HANDLE)
             a_.imm32(-12);
-            a_.bind(to_out);
+            a_.jmp(getstd);
+            a_.bind(handle);
+            bytes({0x48, 0x89, 0xC1});                  // mov rcx, rax (HANDLE tệp)
+            a_.jmp(have);
+            a_.bind(getstd);
             a_.call_iat(0);                             // rax = GetStdHandle(rcx)
             bytes({0x48, 0x89, 0xC1});                  // mov rcx, rax
-            bytes({0x48, 0x8B, 0x55, 0xF0});            // mov rdx, [rbp-16]  (buf)
-            bytes({0x4C, 0x8B, 0x45, 0xE8});            // mov r8, [rbp-24]   (len)
-            bytes({0x4C, 0x8D, 0x4C, 0x24, 0x28});      // lea r9, [rsp+40]   (&đã ghi)
-            bytes({0xC7, 0x44, 0x24, 0x28});            // mov dword [rsp+40], 0
-            a_.imm32(0);
-            bytes({0x48, 0xC7, 0x44, 0x24, 0x20});      // mov qword [rsp+32], 0 (lpOverlapped)
-            a_.imm32(0);
-            a_.call_iat(1);                             // WriteFile
-            bytes({0x8B, 0x44, 0x24, 0x28});            // mov eax, [rsp+40]
+            a_.bind(have);
+            win_io_call(1);                             // WriteFile
             win_epilogue();
         }
-        // read(fd=rdi, buf=rsi, len=rdx): luôn từ STD_INPUT. Ra số byte đọc (0 khi EOF).
+        // read(fd=rdi, buf=rsi, len=rdx): fd 0 -> STD_INPUT, khác -> HANDLE tệp. Ra số byte đọc (0 khi EOF).
         a_.bind(a_.win_read_);
         {
-            win_prologue();
+            int handle = a_.new_label(), have = a_.new_label();
+            win_prologue(48);
+            bytes({0x48, 0x8B, 0x4D, 0xF8});            // mov rcx, [rbp-8]   (fd)
+            bytes({0x48, 0x85, 0xC9});                  // test rcx, rcx
+            a_.jcc(0x85, handle);                       // jnz: HANDLE tệp
             bytes({0xB9});                              // mov ecx, -10 (STD_INPUT_HANDLE)
             a_.imm32(-10);
             a_.call_iat(0);                             // GetStdHandle
             bytes({0x48, 0x89, 0xC1});                  // mov rcx, rax
-            bytes({0x48, 0x8B, 0x55, 0xF0});            // mov rdx, [rbp-16]  (buf)
-            bytes({0x4C, 0x8B, 0x45, 0xE8});            // mov r8, [rbp-24]   (len)
-            bytes({0x4C, 0x8D, 0x4C, 0x24, 0x28});      // lea r9, [rsp+40]
-            bytes({0xC7, 0x44, 0x24, 0x28});            // mov dword [rsp+40], 0
-            a_.imm32(0);
-            bytes({0x48, 0xC7, 0x44, 0x24, 0x20});      // mov qword [rsp+32], 0
-            a_.imm32(0);
-            a_.call_iat(2);                             // ReadFile
-            bytes({0x8B, 0x44, 0x24, 0x28});            // mov eax, [rsp+40]
+            a_.jmp(have);
+            a_.bind(handle);                            // rcx = fd (HANDLE)
+            a_.bind(have);
+            win_io_call(2);                             // ReadFile
             win_epilogue();
         }
         // exit(code=rdi): ExitProcess, không trở về.
@@ -3316,7 +3341,7 @@ private:
         bytes({0x0F, 0x0B});                            // ud2
         // mmap(rsi=độ dài) -> VirtualAlloc(NULL, rsi, MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE)
         a_.bind(a_.win_mmap_);
-        win_prologue();
+        win_prologue(48);
         bytes({0x31, 0xC9});                            // xor ecx, ecx
         bytes({0x48, 0x8B, 0x55, 0xF0});                // mov rdx, [rbp-16]  (độ dài)
         bytes({0x41, 0xB8});                            // mov r8d, 0x3000
@@ -3327,13 +3352,104 @@ private:
         win_epilogue();
         // munmap(rdi=địa chỉ, rsi=độ dài) -> VirtualFree(địa chỉ, 0, MEM_RELEASE)
         a_.bind(a_.win_munmap_);
-        win_prologue();
+        win_prologue(48);
         bytes({0x48, 0x8B, 0x4D, 0xF8});                // mov rcx, [rbp-8]   (địa chỉ)
         bytes({0x31, 0xD2});                            // xor edx, edx
         bytes({0x41, 0xB8});                            // mov r8d, 0x8000 (MEM_RELEASE)
         a_.imm32(0x8000);
         a_.call_iat(5);                                 // VirtualFree
         win_epilogue();
+        // open(path=rdi, flags=rsi, mode=rdx) -> CreateFileA; ra HANDLE hoặc -1 (INVALID_HANDLE_VALUE).
+        // Quyền: O_RDONLY -> GENERIC_READ, O_WRONLY -> GENERIC_WRITE, O_RDWR -> cả hai.
+        // Tạo/cắt: O_CREAT|O_TRUNC -> CREATE_ALWAYS, O_CREAT -> OPEN_ALWAYS, O_TRUNC -> TRUNCATE_EXISTING, else OPEN_EXISTING.
+        a_.bind(a_.win_open_);
+        {
+            int no_r = a_.new_label(), no_w = a_.new_label(), not_creat = a_.new_label(), disp_done = a_.new_label();
+            win_prologue(64);
+            bytes({0x48, 0x8B, 0x4D, 0xF8});            // mov rcx, [rbp-8]   (đường dẫn)
+            bytes({0x8B, 0x45, 0xF0});                  // mov eax, [rbp-16]  (flags)
+            bytes({0x83, 0xE0, 0x03});                  // and eax, 3
+            bytes({0x45, 0x31, 0xC0});                  // xor r8d, r8d
+            bytes({0x83, 0xF8, 0x01});                  // cmp eax, 1
+            a_.jcc(0x84, no_r);                         // je: không phải O_WRONLY -> không thêm GENERIC_READ
+            bytes({0x41, 0xB8});                        // mov r8d, 0x80000000 (GENERIC_READ)
+            a_.imm32(static_cast<std::int32_t>(0x80000000u));
+            a_.bind(no_r);
+            bytes({0x83, 0xF8, 0x00});                  // cmp eax, 0
+            a_.jcc(0x84, no_w);                         // je: O_RDONLY -> không thêm GENERIC_WRITE
+            bytes({0x41, 0x81, 0xC8});                  // or r8d, 0x40000000 (GENERIC_WRITE)
+            a_.imm32(0x40000000);
+            a_.bind(no_w);
+            bytes({0x44, 0x89, 0xC2});                  // mov edx, r8d       (dwDesiredAccess)
+            bytes({0x8B, 0x45, 0xF0});                  // mov eax, [rbp-16]  (flags, nạp lại)
+            bytes({0x41, 0xBA});                        // mov r10d, 3 (OPEN_EXISTING)
+            a_.imm32(3);
+            bytes({0xA9});                              // test eax, 0x40 (O_CREAT)
+            a_.imm32(0x40);
+            a_.jcc(0x84, not_creat);
+            bytes({0x41, 0xBA});                        // mov r10d, 4 (OPEN_ALWAYS)
+            a_.imm32(4);
+            bytes({0xA9});                              // test eax, 0x200 (O_TRUNC)
+            a_.imm32(0x200);
+            a_.jcc(0x84, disp_done);
+            bytes({0x41, 0xBA});                        // mov r10d, 2 (CREATE_ALWAYS)
+            a_.imm32(2);
+            a_.jmp(disp_done);
+            a_.bind(not_creat);
+            bytes({0xA9});                              // test eax, 0x200 (O_TRUNC)
+            a_.imm32(0x200);
+            a_.jcc(0x84, disp_done);
+            bytes({0x41, 0xBA});                        // mov r10d, 5 (TRUNCATE_EXISTING)
+            a_.imm32(5);
+            a_.bind(disp_done);
+            bytes({0x44, 0x89, 0x54, 0x24, 0x20});      // mov [rsp+32], r10d (dwCreationDisposition)
+            bytes({0x41, 0xB8});                        // mov r8d, 3 (FILE_SHARE_READ|WRITE)
+            a_.imm32(3);
+            bytes({0x45, 0x31, 0xC9});                  // xor r9d, r9d       (lpSecurityAttributes)
+            bytes({0xC7, 0x44, 0x24, 0x28});            // mov dword [rsp+40], 0x80 (FILE_ATTRIBUTE_NORMAL)
+            a_.imm32(0x80);
+            bytes({0x48, 0xC7, 0x44, 0x24, 0x30});      // mov qword [rsp+48], 0 (hTemplateFile)
+            a_.imm32(0);
+            a_.call_iat(6);                             // CreateFileA
+            win_epilogue();
+        }
+        // close(fd=rdi) -> CloseHandle; 0 nếu được, -1 nếu lỗi.
+        a_.bind(a_.win_close_);
+        {
+            int fail = a_.new_label(), done = a_.new_label();
+            win_prologue(48);
+            bytes({0x48, 0x8B, 0x4D, 0xF8});            // mov rcx, [rbp-8]
+            a_.call_iat(7);                             // CloseHandle
+            bytes({0x85, 0xC0});                        // test eax, eax
+            a_.jcc(0x84, fail);                         // je: lỗi
+            bytes({0x31, 0xC0});                        // xor eax, eax
+            a_.jmp(done);
+            a_.bind(fail);
+            bytes({0x48, 0xC7, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF});  // mov rax, -1
+            a_.bind(done);
+            win_epilogue();
+        }
+        // lseek(fd=rdi, offset=rsi, whence=rdx) -> SetFilePointerEx; ra vị trí mới hoặc -1.
+        a_.bind(a_.win_lseek_);
+        {
+            int fail = a_.new_label(), done = a_.new_label();
+            win_prologue(48);
+            bytes({0x48, 0x8B, 0x4D, 0xF8});            // mov rcx, [rbp-8]   (HANDLE)
+            bytes({0x48, 0x8B, 0x55, 0xF0});            // mov rdx, [rbp-16]  (liDistanceToMove)
+            bytes({0x4C, 0x8D, 0x44, 0x24, 0x28});      // lea r8, [rsp+40]   (&vị trí mới)
+            bytes({0x48, 0xC7, 0x44, 0x24, 0x28});      // mov qword [rsp+40], 0
+            a_.imm32(0);
+            bytes({0x4C, 0x8B, 0x4D, 0xE8});            // mov r9, [rbp-24]   (dwMoveMethod)
+            a_.call_iat(8);                             // SetFilePointerEx
+            bytes({0x85, 0xC0});                        // test eax, eax
+            a_.jcc(0x84, fail);
+            bytes({0x48, 0x8B, 0x44, 0x24, 0x28});      // mov rax, [rsp+40]
+            a_.jmp(done);
+            a_.bind(fail);
+            bytes({0x48, 0xC7, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF});  // mov rax, -1
+            a_.bind(done);
+            win_epilogue();
+        }
     }
 
     void emit_die() {
@@ -3365,7 +3481,8 @@ void compile_to_elf(ast::ProgramNode* program, const std::filesystem::path& out_
     if (target == Target::WindowsX64) {
         // Hàm lấy từ kernel32; thứ tự phải khớp với slot trong emit_win_io().
         static const std::vector<std::string> kKernel32 = {"GetStdHandle", "WriteFile", "ReadFile",
-                                                           "ExitProcess", "VirtualAlloc", "VirtualFree"};
+                                                           "ExitProcess", "VirtualAlloc", "VirtualFree",
+                                                           "CreateFileA", "CloseHandle", "SetFilePointerEx"};
         std::vector<std::uint8_t> pe = vel::native::build_pe_x64(code, gen.ext_refs(), "kernel32.dll", kKernel32,
                                                                  0, static_cast<std::size_t>(gen.bss_size()));
         vel::native::write_executable(out_path, pe);

@@ -11,8 +11,8 @@
 namespace native {
 
 // Hệ đích của bản native: LinuxX64 (ELF), BareMetalX64 (ELF, console qua serial COM1),
-// WindowsX64 (PE32+, kernel32). Builtin file và đối số dòng lệnh chỉ có trên LinuxX64
-// (xem docs/design/platforms.md).
+// WindowsX64 (PE32+, kernel32). Builtin đối số dòng lệnh chỉ có trên LinuxX64; builtin file
+// có trên LinuxX64 và WindowsX64, không có trên BareMetalX64 (xem docs/design/platforms.md).
 enum class Target { LinuxX64, BareMetalX64, WindowsX64 };
 
 // Đọc tên hệ đích: "linux-x64", "baremetal-x64", "windows-x64". Trả false nếu tên không hợp lệ.

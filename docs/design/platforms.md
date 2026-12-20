@@ -1,6 +1,6 @@
 # Đa nền tảng cho backend native: freestanding, bare-metal, Windows
 
-Trạng thái: bước A1, A2, B0, B1 và C1 xong. `veldanc --native --target <hệ>` nhận `linux-x64` (mặc định), `baremetal-x64` (B1) và `windows-x64` (C1: PE32+ x64, import kernel32). ELF Linux không đổi (112 ca giống baseline từng byte). Kiểm chứng Windows chỉ bằng mô phỏng và kiểm định cấu trúc PE; chưa chạy trên Windows thật (xem mục "Kết quả C1").
+Trạng thái: bước A1, A2, B0, B1, C1 và C2 xong. `veldanc --native --target <hệ>` nhận `linux-x64` (mặc định), `baremetal-x64` (B1) và `windows-x64` (C1: PE32+ x64, import kernel32; C2: file I/O qua CreateFileA/ReadFile/WriteFile/SetFilePointerEx/CloseHandle). ELF Linux không đổi (112 ca giống baseline từng byte). Kiểm chứng Windows chỉ bằng mô phỏng và kiểm định cấu trúc PE; chưa chạy trên Windows thật (xem mục "Kết quả C1").
 
 ## Hiện trạng (đo trên mã nguồn)
 
@@ -83,8 +83,7 @@ Triển khai trong `Veldanava/native/include/vel/native/x64_pe.h` (bộ ghi PE) 
   `read_line` bỏ `\r` của CRLF (chỉ đích Windows, để khớp chế độ text).
 - **Heap:** `VirtualAlloc(MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE)` cho mỗi khối, `VirtualFree(MEM_RELEASE)` khi giải phóng,
   giữ cùng kích thước làm tròn trang như Linux. Dùng bộ nhớ thật: truy cập sau giải phóng gây lỗi bộ nhớ (như Linux).
-- **Builtin file và đối số dòng lệnh:** báo `[NATIVE ERROR] ... chưa được hỗ trợ trên windows-x64` lúc biên dịch
-  (`CreateFileA`/`ReadFile`/`WriteFile` cho file là việc của bước sau).
+- **Builtin đối số dòng lệnh** (`invocation_count`, `invocation_arguments`): báo `[NATIVE ERROR] ... chưa được hỗ trợ trên windows-x64` lúc biên dịch.
 
 Kiểm chứng (`tests/windows_test.py`, cần `unicorn`; không có thì bỏ qua):
 
@@ -101,8 +100,30 @@ Giới hạn đã biết (ghi nhận):
 
 - Chưa chạy trên Windows thật. Cần máy Windows để xác nhận `hello.exe` và chương trình native khác chạy đúng.
 - Section RWX: `pefile` cảnh báo "Both IMAGE_SCN_MEM_WRITE and IMAGE_SCN_MEM_EXECUTE". Tách `.text`/`.data` cần vá lại tham chiếu BSS; để bước sau.
-- Không có file I/O và đối số dòng lệnh trên Windows (3 builtin, xem trên).
+- Không có đối số dòng lệnh trên Windows (2 builtin `invocation_*`; cần đọc `GetCommandLineA` và tách tham số).
 - Không ký số, không manifest, không tài nguyên; không có bảng exception (không cần vì không có C++ EH).
+
+## Kết quả C2 (file I/O trên Windows)
+
+Triển khai trong nhánh `Target::WindowsX64` của `native_codegen.cpp`. Code người dùng và đường dẫn Linux không đổi.
+
+- **open:** `win_open` gọi `CreateFileA`. Quyền: O_RDONLY, O_WRONLY, O_RDWR ánh xạ sang GENERIC_READ/WRITE.
+  Tạo và cắt: O_CREAT|O_TRUNC -> CREATE_ALWAYS, O_CREAT -> OPEN_ALWAYS, O_TRUNC -> TRUNCATE_EXISTING, còn lại -> OPEN_EXISTING.
+  Lỗi trả -1 (INVALID_HANDLE_VALUE), cùng dấu âm như Linux. Chia sẻ đọc và ghi.
+- **read/write:** fd 0 là STD_INPUT; fd 1, 2 là STD_OUTPUT, STD_ERROR; giá trị khác là HANDLE tệp
+  (HANDLE của Windows không bao giờ bằng 0, 1 hay 2).
+- **lseek:** `SetFilePointerEx`; SEEK_SET/CUR/END trùng giá trị với FILE_BEGIN/CURRENT/END.
+- **close:** `CloseHandle`. Kết quả bị bỏ qua như Linux.
+- Builtin `read_archive`, `inscribe_archive`, `inscribe_bytes`, `inscribe_heap` chạy được; bare-metal vẫn từ chối.
+
+Kiểm chứng:
+
+- `tests/windows_test.py` (36 ca): thêm `test_io_stdlib` và `heap_inscribe` (ghi rồi đọc lại tệp thật trong thư mục tạm).
+  Emulator mở tệp thật bằng disposition của Windows.
+- Đối chiếu với Linux trên 176 ca: 110 ca khớp cả đầu ra và mã thoát; 64 ca lỗi biên dịch trùng; 1 ca use-after-free thoát bằng
+  lỗi bộ nhớ (Linux: SIGSEGV); 1 ca argv bị từ chối.
+- Ca lỗi file: đọc tệp không có trả 0; ghi vào thư mục không có trả 0; ghi rồi đọc lại đúng nội dung. Kết quả khớp Linux.
+- 112 ELF Linux giống baseline từng byte; `bootstrap.sh` BOOTSTRAP OK; `baremetal_test.py` 27/27.
 
 ## Thứ tự và cổng kiểm chứng
 
