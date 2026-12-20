@@ -783,7 +783,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         require_basic_features("verdict");
         auto ifstmt = std::make_unique<ast::IfStmtNode>();
         if (check(lexer::TokenType::LParen)) {
-            unexpected();
+            throw std::runtime_error("'verdict (' không hợp lệ: viết 'verdict cond:' không có ngoặc bao quanh điều kiện");
         }
         ifstmt->condition = expression();
         if (!match(lexer::TokenType::Colon)) unexpected();
@@ -793,6 +793,9 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
 
         while (check(lexer::TokenType::Elif)) {
             advance();
+            if (check(lexer::TokenType::LParen)) {
+                throw std::runtime_error("'elif (' không hợp lệ: viết 'elif cond:' không có ngoặc bao quanh điều kiện");
+            }
             auto elif_cond = expression();
             if (!match(lexer::TokenType::Colon)) unexpected();
             if (!check(lexer::TokenType::Indent)) unexpected();

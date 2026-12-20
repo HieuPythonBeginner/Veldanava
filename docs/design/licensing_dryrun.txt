@@ -1,3 +1,4 @@
+# GHI CHÚ CŨ: bản dry-run của đợt migrate trước khi bỏ cầu nối ->+<- và tiền tố genesis. Cú pháp hiện tại: docs/design/licensing.md và docs/LANGUAGE_RULES.md.
 selfhost/lexer/lexer.veldanava
     Sanction: + establish;
 selfhost/native/cg_asm.veldanava

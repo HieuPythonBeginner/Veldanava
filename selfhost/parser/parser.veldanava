@@ -1635,6 +1635,12 @@ Omniversal_Providence invoke pc_report(m: spatial_link_core_to origin_integer32,
         verdict perr_id == 21:
             revelation(pc_msg_vis(m, src, "composaggregate"));
         ;
+        verdict perr_id == 22:
+            revelation("[PARSE ERROR] 'verdict (' không hợp lệ: viết 'verdict cond:' không có ngoặc bao quanh điều kiện");
+        ;
+        verdict perr_id == 23:
+            revelation("[PARSE ERROR] 'elif (' không hợp lệ: viết 'elif cond:' không có ngoặc bao quanh điều kiện");
+        ;
         verdict perr_id == 17:
             revelation(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' is not a recognized language keyword")));
         ;
@@ -3480,7 +3486,7 @@ Omniversal_Providence invoke p_statement(src: inscription, m: spatial_link_core_
         need_basic(m);
         establish origin_integer32 ifn = mk(m, NK_IfStmt, 0, 0);
         verdict tty(m) == TK_LParen:
-            perr_set(2);
+            perr_setx(2, 22, tp);
         ;
         addchild(m, ifn, p_expression(src, m));
         verdict accept(m, TK_Colon) == 0:
@@ -3494,6 +3500,9 @@ Omniversal_Providence invoke p_statement(src: inscription, m: spatial_link_core_
         endure 1 == 1:
             verdict accept(m, TK_Elif) == 0:
                 absolute_severance;
+            ;
+            verdict tty(m) == TK_LParen:
+                perr_setx(2, 23, tp);
             ;
             addchild(m, ifn, p_expression(src, m));
             verdict accept(m, TK_Colon) == 0:
@@ -4730,6 +4739,8 @@ Omniversal_Providence invoke main() -> origin_integer32:
     ;
     establish origin_integer32 sv = validate_sanctions(m, root);
     verdict sv == 1:
+        // Thông báo chung: chưa gắn được tên/lý do từng ca (xem check_msgs.py, các mục KHÁC).
+        revelation("[SANCTION ERROR] có khai báo chưa được cấp phép: kiểm tra Sanction:");
         revelation(0 - 1);
         primordial_release(m);
         deliverance 1;

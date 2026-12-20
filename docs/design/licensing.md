@@ -32,12 +32,12 @@ Genesis:
 | Struct | `Sanc_composaggregate Bar();` | **Cả loại lẫn tên** |
 | Hàm dựng sẵn | `revelation();` | Tên hàm builtin hoặc hàm module |
 
-**Tiền tố `genesis` là dự phòng.** `genesis verdict ...` vẫn dùng được, nhưng chỉ khi khai báo bị quên trong `Genesis:`. Dạng chuẩn là khối `Genesis:`.
+**Tiền tố `genesis` đã bỏ.** `genesis verdict ...` bị từ chối: `[PARSE ERROR] tiền tố 'genesis' đã bỏ tại dòng N: viết trần 'verdict' và khai báo nó trong khối Genesis:`. Từ khóa viết trần, khai báo trong khối `Genesis:`.
 
 ## 2. Khai báo cần đủ cả hai bên
 
 Một khai báo chỉ dùng được khi:
-- từ khóa của nó có trong `Genesis:` (hoặc được cấp qua cầu nối, xem mục 4), và
+- từ khóa của nó có trong `Genesis:` (không còn cầu nối, xem mục 4), và
 - quyền của nó có trong `Sanction:`: loại biến cho biến; `Sanc_*` theo tên cho hàm, class, struct; phạm vi nếu có.
 
 Thiếu bên nào thì báo lỗi tương ứng: `PARSE ERROR` cho thiếu từ khóa, `SANCTION ERROR` cho thiếu quyền.
