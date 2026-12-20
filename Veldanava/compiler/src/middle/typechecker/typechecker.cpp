@@ -204,12 +204,7 @@ static bool member_access_ok(const TypeContext& ctx, ast::Visibility vis, const 
     return true;
 }
 
-// Hàm cấp cao nhất: private/protected chỉ gọi được trong cùng realm.
-static bool top_access_ok(const TypeContext& ctx, const FunctionInfo& fn) {
-    if (fn.visibility == ast::Visibility::Public || fn.visibility == ast::Visibility::None) return true;
-    return ctx.current_realm == fn.realm;
-}
-
+// Hàm, genus, composaggregate cấp cao nhất: không kiểm phạm vi (quyết định người dùng).
 static std::string vis_label(ast::Visibility vis) {
     return vis == ast::Visibility::Private ? "Genesis_Imperium (private)" : "Celestial_Innheritance (protected)";
 }
@@ -850,9 +845,6 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                    if (!fn) {
                        ctx.errors.push_back(format_error(overload_mismatch_message(ctx, resolved_name, call->name, call->args), call));
                        return "origin_integer32";
-                   }
-                   if (!top_access_ok(ctx, *fn)) {
-                       ctx.errors.push_back(format_error("Function '" + call->name + "' is " + vis_label(fn->visibility) + ": không gọi được từ realm này", call));
                    }
                    for (size_t i = 0; i < call->args.size() && i < fn->params.size(); i++) {
                        std::string expected = fn->params[i].second;

@@ -388,6 +388,9 @@ Omniversal_Providence invoke tc_call(m: spatial_link_core_to origin_integer32, s
             tc_err(chain<->rune_fusion(chain<->rune_fusion("Unknown method '", tc_s(m, name)), chain<->rune_fusion("' on type ", tc_s(m, base))));
             deliverance T_NIH;
         ;
+        verdict tc_vis_ok(*(m + FNB + 8 * mi + 6), base) == 0:
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("Method '", tc_s(m, name)), chain<->rune_fusion("' of '", chain<->rune_fusion(tc_s(m, base), "' is private: không gọi được từ đây"))));
+        ;
         establish origin_integer32 mret = tc_ret(m, mi);
         establish origin_integer32 expected = tc_npar(m, mi) - 1;
         verdict expected < 0:
@@ -544,6 +547,9 @@ Omniversal_Providence invoke tc_infer(m: spatial_link_core_to origin_integer32, 
         verdict tc_field_index(m, base, field) < 0:
             tc_err(chain<->rune_fusion("Unknown field '", chain<->rune_fusion(tc_s(m, field), chain<->rune_fusion("' on type ", tc_s(m, base)))));
             deliverance T_NIH;
+        ;
+        verdict tc_vis_ok(*(m + FVB + tc_field_rec(m, base, field)), base) == 0:
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("Field '", tc_s(m, field)), chain<->rune_fusion("' of '", chain<->rune_fusion(tc_s(m, base), "' is private: không truy cập được từ đây"))));
         ;
         deliverance tc_field_type(m, base, field);
     ;

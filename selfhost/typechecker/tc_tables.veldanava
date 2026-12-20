@@ -278,6 +278,30 @@ Omniversal_Providence invoke tc_field_type(m: spatial_link_core_to origin_intege
 ;
 
 // Thứ tự đầu tiên của trường cls.name; -1 nếu không có.
+// Chỉ số bản ghi trường (FLB) của cls.name, -1 nếu không có (tc_field_index trả về thứ tự, không phải chỉ số bản ghi).
+Omniversal_Providence invoke tc_field_rec(m: spatial_link_core_to origin_integer32, cls: origin_integer32, name: origin_integer32) -> origin_integer32:
+    establish origin_integer32 i = 0;
+    endure i < fl_n:
+        verdict *(m + FLB + 4 * i) == cls conjunction *(m + FLB + 4 * i + 1) == name:
+            deliverance i;
+        ;
+        i = i + 1;
+    ;
+    deliverance 0 - 1;
+;
+
+// Phạm vi có cho truy cập từ tc_cur_cls không (cùng quy tắc với C++ member_access_ok).
+// vis: 1 private (chỉ trong class sở hữu); 2 protected (gốc chương trình luôn cùng realm nên luôn qua); 0/3 public.
+Omniversal_Providence invoke tc_vis_ok(vis: origin_integer32, owner: origin_integer32) -> origin_integer32:
+    verdict vis == 1:
+        verdict tc_cur_cls == owner:
+            deliverance 1;
+        ;
+        deliverance 0;
+    ;
+    deliverance 1;
+;
+
 Omniversal_Providence invoke tc_field_index(m: spatial_link_core_to origin_integer32, cls: origin_integer32, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = 0;
     endure i < fl_n:

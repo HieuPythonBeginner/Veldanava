@@ -473,6 +473,7 @@ Omniversal_Providence invoke tc_ffi_ok(m: spatial_link_core_to origin_integer32,
 Omniversal_Providence invoke tc_validate_genesis(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
     verdict tc_is_kind(m, n, "genus") alternity tc_is_kind(m, n, "composaggregate"):
         establish origin_integer32 body = tc_kid(m, n, 0);
+        tc_cur_cls = tc_gname(m, src, n);
         verdict body >= 0 conjunction nget(m, body, 0) == NK_Block:
             establish origin_integer32 st = nget(m, body, 5);
             endure st != 0 - 1:
@@ -486,6 +487,7 @@ Omniversal_Providence invoke tc_validate_genesis(m: spatial_link_core_to origin_
             ;
         ;
     ;
+    tc_cur_cls = 2000000000;
     verdict tc_is_kind(m, n, "vessel_of_creation"):
         establish origin_integer32 declared = tc_ntype(m, n);
         establish origin_integer32 inferred = tx_lit(m, "nihility");
@@ -516,6 +518,9 @@ Omniversal_Providence invoke tc_validate_genesis(m: spatial_link_core_to origin_
 // Thêm hàm/method vào FNB với các tham số (tên, kiểu) của nút fn; trả về chỉ số bản ghi.
 Omniversal_Providence invoke tc_add_fn(m: spatial_link_core_to origin_integer32, src: inscription, fn: origin_integer32, qual: origin_integer32, owner: origin_integer32) -> origin_integer32:
     establish origin_integer32 idx = tc_fn_add(m, qual, tc_ret_or_default(m, fn), owner);
+    verdict idx >= 0:
+        *(m + FNB + 8 * idx + 6) = *(m + NVB + fn);
+    ;
     establish origin_integer32 k = 0;
     endure k < tc_nparams(m, fn):
         establish origin_integer32 pr = tc_aux_at(m, fn, k);
@@ -546,6 +551,9 @@ Omniversal_Providence invoke tc_collect_class(m: spatial_link_core_to origin_int
                     ft = T_I32;
                 ;
                 tc_fld_add(m, cls, tc_nname(m, src, st), ft);
+                verdict tc_fatal == 0:
+                    *(m + FVB + fl_n - 1) = *(m + NVB + st);
+                ;
             ;
             verdict nget(m, st, 0) == NK_FuncDef:
                 tc_collect_method(m, src, cls, st, tc_nname(m, src, st));
