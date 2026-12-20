@@ -53,6 +53,8 @@ Trong một câu lệnh, mỗi thành phần thuộc một bên:
 Ví dụ: `verdict i + 1 == 2:` có `verdict` và `i` thuộc Genesis, `+` thuộc Sanction.
 `verdict var i32 i + 1` có thêm `var` và `i32` thuộc Sanction.
 
+**Kiểu tiền tố và loại biến.** Con trỏ (`spatial_link_core_to`) và tham chiếu (`bond`) là tiền tố kiểu, không phải từ khóa khai báo. Khai báo chúng vẫn là khai báo biến nên phải có loại biến tương ứng trong `Sanction:` (`establish`, `immutable` hoặc `vessel_of_creation`). Đã kiểm: thiếu `establish;` báo lỗi với `establish bond ...`; thiếu `immutable;` báo lỗi với `immutable bond ...`. Không thêm loại biến riêng cho `bond`.
+
 ## 4. Cầu nối `->+<-`
 
 `sanction ->+<- genesis` nối hai bên trên **đúng dòng đó**:
