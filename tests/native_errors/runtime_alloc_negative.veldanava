@@ -8,6 +8,7 @@ Sanction:
     separation;
     bare_genesis();
     primordial_release();
+    establish;
 ;
 
 genesis Omniversal_Providence invoke main():
