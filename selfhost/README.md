@@ -38,9 +38,9 @@ Khác biệt đã biết:
 - Tên được băm (`h = (h*31 + byte) mod 1000003`), nên hai tên khác nhau có thể trùng băm.
   Đối chiếu hiện tại không gặp trường hợp này.
 - Parser C++ không đánh số dòng/cột cho nút AST, nên bản Veldanava cũng không.
-- Kiểm tra Sanction duyệt cả thân hàm (`genesis invoke`), phép toán và lời gọi trong
+- Kiểm tra Sanction duyệt cả thân hàm (`invoke`), phép toán và lời gọi trong
   điều kiện `verdict`, `endure`, `recognition`. Đã đối chiếu với C++ trên các tệp probe.
-- `genesis invoke` lồng trong `verdict`, `endure`, `fate` cũng phải có `Sanc_invoke`
+- `invoke` lồng trong `verdict`, `endure`, `fate` cũng phải có `Sanc_invoke`
   (đã sửa ở cả C++ và Veldanava, có test `tests/negative/nested_fn_no_sanction`).
 - Từ khóa `Sanc_invoke`, `Sanc_genus`, `Sanc_composaggregate` được bộ tách chữ và
   parser Veldanava nhận diện (token 95, 96, 97), giống `token.h` của C++.
@@ -115,7 +115,7 @@ lớp `genus`/`composaggregate`: trường `origin_integer32`, method có `self`
 Các dạng C++ từ chối mà bản tự host cũng từ chối (khớp mã thoát, đã kiểm trên probe):
 
 - Mảng `array[origin_integer64]` toàn cục (`emit_global_init`), `&a[i]` và `a[i] op= v` trên mảng i64.
-- `genesis deliverance` bên trong nhánh `fatebound`/`baseline` (C++ báo PARSE ERROR).
+- `deliverance` bên trong nhánh `fatebound`/`baseline` (C++ báo PARSE ERROR).
 
 Mảng `array[origin_integer64]` làm tham số đã được port (ca `tests/native/i64_array_param`).
 

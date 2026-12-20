@@ -1,6 +1,6 @@
 # TODO
 
-> **Lưu ý:** tài liệu này là ghi chú nội bộ/kế hoạch cũ, có thể dùng cú pháp cũ (đã có bảng đổi tên Veldanava). Tên từ khóa hiện tại: [KEYWORDS.md](docs/KEYWORDS.md).
+> **Lưu ý:** tài liệu này là ghi chú nội bộ/kế hoạch cũ. Các mục nhắc `genesis`, `let`, `func`, `print`, `range` và `->+<-` là cú pháp đã bỏ. Cú pháp hiện tại: [QUICKSTART.md](docs/QUICKSTART.md), [LANGUAGE_RULES.md](docs/LANGUAGE_RULES.md), [KEYWORDS.md](docs/KEYWORDS.md).
 
 ## Completed
 

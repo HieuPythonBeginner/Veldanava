@@ -52,7 +52,7 @@ Genesis:
 Incorporate math;
 
 Sanction:
-    math<->max();
+    Sanc_invoke math<->max();
     establish;
     origin_integer32;
     Omniversal_Providence;
