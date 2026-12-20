@@ -179,6 +179,8 @@ bool Parser::keyword_prefix_missing(std::string& need_kw) {
         kw_license_.clear();
         return false;
     }
+    // Chuỗi cấp ngầm: từ khóa khác cùng dòng với '->+<-' được cấp ngầm (cùng dòng, không lan sang dòng khác).
+    if (bridge_line_ >= 0 && peek().line == bridge_line_) return false;
     return true;
 }
 

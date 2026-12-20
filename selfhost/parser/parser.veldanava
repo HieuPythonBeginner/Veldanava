@@ -2113,6 +2113,12 @@ Omniversal_Providence invoke prefix_missing(m: spatial_link_core_to origin_integ
         KW_LIC = 0 - 1;
         deliverance 0;
     ;
+    // Chuỗi cấp ngầm cùng dòng với '->+<-' (cùng C++ keyword_prefix_missing, sau bước tiêu thụ cấp phép).
+    verdict br_line >= 0:
+        verdict *(m + TLB + tp) == br_line:
+            deliverance 0;
+        ;
+    ;
     deliverance 1;
 ;
 

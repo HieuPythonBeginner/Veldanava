@@ -1,0 +1,23 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    Sanc_invoke main;
+;
+
+Genesis:
+    invoke;
+;
+
+Omniversal_Providence invoke main():
+    sanction ->+<- genesis verdict 1 == 1:
+        endure 0 == 1:
+            revelation(2);
+        ;
+        revelation(1);
+    ;
+;
