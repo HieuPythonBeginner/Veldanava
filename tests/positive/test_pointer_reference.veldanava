@@ -5,6 +5,7 @@ Sanction:
     Existential_Archetype;
     Omniversal_Providence;
     revelation();
+    establish;
 ;
 
 genesis Omniversal_Providence invoke main():

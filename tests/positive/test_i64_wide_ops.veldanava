@@ -18,6 +18,7 @@ Sanction:
     Sanc_invoke half;
     Sanc_invoke wide_mul;
     Sanc_invoke narrow;
+    establish;
 ;
 
 genesis Omniversal_Providence invoke half(x: origin_integer64) -> origin_integer64:

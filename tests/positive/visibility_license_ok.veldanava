@@ -11,6 +11,8 @@ Sanction:
     Sanc_invoke f;
     Sanc_invoke h;
     Sanc_invoke main;
+    Genesis_Imperium;
+    Sanc_invoke g;
 ;
 
 Genesis:

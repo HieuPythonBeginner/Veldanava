@@ -9,6 +9,7 @@ Sanction:
     separation;
     Sanc_invoke getg;
     Sanc_invoke sum;
+    establish;
 ;
 
 genesis establish origin_integer32[] g = [5, 6, 7];

@@ -8,6 +8,7 @@ Sanction:
     separation;
     amplification;
     fragmentation;
+    establish;
 ;
 
 genesis Omniversal_Providence invoke main():

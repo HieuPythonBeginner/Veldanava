@@ -44,6 +44,9 @@ private:
     std::vector<std::string> used_types_;
     std::vector<std::string> granted_types_;
     bool granted_all_types_ = false;
+    std::vector<std::string> used_var_kinds_;     // loại biến đã dùng (ngoài dòng cầu nối)
+    std::vector<std::string> granted_var_kinds_;  // loại biến đã được Sanction cấp
+    void note_var_kind(lexer::TokenType kw);
     bool granted_ops_ = false;
     lexer::Token peek_at(std::size_t k) const;
     // Loại token đứng đầu khai báo, bỏ qua phạm vi (nếu có) để kiểm tra tiền tố genesis.

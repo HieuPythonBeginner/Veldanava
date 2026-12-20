@@ -8,6 +8,7 @@ Sanction:
     unification;
     Sanc_genus Box;
     Sanc_invoke get;
+    establish;
 ;
 
 genesis Omniversal_Providence genus Box:

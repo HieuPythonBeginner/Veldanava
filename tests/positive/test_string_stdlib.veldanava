@@ -19,6 +19,7 @@ Sanction:
     chain<->rune_at();
     origin_integer<->to_inscription();
     revelation();
+    establish;
 ;
 
 Omniversal_Providence invoke main():

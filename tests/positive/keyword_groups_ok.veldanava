@@ -7,6 +7,8 @@ Sanction:
     Ontological_Dominion;
     Existential_Archetype;
     Sanc_invoke main;
+    establish;
+    Sanc_invoke g;
 ;
 
 Genesis:

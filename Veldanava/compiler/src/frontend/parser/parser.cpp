@@ -77,6 +77,8 @@ bool Parser::check(lexer::TokenType type) const {
     return peek().type == type;
 }
 
+static std::string visibility_var_kind(lexer::TokenType kw);
+
 void Parser::check_permission(const std::string& feature) {
     if (!has_god_mode_) {
         unexpected();
@@ -343,6 +345,8 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
     program->used_types = used_types_;
     program->granted_types = granted_types_;
     program->all_types_granted = granted_all_types_;
+    program->used_var_kinds = used_var_kinds_;
+    program->granted_var_kinds = granted_var_kinds_;
     program->ops_granted = granted_ops_;
     return program;
 }
@@ -362,7 +366,7 @@ std::string Parser::parse_type_name() {
     if (!is_type_name_token(peek())) {
         unexpected();
     }
-    if (is_primitive_type_token(peek())) used_types_.push_back(peek().lexeme);
+    if (is_primitive_type_token(peek()) && peek().line != bridge_line_) used_types_.push_back(peek().lexeme);
     std::string base = prefix + advance().lexeme;
     // Kiểu generic: Option<T>, Result<T,E>. Tên nội bộ: "Option<T>", "Result<T,E>".
     if (prefix.empty() && (base == "uncertainty" || base == "causality") && match(lexer::TokenType::Lt)) {
@@ -391,8 +395,6 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
     bool inline_sanc = pending_inline_sanction_;
     pending_inline_sanction_ = false;
     ast::Visibility vis = parse_visibility_opt();
-    // ->+<- cấp phép cả phạm vi của đúng khai báo này: không đếm như phạm vi cần Sanction.
-    if (inline_sanc && vis != ast::Visibility::None && !used_visibilities_.empty()) used_visibilities_.pop_back();
     bool is_extern = match(lexer::TokenType::Extern);
     bool exported = match(lexer::TokenType::Export);
     if (is_extern && !check(lexer::TokenType::Func)) unexpected();
@@ -491,6 +493,7 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
     }
 
     if (match(lexer::TokenType::Var)) {
+        note_var_kind(lexer::TokenType::Var);
         auto var = std::make_unique<ast::GenesisDeclNode>();
         var->kind = "vessel_of_creation";
         // Cú pháp giống establish/immutable: vessel_of_creation <kiểu> <tên> [= expr];
@@ -625,6 +628,11 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
             if (check(lexer::TokenType::ExistentialArchetype)) {
                 advance();
                 granted_all_types_ = true;
+                if (!match(lexer::TokenType::Semi)) unexpected();
+                continue;
+            }
+            if (check(lexer::TokenType::Let) || check(lexer::TokenType::Const) || check(lexer::TokenType::Var)) {
+                granted_var_kinds_.push_back(visibility_var_kind(advance().type));
                 if (!match(lexer::TokenType::Semi)) unexpected();
                 continue;
             }
@@ -796,6 +804,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
 
     if (match(lexer::TokenType::Let) || match(lexer::TokenType::Const)) {
         lexer::TokenType keyword = prev().type;
+        note_var_kind(keyword);
         auto decl = std::make_unique<ast::VarDeclNode>();
         decl->is_mutable = keyword == lexer::TokenType::Let;
         ast::Visibility vis = pending_vis_;
@@ -1299,7 +1308,7 @@ std::unique_ptr<ast::Node> Parser::primary() {
     }
     if (is_type_name_token(peek())) {
         auto id = std::make_unique<ast::IdentifierNode>();
-        if (is_primitive_type_token(peek())) used_types_.push_back(peek().lexeme);
+        if (is_primitive_type_token(peek()) && peek().line != bridge_line_) used_types_.push_back(peek().lexeme);
         id->name = advance().lexeme;
         if (match(lexer::TokenType::LParen)) {
             auto call = std::make_unique<ast::FuncCallNode>();
@@ -1513,13 +1522,10 @@ static void collect_sanctions(ast::Node* node, SanctionContext& ctx) {
         }
         case ast::NodeKind::FuncDef: {
             auto* f = static_cast<ast::FuncDefNode*>(node);
-            if (f->inline_sanctioned) ctx.user_invoke.insert(f->name);
             break;
         }
         case ast::NodeKind::GenesisDecl: {
             auto* g = static_cast<ast::GenesisDeclNode*>(node);
-            if (g->inline_sanctioned && g->kind == "genus") ctx.user_genus.insert(g->name);
-            if (g->inline_sanctioned && g->kind == "composaggregate") ctx.user_struct.insert(g->name);
             collect_sanctions(g->body.get(), ctx);
             break;
         }
@@ -1733,6 +1739,28 @@ static void validate_statement(ast::Node* node, const SanctionContext& ctx) {
     }
 }
 
+void Parser::note_var_kind(lexer::TokenType kw) {
+    // Loại biến luôn phải được liệt kê trong Sanction, kể cả trên dòng '->+<-' (không cấp ngầm).
+    used_var_kinds_.push_back(visibility_var_kind(kw));
+}
+
+std::string visibility_var_kind(lexer::TokenType kw) {
+    switch (kw) {
+        case lexer::TokenType::Let: return "establish";
+        case lexer::TokenType::Const: return "immutable";
+        case lexer::TokenType::Var: return "vessel_of_creation";
+        default: return "";
+    }
+}
+
+void check_var_kinds(ast::ProgramNode* program) {
+    for (const auto& k : program->used_var_kinds) {
+        if (std::find(program->granted_var_kinds.begin(), program->granted_var_kinds.end(), k) == program->granted_var_kinds.end()) {
+            throw std::runtime_error("loại biến '" + k + "' chưa được cấp phép: thêm '" + k + ";' vào Sanction:");
+        }
+    }
+}
+
 void check_licenses(ast::ProgramNode* program) {
     for (const auto& v : program->used_visibilities) {
         if (std::find(program->granted_visibilities.begin(), program->granted_visibilities.end(), v) == program->granted_visibilities.end()) {
@@ -1750,6 +1778,7 @@ void check_licenses(ast::ProgramNode* program) {
 
 void validate_sanctions(ast::ProgramNode* program) {
     check_licenses(program);
+    check_var_kinds(program);
     SanctionContext ctx;
     collect_sanctions(program, ctx);
     ctx.ops_all = program->ops_granted;

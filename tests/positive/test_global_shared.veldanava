@@ -10,6 +10,7 @@ Sanction:
     separation;
     Sanc_invoke readg;
     Sanc_invoke bump;
+    establish;
 ;
 
 genesis establish origin_integer32 g = 7;

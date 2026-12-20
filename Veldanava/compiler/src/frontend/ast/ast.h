@@ -97,6 +97,9 @@ struct ProgramNode : Node {
     std::vector<std::string> used_types;
     std::vector<std::string> granted_types;
     bool all_types_granted = false;
+    // Loại biến (establish/immutable/vessel_of_creation): dùng ở đâu cũng phải được Sanction cấp (theo loại).
+    std::vector<std::string> used_var_kinds;
+    std::vector<std::string> granted_var_kinds;
     // Primordial_Actuation: cấp phép mọi toán tử.
     bool ops_granted = false;
     ProgramNode() : Node(NodeKind::Program) {}

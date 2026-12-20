@@ -6,6 +6,7 @@ Sanction:
     Omniversal_Providence;
     unification;
     Sanc_invoke test;
+    establish;
 ;
 
 genesis Omniversal_Providence invoke main():

@@ -9,6 +9,7 @@ Sanction:
     separation;
     amplification;
     Sanc_invoke setp;
+    establish;
 ;
 
 genesis Omniversal_Providence invoke setp(p: spatial_link_core_to origin_integer32, v: origin_integer32):

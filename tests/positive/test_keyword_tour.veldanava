@@ -19,6 +19,9 @@ Sanction:
     sariel_xor;
     celestial_shift;
     inverse_shift;
+    establish;
+    immutable;
+    vessel_of_creation;
 ;
 
 Genesis:

@@ -25,6 +25,7 @@ Sanction:
     revelation();
     classify();
     Sanc_invoke classify;
+    establish;
 ;
 
 Omniversal_Providence invoke classify(n: origin_integer32) -> origin_integer32:

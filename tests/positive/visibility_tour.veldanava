@@ -16,6 +16,7 @@ Sanction:
     Sanc_invoke hidden;
     Sanc_invoke shown;
     Sanc_invoke main;
+    establish;
 ;
 
 Genesis:

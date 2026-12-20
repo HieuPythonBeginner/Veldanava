@@ -10,6 +10,7 @@ Sanction:
     revelation<->read_archive();
     chain<->concordance();
     revelation();
+    establish;
 ;
 
 genesis Omniversal_Providence invoke main():
