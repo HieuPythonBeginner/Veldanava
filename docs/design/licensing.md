@@ -1,11 +1,10 @@
 # Cấp phép và từ khóa: thiết kế đã chốt
 
-Trạng thái: **thiết kế đã chốt, chưa cài đặt.** Code hiện tại (commit `8b3d12a`) vẫn theo
-quy tắc cũ: biến không cần `Sanction:`, và hàm/class/struct được cấp phép bằng `Sanc_*`
-hoặc bằng `sanction ->+<- genesis`. Việc cài đặt và migrate chờ quyết định về kế hoạch
-migrate (xem cuối tài liệu).
+Trạng thái: **đã cài đặt** (C++ và bộ tự biên dịch, `bootstrap.sh` OK, errcmp 199 ok 0 bad). Tính đến `cc79646` và các commit sau đó:
+- Loại biến trong `Sanction:` (`establish`, `immutable`, `vessel_of_creation`), phạm vi `Genesis_Imperium` / `Celestial_Innheritance` / `Omniversal_Providence` (mặc định cấm), cầu nối `->+<-` (kể cả chuỗi từ khóa cùng dòng), `[POWER CONFLICT]`, `Sanc_invoke` / `Sanc_genus` / `Sanc_composaggregate`.
+- Migrate: 109 tệp ngoài selfhost và 31 tệp NOLIC (mỗi tệp thêm một dòng `establish;`, đã duyệt); 53 tệp selfhost đã dry-run, không cần thêm cấp phép; 5 tệp NOLIC không đổi.
 
-## 1. Hai bảng: Genesis và Sanction
+## 1. Hai bảng## 1. Hai bảng: Genesis và Sanction
 
 **`Genesis:` chỉ liệt kê tên từ khóa.** Không có loại, không có tham số.
 
