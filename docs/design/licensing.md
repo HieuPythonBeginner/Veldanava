@@ -1,7 +1,7 @@
 # Cấp phép và từ khóa: thiết kế đã chốt
 
 Trạng thái: **đã cài đặt** (C++ và bộ tự biên dịch, `bootstrap.sh` OK, errcmp 199 ok 0 bad). Tính đến `cc79646` và các commit sau đó:
-- Loại biến trong `Sanction:` (`establish`, `immutable`, `vessel_of_creation`), phạm vi `Genesis_Imperium` / `Celestial_Innheritance` / `Omniversal_Providence` (mặc định cấm), cầu nối `->+<-` (kể cả chuỗi từ khóa cùng dòng), `[POWER CONFLICT]`, `Sanc_invoke` / `Sanc_genus` / `Sanc_composaggregate`.
+- Loại biến trong `Sanction:` (`establish`, `immutable`, `vessel_of_creation`), phạm vi `Genesis_Imperium` / `Celestial_Innheritance` / `Omniversal_Providence` (mặc định cấm), `Sanc_invoke` / `Sanc_genus` / `Sanc_composaggregate`.
 - Migrate: 109 tệp ngoài selfhost và 31 tệp NOLIC (mỗi tệp thêm một dòng `establish;`, đã duyệt); 53 tệp selfhost đã dry-run, không cần thêm cấp phép; 5 tệp NOLIC không đổi.
 
 ## 1. Hai bảng: Genesis và Sanction
@@ -54,28 +54,13 @@ Ví dụ: `verdict i + 1 == 2:` có `verdict` và `i` thuộc Genesis, `+` thu�
 
 **Kiểu tiền tố và loại biến.** Con trỏ (`spatial_link_core_to`) và tham chiếu (`bond`) là tiền tố kiểu, không phải từ khóa khai báo. Khai báo chúng vẫn là khai báo biến nên phải có loại biến tương ứng trong `Sanction:` (`establish`, `immutable` hoặc `vessel_of_creation`). Đã kiểm: thiếu `establish;` báo lỗi với `establish bond ...`; thiếu `immutable;` báo lỗi với `immutable bond ...`. Không thêm loại biến riêng cho `bond`.
 
-## 4. Cầu nối `->+<-`
+## 4. Đã bỏ cầu nối `->+<-`
 
-`sanction ->+<- genesis` nối hai bên trên **đúng dòng đó**:
-- Bên nào trên dòng còn thiếu thì cầu nối khai báo ngầm bên đó, chỉ cho dòng này.
-- Không lan sang các dòng thân khối bên dưới. Dòng thân phải khai báo đầy đủ.
-- Dòng không có cầu nối: không có khai báo ngầm.
+Không còn khai báo ngầm. Mọi hàm, class, struct, toán tử, loại biến và phạm vi phải nằm trong `Genesis:` hoặc `Sanction:`. `sanction ->+<- genesis ...` là lỗi cú pháp. Từ `sanction` viết thường không còn là từ khóa.
 
-Ví dụ:
+## 5. Đã bỏ lỗi "xung đột quyền năng"
 
-```
-sanction ->+<- genesis verdict i + 1 == 2:   // verdict, i, + đều được cấp trên dòng này
-    revelation(i);                            // dòng thân: phải khai báo đủ
-;
-```
-
-## 5. Lỗi "xung đột quyền năng"
-
-`sanction` và `genesis` đứng liền nhau mà không có `->+<-` thì báo:
-
-```
-[POWER CONFLICT] xung đột quyền năng tại dòng N: 'sanction' và 'genesis' không được đứng liền nhau. Nối bằng '->+<-': sanction ->+<- genesis <từ khóa> ...
-```
+Lỗi `[POWER CONFLICT]` không còn vì không còn cầu nối để nối `sanction` với `genesis`.
 
 ## 6. Module và test
 
