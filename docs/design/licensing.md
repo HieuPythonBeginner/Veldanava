@@ -33,6 +33,8 @@ Genesis:
 | Struct | `Sanc_composaggregate Bar;` | **Cả loại lẫn tên** |
 | Hàm dựng sẵn | `revelation();` | Tên hàm builtin hoặc hàm module |
 
+**Tiền tố `genesis` là dự phòng.** `genesis verdict ...` vẫn dùng được, nhưng chỉ khi khai báo bị quên trong `Genesis:`. Dạng chuẩn là khối `Genesis:`.
+
 ## 2. Khai báo cần đủ cả hai bên
 
 Một khai báo chỉ dùng được khi:
@@ -74,7 +76,12 @@ sanction ->+<- genesis verdict i + 1 == 2:   // verdict, i, + đều được c�
 [POWER CONFLICT] xung đột quyền năng tại dòng N: 'sanction' và 'genesis' không được đứng liền nhau. Nối bằng '->+<-': sanction ->+<- genesis <từ khóa> ...
 ```
 
-## 6. Ngoài phạm vi, chưa quyết
+## 6. Module và test
+
+- **Module có sẵn được miễn** kiểm cấp phép cho khai báo bên trong (`modules/*.veldanava`). `module_loader` đánh dấu AST của module là tin cậy, và bỏ qua kiểm `Genesis:`/`Sanction:` cho các khai báo của module. Người dùng vẫn gọi hàm module qua `name();` trong `Sanction:` của mình.
+- **Tệp `tests/negative/`** không áp tự động; mỗi tệp được duyệt riêng, vì nhiều tệp cố ý thiếu cấp phép.
+
+## 7. Ngoài phạm vi, chưa quyết
 
 - Kế hoạch migrate: khoảng 197 tệp `.veldanava` và 44 tệp selfhost dùng biến, cần thêm `Genesis:` và `Sanction:`; test dùng `sanction ->+<- genesis invoke/genus` cần viết lại. Chưa quyết: làm ngay bằng script dry-run, chỉ dry-run trước, hay hoãn.
 - Lộ trình sau khi có kế hoạch: cài C++, port selfhost, bootstrap, chạy test.

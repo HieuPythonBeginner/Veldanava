@@ -120,6 +120,9 @@ def main():
     files = []
     for dp, dn, fn in os.walk(ROOT):
         dn[:] = [d for d in dn if d not in (".git", "build", "node_modules")]
+        rel_dir = os.path.relpath(dp, ROOT).replace(os.sep, "/")
+        if rel_dir == "modules" or rel_dir.startswith("modules/"):
+            continue  # module có sẵn: được miễn kiểm cấp phép cho khai báo bên trong
         for f in fn:
             if f.endswith(".veldanava"):
                 files.append(os.path.join(dp, f))
@@ -127,6 +130,10 @@ def main():
     totals = {"files_changed": 0, "add_sanction": 0, "replace_sanction": 0, "add_genesis": 0,
               "no_sanction_block": 0, "no_genesis_block": 0, "prefix_uses": 0}
     for p in files:
+        if "/tests/negative/" in "/" + os.path.relpath(p, ROOT).replace(os.sep, "/"):
+            totals.setdefault("skipped_negative", 0)
+            totals["skipped_negative"] += 1
+            continue  # tệp negative: duyệt riêng, không áp tự động
         r = analyze(p)
         totals["prefix_uses"] += r["prefix_uses"]
         if not (r["add_sanction"] or r["replace_sanction"] or r["add_genesis"]):
