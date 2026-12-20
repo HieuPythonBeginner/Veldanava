@@ -3,6 +3,7 @@
 Incorporate math;
 
 Sanction:
+    Omniversal_Providence;
     math<->sin();
     math<->cos();
     math<->tan();

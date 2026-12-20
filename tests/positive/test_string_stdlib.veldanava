@@ -9,6 +9,7 @@ Incorporate chain;
 Incorporate origin_integer;
 
 Sanction:
+    Omniversal_Providence;
     chain<->cardinality();
     chain<->rune_fusion();
     chain<->concordance();

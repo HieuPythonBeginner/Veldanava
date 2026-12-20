@@ -1,0 +1,25 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    revelation();
+    Sanc_invoke g;
+    Sanc_invoke main;
+;
+
+Genesis:
+    invoke;
+;
+
+Sanction ->+<- genesis Omniversal_Providence invoke g() -> origin_integer32:
+    genesis deliverance 2;
+;
+
+Celestial_Innheritance invoke f() -> origin_integer32:
+    genesis deliverance 1;
+;
+
+Omniversal_Providence invoke main():
+    revelation(g());
+    revelation(f());
+;

@@ -4,6 +4,7 @@ Incorporate math;
 Incorporate revelation;
 
 Sanction:
+    Omniversal_Providence;
     math<->sqrt();
     math<->pow();
     math<->abs();

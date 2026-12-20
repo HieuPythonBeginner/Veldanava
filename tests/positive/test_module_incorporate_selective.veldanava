@@ -4,6 +4,7 @@ Incorporate math sanctioned_only abs, max, min;
 Incorporate io sanctioned_only read_line;
 
 Sanction:
+    Omniversal_Providence;
     math<->abs();
     math<->max();
     math<->min();

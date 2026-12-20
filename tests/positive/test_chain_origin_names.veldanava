@@ -5,6 +5,7 @@ Incorporate chain;
 Incorporate origin_integer;
 
 Sanction:
+    Omniversal_Providence;
     revelation();
     unification;
     chain<->cardinality();

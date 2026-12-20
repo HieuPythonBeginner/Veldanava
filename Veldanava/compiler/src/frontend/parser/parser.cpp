@@ -1,4 +1,5 @@
 #include "parser.h"
+#include <algorithm>
 #include "../lexer/lexer.h"
 #include "../../diagnostic.h"
 #include "permission_lists.h"
@@ -31,10 +32,16 @@ bool is_visibility_token(lexer::TokenType t) {
 }
 }  // namespace
 
+static std::string visibility_keyword_name(lexer::TokenType t) {
+    if (t == lexer::TokenType::Private) return "Genesis_Imperium";
+    if (t == lexer::TokenType::Protected) return "Celestial_Innheritance";
+    return "Omniversal_Providence";
+}
+
 ast::Visibility Parser::parse_visibility_opt() {
-    if (match(lexer::TokenType::Private)) return ast::Visibility::Private;
-    if (match(lexer::TokenType::Protected)) return ast::Visibility::Protected;
-    if (match(lexer::TokenType::Public)) return ast::Visibility::Public;
+    if (match(lexer::TokenType::Private)) { used_visibilities_.push_back("Genesis_Imperium"); return ast::Visibility::Private; }
+    if (match(lexer::TokenType::Protected)) { used_visibilities_.push_back("Celestial_Innheritance"); return ast::Visibility::Protected; }
+    if (match(lexer::TokenType::Public)) { used_visibilities_.push_back("Omniversal_Providence"); return ast::Visibility::Public; }
     return ast::Visibility::None;
 }
 
@@ -287,6 +294,8 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
         if (stmt) program->statements.push_back(std::move(stmt));
     }
 
+    program->used_visibilities = used_visibilities_;
+    program->granted_visibilities = granted_visibilities_;
     return program;
 }
 
@@ -333,6 +342,8 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
     bool inline_sanc = pending_inline_sanction_;
     pending_inline_sanction_ = false;
     ast::Visibility vis = parse_visibility_opt();
+    // ->+<- cấp phép cả phạm vi của đúng khai báo này: không đếm như phạm vi cần Sanction.
+    if (inline_sanc && vis != ast::Visibility::None && !used_visibilities_.empty()) used_visibilities_.pop_back();
     bool is_extern = match(lexer::TokenType::Extern);
     bool exported = match(lexer::TokenType::Export);
     if (is_extern && !check(lexer::TokenType::Func)) unexpected();
@@ -548,6 +559,13 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
 
     auto parse_flat_entries = [&]() {
         while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Semi) && !check(lexer::TokenType::Eof)) {
+            // Cấp phép phạm vi: Genesis_Imperium; / Celestial_Innheritance; / Omniversal_Providence;
+            if (is_visibility_token(peek().type)) {
+                std::string vname = visibility_keyword_name(advance().type);
+                granted_visibilities_.push_back(vname);
+                if (!match(lexer::TokenType::Semi)) unexpected();
+                continue;
+            }
             // Sanc_invoke / Sanc_genus / Sanc_composaggregate <tên>;  -> cấp phép hàm/class/struct do người dùng khai báo.
             if (check(lexer::TokenType::SancInvoke) || check(lexer::TokenType::SancGenus) ||
                 check(lexer::TokenType::SancComposaggregate)) {
@@ -1621,7 +1639,16 @@ static void validate_statement(ast::Node* node, const SanctionContext& ctx) {
     }
 }
 
+void check_visibility_licenses(ast::ProgramNode* program) {
+    for (const auto& v : program->used_visibilities) {
+        if (std::find(program->granted_visibilities.begin(), program->granted_visibilities.end(), v) == program->granted_visibilities.end()) {
+            throw std::runtime_error("phạm vi '" + v + "' chưa được cấp phép: thêm '" + v + ";' vào Sanction:");
+        }
+    }
+}
+
 void validate_sanctions(ast::ProgramNode* program) {
+    check_visibility_licenses(program);
     SanctionContext ctx;
     collect_sanctions(program, ctx);
     check_declarations(program, ctx, "");

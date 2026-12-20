@@ -89,6 +89,10 @@ struct ProgramNode : Node {
     std::vector<std::string> dragonoid_names;
     std::unordered_set<std::string> genesis_keywords;
     std::vector<std::string> file_annotations;
+    // Phạm vi đã dùng trong chương trình (tên từ khóa); phải được Sanction cấp phép.
+    std::vector<std::string> used_visibilities;
+    // Phạm vi đã được Sanction cấp phép (mọi khối Sanction trong tệp, kể cả lồng nhau).
+    std::vector<std::string> granted_visibilities;
     ProgramNode() : Node(NodeKind::Program) {}
 };
 

@@ -6,6 +6,7 @@ genesis Omniversal_Providence genus Box:
 ;
 
 Sanction:
+    Omniversal_Providence;
     Sanc_invoke main;
 ;
 

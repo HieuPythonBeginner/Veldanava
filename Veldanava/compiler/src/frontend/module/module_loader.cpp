@@ -101,6 +101,7 @@ bool ModuleLoader::load_module(const std::string& name) {
     try {
         auto ast = parser::parse_source(transformed);
         if (!ast) return false;
+        parser::check_visibility_licenses(ast.get());
 
         std::vector<FunctionSignature> funcs;
         for (auto& stmt : ast->statements) {

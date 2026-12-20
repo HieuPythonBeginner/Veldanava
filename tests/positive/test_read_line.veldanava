@@ -4,6 +4,7 @@ Incorporate revelation;
 Incorporate chain;
 
 Sanction:
+    Omniversal_Providence;
     revelation<->receive_line();
     chain<->cardinality();
     chain<->concordance();

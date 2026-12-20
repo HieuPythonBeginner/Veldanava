@@ -10,6 +10,7 @@ Incorporate revelation;
 Incorporate chain;
 
 Sanction:
+    Omniversal_Providence;
     revelation<->read_archive();
     chain<->cardinality();
     chain<->rune_at();
@@ -174,6 +175,10 @@ establish origin_integer32 VIS_NONE = 0;
 establish origin_integer32 VIS_PRIVATE = 1;
 establish origin_integer32 VIS_PROTECTED = 2;
 establish origin_integer32 VIS_PUBLIC = 3;
+// Phạm vi đã được Sanction cấp phép (Genesis_Imperium; / Celestial_Innheritance; / Omniversal_Providence;).
+establish origin_integer32 GR_PRIV = 0;
+establish origin_integer32 GR_PROT = 0;
+establish origin_integer32 GR_PUB = 0;
 establish origin_integer32 tylen = 0;
 establish origin_integer32 pdepth = 0;
 
@@ -2302,6 +2307,24 @@ Omniversal_Providence invoke p_sanction(m: spatial_link_core_to origin_integer32
         verdict tty(m) == TK_Eof:
             absolute_severance;
         ;
+        verdict vis_of_token(tty(m)) != VIS_NONE:
+            establish origin_integer32 gv = vis_of_token(tty(m));
+            tp = tp + 1;
+            verdict accept(m, TK_Semi) == 0:
+                perr_set(2);
+                absolute_severance;
+            ;
+            verdict gv == VIS_PRIVATE:
+                GR_PRIV = 1;
+            ;
+            verdict gv == VIS_PROTECTED:
+                GR_PROT = 1;
+            ;
+            verdict gv == VIS_PUBLIC:
+                GR_PUB = 1;
+            ;
+            cycle_shift;
+        ;
         establish origin_integer32 dk = 0;
         verdict tty(m) == TK_SancInvoke:
             dk = 2;
@@ -3940,6 +3963,27 @@ Omniversal_Providence invoke sv_decl(m: spatial_link_core_to origin_integer32, n
     ;
 ;
 
+// Phạm vi dùng ngoài ->+<- phải được cấp phép; trả 0 nếu thiếu (tương ứng check_visibility_licenses của C++).
+Omniversal_Providence invoke vis_license_ok(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    establish origin_integer32 vi = 0;
+    endure vi < nn:
+        establish origin_integer32 vv = *(m + NVB + vi);
+        verdict vv != VIS_NONE conjunction *(m + NIB + vi) == 0:
+            verdict vv == VIS_PRIVATE conjunction GR_PRIV == 0:
+                deliverance 0;
+            ;
+            verdict vv == VIS_PROTECTED conjunction GR_PROT == 0:
+                deliverance 0;
+            ;
+            verdict vv == VIS_PUBLIC conjunction GR_PUB == 0:
+                deliverance 0;
+            ;
+        ;
+        vi = vi + 1;
+    ;
+    deliverance 1;
+;
+
 // Điểm vào: trả 1 nếu có lỗi Sanction (tương ứng SANCTION ERROR của main.cpp).
 Omniversal_Providence invoke validate_sanctions(m: spatial_link_core_to origin_integer32, root: origin_integer32) -> origin_integer32:
     sv_ops = mk(m, KSTR, 0, 0);
@@ -3951,6 +3995,9 @@ Omniversal_Providence invoke validate_sanctions(m: spatial_link_core_to origin_i
     sv_collect(m, root);
     sv_decl(m, root, 0);
     sv_stmt(m, root);
+    verdict vis_license_ok(m) == 0:
+        sv_bad = 1;
+    ;
     deliverance sv_bad;
 ;
 

@@ -4,6 +4,7 @@ Incorporate revelation;
 Incorporate chain;
 
 Sanction:
+    Omniversal_Providence;
     revelation();
     revelation<->inscribe_heap();
     revelation<->read_archive();

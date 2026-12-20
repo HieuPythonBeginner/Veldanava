@@ -5,6 +5,7 @@
 // Genesis: block và KHÔNG ở chế độ sovereign → phải bị từ chối.
 
 Sanction:
+    Omniversal_Providence;
     unification;
     revelation();
 ;

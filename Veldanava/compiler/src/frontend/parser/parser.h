@@ -38,6 +38,8 @@ private:
     std::unique_ptr<ast::Node> genesis_statement();
     std::unique_ptr<ast::Node> genesis_block_body(bool require_semi = false);
     ast::Visibility parse_visibility_opt();
+    std::vector<std::string> used_visibilities_;
+    std::vector<std::string> granted_visibilities_;
     lexer::Token peek_at(std::size_t k) const;
     // Loại token đứng đầu khai báo, bỏ qua phạm vi (nếu có) để kiểm tra tiền tố genesis.
     lexer::TokenType head_type_after_visibility() const;
@@ -89,6 +91,7 @@ private:
 };
 
 std::unique_ptr<ast::ProgramNode> parse_source(const std::string& src);
+void check_visibility_licenses(ast::ProgramNode* program);
 void validate_sanctions(ast::ProgramNode* program);
 
 }
