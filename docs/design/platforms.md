@@ -1,6 +1,6 @@
 # Đa nền tảng cho backend native: freestanding, bare-metal, Windows
 
-Trạng thái: kế hoạch. Chưa có mã nào trong tài liệu này được triển khai.
+Trạng thái: bước A1 xong. Mọi lệnh `syscall` của backend C++ đi qua `sys_insn()` (Asm và Gen). ELF Linux không đổi: 112 ca biên dịch thành công giống hệt baseline từng byte, 64 ca lỗi giống mã thoát, `bootstrap.sh` vẫn đạt điểm cố định. Các bước A2 trở đi (số hiệu và ngữ nghĩa theo từng hệ điều hành, bare-metal, PE) chưa làm.
 
 ## Hiện trạng (đo trên mã nguồn)
 

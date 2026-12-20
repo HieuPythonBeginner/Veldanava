@@ -50,6 +50,8 @@ public:
     void bind(int label) { labels_[label] = static_cast<long>(code.size()); }
 
     void bytes(std::initializer_list<std::uint8_t> bs) { code.insert(code.end(), bs.begin(), bs.end()); }
+    // Lớp OS: lệnh syscall duy nhất của backend (hiện chỉ Linux x86-64). Số hiệu do chỗ gọi đặt.
+    void sys_insn() { bytes({0x0F, 0x05}); }
 
     void imm32(std::int32_t v) {
         auto u = static_cast<std::uint32_t>(v);
@@ -103,7 +105,7 @@ public:
         imm32(static_cast<std::int32_t>(len));
         bytes({0xB8, 0x01, 0x00, 0x00, 0x00});  // mov eax, 1 (write)
         bytes({0xBF, 0x01, 0x00, 0x00, 0x00});  // mov edi, 1 (stdout)
-        bytes({0x0F, 0x05});                    // syscall
+        sys_insn();                    // syscall
     }
 
     void patch32(std::size_t at, std::int32_t v) {
@@ -317,7 +319,7 @@ public:
         }
         bytes({0xB8});  // mov eax, 60 (exit)
         a_.imm32(60);
-        bytes({0x0F, 0x05});        // syscall
+        sys_insn();        // syscall
 
         // 3. Các hàm người dùng.
         for (ast::Node* s : funcs) gen_function(s);
@@ -401,6 +403,9 @@ private:
     }
 
     void bytes(std::initializer_list<std::uint8_t> bs) { a_.bytes(bs); }
+
+    // Lớp OS: mọi lệnh gọi hệ điều hành của backend đi qua đây (Asm::sys_insn). Số hiệu gọi do chỗ gọi đặt.
+    void sys_insn() { a_.sys_insn(); }
 
     void add_func(const std::string& name, const std::vector<std::pair<std::string, std::string>>& params,
                   const std::string& ret, ast::Node* body, ast::Node* at) {
@@ -922,7 +927,7 @@ private:
                 write_text("[Initialize_Heaven] Runtime reset complete (dragonoid values preserved)\n");
                 bytes({0x31, 0xFF});        // xor edi, edi
                 bytes({0xB8, 0x3C, 0x00, 0x00, 0x00});  // mov eax, 60 (exit)
-                bytes({0x0F, 0x05});        // syscall
+                sys_insn();        // syscall
                 break;
             }
             default:
@@ -2385,7 +2390,7 @@ private:
             bytes({0x31, 0xF6});              // xor esi, esi (O_RDONLY)
             bytes({0x31, 0xD2});              // xor edx, edx
             bytes({0xB8, 0x02, 0x00, 0x00, 0x00});  // mov eax, 2 (open)
-            bytes({0x0F, 0x05});
+            sys_insn();
             int nofile = a_.new_label(), sz_ok = a_.new_label(), loop = a_.new_label(), rd_done = a_.new_label(), after = a_.new_label();
             bytes({0x48, 0x85, 0xC0});        // test rax, rax
             a_.jcc(0x88, nofile);             // js: không mở được -> chuỗi rỗng
@@ -2394,13 +2399,13 @@ private:
             bytes({0x31, 0xF6});              // xor esi, esi
             bytes({0xBA, 0x02, 0x00, 0x00, 0x00});  // mov edx, 2 (SEEK_END)
             bytes({0xB8, 0x08, 0x00, 0x00, 0x00});  // mov eax, 8 (lseek)
-            bytes({0x0F, 0x05});
+            sys_insn();
             bytes({0x49, 0x89, 0xC1});        // mov r9, rax (kích thước)
             bytes({0x4C, 0x89, 0xC7});        // mov rdi, r8
             bytes({0x31, 0xF6});              // xor esi, esi
             bytes({0x31, 0xD2});              // xor edx, edx (SEEK_SET)
             bytes({0xB8, 0x08, 0x00, 0x00, 0x00});
-            bytes({0x0F, 0x05});
+            sys_insn();
             bytes({0x4D, 0x85, 0xC9});        // test r9, r9
             a_.jcc(0x89, sz_ok);              // jns
             bytes({0x45, 0x31, 0xC9});        // xor r9d, r9d
@@ -2421,7 +2426,7 @@ private:
             bytes({0x4C, 0x89, 0xD6});        // mov rsi, r10
             bytes({0x4C, 0x89, 0xCA});        // mov rdx, r9
             bytes({0x31, 0xC0});              // xor eax, eax (read)
-            bytes({0x0F, 0x05});
+            sys_insn();
             bytes({0x48, 0x85, 0xC0});        // test rax, rax
             a_.jcc(0x8E, rd_done);            // jle: EOF hoặc lỗi
             bytes({0x49, 0x01, 0xC2});        // add r10, rax
@@ -2435,7 +2440,7 @@ private:
             bytes({0x50, 0x52});              // push rax; push rdx
             bytes({0x4C, 0x89, 0xC7});        // mov rdi, r8
             bytes({0xB8, 0x03, 0x00, 0x00, 0x00});  // mov eax, 3 (close)
-            bytes({0x0F, 0x05});
+            sys_insn();
             bytes({0x5A, 0x58});              // pop rdx; pop rax
             a_.jmp(after);
             a_.bind(nofile);
@@ -2455,7 +2460,7 @@ private:
             bytes({0xBE, 0x41, 0x02, 0x00, 0x00});  // mov esi, 0x241 (O_WRONLY|O_CREAT|O_TRUNC)
             bytes({0xBA, 0xA4, 0x01, 0x00, 0x00});  // mov edx, 0644
             bytes({0xB8, 0x02, 0x00, 0x00, 0x00});  // mov eax, 2 (open)
-            bytes({0x0F, 0x05});
+            sys_insn();
             bytes({0x48, 0x85, 0xC0});              // test rax, rax
             a_.jcc(0x88, bad);                      // js
             bytes({0x49, 0x89, 0xC0});              // mov r8, rax (fd)
@@ -2465,7 +2470,7 @@ private:
             bytes({0x50});                          // push rax
             bytes({0x4C, 0x89, 0xC7});              // mov rdi, r8
             bytes({0xB8, 0x03, 0x00, 0x00, 0x00});  // mov eax, 3 (close)
-            bytes({0x0F, 0x05});
+            sys_insn();
             bytes({0x58});                          // pop rax
             bytes({0x48, 0x83, 0xC4, 0x20});        // add rsp, 32
             a_.jmp(end);
@@ -2622,7 +2627,7 @@ private:
             bytes({0x48, 0x89, 0xC6});        // mov rsi, rax
             bytes({0xBF, 0x01, 0x00, 0x00, 0x00});  // mov edi, 1
             bytes({0xB8, 0x01, 0x00, 0x00, 0x00});  // mov eax, 1 (write)
-            bytes({0x0F, 0x05});              // syscall
+            sys_insn();              // syscall
             return;
         }
         if (!is_int(t) && !is_ptr(t)) fail(arg, "print() không hỗ trợ kiểu '" + t + "' khi biên dịch native");
@@ -2692,7 +2697,7 @@ private:
         bytes({0x48, 0x29, 0xF2});              // sub rdx, rsi
         bytes({0xB8, 0x01, 0x00, 0x00, 0x00});  // mov eax, 1
         bytes({0xBF, 0x01, 0x00, 0x00, 0x00});  // mov edi, 1
-        bytes({0x0F, 0x05});                    // syscall
+        sys_insn();                    // syscall
         bytes({0x48, 0x81, 0xC4});              // add rsp, 32
         a_.imm32(32);
         bytes({0xC3});
@@ -2723,7 +2728,7 @@ private:
         bytes({0x45, 0x31, 0xC9});                  // xor r9d, r9d
         bytes({0xB8});                              // mov eax, 9 (mmap); rsi giữ nguyên qua syscall
         a_.imm32(9);
-        bytes({0x0F, 0x05});                        // syscall
+        sys_insn();                        // syscall
         bytes({0x48, 0x3D});                        // cmp rax, -4095
         a_.imm32(-4095);
         a_.jcc(0x83, oom);                          // jae: lỗi mmap
@@ -2783,7 +2788,7 @@ private:
         bytes({0x49, 0x8B, 0x70, 0x10});            // mov rsi, [r8+16]  (tổng kích thước)
         bytes({0x4C, 0x89, 0xC7});                  // mov rdi, r8       (địa chỉ header)
         bytes({0xB8, 0x0B, 0x00, 0x00, 0x00});      // mov eax, 11 (munmap)
-        bytes({0x0F, 0x05});                        // syscall
+        sys_insn();                        // syscall
         a_.bind(ret);
         bytes({0xC3});
         a_.bind(bad);
@@ -2883,7 +2888,7 @@ private:
         bytes({0x48, 0x8D, 0x74, 0x24, 0x18});  // lea rsi, [rsp+24]
         bytes({0xBA, 0x01, 0x00, 0x00, 0x00});  // mov edx, 1
         bytes({0x31, 0xC0});                    // xor eax, eax        (read)
-        bytes({0x0F, 0x05});                    // syscall
+        sys_insn();                    // syscall
         bytes({0x48, 0x85, 0xC0});              // test rax, rax
         a_.jcc(0x8E, eol);                      // jle: EOF hoặc lỗi
         bytes({0x80, 0x7C, 0x24, 0x18, 0x0A});  // cmp byte [rsp+24], 10
@@ -2927,7 +2932,7 @@ private:
         bytes({0x4C, 0x89, 0xD6});              // mov rsi, r10
         bytes({0x4C, 0x89, 0xCA});              // mov rdx, r9
         bytes({0xB8, 0x01, 0x00, 0x00, 0x00});  // mov eax, 1 (write)
-        bytes({0x0F, 0x05});
+        sys_insn();
         bytes({0x48, 0x85, 0xC0});              // test rax, rax
         a_.jcc(0x8E, bad);                      // jle
         bytes({0x49, 0x01, 0xC2});              // add r10, rax
@@ -3025,12 +3030,12 @@ private:
         a_.imm32(1);
         bytes({0xBF});              // mov edi, 2 (stderr)
         a_.imm32(2);
-        bytes({0x0F, 0x05});
+        sys_insn();
         bytes({0xB8});              // mov eax, 60 (exit)
         a_.imm32(60);
         bytes({0xBF});              // mov edi, 1
         a_.imm32(1);
-        bytes({0x0F, 0x05});
+        sys_insn();
     }
 };
 
