@@ -14,7 +14,7 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
 | 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction) |
 | 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (đối chiếu 154/155 ca với C++; ca lệch `test_ref_mutation` do C++ dừng ở pass ownership trước), ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava` (158/158 khớp, kèm ca tự viết) |
 | 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Xong theo bộ đối chiếu: `check_gen` 25/25; `errcmp.py` 176/176 khớp (mã thoát và, khi thành công, ELF từng byte). Driver `cg_main` đủ chuỗi: lex → parse → sanction → ownership thường → heap → typecheck → sinh mã → ELF |
-| 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Chưa bắt đầu (điều kiện: giai đoạn 4 xong) |
+| 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Xong: `selfhost/native/bootstrap.sh` (G1 == G2, G2 == G3 từng byte; G2 đạt 25/25 `check_gen` và 176/176 `errcmp`). Xem mục giai đoạn 5 |
 
 ## Giai đoạn 2: bộ phân tích cú pháp và AST
 
@@ -67,6 +67,26 @@ Giới hạn: ngăn xếp thụt lề tối đa 512 mức.
 Chạy đối chiếu thủ công (từ gốc repo):
 
     VELDANC=/đường/veldanc python3 selfhost/lexer/check.py
+
+## Giai đoạn 5: tự biên dịch (bootstrap)
+
+Chạy (từ bất kỳ thư mục nào, cần `VELDANC`):
+
+    VELDANC=/đường/veldanc selfhost/native/bootstrap.sh [thư mục làm việc]
+
+Các bước:
+
+1. `build_gen.py` ghép toàn bộ bộ biên dịch (lexer/parser, ownership, typechecker, cg_*, driver) thành `cg.veldanava`, rồi C++ `veldanc` biên dịch ra G1.
+2. G1 biên dịch `cg.veldanava` ra G2. G2 biên dịch `cg.veldanava` ra G3.
+3. Kiểm điểm cố định: G1 == G2 và G2 == G3 từng byte.
+4. `check_gen.py` và `errcmp.py` chạy với G2 thay cho bản C++.
+
+Kết quả đo: G1 == G2, G2 == G3 (từng byte). G2 khớp 25/25 `check_gen` và 176/176 `errcmp`.
+
+Ghi chú:
+- `veldanc` (C++) vẫn cần để dựng G1 từ đầu. Sau đó, việc biên dịch trình biên dịch không còn cần C++.
+- Phải chạy từ gốc repo (hoặc qua script): `Incorporate` nạp `modules/<tên>.veldanava` theo đường dẫn tương đối cwd. Chạy từ thư mục khác cho lỗi `Method call on non-class type module<chain>` không liên quan đến mã.
+- Artifact nằm ngoài repo (mặc định `/tmp/veldanava-bootstrap`).
 
 ## Giai đoạn 4: trạng thái và khoảng cách đã biết
 

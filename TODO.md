@@ -180,7 +180,7 @@ Chưa có (theo thứ tự ưu tiên):
 - Class, chuỗi động, import/incorporate.
 - Gom nhiều cấp phát vào pool. Hiện mỗi `raw_alloc` là một `mmap` riêng, tối thiểu 4 KB.
 - Windows (cần ABI khác), các kiểu u32/u64/f32/f64 khi biên dịch native.
-- Tự bootstrap (trình dịch viết bằng Veldanava dịch chính nó). Đang làm: giai đoạn 1 (bộ phân tích từ vựng) và giai đoạn 2 (bộ phân tích cú pháp, kiểm tra Sanction) xong, xem `selfhost/README.md`.
+- Tự bootstrap (trình dịch viết bằng Veldanava dịch chính nó). Xong giai đoạn 1–5: bộ phân tích từ vựng, bộ phân tích cú pháp, kiểm tra kiểu và sở hữu, sinh mã native, và tự biên dịch (`selfhost/native/bootstrap.sh`, điểm cố định G1 == G2 == G3). Xem `selfhost/README.md`.
 
 Giới hạn đã biết của VM (không phải của native):
 - VM đã phân biệt `i64` (lệnh số học có cờ `wide`, hằng 64 bit qua `IMM64`, codegen theo dõi độ rộng biến). Kết quả khớp native (`tests/native/i64_wide_ops`, `tests/positive/test_i64_wide_ops`). i64 → i32 bị từ chối lúc biên dịch (`tests/negative/i64_to_i32_assign`).

@@ -173,6 +173,6 @@ A positive test may have companion files next to it:
   and in native executables. Pass them after `--` on the VM, or on the command
   line of the native executable.
 - Veldora is frozen; it is not built by default.
-- Self-hosting (compiling Veldanava with Veldanava) is in progress. Stages 1 (the
-  lexer, `selfhost/lexer/`) and 2 (the parser and sanction check,
-  `selfhost/parser/`) are done; see `selfhost/README.md`.
+- Self-hosting (compiling Veldanava with Veldanava) is done for the native backend:
+  `selfhost/native/bootstrap.sh` rebuilds the compiler with itself and reaches a fixed
+  point (G1 == G2 == G3 byte-for-byte). Stages 1–5 are in `selfhost/README.md`.

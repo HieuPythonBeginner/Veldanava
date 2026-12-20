@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ghép bộ sinh mã native tự chủ thành một chương trình Veldanava (giai đoạn 5, đang làm).
+"""Ghép bộ sinh mã native tự chủ thành một chương trình Veldanava (giai đoạn 5; chạy trọn bằng bootstrap.sh).
 
 Cách dùng (từ gốc repo, cần biến VELDANC trỏ tới veldanc đã biên dịch):
   python3 selfhost/native/build_gen.py <tệp ra .veldanava>
