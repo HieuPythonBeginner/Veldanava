@@ -9,7 +9,7 @@ Sanction:
     revelation();
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     @dragonoid establish origin_integer32 persistent = 0;
     establish origin_integer32 ephemeral = 100;
 

@@ -38,7 +38,7 @@ EXTRA_SANC = ["revelation();", "revelation<->inscribe_heap();", "revelation<->re
 
 def strip_main(text):
     # Bỏ hàm main của tệp (chỉ dùng khi ghép bộ sinh mã; tệp gốc giữ nguyên).
-    return re.sub(r"^invoke main\(\).*?^;\n", "", text, flags=re.M | re.S)
+    return re.sub(r"^(?:(?:Omniversal_Providence|Genesis_Imperium|Celestial_Innheritance) )?invoke main\(\).*?^;\n", "", text, flags=re.M | re.S)
 
 def main():
     out = sys.argv[1]
@@ -48,7 +48,7 @@ def main():
         srcs.append(strip_main(text))
     srcs.append(open((MAIN_FILE if os.path.isabs(MAIN_FILE) else os.path.join(SELF, MAIN_FILE)), encoding="utf-8").read())
     body = "\n".join(srcs)
-    names = re.findall(r"^invoke (\w+)\(", body, re.M)
+    names = re.findall(r"^(?:(?:Omniversal_Providence|Genesis_Imperium|Celestial_Innheritance) )?invoke (\w+)\(", body, re.M)
     sanc = list(EXTRA_SANC) + [f"Sanc_invoke {n};" for n in names if n != "main"]
     for _ in range(300):
         head = ("#Pre_Descent Primordial_Regalia\n#Beginning_Eden\nIncorporate revelation;\nIncorporate chain;\n\n"

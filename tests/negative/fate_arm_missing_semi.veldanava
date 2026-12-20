@@ -14,7 +14,7 @@ Genesis:
     deliverance;
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     establish origin_integer32 x = 2;
     fate x:
         fatebound 2:

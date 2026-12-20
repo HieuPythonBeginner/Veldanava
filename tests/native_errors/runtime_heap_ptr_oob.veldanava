@@ -8,7 +8,7 @@ Sanction:
     primordial_release();
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish spatial_link_core_to origin_integer32 h = bare_genesis(4);
     genesis *h = 1;
     genesis establish spatial_link_core_to origin_integer32 far = h + 100000;

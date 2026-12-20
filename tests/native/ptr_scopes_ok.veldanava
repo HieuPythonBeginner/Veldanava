@@ -5,7 +5,7 @@ Sanction:
     revelation();
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer32 x = 3;
     genesis establish spatial_link_core_to origin_integer32 keep = &x;
     genesis verdict 1 == 1:

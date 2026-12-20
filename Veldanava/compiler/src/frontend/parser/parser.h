@@ -20,6 +20,11 @@ private:
     bool has_god_mode_ = false;
     bool has_basic_features_ = false;
     bool is_sovereign_ = false;
+    // Đang đọc trực tiếp thân genus/composaggregate (field và method cần phạm vi).
+    bool in_class_body_ = false;
+    // Phạm vi đã đọc cho field, chờ genesis_statement áp vào VarDecl.
+    ast::Visibility pending_vis_ = ast::Visibility::None;
+    bool pending_inline_sanction_ = false;  // đặt bởi 'Sanction ->+<- genesis', đọc trong genesis_declaration
     std::unordered_set<std::string> genesis_keywords_;
 
     lexer::Token peek() const;
@@ -32,6 +37,11 @@ private:
     std::unique_ptr<ast::Node> genesis_declaration();
     std::unique_ptr<ast::Node> genesis_statement();
     std::unique_ptr<ast::Node> genesis_block_body(bool require_semi = false);
+    ast::Visibility parse_visibility_opt();
+    lexer::Token peek_at(std::size_t k) const;
+    // Loại token đứng đầu khai báo, bỏ qua phạm vi (nếu có) để kiểm tra tiền tố genesis.
+    lexer::TokenType head_type_after_visibility() const;
+    [[noreturn]] void missing_visibility(const std::string& what, const std::string& name) const;
 
     std::string parse_type_name();
 

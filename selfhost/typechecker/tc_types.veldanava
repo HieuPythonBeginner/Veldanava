@@ -3,17 +3,17 @@
 // type_ctor / type_args / base_type / pointee_type.
 
 // 1 nếu t là con trỏ sở hữu "spatial_link_core_to ...".
-invoke tc_ptr(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_ptr(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
     deliverance tx_starts(m, t, T_PTRPFX);
 ;
 
 // 1 nếu t là tham chiếu "bond ...".
-invoke tc_ref(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_ref(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
     deliverance tx_starts(m, t, T_REFPFX);
 ;
 
 // Kiểu bên trong con trỏ/tham chiếu; "" nếu không phải.
-invoke tc_pointee(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_pointee(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
     verdict tc_ptr(m, t) == 1:
         deliverance tx_sub(m, t, 21, tx_slen(m, t));
     ;
@@ -24,7 +24,7 @@ invoke tc_pointee(m: spatial_link_core_to origin_integer32, t: origin_integer32)
 ;
 
 // Bỏ hết lớp con trỏ/tham chiếu.
-invoke tc_base(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_base(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
     establish origin_integer32 cur = t;
     endure 1 == 1:
         verdict tc_ptr(m, cur) == 0:
@@ -37,7 +37,7 @@ invoke tc_base(m: spatial_link_core_to origin_integer32, t: origin_integer32) ->
     deliverance cur;
 ;
 
-invoke tc_is_prim(t: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_is_prim(t: origin_integer32) -> origin_integer32:
     verdict t == T_I32 alternity t == T_I64 alternity t == T_U32 alternity t == T_U64:
         deliverance 1;
     ;
@@ -50,7 +50,7 @@ invoke tc_is_prim(t: origin_integer32) -> origin_integer32:
     deliverance 0;
 ;
 
-invoke tc_is_num(t: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_is_num(t: origin_integer32) -> origin_integer32:
     verdict t == T_I32 alternity t == T_I64 alternity t == T_U32 alternity t == T_U64:
         deliverance 1;
     ;
@@ -61,7 +61,7 @@ invoke tc_is_num(t: origin_integer32) -> origin_integer32:
 ;
 
 // Hàm dựng kiểu: "array" cho array[...], phần trước '<' cho Option/Result, "" nếu không có.
-invoke tc_ctor(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_ctor(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
     verdict tx_starts(m, t, T_ARRPFX) == 1:
         deliverance T_ARRAY;
     ;
@@ -78,7 +78,7 @@ invoke tc_ctor(m: spatial_link_core_to origin_integer32, t: origin_integer32) ->
 
 // Tách đối số kiểu (C++ type_args). Đẩy các id vào ngăn xếp từ arg_top; trả vị trí đầu và
 // đặt ta_cnt. Người gọi phải đặt lại arg_top sau khi dùng xong.
-invoke tc_args(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_args(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
     establish origin_integer32 start = arg_top;
     ta_cnt = 0;
     establish origin_integer32 n = tx_slen(m, t);
@@ -132,7 +132,7 @@ invoke tc_args(m: spatial_link_core_to origin_integer32, t: origin_integer32) ->
 // Danh sách tên lớp: CLB[0..cl_n). Thêm trùng được phép; tra cứu chỉ cần có mặt.
 establish origin_integer32 cl_n = 0;
 
-invoke tc_cl_add(m: spatial_link_core_to origin_integer32, name: origin_integer32):
+Omniversal_Providence invoke tc_cl_add(m: spatial_link_core_to origin_integer32, name: origin_integer32):
     verdict cl_n < CLMAX:
         *(m + CLB + cl_n) = name;
         cl_n = cl_n + 1;
@@ -142,7 +142,7 @@ invoke tc_cl_add(m: spatial_link_core_to origin_integer32, name: origin_integer3
     ;
 ;
 
-invoke tc_is_class(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_is_class(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = 0;
     endure i < cl_n:
         verdict *(m + CLB + i) == t:
@@ -155,7 +155,7 @@ invoke tc_is_class(m: spatial_link_core_to origin_integer32, t: origin_integer32
 
 // ---------- is_known_type và is_compatible (C++) ----------
 
-invoke tc_known(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_known(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
     verdict tc_is_prim(t) == 1:
         deliverance 1;
     ;
@@ -190,7 +190,7 @@ invoke tc_known(m: spatial_link_core_to origin_integer32, t: origin_integer32) -
     deliverance 0;
 ;
 
-invoke tc_compat(m: spatial_link_core_to origin_integer32, exp: origin_integer32, act: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_compat(m: spatial_link_core_to origin_integer32, exp: origin_integer32, act: origin_integer32) -> origin_integer32:
     verdict exp == act:
         deliverance 1;
     ;

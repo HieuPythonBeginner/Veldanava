@@ -6,7 +6,7 @@ Sanction:
     rune_fusion;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish inscription name = "Veldanava";
     genesis revelation(f"Hello, {name}!");
     genesis revelation(f"Number: {123 + 456}");

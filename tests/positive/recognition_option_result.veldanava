@@ -12,7 +12,7 @@ Genesis:
     deliverance;
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     establish causality<origin_integer32,origin_integer32> r = fulfilled(7);
     establish causality<origin_integer32,origin_integer32> s = breached(3);
     recognition r:

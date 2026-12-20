@@ -1,6 +1,6 @@
 #Pre_Descent Primordial_Regalia
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer32 x = 1;
     genesis verdict (x > 0):
         genesis revelation("positive");

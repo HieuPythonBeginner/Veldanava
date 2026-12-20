@@ -11,7 +11,7 @@ Genesis:
     deliverance;
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     establish origin_integer32 fulfilled = 5;
     revelation(fulfilled);
     deliverance 0;

@@ -5,7 +5,7 @@ Sanction:
     revelation();
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish heap h = genesis_memory(4);
     genesis akashic_write(h, 2, 42);
     genesis revelation(akashic_read(h, 2), spatial_measure(h));

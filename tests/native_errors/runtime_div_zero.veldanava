@@ -6,7 +6,7 @@ Sanction:
     fragmentation;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer32 z = 0;
     genesis revelation("before");
     genesis revelation(5 / z);

@@ -5,7 +5,7 @@ Sanction:
     unification;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis revelation("for-loop Veldanava");
     genesis revelation("------");
     genesis traverse i belong domain_span(5):

@@ -15,43 +15,43 @@ Sanction:
     Sanc_invoke is_odd;
 ;
 
-genesis invoke square(n: origin_integer32) -> origin_integer32:
+genesis Omniversal_Providence invoke square(n: origin_integer32) -> origin_integer32:
     genesis deliverance n * n;
 ;
 
-genesis invoke fact(n: origin_integer32) -> origin_integer32:
+genesis Omniversal_Providence invoke fact(n: origin_integer32) -> origin_integer32:
     genesis verdict n <= 1:
         genesis deliverance 1;
     ;
     genesis deliverance n * fact(n - 1);
 ;
 
-genesis invoke fib(n: origin_integer32) -> origin_integer32:
+genesis Omniversal_Providence invoke fib(n: origin_integer32) -> origin_integer32:
     genesis verdict n < 2:
         genesis deliverance n;
     ;
     genesis deliverance fib(n - 1) + fib(n - 2);
 ;
 
-genesis invoke add3(a: origin_integer32, b: origin_integer32, c: origin_integer32) -> origin_integer32:
+genesis Omniversal_Providence invoke add3(a: origin_integer32, b: origin_integer32, c: origin_integer32) -> origin_integer32:
     genesis deliverance a * 100 + b * 10 + c;
 ;
 
-genesis invoke is_even(n: origin_integer32) -> judgment:
+genesis Omniversal_Providence invoke is_even(n: origin_integer32) -> judgment:
     genesis verdict n == 0:
         genesis deliverance veracious;
     ;
     genesis deliverance is_odd(n - 1);
 ;
 
-genesis invoke is_odd(n: origin_integer32) -> judgment:
+genesis Omniversal_Providence invoke is_odd(n: origin_integer32) -> judgment:
     genesis verdict n == 0:
         genesis deliverance fallacious;
     ;
     genesis deliverance is_even(n - 1);
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis revelation(square(7), fact(10), fib(20));
     genesis revelation(add3(1, 2, 3), add3(square(2), fact(3), 9));
     genesis revelation(is_even(10), is_odd(10), is_even(7));

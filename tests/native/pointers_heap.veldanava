@@ -11,7 +11,7 @@ Sanction:
     primordial_release();
 ;
 
-genesis invoke sum_n(p: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+genesis Omniversal_Providence invoke sum_n(p: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
     genesis establish origin_integer32 total = 0;
     genesis establish origin_integer32 i = 0;
     genesis endure i < n:
@@ -21,7 +21,7 @@ genesis invoke sum_n(p: spatial_link_core_to origin_integer32, n: origin_integer
     genesis deliverance total;
 ;
 
-genesis invoke fill(p: spatial_link_core_to origin_integer32, n: origin_integer32):
+genesis Omniversal_Providence invoke fill(p: spatial_link_core_to origin_integer32, n: origin_integer32):
     genesis establish origin_integer32 i = 0;
     genesis endure i < n:
         genesis *(p + i) = i * i;
@@ -29,7 +29,7 @@ genesis invoke fill(p: spatial_link_core_to origin_integer32, n: origin_integer3
     ;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer32 x = 11;
     genesis establish spatial_link_core_to origin_integer32 px = &x;
     genesis revelation(*px);

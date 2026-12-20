@@ -6,7 +6,7 @@ Sanction:
     unification;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis vessel_of_creation origin_integer32 v = 1;
     genesis v = v + 8;
     genesis revelation(v);

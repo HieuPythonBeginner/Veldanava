@@ -67,6 +67,10 @@ struct OwnershipInfo {
     int scope_level = 0;
 };
 
+// Phạm vi truy cập của func/genus/composaggregate và thành viên của chúng.
+// Genesis_Imperium = private, Celestial_Innheritance = protected, Omniversal_Providence = public.
+enum class Visibility { None, Private, Protected, Public };
+
 struct Node {
     NodeKind kind;
     int line = 0;
@@ -97,6 +101,7 @@ struct VarDeclNode : Node {
     std::string name;
     std::string type;
     std::unique_ptr<Node> initializer;
+    Visibility visibility = Visibility::None;
     bool is_mutable = false;
     bool is_dragonoid = false;
     std::vector<std::string> annotations;
@@ -197,12 +202,15 @@ struct ReturnStmtNode : Node {
 
 struct FuncDefNode : Node {
     std::string name;
+    Visibility visibility = Visibility::None;
     std::vector<std::pair<std::string, std::string>> params;
     std::string return_type;
     std::unique_ptr<Node> body;
     bool is_exported = false;
     // extern func: khai báo hàm C-ABI (không có thân), gọi qua dlsym.
     bool is_extern = false;
+    // Khai báo có dấu 'Sanction ->+<- genesis': được cấp phép ngầm.
+    bool inline_sanctioned = false;
     FuncDefNode() : Node(NodeKind::FuncDef) {}
 };
 
@@ -248,6 +256,8 @@ struct SwitchStmtNode : Node {
 struct GenesisDeclNode : Node {
     std::string kind;
     std::string name;
+    Visibility visibility = Visibility::None;
+    bool inline_sanctioned = false;  // 'Sanction ->+<- genesis'
     std::vector<std::pair<std::string, std::string>> params;
     std::string return_type;
     std::unique_ptr<Node> body;

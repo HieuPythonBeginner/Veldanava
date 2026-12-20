@@ -2,27 +2,27 @@
 #Beginning_Eden
 
 realm chain:
-    proclaim invoke cardinality(s: inscription) -> origin_integer32:
+    Omniversal_Providence proclaim invoke cardinality(s: inscription) -> origin_integer32:
         deliverance 0;
     ;
 
-    proclaim invoke fragment(s: inscription, start: origin_integer32) -> inscription:
+    Omniversal_Providence proclaim invoke fragment(s: inscription, start: origin_integer32) -> inscription:
         deliverance 0;
     ;
 
-    proclaim invoke seek_rune(s: inscription, sub: inscription) -> origin_integer32:
+    Omniversal_Providence proclaim invoke seek_rune(s: inscription, sub: inscription) -> origin_integer32:
         deliverance -1;
     ;
 
-    proclaim invoke rune_at(s: inscription, idx: origin_integer32) -> origin_integer32:
+    Omniversal_Providence proclaim invoke rune_at(s: inscription, idx: origin_integer32) -> origin_integer32:
         deliverance 0;
     ;
 
-    proclaim invoke rune_fusion(a: inscription, b: inscription) -> inscription:
+    Omniversal_Providence proclaim invoke rune_fusion(a: inscription, b: inscription) -> inscription:
         deliverance 0;
     ;
 
-    proclaim invoke concordance(a: inscription, b: inscription) -> origin_integer32:
+    Omniversal_Providence proclaim invoke concordance(a: inscription, b: inscription) -> origin_integer32:
         deliverance 0;
     ;
 ;

@@ -5,7 +5,7 @@ Sanction:
     unification;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish inscription a = "Hello";
     genesis establish inscription b = "World";
     genesis revelation(a + b);

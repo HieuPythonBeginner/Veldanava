@@ -15,25 +15,25 @@
 // Số lỗi kiểu đã in (C++: type_errors.size()); driver dùng để quyết định thoát mã 1.
 establish origin_integer32 tc_nerr = 0;
 
-invoke tc_err(msg: inscription):
+Omniversal_Providence invoke tc_err(msg: inscription):
     tc_nerr = tc_nerr + 1;
     revelation(chain<->rune_fusion("[TYPE ERROR] ", msg));
 ;
 
 // Thông báo không qua format_error trong C++ (cùng dạng in ra).
-invoke tc_err_raw(msg: inscription):
+Omniversal_Providence invoke tc_err_raw(msg: inscription):
     tc_nerr = tc_nerr + 1;
     revelation(chain<->rune_fusion("[TYPE ERROR] ", msg));
 ;
 
 // Chuỗi inscription của ID.
-invoke tc_s(m: spatial_link_core_to origin_integer32, id: origin_integer32) -> inscription:
+Omniversal_Providence invoke tc_s(m: spatial_link_core_to origin_integer32, id: origin_integer32) -> inscription:
     deliverance tx_ins(m, id);
 ;
 
 // ---------- nút ----------
 
-invoke tc_kid(m: spatial_link_core_to origin_integer32, n: origin_integer32, k: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_kid(m: spatial_link_core_to origin_integer32, n: origin_integer32, k: origin_integer32) -> origin_integer32:
     establish origin_integer32 c = nget(m, n, 5);
     establish origin_integer32 i = 0;
     endure i < k:
@@ -46,7 +46,7 @@ invoke tc_kid(m: spatial_link_core_to origin_integer32, n: origin_integer32, k: 
     deliverance c;
 ;
 
-invoke tc_nkids(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_nkids(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
     establish origin_integer32 c = nget(m, n, 5);
     establish origin_integer32 k = 0;
     endure c != 0 - 1:
@@ -57,12 +57,12 @@ invoke tc_nkids(m: spatial_link_core_to origin_integer32, n: origin_integer32) -
 ;
 
 // Tên của nút (tên định danh tại nget(n,4)).
-invoke tc_nname(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_nname(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
     deliverance tc_name_at(m, src, nget(m, n, 4));
 ;
 
 // Tên định danh bắt đầu tại pos trong nguồn (T_EMPTY nếu pos < 0).
-invoke tc_name_at(m: spatial_link_core_to origin_integer32, src: inscription, pos: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_name_at(m: spatial_link_core_to origin_integer32, src: inscription, pos: origin_integer32) -> origin_integer32:
     verdict pos < 0:
         deliverance T_EMPTY;
     ;
@@ -76,7 +76,7 @@ invoke tc_name_at(m: spatial_link_core_to origin_integer32, src: inscription, po
     deliverance tx_src(m, src, pos, e);
 ;
 
-invoke tc_isword(c: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_isword(c: origin_integer32) -> origin_integer32:
     verdict c >= 48 conjunction c <= 57:
         deliverance 1;
     ;
@@ -95,7 +95,7 @@ invoke tc_isword(c: origin_integer32) -> origin_integer32:
 // ---------- bảng hàm (ctx.functions: hàm tự do, owner = T_EMPTY) ----------
 
 // Bản ghi hàm tự do đầu tiên có tên name; -1 nếu không có.
-invoke tc_fn_first(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_fn_first(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = 0;
     endure i < fn_n:
         verdict *(m + FNB + 8 * i) == name conjunction *(m + FNB + 8 * i + 4) == T_EMPTY:
@@ -106,34 +106,34 @@ invoke tc_fn_first(m: spatial_link_core_to origin_integer32, name: origin_intege
     deliverance 0 - 1;
 ;
 
-invoke tc_par_type(m: spatial_link_core_to origin_integer32, idx: origin_integer32, i: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_par_type(m: spatial_link_core_to origin_integer32, idx: origin_integer32, i: origin_integer32) -> origin_integer32:
     deliverance *(m + PRB + 2 * (*(m + FNB + 8 * idx + 3) + i) + 1);
 ;
 
-invoke tc_npar(m: spatial_link_core_to origin_integer32, idx: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_npar(m: spatial_link_core_to origin_integer32, idx: origin_integer32) -> origin_integer32:
     deliverance *(m + FNB + 8 * idx + 2);
 ;
 
-invoke tc_ret(m: spatial_link_core_to origin_integer32, idx: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_ret(m: spatial_link_core_to origin_integer32, idx: origin_integer32) -> origin_integer32:
     deliverance *(m + FNB + 8 * idx + 1);
 ;
 
 // Kiểu tham số thứ i của native idx (NTB: [5] pstart, [6] npar).
-invoke tc_nat_par(m: spatial_link_core_to origin_integer32, idx: origin_integer32, i: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_nat_par(m: spatial_link_core_to origin_integer32, idx: origin_integer32, i: origin_integer32) -> origin_integer32:
     deliverance *(m + PRB + 2 * (*(m + NTB + 7 * idx + 5) + i) + 1);
 ;
 
 // Đối số thứ k (0-based) của lời gọi n, bỏ off con đầu (receiver).
-invoke tc_arg(m: spatial_link_core_to origin_integer32, n: origin_integer32, off: origin_integer32, k: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_arg(m: spatial_link_core_to origin_integer32, n: origin_integer32, off: origin_integer32, k: origin_integer32) -> origin_integer32:
     deliverance tc_kid(m, n, k + off);
 ;
 
-invoke tc_nargs(m: spatial_link_core_to origin_integer32, n: origin_integer32, off: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_nargs(m: spatial_link_core_to origin_integer32, n: origin_integer32, off: origin_integer32) -> origin_integer32:
     deliverance tc_nkids(m, n) - off;
 ;
 
 // Đối số thứ k của kiểu hợp t (type_args(t)[k]); T_EMPTY nếu thiếu.
-invoke tc_targ(m: spatial_link_core_to origin_integer32, t: origin_integer32, k: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_targ(m: spatial_link_core_to origin_integer32, t: origin_integer32, k: origin_integer32) -> origin_integer32:
     establish origin_integer32 st = tc_args(m, t);
     establish origin_integer32 cnt = ta_cnt;
     establish origin_integer32 r = T_EMPTY;
@@ -147,7 +147,7 @@ invoke tc_targ(m: spatial_link_core_to origin_integer32, t: origin_integer32, k:
 // ---------- resolve_overload / overload_mismatch_message ----------
 
 // Chỉ số overload tốt nhất (C++ resolve_overload), -1 nếu không có.
-invoke tc_resolve(m: spatial_link_core_to origin_integer32, src: inscription, name: origin_integer32, call: origin_integer32, off: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_resolve(m: spatial_link_core_to origin_integer32, src: inscription, name: origin_integer32, call: origin_integer32, off: origin_integer32) -> origin_integer32:
     establish origin_integer32 nargs = tc_nargs(m, call, off);
     establish origin_integer32 best = 0 - 1;
     establish origin_integer32 bestscore = 0 - 1;
@@ -183,7 +183,7 @@ invoke tc_resolve(m: spatial_link_core_to origin_integer32, src: inscription, na
 ;
 
 // C++ overload_mismatch_message: báo lỗi trực tiếp.
-invoke tc_overload_msg(m: spatial_link_core_to origin_integer32, src: inscription, resolved: origin_integer32, display: origin_integer32, call: origin_integer32, off: origin_integer32):
+Omniversal_Providence invoke tc_overload_msg(m: spatial_link_core_to origin_integer32, src: inscription, resolved: origin_integer32, display: origin_integer32, call: origin_integer32, off: origin_integer32):
     establish origin_integer32 nargs = tc_nargs(m, call, off);
     establish inscription nstr = tc_num(nargs);
     establish origin_integer32 same = 0 - 1;
@@ -217,7 +217,7 @@ invoke tc_overload_msg(m: spatial_link_core_to origin_integer32, src: inscriptio
 
 // ---------- builtin Option/Result (C++ type_enum_builtin) ----------
 
-invoke tc_is_enum_builtin(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_is_enum_builtin(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
     verdict name == tx_lit(m, "existent") alternity name == tx_lit(m, "void") alternity name == tx_lit(m, "has_essence"):
         deliverance 1;
     ;
@@ -234,7 +234,7 @@ invoke tc_is_enum_builtin(m: spatial_link_core_to origin_integer32, name: origin
 ;
 
 // Kiểm tra hàm dựng (C++ expect_ctor): "?" hoặc đúng ctor thì được.
-invoke tc_expect_ctor(m: spatial_link_core_to origin_integer32, nm: inscription, t: origin_integer32, ctor: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_expect_ctor(m: spatial_link_core_to origin_integer32, nm: inscription, t: origin_integer32, ctor: origin_integer32) -> origin_integer32:
     verdict t == T_Q:
         deliverance 1;
     ;
@@ -246,7 +246,7 @@ invoke tc_expect_ctor(m: spatial_link_core_to origin_integer32, nm: inscription,
 ;
 
 // Số đối số kiểm tra (C++ arity lambda): báo lỗi nếu sai, trả 1 nếu đúng.
-invoke tc_arity(m: spatial_link_core_to origin_integer32, nm: inscription, n: origin_integer32, want: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_arity(m: spatial_link_core_to origin_integer32, nm: inscription, n: origin_integer32, want: origin_integer32) -> origin_integer32:
     verdict n != want:
         tc_err(chain<->rune_fusion(chain<->rune_fusion("Builtin '", nm), chain<->rune_fusion("' expects ", chain<->rune_fusion(tc_num(want), chain<->rune_fusion(" argument(s), got ", tc_num(n))))));
         deliverance 0;
@@ -254,7 +254,7 @@ invoke tc_arity(m: spatial_link_core_to origin_integer32, nm: inscription, n: or
     deliverance 1;
 ;
 
-invoke tc_enum_builtin(m: spatial_link_core_to origin_integer32, src: inscription, call: origin_integer32, off: origin_integer32, name: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_enum_builtin(m: spatial_link_core_to origin_integer32, src: inscription, call: origin_integer32, off: origin_integer32, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 n = tc_nargs(m, call, off);
     establish inscription nm = tc_s(m, name);
     verdict name == tx_lit(m, "existent"):
@@ -341,7 +341,7 @@ invoke tc_enum_builtin(m: spatial_link_core_to origin_integer32, src: inscriptio
 
 // ---------- FuncCall (C++ infer_type, nhánh FuncCall) ----------
 
-invoke tc_call(m: spatial_link_core_to origin_integer32, src: inscription, call: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_call(m: spatial_link_core_to origin_integer32, src: inscription, call: origin_integer32) -> origin_integer32:
     establish origin_integer32 name = tc_nname(m, src, call);
     // Lời gọi rune_fusion do f-string sinh ra không có vị trí tên trong nguồn: nhận diện bằng hash.
     verdict name == T_EMPTY conjunction nget(m, call, 2) == hlit("rune_fusion"):
@@ -493,7 +493,7 @@ invoke tc_call(m: spatial_link_core_to origin_integer32, src: inscription, call:
 
 // ---------- infer_type ----------
 
-invoke tc_infer(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_infer(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
     verdict n < 0:
         deliverance T_NIH;
     ;
@@ -662,6 +662,6 @@ invoke tc_infer(m: spatial_link_core_to origin_integer32, src: inscription, n: o
 ;
 
 // Tên đầy đủ mà import alias trỏ tới (IMB: [2i] alias, [2i+1] đích).
-invoke tc_im_target(m: spatial_link_core_to origin_integer32, idx: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_im_target(m: spatial_link_core_to origin_integer32, idx: origin_integer32) -> origin_integer32:
     deliverance *(m + IMB + 2 * idx + 1);
 ;

@@ -7,8 +7,8 @@ Sanction:
     Sanc_invoke bad;
 ;
 
-genesis foreign invoke bad(v: astral_float64) -> origin_integer32;
+genesis Omniversal_Providence foreign invoke bad(v: astral_float64) -> origin_integer32;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis revelation(bad(1));
 ;

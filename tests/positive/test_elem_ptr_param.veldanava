@@ -9,11 +9,11 @@ Sanction:
     Sanc_invoke setp;
 ;
 
-genesis invoke setp(p: spatial_link_core_to origin_integer32, v: origin_integer32):
+genesis Omniversal_Providence invoke setp(p: spatial_link_core_to origin_integer32, v: origin_integer32):
     genesis *p = v;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer32[] a = [1, 2, 3];
     genesis traverse i belong domain_span(3):
         genesis setp(&a[i], a[i] * 10);

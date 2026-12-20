@@ -19,7 +19,7 @@ Sanction:
     revelation();
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     establish inscription s = "Hello World";
     revelation(chain<->cardinality(s));
     revelation(chain<->seek_rune(s, "World"));

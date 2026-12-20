@@ -3,6 +3,6 @@
 Incorporate math;
 Incorporate revelation;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis revelation("Incorporate test passed");
 ;

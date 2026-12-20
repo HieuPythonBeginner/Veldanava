@@ -7,6 +7,6 @@ Sanction:
     revelation();
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis revelation("ok");
 ;

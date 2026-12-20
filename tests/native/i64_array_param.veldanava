@@ -12,7 +12,7 @@ Sanction:
     Sanc_invoke show;
 ;
 
-genesis invoke fill(xs: origin_integer64[], k: origin_integer32):
+genesis Omniversal_Providence invoke fill(xs: origin_integer64[], k: origin_integer32):
     genesis establish origin_integer32 i = 0;
     genesis endure i < cardinality(xs):
         genesis xs[i] = xs[i] + 1;
@@ -20,7 +20,7 @@ genesis invoke fill(xs: origin_integer64[], k: origin_integer32):
     ;
 ;
 
-genesis invoke total(xs: origin_integer64[]) -> origin_integer64:
+genesis Omniversal_Providence invoke total(xs: origin_integer64[]) -> origin_integer64:
     genesis establish origin_integer64 s = 0;
     genesis establish origin_integer32 j = 0;
     genesis endure j < cardinality(xs):
@@ -30,15 +30,15 @@ genesis invoke total(xs: origin_integer64[]) -> origin_integer64:
     genesis deliverance s;
 ;
 
-genesis invoke bump(xs: origin_integer64[]) -> origin_integer64:
+genesis Omniversal_Providence invoke bump(xs: origin_integer64[]) -> origin_integer64:
     genesis deliverance xs[1] * 2;
 ;
 
-genesis invoke show(xs: origin_integer64[]):
+genesis Omniversal_Providence invoke show(xs: origin_integer64[]):
     genesis revelation(cardinality(xs), xs[0], xs[1]);
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer64[] a = [2000000000, 2000000000, 5];
     genesis fill(a, 1);
     genesis revelation(total(a));

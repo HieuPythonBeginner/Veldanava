@@ -11,7 +11,7 @@ Sanction:
     revelation();
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     @deprecated establish origin_integer32 x = 1;
     @internal establish origin_integer32 y = 2;
     @dragonoid establish origin_integer32 z = 99;

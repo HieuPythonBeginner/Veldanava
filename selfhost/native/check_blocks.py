@@ -39,7 +39,7 @@ EXTRA_SANC = [
 def tc_chr_only() -> str:
     """Hàm tc_chr (ánh xạ mã ký tự -> chuỗi) lấy từ tc_gen.veldanava; tc_text cần nó."""
     s = TC_GEN.read_text(encoding="utf-8")
-    m = re.search(r"^invoke tc_chr\(.*?(?=^invoke |\Z)", s, re.M | re.S)
+    m = re.search(r"^(?:(?:Omniversal_Providence|Genesis_Imperium|Celestial_Innheritance) )?invoke tc_chr\(.*?(?=^(?:(?:Omniversal_Providence|Genesis_Imperium|Celestial_Innheritance) )?invoke |\Z)", s, re.M | re.S)
     if not m:
         sys.exit("không tìm thấy tc_chr trong tc_gen.veldanava")
     return m.group(0)
@@ -150,7 +150,7 @@ def build_vel(tmp: Path, name: str, files: list, main_file: Path, veldanc: str) 
         bodies.append(Path(f).read_text(encoding="utf-8"))
     bodies.append(main_file.read_text(encoding="utf-8"))
     body = "\n".join(bodies)
-    names = re.findall(r"^invoke (\w+)\(", body, re.M)
+    names = re.findall(r"^(?:(?:Omniversal_Providence|Genesis_Imperium|Celestial_Innheritance) )?invoke (\w+)\(", body, re.M)
     sanc = list(EXTRA_SANC) + [f"Sanc_invoke {n};" for n in names if n != "main"]
     prog = tmp / f"{name}.veldanava"
     binp = tmp / f"{name}.bin"

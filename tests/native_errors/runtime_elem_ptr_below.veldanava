@@ -7,7 +7,7 @@ Sanction:
     separation;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer32[] a = [1, 2, 3];
     genesis establish spatial_link_core_to origin_integer32 p = &a[2];
     genesis revelation(*(p - 2));

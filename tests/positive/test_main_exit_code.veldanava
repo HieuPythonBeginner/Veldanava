@@ -5,7 +5,7 @@ Sanction:
     revelation();
 ;
 
-genesis invoke main() -> origin_integer32:
+genesis Omniversal_Providence invoke main() -> origin_integer32:
     genesis revelation(7);
     genesis deliverance 7;
 ;

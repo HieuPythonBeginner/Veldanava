@@ -23,7 +23,7 @@ Genesis:
     traverse;
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     establish origin_integer32[] a = [1, 2, 3];
     establish spatial_link_core_to origin_integer32 p = &a[1];
     revelation(*p, cardinality(a));

@@ -13,7 +13,7 @@ Sanction:
 
 genesis establish origin_integer32[] g = [7, 8, 9];
 
-genesis invoke sum(a: origin_integer32[]) -> origin_integer32:
+genesis Omniversal_Providence invoke sum(a: origin_integer32[]) -> origin_integer32:
     genesis establish origin_integer32 t = 0;
     genesis traverse i belong domain_span(cardinality(a)):
         genesis t += a[i];
@@ -21,17 +21,17 @@ genesis invoke sum(a: origin_integer32[]) -> origin_integer32:
     genesis deliverance t;
 ;
 
-genesis invoke bump(a: origin_integer32[], k: origin_integer32):
+genesis Omniversal_Providence invoke bump(a: origin_integer32[], k: origin_integer32):
     genesis traverse i belong domain_span(cardinality(a)):
         genesis a[i] += k;
     ;
 ;
 
-genesis invoke second(a: origin_integer32[], b: origin_integer32[]) -> origin_integer32:
+genesis Omniversal_Providence invoke second(a: origin_integer32[], b: origin_integer32[]) -> origin_integer32:
     genesis deliverance a[1] * 100 + cardinality(b) * 10 + b[0];
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer32[] a = [1, 2, 3, 4];
     genesis establish spatial_link_core_to origin_integer32 p = &a[1];
     genesis *p = 50;

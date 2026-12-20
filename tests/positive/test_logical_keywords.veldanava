@@ -1,7 +1,7 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish judgment a = veracious;
     genesis establish judgment b = fallacious;
     genesis verdict a conjunction b:

@@ -2,23 +2,23 @@
 #Beginning_Eden
 
 realm revelation:
-    proclaim invoke receive_line() -> inscription:
+    Omniversal_Providence proclaim invoke receive_line() -> inscription:
         deliverance 0;
     ;
 
-    proclaim invoke inscribe_archive(path: inscription, content: inscription) -> origin_integer32:
+    Omniversal_Providence proclaim invoke inscribe_archive(path: inscription, content: inscription) -> origin_integer32:
         deliverance 0;
     ;
 
-    proclaim invoke read_archive(path: inscription) -> inscription:
+    Omniversal_Providence proclaim invoke read_archive(path: inscription) -> inscription:
         deliverance 0;
     ;
 
-    proclaim invoke inscribe_bytes(path: inscription, data: origin_integer32[]) -> origin_integer32:
+    Omniversal_Providence proclaim invoke inscribe_bytes(path: inscription, data: origin_integer32[]) -> origin_integer32:
         deliverance 0;
     ;
 
-    proclaim invoke inscribe_heap(path: inscription, data: heap) -> origin_integer32:
+    Omniversal_Providence proclaim invoke inscribe_heap(path: inscription, data: heap) -> origin_integer32:
         deliverance 0;
     ;
 ;

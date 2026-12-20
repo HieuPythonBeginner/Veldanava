@@ -8,6 +8,6 @@ Sanction:
     bare_genesis();
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis bare_genesis(8);
 ;

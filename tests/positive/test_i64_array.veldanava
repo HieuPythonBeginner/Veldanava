@@ -6,7 +6,7 @@ Sanction:
     amplification;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer64[] a = [2000000000, 2000000000];
     genesis establish origin_integer64 t = a[0] * 3;
     genesis revelation(t, a[1] * 3);

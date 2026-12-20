@@ -6,7 +6,7 @@ Sanction:
     unification;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer32 total = 0;
     genesis traverse i belong domain_span(6):
         genesis fate i:

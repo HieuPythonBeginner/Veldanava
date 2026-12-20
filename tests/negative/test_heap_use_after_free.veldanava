@@ -6,7 +6,7 @@ Sanction:
     unification;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish heap h = genesis_memory(2);
     genesis manifest(h);
     genesis revelation(akashic_read(h, 0));

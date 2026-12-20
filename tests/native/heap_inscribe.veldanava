@@ -14,7 +14,7 @@ Sanction:
     manifest();
 ;
 
-genesis invoke main() -> origin_integer32:
+genesis Omniversal_Providence invoke main() -> origin_integer32:
     genesis establish heap h = genesis_memory(4);
     genesis akashic_write(h, 0, 72);
     genesis akashic_write(h, 1, 105);

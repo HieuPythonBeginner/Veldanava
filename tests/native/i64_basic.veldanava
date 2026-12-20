@@ -11,11 +11,11 @@ Sanction:
     Sanc_invoke twice;
 ;
 
-genesis invoke twice(x: origin_integer64) -> origin_integer64:
+genesis Omniversal_Providence invoke twice(x: origin_integer64) -> origin_integer64:
     genesis deliverance x * 2;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer64 a = 5;
     genesis establish origin_integer64 big = 5000000000;
     genesis revelation(a, big, big + a);

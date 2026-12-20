@@ -6,7 +6,7 @@ Sanction:
     unification;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer64 big = 5000000000;
     genesis establish origin_integer32 small = big + 1;
     genesis revelation(small);

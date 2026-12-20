@@ -114,14 +114,14 @@ def main() -> None:
     out.append("")
     out.append("// ID văn bản của đúng một ký tự xuống dòng (mã 10). tc_chr không trả về ký tự điều khiển,")
     out.append("// nên ghi mã trực tiếp vào arena rồi intern.")
-    out.append("invoke cg_newline_text(m: spatial_link_core_to origin_integer32) -> origin_integer32:")
+    out.append("Omniversal_Providence invoke cg_newline_text(m: spatial_link_core_to origin_integer32) -> origin_integer32:")
     out.append("    establish origin_integer32 st = tx_top;")
     out.append("    tx_put(m, 10);")
     out.append("    deliverance tx_intern_top(m, st);")
     out.append(";")
     out.append("")
     out.append("// Thông báo lỗi runtime: ghi msg + xuống dòng ra stderr rồi thoát (C++: die_with).")
-    out.append("invoke cg_die_with(m: spatial_link_core_to origin_integer32, msg: inscription):")
+    out.append("Omniversal_Providence invoke cg_die_with(m: spatial_link_core_to origin_integer32, msg: inscription):")
     out.append("    establish origin_integer32 full = tx_cat(m, tx_lit(m, msg), cg_newline_text(m));")
     out.append("    cg_lea_rsi_data(m, cg_data_string(m, full));")
     out.append("    cg_b(m, 186);")
@@ -130,12 +130,12 @@ def main() -> None:
     out.append(";")
     out.append("")
     out.append("// test rax, rax (C++: test_rax).")
-    out.append("invoke cg_test_rax(m: spatial_link_core_to origin_integer32):")
+    out.append("Omniversal_Providence invoke cg_test_rax(m: spatial_link_core_to origin_integer32):")
     out.append("    cg_b(m, 72); cg_b(m, 133); cg_b(m, 192);")
     out.append(";")
     out.append("")
     out.append("// Cấp 11 nhãn runtime theo đúng thứ tự Gen::run(), rồi phát các routine theo thứ tự đó.")
-    out.append("invoke cg_runtime(m: spatial_link_core_to origin_integer32):")
+    out.append("Omniversal_Providence invoke cg_runtime(m: spatial_link_core_to origin_integer32):")
     for name in LABELS:
         out.append(f"    L_{name} = cg_new_label(m);")
     for name in RUNTIME_ORDER:
@@ -150,7 +150,7 @@ def main() -> None:
         s = raw.strip()
         if s.startswith("void emit_") and s.endswith("() {"):
             name = s[len("void emit_"):-len("() {")]
-            out.append(f"invoke cg_emit_{name}(m: spatial_link_core_to origin_integer32):")
+            out.append(f"Omniversal_Providence invoke cg_emit_{name}(m: spatial_link_core_to origin_integer32):")
             cur_fn = name
             i += 1
             continue

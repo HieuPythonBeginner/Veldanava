@@ -1,0 +1,8 @@
+#Pre_Descent Primordial_Regalia
+Sanction:
+    Sanc_invoke main;
+;
+
+genesis Omniversal_Providence invoke main():
+    genesis revelation(1);
+;

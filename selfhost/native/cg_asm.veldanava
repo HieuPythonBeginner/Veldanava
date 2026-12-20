@@ -6,13 +6,13 @@
 // Cần tệp cg_layout.veldanava được ghép trước.
 
 // Ghi một byte vào CB.
-invoke cg_b(m: spatial_link_core_to origin_integer32, v: origin_integer32):
+Omniversal_Providence invoke cg_b(m: spatial_link_core_to origin_integer32, v: origin_integer32):
     *(m + CG_CB + cg_cb_n) = v & 255;
     cg_cb_n = cg_cb_n + 1;
 ;
 
 // Ghi 4 byte little-endian (C++: imm32).
-invoke cg_imm32(m: spatial_link_core_to origin_integer32, v: origin_integer32):
+Omniversal_Providence invoke cg_imm32(m: spatial_link_core_to origin_integer32, v: origin_integer32):
     cg_b(m, (v >> 0) & 255);
     cg_b(m, (v >> 8) & 255);
     cg_b(m, (v >> 16) & 255);
@@ -20,25 +20,25 @@ invoke cg_imm32(m: spatial_link_core_to origin_integer32, v: origin_integer32):
 ;
 
 // Ghi 8 byte little-endian (C++: imm64). Giá trị 64 bit lấy theo cặp (lo, hi) 32 bit.
-invoke cg_imm64(m: spatial_link_core_to origin_integer32, lo: origin_integer32, hi: origin_integer32):
+Omniversal_Providence invoke cg_imm64(m: spatial_link_core_to origin_integer32, lo: origin_integer32, hi: origin_integer32):
     cg_imm32(m, lo);
     cg_imm32(m, hi);
 ;
 
 // Cấp nhãn mới (C++: new_label). Trả về chỉ số nhãn.
-invoke cg_new_label(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke cg_new_label(m: spatial_link_core_to origin_integer32) -> origin_integer32:
     *(m + CG_LB + cg_lb_n) = 0 - 1;
     cg_lb_n = cg_lb_n + 1;
     deliverance cg_lb_n - 1;
 ;
 
 // Gắn nhãn tại vị trí hiện tại (C++: bind).
-invoke cg_bind(m: spatial_link_core_to origin_integer32, l: origin_integer32):
+Omniversal_Providence invoke cg_bind(m: spatial_link_core_to origin_integer32, l: origin_integer32):
     *(m + CG_LB + l) = cg_cb_n;
 ;
 
 // Ghi tham chiếu nhãn: vị trí và nhãn vào FX, rồi 4 byte 0 (C++: label_ref).
-invoke cg_label_ref(m: spatial_link_core_to origin_integer32, l: origin_integer32):
+Omniversal_Providence invoke cg_label_ref(m: spatial_link_core_to origin_integer32, l: origin_integer32):
     *(m + CG_FX + 2 * cg_fx_n) = cg_cb_n;
     *(m + CG_FX + 2 * cg_fx_n + 1) = l;
     cg_fx_n = cg_fx_n + 1;
@@ -46,27 +46,27 @@ invoke cg_label_ref(m: spatial_link_core_to origin_integer32, l: origin_integer3
 ;
 
 // jmp rel32 (C++: jmp).
-invoke cg_jmp(m: spatial_link_core_to origin_integer32, l: origin_integer32):
+Omniversal_Providence invoke cg_jmp(m: spatial_link_core_to origin_integer32, l: origin_integer32):
     cg_b(m, 233);
     cg_label_ref(m, l);
 ;
 
 // jcc rel32: 0F op rel32 (C++: jcc).
-invoke cg_jcc(m: spatial_link_core_to origin_integer32, op: origin_integer32, l: origin_integer32):
+Omniversal_Providence invoke cg_jcc(m: spatial_link_core_to origin_integer32, op: origin_integer32, l: origin_integer32):
     cg_b(m, 15);
     cg_b(m, op);
     cg_label_ref(m, l);
 ;
 
 // call rel32 (C++: call).
-invoke cg_call(m: spatial_link_core_to origin_integer32, l: origin_integer32):
+Omniversal_Providence invoke cg_call(m: spatial_link_core_to origin_integer32, l: origin_integer32):
     cg_b(m, 232);
     cg_label_ref(m, l);
 ;
 
 // Đưa chuỗi (ID văn bản t) vào DB, trả về offset. Trùng nội dung thì dùng lại offset cũ
 // (C++: data_string, tra str_off_).
-invoke cg_data_string(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke cg_data_string(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = 0;
     endure i < cg_ds_n:
         verdict *(m + CG_DS + 3 * i) == t:
@@ -90,7 +90,7 @@ invoke cg_data_string(m: spatial_link_core_to origin_integer32, t: origin_intege
 ;
 
 // Ghi tham chiếu dữ liệu: vị trí và offset vào DR, rồi 4 byte 0 (C++: data_refs_).
-invoke cg_data_ref(m: spatial_link_core_to origin_integer32, off: origin_integer32):
+Omniversal_Providence invoke cg_data_ref(m: spatial_link_core_to origin_integer32, off: origin_integer32):
     *(m + CG_DR + 2 * cg_dr_n) = cg_cb_n;
     *(m + CG_DR + 2 * cg_dr_n + 1) = off;
     cg_dr_n = cg_dr_n + 1;
@@ -98,7 +98,7 @@ invoke cg_data_ref(m: spatial_link_core_to origin_integer32, off: origin_integer
 ;
 
 // Ghi tham chiếu BSS: vị trí và offset vào BR, rồi 4 byte 0 (C++: bss_refs_).
-invoke cg_bss_ref(m: spatial_link_core_to origin_integer32, off: origin_integer32):
+Omniversal_Providence invoke cg_bss_ref(m: spatial_link_core_to origin_integer32, off: origin_integer32):
     *(m + CG_BR + 2 * cg_br_n) = cg_cb_n;
     *(m + CG_BR + 2 * cg_br_n + 1) = off;
     cg_br_n = cg_br_n + 1;
@@ -106,7 +106,7 @@ invoke cg_bss_ref(m: spatial_link_core_to origin_integer32, off: origin_integer3
 ;
 
 // lea rax, [rip + dữ liệu] (C++: lea_rax_data).
-invoke cg_lea_rax_data(m: spatial_link_core_to origin_integer32, off: origin_integer32):
+Omniversal_Providence invoke cg_lea_rax_data(m: spatial_link_core_to origin_integer32, off: origin_integer32):
     cg_b(m, 72);
     cg_b(m, 141);
     cg_b(m, 5);
@@ -114,7 +114,7 @@ invoke cg_lea_rax_data(m: spatial_link_core_to origin_integer32, off: origin_int
 ;
 
 // lea rsi, [rip + dữ liệu] (C++: lea_rsi_data).
-invoke cg_lea_rsi_data(m: spatial_link_core_to origin_integer32, off: origin_integer32):
+Omniversal_Providence invoke cg_lea_rsi_data(m: spatial_link_core_to origin_integer32, off: origin_integer32):
     cg_b(m, 72);
     cg_b(m, 141);
     cg_b(m, 53);
@@ -122,7 +122,7 @@ invoke cg_lea_rsi_data(m: spatial_link_core_to origin_integer32, off: origin_int
 ;
 
 // write(1, dữ liệu, len); len = 0 thì không làm gì (C++: write_stdout).
-invoke cg_write_stdout(m: spatial_link_core_to origin_integer32, off: origin_integer32, len: origin_integer32):
+Omniversal_Providence invoke cg_write_stdout(m: spatial_link_core_to origin_integer32, off: origin_integer32, len: origin_integer32):
     verdict len != 0:
         cg_lea_rsi_data(m, off);
         cg_b(m, 186);
@@ -135,7 +135,7 @@ invoke cg_write_stdout(m: spatial_link_core_to origin_integer32, off: origin_int
 ;
 
 // Ghi đè 4 byte little-endian tại vị trí at (C++: patch32).
-invoke cg_patch32(m: spatial_link_core_to origin_integer32, at: origin_integer32, v: origin_integer32):
+Omniversal_Providence invoke cg_patch32(m: spatial_link_core_to origin_integer32, at: origin_integer32, v: origin_integer32):
     *(m + CG_CB + at) = (v >> 0) & 255;
     *(m + CG_CB + at + 1) = (v >> 8) & 255;
     *(m + CG_CB + at + 2) = (v >> 16) & 255;
@@ -143,7 +143,7 @@ invoke cg_patch32(m: spatial_link_core_to origin_integer32, at: origin_integer32
 ;
 
 // Ghép dữ liệu sau code và vá mọi tham chiếu (C++: finish). Thứ tự: nhãn, DR, BR, rồi ghép DB.
-invoke cg_finish(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_finish(m: spatial_link_core_to origin_integer32):
     establish origin_integer32 data_base = cg_cb_n;
     establish origin_integer32 bss_base = data_base + cg_db_n;
     establish origin_integer32 i = 0;

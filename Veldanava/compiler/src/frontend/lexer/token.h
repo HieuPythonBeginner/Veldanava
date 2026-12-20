@@ -29,6 +29,8 @@ enum class TokenType {
     DoubleColon, Only,
     Annotation,
     SancInvoke, SancGenus, SancComposaggregate,
+    InlineSanction,              // ->+<-  (Sanction ->+<- genesis)
+    Private, Protected, Public,  // Genesis_Imperium, Celestial_Innheritance, Omniversal_Providence
 };
 
 struct Token {

@@ -5,7 +5,7 @@ Sanction:
     unification;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer32[] arr = [1, 2, 3];
     genesis arr[-1] = 5;
 ;

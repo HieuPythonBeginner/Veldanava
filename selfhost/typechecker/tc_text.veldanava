@@ -78,7 +78,7 @@ establish origin_integer32 T_Q2 = 0;           // "?"
 // ---------- span và arena ----------
 
 // Ghi một mã ký tự vào cuối arena.
-invoke tx_put(m: spatial_link_core_to origin_integer32, c: origin_integer32):
+Omniversal_Providence invoke tx_put(m: spatial_link_core_to origin_integer32, c: origin_integer32):
     verdict tx_top >= TXMAX:
         tc_fatal = 1;
     ;
@@ -88,21 +88,21 @@ invoke tx_put(m: spatial_link_core_to origin_integer32, c: origin_integer32):
     ;
 ;
 
-invoke tx_slen(m: spatial_link_core_to origin_integer32, id: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tx_slen(m: spatial_link_core_to origin_integer32, id: origin_integer32) -> origin_integer32:
     deliverance *(m + SPL + id);
 ;
 
-invoke tx_sst(m: spatial_link_core_to origin_integer32, id: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tx_sst(m: spatial_link_core_to origin_integer32, id: origin_integer32) -> origin_integer32:
     deliverance *(m + SPS + id);
 ;
 
 // Mã ký tự thứ i của span id.
-invoke tx_ch(m: spatial_link_core_to origin_integer32, id: origin_integer32, i: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tx_ch(m: spatial_link_core_to origin_integer32, id: origin_integer32, i: origin_integer32) -> origin_integer32:
     deliverance *(m + TXA + *(m + SPS + id) + i);
 ;
 
 // Băm đoạn [start, start+len) của arena.
-invoke tx_hash(m: spatial_link_core_to origin_integer32, start: origin_integer32, len: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tx_hash(m: spatial_link_core_to origin_integer32, start: origin_integer32, len: origin_integer32) -> origin_integer32:
     establish origin_integer32 h = 0;
     establish origin_integer32 i = 0;
     endure i < len:
@@ -113,7 +113,7 @@ invoke tx_hash(m: spatial_link_core_to origin_integer32, start: origin_integer32
 ;
 
 // Intern đoạn [start, tx_top): trùng span cũ thì bỏ đoạn vừa ghi và trả id cũ.
-invoke tx_intern_top(m: spatial_link_core_to origin_integer32, start: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tx_intern_top(m: spatial_link_core_to origin_integer32, start: origin_integer32) -> origin_integer32:
     establish origin_integer32 len = tx_top - start;
     establish origin_integer32 slot = tx_hash(m, start, len) % HTSZ;
     endure 1 == 1:
@@ -153,7 +153,7 @@ invoke tx_intern_top(m: spatial_link_core_to origin_integer32, start: origin_int
 ;
 
 // Chuỗi từ literal Veldanava.
-invoke tx_lit(m: spatial_link_core_to origin_integer32, s: inscription) -> origin_integer32:
+Omniversal_Providence invoke tx_lit(m: spatial_link_core_to origin_integer32, s: inscription) -> origin_integer32:
     establish origin_integer32 start = tx_top;
     establish origin_integer32 n = chain<->cardinality(s);
     establish origin_integer32 i = 0;
@@ -165,7 +165,7 @@ invoke tx_lit(m: spatial_link_core_to origin_integer32, s: inscription) -> origi
 ;
 
 // Chuỗi là đoạn [s, e) của nguồn (tên, từ khóa).
-invoke tx_src(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32, e: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tx_src(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32, e: origin_integer32) -> origin_integer32:
     establish origin_integer32 start = tx_top;
     establish origin_integer32 i = s;
     endure i < e:
@@ -176,7 +176,7 @@ invoke tx_src(m: spatial_link_core_to origin_integer32, src: inscription, s: ori
 ;
 
 // Nối hai chuỗi.
-invoke tx_cat(m: spatial_link_core_to origin_integer32, a: origin_integer32, b: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tx_cat(m: spatial_link_core_to origin_integer32, a: origin_integer32, b: origin_integer32) -> origin_integer32:
     establish origin_integer32 start = tx_top;
     establish origin_integer32 i = 0;
     establish origin_integer32 la = tx_slen(m, a);
@@ -194,7 +194,7 @@ invoke tx_cat(m: spatial_link_core_to origin_integer32, a: origin_integer32, b: 
 ;
 
 // Đoạn [from, to) của chuỗi a (đã kẹp vào biên).
-invoke tx_sub(m: spatial_link_core_to origin_integer32, a: origin_integer32, from: origin_integer32, to: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tx_sub(m: spatial_link_core_to origin_integer32, a: origin_integer32, from: origin_integer32, to: origin_integer32) -> origin_integer32:
     establish origin_integer32 start = tx_top;
     establish origin_integer32 la = tx_slen(m, a);
     verdict to > la:
@@ -209,7 +209,7 @@ invoke tx_sub(m: spatial_link_core_to origin_integer32, a: origin_integer32, fro
 ;
 
 // 1 nếu a bắt đầu bằng tiền tố p.
-invoke tx_starts(m: spatial_link_core_to origin_integer32, a: origin_integer32, p: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tx_starts(m: spatial_link_core_to origin_integer32, a: origin_integer32, p: origin_integer32) -> origin_integer32:
     establish origin_integer32 lp = tx_slen(m, p);
     verdict tx_slen(m, a) < lp:
         deliverance 0;
@@ -225,7 +225,7 @@ invoke tx_starts(m: spatial_link_core_to origin_integer32, a: origin_integer32, 
 ;
 
 // Chuỗi inscription của span id (để in). Chỉ hỗ trợ ASCII; tên và kiểu luôn là ASCII.
-invoke tx_ins(m: spatial_link_core_to origin_integer32, id: origin_integer32) -> inscription:
+Omniversal_Providence invoke tx_ins(m: spatial_link_core_to origin_integer32, id: origin_integer32) -> inscription:
     establish inscription acc = "";
     establish origin_integer32 i = 0;
     establish origin_integer32 n = tx_slen(m, id);
@@ -237,7 +237,7 @@ invoke tx_ins(m: spatial_link_core_to origin_integer32, id: origin_integer32) ->
 ;
 
 // Số nguyên không âm dưới dạng chuỗi (thay std::to_string cho các thông báo).
-invoke tc_num(n: origin_integer32) -> inscription:
+Omniversal_Providence invoke tc_num(n: origin_integer32) -> inscription:
     verdict n < 10:
         deliverance tc_chr(48 + n);
     ;
@@ -245,7 +245,7 @@ invoke tc_num(n: origin_integer32) -> inscription:
 ;
 
 // Khởi tạo arena: xóa bảng băm, đặt lại bộ đếm, cấp ID cho các chuỗi cố định.
-invoke tc_text_init(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke tc_text_init(m: spatial_link_core_to origin_integer32):
     tx_top = 0;
     sp_n = 0;
     tc_fatal = 0;

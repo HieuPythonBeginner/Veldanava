@@ -9,10 +9,10 @@ Sanction:
     primordial_release();
 ;
 
-genesis invoke f(p: spatial_link_core_to origin_integer32):
+genesis Omniversal_Providence invoke f(p: spatial_link_core_to origin_integer32):
     genesis primordial_release(p);
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis revelation(1);
 ;

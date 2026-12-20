@@ -15,7 +15,7 @@ Sanction:
     inverse_shift;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer32 total = 0;
     genesis establish origin_integer32 i = 0;
     genesis endure i < 10:

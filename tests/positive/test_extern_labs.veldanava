@@ -7,9 +7,9 @@ Sanction:
     Sanc_invoke labs;
 ;
 
-genesis foreign invoke labs(v: origin_integer32) -> origin_integer32;
+genesis Omniversal_Providence foreign invoke labs(v: origin_integer32) -> origin_integer32;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer32 a = labs(-7);
     genesis revelation(a);
     genesis revelation(labs(3) + labs(-4));

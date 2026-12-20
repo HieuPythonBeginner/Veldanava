@@ -18,14 +18,14 @@ establish origin_integer32 L_read_line = 0;
 
 // ID văn bản của đúng một ký tự xuống dòng (mã 10). tc_chr không trả về ký tự điều khiển,
 // nên ghi mã trực tiếp vào arena rồi intern.
-invoke cg_newline_text(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke cg_newline_text(m: spatial_link_core_to origin_integer32) -> origin_integer32:
     establish origin_integer32 st = tx_top;
     tx_put(m, 10);
     deliverance tx_intern_top(m, st);
 ;
 
 // Thông báo lỗi runtime: ghi msg + xuống dòng ra stderr rồi thoát (C++: die_with).
-invoke cg_die_with(m: spatial_link_core_to origin_integer32, msg: inscription):
+Omniversal_Providence invoke cg_die_with(m: spatial_link_core_to origin_integer32, msg: inscription):
     establish origin_integer32 full = tx_cat(m, tx_lit(m, msg), cg_newline_text(m));
     cg_lea_rsi_data(m, cg_data_string(m, full));
     cg_b(m, 186);
@@ -34,12 +34,12 @@ invoke cg_die_with(m: spatial_link_core_to origin_integer32, msg: inscription):
 ;
 
 // test rax, rax (C++: test_rax).
-invoke cg_test_rax(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_test_rax(m: spatial_link_core_to origin_integer32):
     cg_b(m, 72); cg_b(m, 133); cg_b(m, 192);
 ;
 
 // Cấp 11 nhãn runtime theo đúng thứ tự Gen::run(), rồi phát các routine theo thứ tự đó.
-invoke cg_runtime(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_runtime(m: spatial_link_core_to origin_integer32):
     L_print_int = cg_new_label(m);
     L_raw_alloc = cg_new_label(m);
     L_raw_free = cg_new_label(m);
@@ -64,7 +64,7 @@ invoke cg_runtime(m: spatial_link_core_to origin_integer32):
     cg_emit_read_line(m);
 ;
 
-invoke cg_emit_print_int(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_emit_print_int(m: spatial_link_core_to origin_integer32):
     // Vào: rax = giá trị. In số thập phân (không xuống dòng).
     cg_bind(m, L_print_int);
     cg_b(m, 72); cg_b(m, 129); cg_b(m, 236); // sub rsp, 32
@@ -109,7 +109,7 @@ invoke cg_emit_print_int(m: spatial_link_core_to origin_integer32):
 // raw_alloc: vào rax = số byte (> 0). Ra: rax = địa chỉ người dùng, rdx = header (mô tả).
 // Header 32 byte: [0]=lo (đầu vùng người dùng), [8]=hi (lo + số byte yêu cầu),
 // [16]=tổng kích thước mmap, [24]=khối kế tiếp trong danh sách sống. Người dùng bắt đầu tại +32.
-invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_raw_alloc);
     cg_test_rax(m);
     establish origin_integer32 bad = cg_new_label(m);
@@ -156,7 +156,7 @@ invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_integer32):
 // raw_free: vào rax = địa chỉ người dùng, rdx = header (mô tả) từ raw_alloc. rax = 0 thì bỏ qua.
 // Header phải là khối còn sống trong danh sách và lo của nó phải bằng rax; ngược lại báo lỗi
 // (double free, con trỏ stack, con trỏ phần tử, ...).
-invoke cg_emit_raw_free(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_emit_raw_free(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_raw_free);
     establish origin_integer32 ret = cg_new_label(m);
     establish origin_integer32 bad = cg_new_label(m);
@@ -200,7 +200,7 @@ invoke cg_emit_raw_free(m: spatial_link_core_to origin_integer32):
 
 // Nối chuỗi. Vào: rsi/r8 = (địa chỉ, độ dài) vế trái; rdi/r9 = vế phải.
 // Ra: rax = địa chỉ mới, rdx = độ dài. Chuỗi mới cấp bằng raw_alloc (không giải phóng tự động).
-invoke cg_emit_str_concat(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_emit_str_concat(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_str_concat);
     cg_b(m, 86); // push rsi
     cg_b(m, 65); cg_b(m, 80); // push r8
@@ -230,7 +230,7 @@ invoke cg_emit_str_concat(m: spatial_link_core_to origin_integer32):
     cg_b(m, 195); // ret
 ;
 
-invoke cg_emit_cstr(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_emit_cstr(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_cstr);
     cg_b(m, 86); cg_b(m, 81); // push rsi; push rcx
     cg_b(m, 72); cg_b(m, 141); cg_b(m, 65); cg_b(m, 1); // lea rax, [rcx+1]
@@ -245,7 +245,7 @@ invoke cg_emit_cstr(m: spatial_link_core_to origin_integer32):
 ;
 
 // Routine: pack mảng i32 -> byte. Vào rsi = base, rcx = len. Ra rax = buf, rdx = 1 nếu đủ 0..255.
-invoke cg_emit_pack(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_emit_pack(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_pack);
     establish origin_integer32 loop = cg_new_label(m); establish origin_integer32 ok = cg_new_label(m); establish origin_integer32 bad = cg_new_label(m);
     cg_b(m, 86); cg_b(m, 81); // push rsi; push rcx
@@ -274,7 +274,7 @@ invoke cg_emit_pack(m: spatial_link_core_to origin_integer32):
 // Giống std::getline của VM: bỏ '\n', giữ '\r', EOF không có dữ liệu thì trả chuỗi rỗng.
 // Ra: rax = địa chỉ, rdx = độ dài. Khung 48 byte: [0]=bộ đệm, [8]=độ dài, [16]=sức chứa,
 // [24]=byte vừa đọc, [32]=bộ đệm mới khi mở rộng. Mở rộng gấp đôi bằng raw_alloc + rep movsb.
-invoke cg_emit_read_line(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_emit_read_line(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_read_line);
     establish origin_integer32 loop = cg_new_label(m); establish origin_integer32 eol = cg_new_label(m); establish origin_integer32 store = cg_new_label(m);
     cg_b(m, 72); cg_b(m, 131); cg_b(m, 236); cg_b(m, 48); // sub rsp, 48
@@ -325,7 +325,7 @@ invoke cg_emit_read_line(m: spatial_link_core_to origin_integer32):
 ;
 
 // Routine: ghi đủ dữ liệu. Vào r8 = fd, r9 = độ dài còn lại, r10 = con trỏ. Ra rax = 1 hoặc 0.
-invoke cg_emit_write_all(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_emit_write_all(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_write_all);
     establish origin_integer32 loop = cg_new_label(m); establish origin_integer32 ok = cg_new_label(m); establish origin_integer32 bad = cg_new_label(m);
     cg_bind(m, loop);
@@ -350,7 +350,7 @@ invoke cg_emit_write_all(m: spatial_link_core_to origin_integer32):
 ;
 
 // index_of: thử từng vị trí i, so sánh mẫu byte theo byte. r10 = i, rdx = j.
-invoke cg_emit_str_index(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_emit_str_index(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_str_index);
     establish origin_integer32 outer = cg_new_label(m);
     establish origin_integer32 inner = cg_new_label(m);
@@ -386,7 +386,7 @@ invoke cg_emit_str_index(m: spatial_link_core_to origin_integer32):
 
 // Số nguyên 64-bit -> chuỗi thập phân. Vào: rax = giá trị. Ra: rax = địa chỉ, rdx = độ dài.
 // Bộ đệm 32 byte cấp bằng raw_alloc; ghi từ cuối lên.
-invoke cg_emit_int_to_str(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_emit_int_to_str(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_int_to_str);
     cg_b(m, 80); // push rax (giá trị)
     cg_b(m, 184); cg_b(m, 32); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov eax, 32
@@ -426,7 +426,7 @@ invoke cg_emit_int_to_str(m: spatial_link_core_to origin_integer32):
     cg_b(m, 195); // ret
 ;
 
-invoke cg_emit_die(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_emit_die(m: spatial_link_core_to origin_integer32):
     // Vào: rsi = địa chỉ thông báo, rdx = độ dài. Ghi ra stderr rồi thoát mã 1.
     cg_bind(m, L_die);
     cg_b(m, 184); // mov eax, 1 (write)

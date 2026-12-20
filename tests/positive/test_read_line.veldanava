@@ -10,7 +10,7 @@ Sanction:
     revelation();
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish inscription a = revelation<->receive_line();
     genesis establish inscription b = revelation<->receive_line();
     genesis establish inscription c = revelation<->receive_line();

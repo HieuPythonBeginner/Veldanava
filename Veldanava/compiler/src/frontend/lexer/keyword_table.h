@@ -55,6 +55,9 @@ inline std::unordered_map<std::string, TokenType> get_keywords() {
         {"proclaim", TokenType::Export},
         {"foreign", TokenType::Extern},
         {"sanctioned_only", TokenType::Only},
+        {"Genesis_Imperium", TokenType::Private},
+        {"Celestial_Innheritance", TokenType::Protected},
+        {"Omniversal_Providence", TokenType::Public},
     };
 }
 

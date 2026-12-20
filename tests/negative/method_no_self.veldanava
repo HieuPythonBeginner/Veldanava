@@ -8,14 +8,14 @@ Sanction:
     Sanc_invoke get;
 ;
 
-genesis genus Box:
-    genesis establish origin_integer32 v;
-    genesis invoke get() -> origin_integer32:
+genesis Omniversal_Providence genus Box:
+    genesis Omniversal_Providence establish origin_integer32 v;
+    genesis Omniversal_Providence invoke get() -> origin_integer32:
         genesis deliverance 1;
     ;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish Box b = Box(41);
     genesis revelation(b.get());
 ;

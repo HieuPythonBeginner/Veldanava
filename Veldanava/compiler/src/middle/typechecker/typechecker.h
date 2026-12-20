@@ -13,6 +13,8 @@ struct FunctionInfo {
     std::string return_type = "origin_integer32";
     int line = 0;
     int col = 0;
+    ast::Visibility visibility = ast::Visibility::Public;
+    std::string realm;  // realm khai báo; rỗng = gốc chương trình
 };
 
 struct NativeFunctionInfo {
@@ -36,6 +38,10 @@ struct TypeContext {
     std::unordered_map<std::string, std::string> imports;
     std::unordered_set<std::string> operators;
     std::string current_function_return_type;
+    std::string current_class;   // lớp đang kiểm (thân method); rỗng nếu ngoài lớp
+    std::string current_realm;   // realm đang kiểm; rỗng = gốc chương trình
+    std::unordered_map<std::string, ast::Visibility> member_vis;  // "Lớp.thànhviên" -> phạm vi
+    std::unordered_map<std::string, std::string> class_realm;     // "Lớp" -> realm khai báo
     std::vector<std::string> errors;
 };
 

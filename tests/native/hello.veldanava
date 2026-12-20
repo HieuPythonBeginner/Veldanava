@@ -10,7 +10,7 @@ Sanction:
     modulusesidue;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis revelation("hello native");
     genesis revelation(1 + 2 * 3);
     genesis revelation(-7 / 2, -7 % 2, 1000, 1000 + 1);

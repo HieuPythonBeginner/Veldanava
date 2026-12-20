@@ -5,6 +5,6 @@ Sanction:
 ;
 
 
-genesis invoke helper():
+genesis Omniversal_Providence invoke helper():
     genesis revelation(1);
 ;

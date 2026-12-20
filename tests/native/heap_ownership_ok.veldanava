@@ -13,7 +13,7 @@ Sanction:
     primordial_release();
 ;
 
-genesis invoke make_buf(n: origin_integer32) -> spatial_link_core_to origin_integer32:
+genesis Omniversal_Providence invoke make_buf(n: origin_integer32) -> spatial_link_core_to origin_integer32:
     genesis establish spatial_link_core_to origin_integer32 b = bare_genesis(n * 4);
     genesis establish origin_integer32 i = 0;
     genesis endure i < n:
@@ -23,11 +23,11 @@ genesis invoke make_buf(n: origin_integer32) -> spatial_link_core_to origin_inte
     genesis deliverance b;
 ;
 
-genesis invoke wrap(n: origin_integer32) -> spatial_link_core_to origin_integer32:
+genesis Omniversal_Providence invoke wrap(n: origin_integer32) -> spatial_link_core_to origin_integer32:
     genesis deliverance make_buf(n);
 ;
 
-genesis invoke sum_buf(p: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+genesis Omniversal_Providence invoke sum_buf(p: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
     genesis establish origin_integer32 total = 0;
     genesis establish origin_integer32 i = 0;
     genesis endure i < n:
@@ -37,7 +37,7 @@ genesis invoke sum_buf(p: spatial_link_core_to origin_integer32, n: origin_integ
     genesis deliverance total;
 ;
 
-genesis invoke both(c: origin_integer32):
+genesis Omniversal_Providence invoke both(c: origin_integer32):
     genesis establish spatial_link_core_to origin_integer32 p = bare_genesis(4);
     genesis verdict c == 1:
         genesis primordial_release(p);
@@ -48,7 +48,7 @@ genesis invoke both(c: origin_integer32):
     ;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish spatial_link_core_to origin_integer32 a = make_buf(4);
     genesis establish spatial_link_core_to origin_integer32 b = a;
     genesis revelation(sum_buf(b, 4));

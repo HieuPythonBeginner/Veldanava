@@ -1,0 +1,40 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    revelation();
+    unification;
+    separation;
+    Sanc_genus Box;
+    Sanc_invoke main;
+    Sanc_invoke get;
+    Sanc_invoke secret;
+    Sanc_invoke hidden_fn;
+;
+
+Genesis:
+    invoke;
+    genus;
+    establish;
+;
+
+Omniversal_Providence genus Box:
+    Genesis_Imperium establish origin_integer32 v;
+    Celestial_Innheritance establish origin_integer32 w;
+    Omniversal_Providence establish origin_integer32 z;
+    Omniversal_Providence invoke get(self: Box) -> origin_integer32:
+        genesis deliverance self.v + self.w;
+    ;
+    Genesis_Imperium invoke secret(self: Box) -> origin_integer32:
+        genesis deliverance self.v;
+    ;
+;
+
+Genesis_Imperium invoke hidden_fn() -> origin_integer32:
+    genesis deliverance 1;
+;
+
+Omniversal_Providence invoke main():
+    establish Box b = Box(7, 8, 9);
+    revelation(b.secret());
+;

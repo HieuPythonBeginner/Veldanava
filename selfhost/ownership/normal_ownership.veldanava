@@ -84,7 +84,7 @@ establish origin_integer32 no_tyt = 1;
 // ---------- chuỗi và tên ----------
 
 // Độ dài tên bắt đầu tại s: các ký tự chữ, xen kẽ các đoạn "<->".
-invoke no_qlen(src: inscription, s: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_qlen(src: inscription, s: origin_integer32) -> origin_integer32:
     establish origin_integer32 n = chain<->cardinality(src);
     establish origin_integer32 i = s;
     endure i < n:
@@ -104,7 +104,7 @@ invoke no_qlen(src: inscription, s: origin_integer32) -> origin_integer32:
 ;
 
 // 1 nếu hai tên (tại vị trí a và b trong src) giống nhau. Vị trí âm là "không có tên".
-invoke no_qeq(src: inscription, a: origin_integer32, b: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_qeq(src: inscription, a: origin_integer32, b: origin_integer32) -> origin_integer32:
     verdict a < 0:
         deliverance 0;
     ;
@@ -129,7 +129,7 @@ invoke no_qeq(src: inscription, a: origin_integer32, b: origin_integer32) -> ori
 // ---------- lỗi ----------
 
 // In lỗi đầu tiên dạng C++ "[OWNERSHIP ERROR] msg" rồi dừng pass.
-invoke no_failmsg(msg: inscription):
+Omniversal_Providence invoke no_failmsg(msg: inscription):
     verdict no_bad == 0:
         no_bad = 1;
         revelation(chain<->rune_fusion("[OWNERSHIP ERROR] ", msg));
@@ -137,14 +137,14 @@ invoke no_failmsg(msg: inscription):
 ;
 
 // Ghép pre + tên tại s + post, dùng cho các thông báo có tên biến.
-invoke no_msg2(src: inscription, pre: inscription, s: origin_integer32, post: inscription) -> inscription:
+Omniversal_Providence invoke no_msg2(src: inscription, pre: inscription, s: origin_integer32, post: inscription) -> inscription:
     deliverance chain<->rune_fusion(chain<->rune_fusion(pre, ho_name(src, s)), post);
 ;
 
 // ---------- cây nút ----------
 
 // Con thứ i của nút n (-1 nếu không có). Con nằm trong danh sách 5 (đầu) và 7 (anh em).
-invoke no_kid(m: spatial_link_core_to origin_integer32, n: origin_integer32, i: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_kid(m: spatial_link_core_to origin_integer32, n: origin_integer32, i: origin_integer32) -> origin_integer32:
     verdict n == 0 - 1:
         deliverance 0 - 1;
     ;
@@ -160,7 +160,7 @@ invoke no_kid(m: spatial_link_core_to origin_integer32, n: origin_integer32, i: 
     deliverance c;
 ;
 
-invoke no_nkids(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_nkids(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
     establish origin_integer32 c = nget(m, n, 5);
     establish origin_integer32 k = 0;
     endure c != 0 - 1:
@@ -170,14 +170,14 @@ invoke no_nkids(m: spatial_link_core_to origin_integer32, n: origin_integer32) -
     deliverance k;
 ;
 
-invoke no_last(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_last(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
     deliverance no_kid(m, n, no_nkids(m, n) - 1);
 ;
 
 // ---------- cây kiểu ----------
 
 // Tạo nút kiểu mới (loại, phần trong) và trả về chỉ số; 0 nếu đầy.
-invoke no_newty(m: spatial_link_core_to origin_integer32, kind: origin_integer32, inner: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_newty(m: spatial_link_core_to origin_integer32, kind: origin_integer32, inner: origin_integer32) -> origin_integer32:
     verdict no_tyt >= NO_TYMAX:
         no_failmsg("ownership: bộ nhớ kiểu đầy");
         deliverance 0;
@@ -189,16 +189,16 @@ invoke no_newty(m: spatial_link_core_to origin_integer32, kind: origin_integer32
     deliverance h;
 ;
 
-invoke no_tkind(m: spatial_link_core_to origin_integer32, h: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_tkind(m: spatial_link_core_to origin_integer32, h: origin_integer32) -> origin_integer32:
     deliverance *(m + NO_TY + 2 * h);
 ;
 
-invoke no_tin(m: spatial_link_core_to origin_integer32, h: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_tin(m: spatial_link_core_to origin_integer32, h: origin_integer32) -> origin_integer32:
     deliverance *(m + NO_TY + 2 * h + 1);
 ;
 
 // Kiểu bên trong của con trỏ/tham chiếu; kiểu khác trả về chính nó (như pointee_type của C++).
-invoke no_pointee(m: spatial_link_core_to origin_integer32, h: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_pointee(m: spatial_link_core_to origin_integer32, h: origin_integer32) -> origin_integer32:
     verdict no_tkind(m, h) == 0:
         deliverance h;
     ;
@@ -206,7 +206,7 @@ invoke no_pointee(m: spatial_link_core_to origin_integer32, h: origin_integer32)
 ;
 
 // 1 nếu TA[off..off+len) bắt đầu bằng tiền tố pl.
-invoke no_tapfx(m: spatial_link_core_to origin_integer32, off: origin_integer32, len: origin_integer32, pl: inscription) -> origin_integer32:
+Omniversal_Providence invoke no_tapfx(m: spatial_link_core_to origin_integer32, off: origin_integer32, len: origin_integer32, pl: inscription) -> origin_integer32:
     establish origin_integer32 n = chain<->cardinality(pl);
     verdict len < n:
         deliverance 0;
@@ -222,7 +222,7 @@ invoke no_tapfx(m: spatial_link_core_to origin_integer32, off: origin_integer32,
 ;
 
 // Đọc kiểu từ văn bản TA (trường 10 = vị trí, 11 = độ dài, đặt bởi tset của parser).
-invoke no_parse_ty(m: spatial_link_core_to origin_integer32, off: origin_integer32, len: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_parse_ty(m: spatial_link_core_to origin_integer32, off: origin_integer32, len: origin_integer32) -> origin_integer32:
     verdict no_tapfx(m, off, len, "spatial_link_core_to ") == 1:
         deliverance no_newty(m, 1, no_parse_ty(m, off + 21, len - 21));
     ;
@@ -235,32 +235,32 @@ invoke no_parse_ty(m: spatial_link_core_to origin_integer32, off: origin_integer
 // ---------- ngăn xếp biến ----------
 // Mục biến i: [NO_VS + 5i] tên, +1 kiểu, +2 mut, +3 borrow, +4 depth.
 
-invoke no_vname(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_vname(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
     deliverance *(m + NO_VS + 5 * i);
 ;
 
-invoke no_vtype(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_vtype(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
     deliverance *(m + NO_VS + 5 * i + 1);
 ;
 
-invoke no_vmut(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_vmut(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
     deliverance *(m + NO_VS + 5 * i + 2);
 ;
 
-invoke no_vbor(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_vbor(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
     deliverance *(m + NO_VS + 5 * i + 3);
 ;
 
-invoke no_vdep(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_vdep(m: spatial_link_core_to origin_integer32, i: origin_integer32) -> origin_integer32:
     deliverance *(m + NO_VS + 5 * i + 4);
 ;
 
-invoke no_setbor(m: spatial_link_core_to origin_integer32, i: origin_integer32, v: origin_integer32):
+Omniversal_Providence invoke no_setbor(m: spatial_link_core_to origin_integer32, i: origin_integer32, v: origin_integer32):
     *(m + NO_VS + 5 * i + 3) = v;
 ;
 
 // Chỉ số mục biến hiện thấy được có tên s (mục trên cùng), -1 nếu không có.
-invoke no_lookup(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_lookup(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32) -> origin_integer32:
     verdict s < 0:
         deliverance 0 - 1;
     ;
@@ -276,7 +276,7 @@ invoke no_lookup(m: spatial_link_core_to origin_integer32, src: inscription, s: 
 
 // ---------- frame, khai báo, giải phóng borrow ----------
 
-invoke no_push(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke no_push(m: spatial_link_core_to origin_integer32):
     endure 1 == 1:
         verdict no_ft >= NO_FRMAX:
             no_failmsg("ownership: quá nhiều scope lồng nhau");
@@ -289,7 +289,7 @@ invoke no_push(m: spatial_link_core_to origin_integer32):
     ;
 ;
 
-invoke no_declare(m: spatial_link_core_to origin_integer32, src: inscription, name: origin_integer32, ty: origin_integer32, mut: origin_integer32):
+Omniversal_Providence invoke no_declare(m: spatial_link_core_to origin_integer32, src: inscription, name: origin_integer32, ty: origin_integer32, mut: origin_integer32):
     endure 1 == 1:
         verdict no_ft == 0:
             no_push(m);
@@ -309,7 +309,7 @@ invoke no_declare(m: spatial_link_core_to origin_integer32, src: inscription, na
 ;
 
 // Đóng frame: trả borrow mà các biến của frame đang giữ, rồi bỏ các biến của frame.
-invoke no_pop(m: spatial_link_core_to origin_integer32, src: inscription):
+Omniversal_Providence invoke no_pop(m: spatial_link_core_to origin_integer32, src: inscription):
     verdict no_ft > 0:
         establish origin_integer32 hs = *(m + NO_FR + 2 * (no_ft - 1) + 1);
         establish origin_integer32 vs = *(m + NO_FR + 2 * (no_ft - 1));
@@ -335,7 +335,7 @@ invoke no_pop(m: spatial_link_core_to origin_integer32, src: inscription):
 ;
 
 // Lỗi nếu gán trực tiếp vào biến đang bị borrow chia sẻ.
-invoke no_check_direct(m: spatial_link_core_to origin_integer32, src: inscription, name: origin_integer32):
+Omniversal_Providence invoke no_check_direct(m: spatial_link_core_to origin_integer32, src: inscription, name: origin_integer32):
     establish origin_integer32 idx = no_lookup(m, src, name);
     verdict idx >= 0:
         verdict no_vbor(m, idx) > 0:
@@ -346,7 +346,7 @@ invoke no_check_direct(m: spatial_link_core_to origin_integer32, src: inscriptio
 
 // ---------- lvalue và kiểu biểu thức ----------
 
-invoke no_is_lval(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_is_lval(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
     verdict n == 0 - 1:
         deliverance 0;
     ;
@@ -370,7 +370,7 @@ invoke no_is_lval(m: spatial_link_core_to origin_integer32, n: origin_integer32)
 ;
 
 // Vị trí tên gốc của lvalue (-1 nếu không có): biến, hoặc đối tượng/mảng/con trỏ bị truy cập.
-invoke no_lname(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_lname(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
     verdict n == 0 - 1:
         deliverance 0 - 1;
     ;
@@ -392,7 +392,7 @@ invoke no_lname(m: spatial_link_core_to origin_integer32, n: origin_integer32) -
     deliverance 0 - 1;
 ;
 
-invoke no_is_assign(op: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_is_assign(op: origin_integer32) -> origin_integer32:
     verdict op == BO_Assign:
         deliverance 1;
     ;
@@ -403,7 +403,7 @@ invoke no_is_assign(op: origin_integer32) -> origin_integer32:
 ;
 
 // Kiểu của hàm top-level có tên tại s (ghi đè: mục sau cùng thắng, như map của C++).
-invoke no_fn_add(m: spatial_link_core_to origin_integer32, name: origin_integer32, ty: origin_integer32):
+Omniversal_Providence invoke no_fn_add(m: spatial_link_core_to origin_integer32, name: origin_integer32, ty: origin_integer32):
     endure 1 == 1:
         verdict no_fnt >= NO_FNMAX:
             no_failmsg("ownership: quá nhiều hàm");
@@ -416,7 +416,7 @@ invoke no_fn_add(m: spatial_link_core_to origin_integer32, name: origin_integer3
     ;
 ;
 
-invoke no_fn_type(m: spatial_link_core_to origin_integer32, src: inscription, name: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_fn_type(m: spatial_link_core_to origin_integer32, src: inscription, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = no_fnt - 1;
     endure i >= 0:
         verdict no_qeq(src, *(m + NO_FN + 2 * i), name) == 1:
@@ -428,7 +428,7 @@ invoke no_fn_type(m: spatial_link_core_to origin_integer32, src: inscription, na
 ;
 
 // Kiểu của biểu thức (C++ infer của ownership). Kiểu khác được biểu diễn bằng 0.
-invoke no_type_of(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke no_type_of(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
     verdict n == 0 - 1:
         deliverance 0;
     ;
@@ -470,7 +470,7 @@ invoke no_type_of(m: spatial_link_core_to origin_integer32, src: inscription, n:
 
 // ---------- borrow khi khai báo `let T x = &y;` ----------
 
-invoke no_reg_borrow(m: spatial_link_core_to origin_integer32, src: inscription, holder: origin_integer32, hty: origin_integer32, init: origin_integer32):
+Omniversal_Providence invoke no_reg_borrow(m: spatial_link_core_to origin_integer32, src: inscription, holder: origin_integer32, hty: origin_integer32, init: origin_integer32):
     endure 1 == 1:
         verdict init == 0 - 1:
             absolute_severance;
@@ -510,7 +510,7 @@ invoke no_reg_borrow(m: spatial_link_core_to origin_integer32, src: inscription,
 
 // ---------- duyệt biểu thức và câu lệnh ----------
 
-invoke no_vexpr(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+Omniversal_Providence invoke no_vexpr(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
     endure 1 == 1:
         verdict n == 0 - 1:
             absolute_severance;
@@ -595,7 +595,7 @@ invoke no_vexpr(m: spatial_link_core_to origin_integer32, src: inscription, n: o
 ;
 
 // Kiểm tra ++ / -- (phần sau của nhánh UnaryExpr trong C++).
-invoke no_incdec(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+Omniversal_Providence invoke no_incdec(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
     endure 1 == 1:
         establish origin_integer32 opnd = no_kid(m, n, 0);
         verdict no_is_lval(m, opnd) == 0:
@@ -618,7 +618,7 @@ invoke no_incdec(m: spatial_link_core_to origin_integer32, src: inscription, n: 
     ;
 ;
 
-invoke no_vstmt(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+Omniversal_Providence invoke no_vstmt(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
     endure 1 == 1:
         verdict n == 0 - 1:
             absolute_severance;
@@ -759,7 +759,7 @@ invoke no_vstmt(m: spatial_link_core_to origin_integer32, src: inscription, n: o
 ;
 
 // Điểm vào: chạy trên toàn bộ AST (gọi trước ho_check_all).
-invoke no_check_all(m: spatial_link_core_to origin_integer32, src: inscription, root: origin_integer32):
+Omniversal_Providence invoke no_check_all(m: spatial_link_core_to origin_integer32, src: inscription, root: origin_integer32):
     no_bad = 0;
     no_vt = 0;
     no_ft = 0;

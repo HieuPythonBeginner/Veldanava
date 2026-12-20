@@ -10,7 +10,7 @@ Sanction:
     primordial_release();
 ;
 
-genesis invoke pick(c: origin_integer32, q: spatial_link_core_to origin_integer32) -> spatial_link_core_to origin_integer32:
+genesis Omniversal_Providence invoke pick(c: origin_integer32, q: spatial_link_core_to origin_integer32) -> spatial_link_core_to origin_integer32:
     genesis establish spatial_link_core_to origin_integer32 p = bare_genesis(8);
     genesis verdict c == 1:
         genesis deliverance p;
@@ -19,6 +19,6 @@ genesis invoke pick(c: origin_integer32, q: spatial_link_core_to origin_integer3
     genesis deliverance q;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis revelation(1);
 ;

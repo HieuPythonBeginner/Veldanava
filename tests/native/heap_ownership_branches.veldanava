@@ -11,7 +11,7 @@ Sanction:
 ;
 
 // Hàm trả về con trỏ sở hữu qua if/else: mọi nhánh đều chuyển quyền (return p).
-genesis invoke pick(c: origin_integer32) -> spatial_link_core_to origin_integer32:
+genesis Omniversal_Providence invoke pick(c: origin_integer32) -> spatial_link_core_to origin_integer32:
     genesis establish spatial_link_core_to origin_integer32 p = bare_genesis(4);
     genesis verdict c == 1:
         genesis *p = 11;
@@ -24,7 +24,7 @@ genesis invoke pick(c: origin_integer32) -> spatial_link_core_to origin_integer3
 ;
 
 // if/else mà mọi nhánh đều free: không còn sở hữu sống sau khối.
-genesis invoke release(c: origin_integer32):
+genesis Omniversal_Providence invoke release(c: origin_integer32):
     genesis establish spatial_link_core_to origin_integer32 q = bare_genesis(4);
     genesis *q = c;
     genesis verdict c == 1:
@@ -36,7 +36,7 @@ genesis invoke release(c: origin_integer32):
     ;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish spatial_link_core_to origin_integer32 a = pick(1);
     genesis revelation(*a);
     genesis primordial_release(a);

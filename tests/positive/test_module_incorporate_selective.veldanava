@@ -11,7 +11,7 @@ Sanction:
     revelation();
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis revelation(math<->abs(-5));
     genesis revelation(math<->max(3, 7));
     genesis revelation(math<->min(3, 7));

@@ -9,7 +9,7 @@ Sanction:
     revelation();
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis revelation(math<->sin(0), math<->sin(30), math<->sin(90), math<->sin(150), math<->sin(180));
     genesis revelation(math<->sin(210), math<->sin(270), math<->sin(359), math<->sin(-30), math<->sin(390));
     genesis revelation(math<->cos(0), math<->cos(60), math<->cos(90), math<->cos(180), math<->cos(-90));

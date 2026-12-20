@@ -166,6 +166,32 @@ Kiểm chứng:
 - Đối chiếu với Linux trên 176 ca: 111 khớp, 64 cùng từ chối, 1 use-after-free như C2/C3 (không đổi).
 - 112 ELF Linux giống baseline từng byte; `bootstrap.sh` BOOTSTRAP OK; `baremetal_test.py` 27/27.
 
+## Ghi chú ngôn ngữ: phạm vi truy cập, `#Beginning_Eden`, `->+<-`
+
+Không thuộc nền tảng nhưng đổi cú pháp chung, nên ghi ở đây để đối chiếu với bộ tự biên dịch.
+
+- Phạm vi truy cập bắt buộc: `Genesis_Imperium` (private), `Celestial_Innheritance` (protected), `Omniversal_Providence` (public). Áp dụng cho `invoke`, `genus`, `composaggregate`, `proclaim` và thành viên trong class/struct. Thiếu phạm vi là lỗi cú pháp, không có mặc định. `proclaim` giữ nguyên, không thay thế.
+- Ngữ nghĩa trong typechecker C++: `private` thành viên chỉ dùng được trong class sở hữu; `protected` dùng được trong class sở hữu hoặc cùng realm (`realm`); hàm cấp cao nhất `private`/`protected` chỉ gọi được trong cùng realm (xem câu hỏi mở bên dưới).
+- `#Beginning_Eden` là bắt buộc: thiếu thì không dùng được gì (Sanction, genesis, toán tử, từ khóa). Cổng này có ở cả C++ và bộ tự biên dịch.
+- `Sanction ->+<- genesis <khai báo>`: khai báo được cấp phép ngầm (không cần `Sanc_invoke`/`Sanc_genus`/`Sanc_composaggregate`) và vẫn phải có phạm vi truy cập. Ý nghĩa đầy đủ do người dùng xác nhận; hiện chỉ hỗ trợ `invoke`, `genus`, `composaggregate`.
+
+Kiểm chứng:
+
+- `test_runner` 128/128 (mới: `visibility_tour`, `visibility_access_ok`; từ chối: `vis_missing_on_func`, `vis_missing_on_genus`, `vis_missing_on_member`, `inline_sanction_no_vis`, `no_beginning_eden`, `private_field_outside_class`, `private_method_outside_class`).
+- `windows_test` 36/36, `baremetal_test` 27/27, `native_test` 44/44, `ownership_test` 13/13.
+- `cmp_base`: 112 ELF Linux giống baseline từng byte; rc của 176 ca cũ không đổi.
+- `bootstrap.sh`: G1 == G2 == G3; `check_gen` 25/25.
+- Oracle Linux/Windows: 113 khớp, 71 cùng từ chối, 1 use-after-free như trước, 0 DIFF.
+
+Khoảng cách đã biết với bộ tự biên dịch (`errcmp` 182/185):
+
+- `private_field_outside_class`, `private_method_outside_class`: G2 chấp nhận, C++ từ chối. Bộ typechecker tự hosting chưa có kiểm truy cập.
+- `visibility_tour`: G2 từ chối (chưa parse `->+<-`), C++ chấp nhận.
+
+Ba ca này chưa port vì cần thêm bảng phạm vi thành viên trong typechecker tự hosting. Không dùng slot 11 của node (đã thử, gây 3103 lỗi kiểu). Phải port trước khi tuyên bố bộ tự biên dịch đúng ngữ nghĩa phạm vi.
+
+Câu hỏi mở: phạm vi cấp cao nhất `private` và `protected` đang giống nhau (cùng realm). Cần người dùng xác nhận.
+
 ## Thứ tự và cổng kiểm chứng
 
 | Bước | Nội dung | Cổng kiểm chứng |

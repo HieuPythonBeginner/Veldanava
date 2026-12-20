@@ -176,6 +176,9 @@ public:
             case '.': col_++; pos_++; return Token(TokenType::Dot, ".");
             case '@': return scan_annotation();
             case '-':
+                if (src_.compare(pos_, 5, "->+<-") == 0) {
+                    col_ += 5; pos_ += 5; return Token(TokenType::InlineSanction, "->+<-");
+                }
                 if (pos_ + 1 < src_.size() && src_[pos_ + 1] == '-') {
                     col_ += 2; pos_ += 2; return Token(TokenType::Dec, "--");
                 }

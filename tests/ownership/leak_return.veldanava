@@ -9,11 +9,11 @@ Sanction:
     bare_genesis();
 ;
 
-genesis invoke f() -> origin_integer32:
+genesis Omniversal_Providence invoke f() -> origin_integer32:
     genesis establish spatial_link_core_to origin_integer32 p = bare_genesis(8);
     genesis deliverance 0;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis revelation(f());
 ;

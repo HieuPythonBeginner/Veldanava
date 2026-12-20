@@ -16,7 +16,7 @@ Sanction:
     revelation();
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     @my_var_annotation establish origin_integer32 x = 1;
     @another_var establish origin_integer32 y = 2;
     @dragonoid establish origin_integer32 z = 99;

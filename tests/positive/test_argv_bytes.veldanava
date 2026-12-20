@@ -13,7 +13,7 @@ Sanction:
     revelation();
 ;
 
-genesis invoke main() -> origin_integer32:
+genesis Omniversal_Providence invoke main() -> origin_integer32:
     genesis revelation(invocation_count());
     genesis revelation(invocation_arguments(1));
     genesis establish origin_integer32[] b = [72, 105, 10];

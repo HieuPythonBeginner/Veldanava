@@ -20,7 +20,7 @@ def gen_chr() -> str:
     lines = []
     lines.append("// Mã ASCII -> chuỗi một ký tự. Sinh bởi gen_tables.py: không sửa tay.")
     lines.append("// Mã 34 (\") và 92 (\\) không có trong tên hay kiểu, nên bỏ qua (trả chuỗi rỗng).")
-    lines.append("invoke tc_chr(c: origin_integer32) -> inscription:")
+    lines.append("Omniversal_Providence invoke tc_chr(c: origin_integer32) -> inscription:")
     for code in range(32, 127):
         if code in (34, 92):
             continue
@@ -54,7 +54,7 @@ def canon(t: str) -> str:
 def gen_natives() -> str:
     src = (ROOT / "Veldanava/compiler/src/main.cpp").read_text(encoding="utf-8")
     out = ["// Bảng native (g_native_registry). Sinh từ main.cpp bởi gen_tables.py: không sửa tay.",
-           "invoke tc_init_natives(m: spatial_link_core_to origin_integer32):"]
+           "Omniversal_Providence invoke tc_init_natives(m: spatial_link_core_to origin_integer32):"]
     count = 0
     for mo in NAT_RE.finditer(src):
         name, ret, minargs, var, anyarg, params = mo.groups()
@@ -69,7 +69,7 @@ def gen_natives() -> str:
     return "\n".join(out) + "\n"
 
 
-FUNC_RE = re.compile(r"^(\s*)(proclaim\s+)?invoke\s+(\w+)\((.*?)\)\s*(?:->\s*(\S.*?))?\s*:\s*$")
+FUNC_RE = re.compile(r"^(\s*)(?:(?:Omniversal_Providence|Genesis_Imperium|Celestial_Innheritance)\s+)?(proclaim\s+)?invoke\s+(\w+)\((.*?)\)\s*(?:->\s*(\S.*?))?\s*:\s*$")
 REALM_RE = re.compile(r"^realm\s+(\w+)\s*:\s*$")
 
 
@@ -101,7 +101,7 @@ def module_functions(path: Path):
         if line and not line[0].isspace():
             rm = REALM_RE.match(line)
             realm = rm.group(1) if rm else None
-            if not rm and line.startswith("invoke "):
+            if not rm and line.startswith("Omniversal_Providence invoke "):
                 pass
         m_ = FUNC_RE.match(line)
         if not m_:
@@ -119,7 +119,7 @@ def module_functions(path: Path):
 
 def gen_modules() -> str:
     out = ["// Chữ ký hàm module (ModuleLoader). Sinh từ modules/*.veldanava bởi gen_tables.py: không sửa tay.",
-           "invoke tc_init_modules(m: spatial_link_core_to origin_integer32):"]
+           "Omniversal_Providence invoke tc_init_modules(m: spatial_link_core_to origin_integer32):"]
     total = 0
     for path in sorted((ROOT / "modules").glob("*.veldanava")):
         mod, funcs = module_functions(path)

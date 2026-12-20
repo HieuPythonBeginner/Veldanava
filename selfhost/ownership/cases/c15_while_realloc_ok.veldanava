@@ -27,14 +27,14 @@ Genesis:
     nextlaw;
     traverse;
 ;
-invoke mk_ptr(n: origin_integer32) -> spatial_link_core_to origin_integer32:
+Omniversal_Providence invoke mk_ptr(n: origin_integer32) -> spatial_link_core_to origin_integer32:
     establish spatial_link_core_to origin_integer32 p = bare_genesis(n);
     deliverance p;
 ;
-invoke pass_through(q: spatial_link_core_to origin_integer32) -> spatial_link_core_to origin_integer32:
+Omniversal_Providence invoke pass_through(q: spatial_link_core_to origin_integer32) -> spatial_link_core_to origin_integer32:
     deliverance q;
 ;
-invoke pick(c: origin_integer32, q: spatial_link_core_to origin_integer32) -> spatial_link_core_to origin_integer32:
+Omniversal_Providence invoke pick(c: origin_integer32, q: spatial_link_core_to origin_integer32) -> spatial_link_core_to origin_integer32:
     establish spatial_link_core_to origin_integer32 p = bare_genesis(8);
     verdict c == 1:
         primordial_release(p);
@@ -43,11 +43,11 @@ invoke pick(c: origin_integer32, q: spatial_link_core_to origin_integer32) -> sp
     primordial_release(p);
     deliverance q;
 ;
-invoke consume(q: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke consume(q: spatial_link_core_to origin_integer32):
     revelation(0);
 ;
 
-invoke main() -> origin_integer32:
+Omniversal_Providence invoke main() -> origin_integer32:
     establish origin_integer32 k = 0;
     establish spatial_link_core_to origin_integer32 p = mk_ptr(8);
     endure k < 4:

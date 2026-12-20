@@ -5,6 +5,6 @@ Sanction:
     revelation();
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis cataclysm_of_fatality("boom");
 ;

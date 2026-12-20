@@ -54,7 +54,7 @@ def main() -> int:
     lib = (HERE / "elf_writer.veldanava").read_text(encoding="utf-8")
     lib = lib[lib.index("Genesis:"):]
     main_fn = f"""
-genesis invoke main() -> origin_integer32:
+genesis Omniversal_Providence invoke main() -> origin_integer32:
     genesis establish origin_integer32[] code = [{lit}];
     genesis establish heap h = genesis_memory(120 + cardinality(code));
     genesis elf_build(h, code, 4194304, {bss});

@@ -7,7 +7,7 @@ Sanction:
     revelation();
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer32 x = math<->sqrt("hello");
     genesis revelation(x);
 ;

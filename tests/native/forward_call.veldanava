@@ -11,22 +11,22 @@ Sanction:
     Sanc_invoke k;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis revelation(f(2), h(3));
 ;
 
-genesis invoke f(x: origin_integer32) -> origin_integer32:
+genesis Omniversal_Providence invoke f(x: origin_integer32) -> origin_integer32:
     genesis deliverance g(x) + 1;
 ;
 
-genesis invoke g(x: origin_integer32) -> origin_integer32:
+genesis Omniversal_Providence invoke g(x: origin_integer32) -> origin_integer32:
     genesis deliverance x * 2;
 ;
 
-genesis invoke h(x: origin_integer32) -> origin_integer32:
+genesis Omniversal_Providence invoke h(x: origin_integer32) -> origin_integer32:
     genesis deliverance k(x) * 10;
 ;
 
-genesis invoke k(x: origin_integer32) -> origin_integer32:
+genesis Omniversal_Providence invoke k(x: origin_integer32) -> origin_integer32:
     genesis deliverance x + 1;
 ;

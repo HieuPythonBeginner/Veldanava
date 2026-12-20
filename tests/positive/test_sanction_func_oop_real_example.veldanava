@@ -9,6 +9,6 @@ Sanction:
     MyClass();
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis revelation("Sanction lowercase parsed");
 ;

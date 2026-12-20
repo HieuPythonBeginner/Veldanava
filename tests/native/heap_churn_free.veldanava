@@ -10,7 +10,7 @@ Sanction:
     primordial_release();
 ;
 
-genesis invoke make_base(n: origin_integer32) -> spatial_link_core_to origin_integer32:
+genesis Omniversal_Providence invoke make_base(n: origin_integer32) -> spatial_link_core_to origin_integer32:
     genesis establish spatial_link_core_to origin_integer32 base = bare_genesis(n * 4);
     genesis establish origin_integer32 i = 0;
     genesis endure i < n:
@@ -20,7 +20,7 @@ genesis invoke make_base(n: origin_integer32) -> spatial_link_core_to origin_int
     genesis deliverance base;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish spatial_link_core_to origin_integer32 base = make_base(1000);
     genesis establish spatial_link_core_to origin_integer32 mid = base + 500;
     genesis establish origin_integer32 k = 0;

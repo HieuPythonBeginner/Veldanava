@@ -7,7 +7,7 @@ Sanction:
     revelation();
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis revelation("before");
     genesis revelation(math<->tan(90));
     genesis revelation("after");

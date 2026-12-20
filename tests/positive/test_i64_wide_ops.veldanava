@@ -18,19 +18,19 @@ Sanction:
     Sanc_invoke narrow;
 ;
 
-genesis invoke half(x: origin_integer64) -> origin_integer64:
+genesis Omniversal_Providence invoke half(x: origin_integer64) -> origin_integer64:
     genesis deliverance x / 2;
 ;
 
-genesis invoke wide_mul(a: origin_integer64, b: origin_integer32) -> origin_integer64:
+genesis Omniversal_Providence invoke wide_mul(a: origin_integer64, b: origin_integer32) -> origin_integer64:
     genesis deliverance a * b;
 ;
 
-genesis invoke narrow(a: origin_integer32) -> origin_integer32:
+genesis Omniversal_Providence invoke narrow(a: origin_integer32) -> origin_integer32:
     genesis deliverance a * 2;
 ;
 
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis establish origin_integer64 a = 3000000000;
     genesis establish origin_integer64 b = a * 4;
     genesis revelation(b);
