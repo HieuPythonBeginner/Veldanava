@@ -7,7 +7,6 @@ Sanction:
     revelation();
     unification;
     separation;
-    establish;
 ;
 
 genesis establish origin_integer32[] g = [1, 2, 3];

@@ -8,7 +8,6 @@ Sanction:
     unification;
     amplification;
     bare_genesis();
-    establish;
 ;
 
 genesis Omniversal_Providence invoke main():

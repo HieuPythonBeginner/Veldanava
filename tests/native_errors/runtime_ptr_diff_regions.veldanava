@@ -7,7 +7,6 @@ Sanction:
     revelation();
     unification;
     separation;
-    establish;
 ;
 
 genesis Omniversal_Providence invoke main():

@@ -13,7 +13,6 @@ Sanction:
     invocation_count();
     invocation_arguments();
     revelation();
-    establish;
 ;
 
 genesis Omniversal_Providence invoke main() -> origin_integer32:
