@@ -9,7 +9,7 @@
 @star_king
 
 // ---------- GENESIS: cấp quyền dùng các keyword ngôn ngữ ----------
-genesis:
+Genesis:
     verdict;
     nextlaw;
     otherwise;
@@ -60,128 +60,128 @@ Sanction:
 Incorporate math sanctioned_only sqrt, abs;
 
 // ---------- BIẾN GLOBAL ----------
-genesis establish origin_integer32 star_count = 4;
+establish origin_integer32 star_count = 4;
 
 // ---------- CLASS: trường + constructor + method ----------
-genesis Omniversal_Providence genus Point:
-    genesis Omniversal_Providence establish origin_integer32 x;
-    genesis Omniversal_Providence establish origin_integer32 y;
-    genesis Omniversal_Providence invoke manhattan(self: Point) -> origin_integer32:
-        genesis deliverance self.x + self.y;
+Omniversal_Providence genus Point:
+    Omniversal_Providence establish origin_integer32 x;
+    Omniversal_Providence establish origin_integer32 y;
+    Omniversal_Providence invoke manhattan(self: Point) -> origin_integer32:
+        deliverance self.x + self.y;
     ;
 ;
 
-genesis Omniversal_Providence composaggregate Pair:
-    genesis Omniversal_Providence establish origin_integer32 left;
-    genesis Omniversal_Providence establish origin_integer32 right;
+Omniversal_Providence composaggregate Pair:
+    Omniversal_Providence establish origin_integer32 left;
+    Omniversal_Providence establish origin_integer32 right;
 ;
 
-genesis Omniversal_Providence invoke sum_pair(p: Pair) -> origin_integer32:
-    genesis deliverance p.left + p.right;
+Omniversal_Providence invoke sum_pair(p: Pair) -> origin_integer32:
+    deliverance p.left + p.right;
 ;
 
 // ---------- ĐỆ QUY ----------
-genesis Omniversal_Providence invoke fact(n: origin_integer32) -> origin_integer32:
-    genesis verdict n <= 1:
-        genesis deliverance 1;
+Omniversal_Providence invoke fact(n: origin_integer32) -> origin_integer32:
+    verdict n <= 1:
+        deliverance 1;
     ;
-    genesis deliverance n * fact(n - 1);
+    deliverance n * fact(n - 1);
 ;
 
-genesis Omniversal_Providence invoke fib(n: origin_integer32) -> origin_integer32:
-    genesis verdict n < 2:
-        genesis deliverance n;
+Omniversal_Providence invoke fib(n: origin_integer32) -> origin_integer32:
+    verdict n < 2:
+        deliverance n;
     ;
-    genesis deliverance fib(n - 1) + fib(n - 2);
+    deliverance fib(n - 1) + fib(n - 2);
 ;
 
-genesis Omniversal_Providence invoke banner():
-    genesis revelation("===========================");
-    genesis revelation("   VELDANAVA LIVE SHOWCASE   ");
-    genesis revelation("===========================");
+Omniversal_Providence invoke banner():
+    revelation("===========================");
+    revelation("   VELDANAVA LIVE SHOWCASE   ");
+    revelation("===========================");
 ;
 
 // ---------- MAIN ----------
-genesis Omniversal_Providence invoke main():
-    genesis banner();
+Omniversal_Providence invoke main():
+    banner();
 
     // --- kiểu & phép toán ---
-    genesis establish origin_integer32 a = 10;
-    genesis establish origin_integer32 b = 3;
-    genesis revelation(a + b);
-    genesis revelation(a - b);
-    genesis revelation(a * b);
-    genesis revelation(a / b);
-    genesis revelation(a % b);
+    establish origin_integer32 a = 10;
+    establish origin_integer32 b = 3;
+    revelation(a + b);
+    revelation(a - b);
+    revelation(a * b);
+    revelation(a / b);
+    revelation(a % b);
 
     // --- logic & bool ---
-    genesis establish judgment big = a > 5;
-    genesis revelation(big);
-    genesis revelation(a > 100 alternity b > 2);
+    establish judgment big = a > 5;
+    revelation(big);
+    revelation(a > 100 alternity b > 2);
 
     // --- fstring ---
-    genesis revelation(f"a={a} b={b} tich={a * b}");
+    revelation(f"a={a} b={b} tich={a * b}");
 
     // --- string ---
-    genesis establish inscription s = "Veldanava";
-    genesis revelation(s + " " + "Rocks!");
+    establish inscription s = "Veldanava";
+    revelation(s + " " + "Rocks!");
 
     // --- if / elif / else (elif/else cùng cột với if, không genesis) ---
-    genesis establish origin_integer32 score = 75;
-    genesis verdict score >= 90:
-        genesis revelation("giai SS");
+    establish origin_integer32 score = 75;
+    verdict score >= 90:
+        revelation("giai SS");
     ;
     nextlaw score >= 65:
-        genesis revelation("giai S");
+        revelation("giai S");
     ;
     otherwise:
-        genesis revelation("giai A");
+        revelation("giai A");
     ;
 
     // --- while + break/continue: số lẻ < 10, bỏ qua 5 ---
-    genesis establish origin_integer32 i = 0;
-    genesis endure veracious:
-        genesis establish origin_integer32 i = i + 1;
-        genesis verdict i > 9:
-            genesis absolute_severance;
+    establish origin_integer32 i = 0;
+    endure veracious:
+        establish origin_integer32 i = i + 1;
+        verdict i > 9:
+            absolute_severance;
         ;
-        genesis verdict i == 5:
-            genesis cycle_shift;
+        verdict i == 5:
+            cycle_shift;
         ;
-        genesis verdict i - (i / 2) * 2 == 1:
-            genesis revelation(i);
+        verdict i - (i / 2) * 2 == 1:
+            revelation(i);
         ;
     ;
 
     // --- for + range ---
-    genesis traverse k belong domain_span(3):
-        genesis revelation(f"for k={k}");
+    traverse k belong domain_span(3):
+        revelation(f"for k={k}");
     ;
 
     // --- biến global ---
-    genesis revelation(star_count);
+    revelation(star_count);
 
     // --- class / struct / method ---
-    genesis establish Point p = Point(3, 4);
-    genesis revelation(p.x);
-    genesis revelation(p.manhattan());
-    genesis establish Pair pair = Pair(20, 22);
-    genesis revelation(sum_pair(pair));
+    establish Point p = Point(3, 4);
+    revelation(p.x);
+    revelation(p.manhattan());
+    establish Pair pair = Pair(20, 22);
+    revelation(sum_pair(pair));
 
     // --- đệ quy ---
-    genesis revelation(fact(5));
-    genesis revelation(fib(10));
+    revelation(fact(5));
+    revelation(fib(10));
 
     // --- module math viết bằng Veldanava (Newton sqrt) ---
-    genesis revelation(math<->sqrt(144));
-    genesis revelation(math<->abs(-9));
+    revelation(math<->sqrt(144));
+    revelation(math<->abs(-9));
 
     // --- dragonoid: biến "thần" sống sót qua Initialize_Heaven ---
-    genesis @dragonoid establish origin_integer32 souls = 999;
-    genesis establish origin_integer32 mortal = 1;
-    genesis revelation(souls);
-    genesis revelation(mortal);
+    @dragonoid establish origin_integer32 souls = 999;
+    establish origin_integer32 mortal = 1;
+    revelation(souls);
+    revelation(mortal);
 
     // --- Initialize_Heaven: reset runtime, giữ nguyên dragonoid ---
-    genesis Initialize_Heaven;
+    Initialize_Heaven;
 ;

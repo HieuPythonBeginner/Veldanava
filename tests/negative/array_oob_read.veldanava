@@ -8,7 +8,7 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer32[] arr = [1, 2, 3];
-    genesis revelation(arr[3]);
+Omniversal_Providence invoke main():
+    establish origin_integer32[] arr = [1, 2, 3];
+    revelation(arr[3]);
 ;

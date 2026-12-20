@@ -3,7 +3,7 @@
 
 // Nấc 2 của thiết kế Genesis: Genesis: block cấp quyền keyword một lần,
 // toàn bộ chương trình viết trần. Verify end-to-end với while/for/if/elif/else/return.
-genesis:
+Genesis:
     invoke;
     establish;
     verdict;

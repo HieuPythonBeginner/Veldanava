@@ -9,7 +9,7 @@
 @star_king
 
 // ---------- GENESIS: cấp quyền dùng các keyword ngôn ngữ ----------
-genesis:
+Genesis:
     verdict;
     nextlaw;
     otherwise;

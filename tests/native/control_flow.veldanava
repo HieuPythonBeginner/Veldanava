@@ -1,6 +1,13 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    verdict;
+    endure;
+    establish;
+    invoke;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -18,35 +25,35 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer32 total = 0;
-    genesis establish origin_integer32 i = 0;
-    genesis endure i < 10:
-        genesis i += 1;
-        genesis verdict i % 2 == 0:
-            genesis cycle_shift;
+Omniversal_Providence invoke main():
+    establish origin_integer32 total = 0;
+    establish origin_integer32 i = 0;
+    endure i < 10:
+        i += 1;
+        verdict i % 2 == 0:
+            cycle_shift;
         ;
-        genesis verdict i > 7:
-            genesis absolute_severance;
+        verdict i > 7:
+            absolute_severance;
         ;
-        genesis total += i;
+        total += i;
     ;
-    genesis revelation(total, i);
+    revelation(total, i);
 
-    genesis establish origin_integer32 grade = 75;
-    genesis verdict grade >= 90:
-        genesis revelation("A");
+    establish origin_integer32 grade = 75;
+    verdict grade >= 90:
+        revelation("A");
     ;
     nextlaw grade >= 70:
-        genesis revelation("B");
+        revelation("B");
     ;
     otherwise:
-        genesis revelation("C");
+        revelation("C");
     ;
 
-    genesis establish judgment a = veracious;
-    genesis establish judgment b = fallacious;
-    genesis revelation(a conjunction b, a alternity b, antithesis b);
-    genesis revelation(12 & 10, 12 | 3, 12 ^ 5, 1 << 10, -16 >> 2);
-    genesis revelation(-2147483647 - 1, 2147483647 + 1);
+    establish judgment a = veracious;
+    establish judgment b = fallacious;
+    revelation(a conjunction b, a alternity b, antithesis b);
+    revelation(12 & 10, 12 | 3, 12 ^ 5, 1 << 10, -16 >> 2);
+    revelation(-2147483647 - 1, 2147483647 + 1);
 ;

@@ -1,6 +1,11 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    vessel_of_creation;
+    invoke;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -9,8 +14,8 @@ Sanction:
     vessel_of_creation;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis vessel_of_creation origin_integer32 v = 1;
-    genesis v = v + 8;
-    genesis revelation(v);
+Omniversal_Providence invoke main():
+    vessel_of_creation origin_integer32 v = 1;
+    v = v + 8;
+    revelation(v);
 ;

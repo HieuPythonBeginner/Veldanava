@@ -8,8 +8,8 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish heap h = genesis_memory(2);
-    genesis manifest(h);
-    genesis revelation(akashic_read(h, 0));
+Omniversal_Providence invoke main():
+    establish heap h = genesis_memory(2);
+    manifest(h);
+    revelation(akashic_read(h, 0));
 ;

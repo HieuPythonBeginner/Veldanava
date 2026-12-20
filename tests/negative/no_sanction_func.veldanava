@@ -6,6 +6,6 @@ Sanction:
 ;
 
 
-genesis Omniversal_Providence invoke main():
-    genesis myfunc();
+Omniversal_Providence invoke main():
+    myfunc();
 ;

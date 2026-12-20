@@ -8,10 +8,10 @@ Sanction:
     Sanc_invoke flag_only();
 ;
 
-genesis Omniversal_Providence invoke flag_only(b: judgment):
-    genesis revelation(1);
+Omniversal_Providence invoke flag_only(b: judgment):
+    revelation(1);
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis flag_only(5);
+Omniversal_Providence invoke main():
+    flag_only(5);
 ;

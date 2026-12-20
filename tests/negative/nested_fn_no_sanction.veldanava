@@ -16,11 +16,11 @@ Sanction:
     unification;
 ;
 
-genesis Omniversal_Providence invoke main():
+Omniversal_Providence invoke main():
     verdict 1 == 1:
-        genesis Omniversal_Providence invoke inner() -> origin_integer32:
-            genesis deliverance 1;
+        Omniversal_Providence invoke inner() -> origin_integer32:
+            deliverance 1;
         ;
     ;
-    genesis revelation(1);
+    revelation(1);
 ;

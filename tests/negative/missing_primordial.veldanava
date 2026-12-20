@@ -6,6 +6,6 @@ Sanction:
     Omniversal_Providence;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer32 x = 1;
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = 1;
 ;

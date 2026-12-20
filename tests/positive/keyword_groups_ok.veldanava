@@ -12,12 +12,13 @@ Sanction:
 ;
 
 Genesis:
+    deliverance;
     invoke;
     establish;
 ;
 
-genesis Omniversal_Providence invoke g() -> origin_integer32:
-    genesis deliverance 2;
+Omniversal_Providence invoke g() -> origin_integer32:
+    deliverance 2;
 ;
 
 Omniversal_Providence invoke main():

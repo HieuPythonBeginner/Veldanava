@@ -9,7 +9,7 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish uncertainty<origin_integer32> n = void();
-    genesis revelation(unseal(n));
+Omniversal_Providence invoke main():
+    establish uncertainty<origin_integer32> n = void();
+    revelation(unseal(n));
 ;

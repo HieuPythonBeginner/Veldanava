@@ -1,13 +1,18 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    traverse;
+    invoke;
+;
+
 Sanction:
     Omniversal_Providence;
 ;
 
 
-genesis Omniversal_Providence invoke main():
-    genesis traverse i belong domain_span(3):
-        genesis revelation(i);
+Omniversal_Providence invoke main():
+    traverse i belong domain_span(3):
+        revelation(i);
     ;
 ;

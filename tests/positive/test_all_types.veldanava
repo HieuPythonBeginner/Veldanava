@@ -1,14 +1,18 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    invoke;
+;
+
 Sanction:
     Omniversal_Providence;
 ;
 
 
-genesis Omniversal_Providence invoke main():
-    genesis revelation(42);
-    genesis revelation("hello");
-    genesis revelation(veracious);
-    genesis revelation(fallacious);
+Omniversal_Providence invoke main():
+    revelation(42);
+    revelation("hello");
+    revelation(veracious);
+    revelation(fallacious);
 ;

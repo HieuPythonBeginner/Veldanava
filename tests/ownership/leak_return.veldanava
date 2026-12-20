@@ -1,6 +1,12 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    deliverance;
+    establish;
+    invoke;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -12,11 +18,11 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke f() -> origin_integer32:
-    genesis establish spatial_link_core_to origin_integer32 p = bare_genesis(8);
-    genesis deliverance 0;
+Omniversal_Providence invoke f() -> origin_integer32:
+    establish spatial_link_core_to origin_integer32 p = bare_genesis(8);
+    deliverance 0;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis revelation(f());
+Omniversal_Providence invoke main():
+    revelation(f());
 ;

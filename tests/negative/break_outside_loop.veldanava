@@ -6,8 +6,8 @@ Sanction:
     revelation();
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis revelation(1);
-    genesis absolute_severance;
-    genesis revelation(2);
+Omniversal_Providence invoke main():
+    revelation(1);
+    absolute_severance;
+    revelation(2);
 ;

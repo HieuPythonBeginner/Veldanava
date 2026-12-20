@@ -1,15 +1,20 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    establish;
+    invoke;
+;
+
 Sanction:
     Omniversal_Providence;
     revelation();
     establish;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish heap h = genesis_memory(4);
-    genesis akashic_write(h, 2, 42);
-    genesis revelation(akashic_read(h, 2), spatial_measure(h));
-    genesis manifest(h);
+Omniversal_Providence invoke main():
+    establish heap h = genesis_memory(4);
+    akashic_write(h, 2, 42);
+    revelation(akashic_read(h, 2), spatial_measure(h));
+    manifest(h);
 ;

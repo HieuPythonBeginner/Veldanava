@@ -169,7 +169,7 @@ establish origin_integer32 POOL = 3200512;
 // Arena văn bản kiểu: từ TA, mỗi byte một slot, tối đa TAMAX slot (nằm trong bare_genesis(POOL * 5)).
 establish origin_integer32 TA = 3200528;
 establish origin_integer32 TAMAX = 4000000;
-// Bảng phụ theo chỉ số nút (không dùng ô của nút): phạm vi VIS_* và cờ ->+<-. NMAX ô mỗi bảng.
+// Bảng phụ theo chỉ số nút (không dùng ô của nút): phạm vi VIS_*. NMAX ô mỗi bảng.
 establish origin_integer32 NVB = 14676824;
 establish origin_integer32 NIB = 14876824;
 // Dòng của mỗi token (TMAX ô, tại TLB): lex_all ghi, mkbin/cầu nối đọc. Ngay sau vùng typechecker cũ.
@@ -2517,6 +2517,14 @@ Omniversal_Providence invoke p_sanction(m: spatial_link_core_to origin_integer32
             ;
             establish origin_integer32 dh = thh(m);
             tp = tp + 1;
+            verdict accept(m, TK_DoubleColon) == 1:
+                verdict tty(m) != TK_Ident:
+                    perr_set(2);
+                    absolute_severance;
+                ;
+                dh = hcat(hcat(dh, hlit("<->"), 3), thh(m), tlen(m));
+                tp = tp + 1;
+            ;
             verdict accept(m, TK_LParen) == 0:
                 perr_set(2);
                 absolute_severance;
@@ -3843,7 +3851,7 @@ Omniversal_Providence invoke sv_callok(m: spatial_link_core_to origin_integer32,
 Omniversal_Providence invoke sv_collect(m: spatial_link_core_to origin_integer32, nd: origin_integer32):
     verdict nd != 0 - 1:
         establish origin_integer32 k = nget(m, nd, 0);
-        // ->+<- : khai báo được cấp phép ngầm (như Sanc_invoke / Sanc_genus / Sanc_composaggregate).
+        // Mọi khai báo phải nằm trong Sanction (Sanc_invoke / Sanc_genus / Sanc_composaggregate); không có cấp phép ngầm.
         verdict k == NK_SanctionBlock:
             establish origin_integer32 x = nget(m, nd, 8);
             endure x != 0 - 1:
@@ -4112,7 +4120,7 @@ Omniversal_Providence invoke sv_decl(m: spatial_link_core_to origin_integer32, n
     ;
 ;
 
-// Phạm vi dùng ngoài ->+<- phải được cấp phép; trả 0 nếu thiếu (tương ứng check_visibility_licenses của C++).
+// Phạm vi dùng ngoài khối Genesis phải được cấp phép; trả 0 nếu thiếu (tương ứng check_visibility_licenses của C++).
 Omniversal_Providence invoke vis_license_ok(m: spatial_link_core_to origin_integer32) -> origin_integer32:
     establish origin_integer32 vi = 0;
     endure vi < nn:

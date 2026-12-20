@@ -12,12 +12,13 @@ Sanction:
 ;
 
 Genesis:
+    verdict;
     invoke;
     establish;
 ;
 
 Omniversal_Providence invoke main():
-    genesis verdict 1 == 1:
+    verdict 1 == 1:
         revelation(1);
         revelation(2);
     ;

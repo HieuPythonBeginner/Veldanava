@@ -8,6 +8,6 @@ Sanction:
     revelation();
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis revelation(math<->max(1, 2));
+Omniversal_Providence invoke main():
+    revelation(math<->max(1, 2));
 ;

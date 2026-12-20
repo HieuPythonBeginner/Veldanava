@@ -4,6 +4,6 @@ Sanction:
     Sanc_invoke main();
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis revelation(1);
+Omniversal_Providence invoke main():
+    revelation(1);
 ;

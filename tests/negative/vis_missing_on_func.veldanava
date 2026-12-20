@@ -7,10 +7,10 @@ Sanction:
 ;
 
 
-genesis invoke f() -> origin_integer32:
-    genesis deliverance 4;
+invoke f() -> origin_integer32:
+    deliverance 4;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis revelation(f());
+Omniversal_Providence invoke main():
+    revelation(f());
 ;

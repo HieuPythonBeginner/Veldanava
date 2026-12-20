@@ -1,6 +1,13 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    deliverance;
+    endure;
+    establish;
+    invoke;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -13,26 +20,26 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke make_base(n: origin_integer32) -> spatial_link_core_to origin_integer32:
-    genesis establish spatial_link_core_to origin_integer32 base = bare_genesis(n * 4);
-    genesis establish origin_integer32 i = 0;
-    genesis endure i < n:
-        genesis *(base + i) = i + 1000;
-        genesis i += 1;
+Omniversal_Providence invoke make_base(n: origin_integer32) -> spatial_link_core_to origin_integer32:
+    establish spatial_link_core_to origin_integer32 base = bare_genesis(n * 4);
+    establish origin_integer32 i = 0;
+    endure i < n:
+        *(base + i) = i + 1000;
+        i += 1;
     ;
-    genesis deliverance base;
+    deliverance base;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish spatial_link_core_to origin_integer32 base = make_base(1000);
-    genesis establish spatial_link_core_to origin_integer32 mid = base + 500;
-    genesis establish origin_integer32 k = 0;
-    genesis endure k < 4000:
-        genesis establish spatial_link_core_to origin_integer32 junk = bare_genesis(400000);
-        genesis *junk = k;
-        genesis primordial_release(junk);
-        genesis k += 1;
+Omniversal_Providence invoke main():
+    establish spatial_link_core_to origin_integer32 base = make_base(1000);
+    establish spatial_link_core_to origin_integer32 mid = base + 500;
+    establish origin_integer32 k = 0;
+    endure k < 4000:
+        establish spatial_link_core_to origin_integer32 junk = bare_genesis(400000);
+        *junk = k;
+        primordial_release(junk);
+        k += 1;
     ;
-    genesis revelation(*mid, *(mid + 499), *(mid + 1));
-    genesis primordial_release(base);
+    revelation(*mid, *(mid + 499), *(mid + 1));
+    primordial_release(base);
 ;

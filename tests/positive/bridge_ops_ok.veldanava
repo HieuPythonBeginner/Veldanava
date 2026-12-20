@@ -18,7 +18,7 @@ Genesis:
 
 Omniversal_Providence invoke main():
     establish origin_integer32 i = 1;
-    genesis verdict i + 1 == 2:
+    verdict i + 1 == 2:
         revelation(i);
     ;
 ;

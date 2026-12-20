@@ -1,6 +1,13 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    deliverance;
+    traverse;
+    establish;
+    invoke;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -15,29 +22,29 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke make(n: origin_integer32) -> spatial_link_core_to origin_integer32:
-    genesis establish spatial_link_core_to origin_integer32 h = bare_genesis(n * 4);
-    genesis traverse i belong domain_span(n):
-        genesis *(h + i) = i * i;
+Omniversal_Providence invoke make(n: origin_integer32) -> spatial_link_core_to origin_integer32:
+    establish spatial_link_core_to origin_integer32 h = bare_genesis(n * 4);
+    traverse i belong domain_span(n):
+        *(h + i) = i * i;
     ;
-    genesis deliverance h;
+    deliverance h;
 ;
 
-genesis Omniversal_Providence invoke bump(p: spatial_link_core_to origin_integer32):
-    genesis *p += 100;
+Omniversal_Providence invoke bump(p: spatial_link_core_to origin_integer32):
+    *p += 100;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer32 x = 7;
-    genesis establish spatial_link_core_to origin_integer32 px = &x;
-    genesis *px = *px + 1;
-    genesis bump(px);
-    genesis revelation(x, *px);
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = 7;
+    establish spatial_link_core_to origin_integer32 px = &x;
+    *px = *px + 1;
+    bump(px);
+    revelation(x, *px);
 
-    genesis establish spatial_link_core_to origin_integer32 h = make(5);
-    genesis establish spatial_link_core_to origin_integer32 mid = h + 2;
-    genesis revelation(*mid, *(mid + 2), *(h + 4));
-    genesis bump(mid);
-    genesis revelation(*mid, *(h + 2));
-    genesis primordial_release(h);
+    establish spatial_link_core_to origin_integer32 h = make(5);
+    establish spatial_link_core_to origin_integer32 mid = h + 2;
+    revelation(*mid, *(mid + 2), *(h + 4));
+    bump(mid);
+    revelation(*mid, *(h + 2));
+    primordial_release(h);
 ;

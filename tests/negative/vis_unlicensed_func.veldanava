@@ -13,7 +13,7 @@ Genesis:
 ;
 
 Omniversal_Providence invoke f() -> origin_integer32:
-    genesis deliverance 1;
+    deliverance 1;
 ;
 
 Omniversal_Providence invoke main():

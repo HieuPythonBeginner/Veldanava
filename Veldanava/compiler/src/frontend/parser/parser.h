@@ -75,7 +75,7 @@ private:
     void require_god_mode(const std::string& feature);
     void require_basic_features(const std::string& feature);
     bool keyword_uses_allowed() const;
-    void consume_genesis_if_present();
+    [[noreturn]] void reject_genesis_prefix() const;
 
     // Thiết kế Genesis "luật hai nấc":
     //   Nấc 1 — statement cấu trúc mặc định PHẢI có prefix `genesis`.

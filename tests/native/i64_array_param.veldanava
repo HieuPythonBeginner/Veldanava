@@ -1,6 +1,13 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    deliverance;
+    endure;
+    establish;
+    invoke;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -15,38 +22,38 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke fill(xs: origin_integer64[], k: origin_integer32):
-    genesis establish origin_integer32 i = 0;
-    genesis endure i < cardinality(xs):
-        genesis xs[i] = xs[i] + 1;
-        genesis i += 1;
+Omniversal_Providence invoke fill(xs: origin_integer64[], k: origin_integer32):
+    establish origin_integer32 i = 0;
+    endure i < cardinality(xs):
+        xs[i] = xs[i] + 1;
+        i += 1;
     ;
 ;
 
-genesis Omniversal_Providence invoke total(xs: origin_integer64[]) -> origin_integer64:
-    genesis establish origin_integer64 s = 0;
-    genesis establish origin_integer32 j = 0;
-    genesis endure j < cardinality(xs):
-        genesis s = s + xs[j];
-        genesis j += 1;
+Omniversal_Providence invoke total(xs: origin_integer64[]) -> origin_integer64:
+    establish origin_integer64 s = 0;
+    establish origin_integer32 j = 0;
+    endure j < cardinality(xs):
+        s = s + xs[j];
+        j += 1;
     ;
-    genesis deliverance s;
+    deliverance s;
 ;
 
-genesis Omniversal_Providence invoke bump(xs: origin_integer64[]) -> origin_integer64:
-    genesis deliverance xs[1] * 2;
+Omniversal_Providence invoke bump(xs: origin_integer64[]) -> origin_integer64:
+    deliverance xs[1] * 2;
 ;
 
-genesis Omniversal_Providence invoke show(xs: origin_integer64[]):
-    genesis revelation(cardinality(xs), xs[0], xs[1]);
+Omniversal_Providence invoke show(xs: origin_integer64[]):
+    revelation(cardinality(xs), xs[0], xs[1]);
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer64[] a = [2000000000, 2000000000, 5];
-    genesis fill(a, 1);
-    genesis revelation(total(a));
-    genesis revelation(bump(a));
-    genesis show(a);
-    genesis establish origin_integer64 t = a[2] * 3;
-    genesis revelation(t);
+Omniversal_Providence invoke main():
+    establish origin_integer64[] a = [2000000000, 2000000000, 5];
+    fill(a, 1);
+    revelation(total(a));
+    revelation(bump(a));
+    show(a);
+    establish origin_integer64 t = a[2] * 3;
+    revelation(t);
 ;

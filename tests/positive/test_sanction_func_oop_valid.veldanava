@@ -1,8 +1,13 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-genesis Omniversal_Providence invoke main():
-    genesis verdict veracious:
+Genesis:
+    verdict;
+    invoke;
+;
+
+Omniversal_Providence invoke main():
+    verdict veracious:
         Sanction:
             Omniversal_Providence;
             unification;

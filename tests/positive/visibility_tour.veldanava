@@ -20,32 +20,33 @@ Sanction:
 ;
 
 Genesis:
+    deliverance;
     invoke;
     genus;
     establish;
 ;
 
 Genesis_Imperium invoke hidden() -> origin_integer32:
-    genesis deliverance 7;
+    deliverance 7;
 ;
 
 Celestial_Innheritance invoke shown() -> origin_integer32:
-    genesis deliverance 8;
+    deliverance 8;
 ;
 
 Omniversal_Providence invoke twice(n: origin_integer32) -> origin_integer32:
-    genesis deliverance n + n;
+    deliverance n + n;
 ;
 
 Omniversal_Providence genus Box:
     Genesis_Imperium establish origin_integer32 v;
     Omniversal_Providence invoke get(self: Box) -> origin_integer32:
-        genesis deliverance self.v;
+        deliverance self.v;
     ;
 ;
 
-genesis Omniversal_Providence invoke bump(n: origin_integer32) -> origin_integer32:
-    genesis deliverance n + 1;
+Omniversal_Providence invoke bump(n: origin_integer32) -> origin_integer32:
+    deliverance n + 1;
 ;
 
 Omniversal_Providence invoke main():

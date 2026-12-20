@@ -1,6 +1,11 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    establish;
+    invoke;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -9,10 +14,10 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis revelation(999);
-    genesis revelation(1000);
-    genesis revelation(1001);
-    genesis establish origin_integer32 a = 1000;
-    genesis revelation(a + 1);
+Omniversal_Providence invoke main():
+    revelation(999);
+    revelation(1000);
+    revelation(1001);
+    establish origin_integer32 a = 1000;
+    revelation(a + 1);
 ;

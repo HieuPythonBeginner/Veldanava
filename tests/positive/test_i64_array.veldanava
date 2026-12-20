@@ -1,6 +1,11 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    establish;
+    invoke;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -9,8 +14,8 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer64[] a = [2000000000, 2000000000];
-    genesis establish origin_integer64 t = a[0] * 3;
-    genesis revelation(t, a[1] * 3);
+Omniversal_Providence invoke main():
+    establish origin_integer64[] a = [2000000000, 2000000000];
+    establish origin_integer64 t = a[0] * 3;
+    revelation(t, a[1] * 3);
 ;

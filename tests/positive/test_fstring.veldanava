@@ -1,6 +1,11 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    establish;
+    invoke;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -9,8 +14,8 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish inscription name = "Veldanava";
-    genesis revelation(f"Hello, {name}!");
-    genesis revelation(f"Number: {123 + 456}");
+Omniversal_Providence invoke main():
+    establish inscription name = "Veldanava";
+    revelation(f"Hello, {name}!");
+    revelation(f"Number: {123 + 456}");
 ;

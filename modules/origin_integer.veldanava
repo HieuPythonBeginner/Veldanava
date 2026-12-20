@@ -1,7 +1,12 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    deliverance;
+;
+
 Sanction:
+    Sanc_invoke origin_integer<->to_inscription();
     Existential_Archetype;
     Omniversal_Providence;
 ;

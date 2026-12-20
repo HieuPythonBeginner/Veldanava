@@ -9,8 +9,8 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer64 big = 5000000000;
-    genesis establish origin_integer32 small = big + 1;
-    genesis revelation(small);
+Omniversal_Providence invoke main():
+    establish origin_integer64 big = 5000000000;
+    establish origin_integer32 small = big + 1;
+    revelation(small);
 ;

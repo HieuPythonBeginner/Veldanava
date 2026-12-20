@@ -109,10 +109,9 @@ bool Parser::keyword_uses_allowed() const {
     return has_god_mode_;
 }
 
-void Parser::consume_genesis_if_present() {
-    if (check(lexer::TokenType::Genesis)) {
-        advance();
-    }
+[[noreturn]] void Parser::reject_genesis_prefix() const {
+    throw std::runtime_error("tiền tố 'genesis' đã bỏ tại dòng " + std::to_string(peek().line) +
+                             ": viết trần '" + peek_at(1).lexeme + "' và khai báo nó trong khối Genesis:");
 }
 
 bool Parser::structural_keyword_name(lexer::TokenType type, std::string& kw_out) {
@@ -232,8 +231,12 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
             continue;
         }
 
-        if (match(lexer::TokenType::Genesis) || match(lexer::TokenType::GenesisBlock)) {
-            if (match(lexer::TokenType::Colon)) {
+        if (check(lexer::TokenType::Genesis)) {
+            reject_genesis_prefix();
+        }
+        if (match(lexer::TokenType::GenesisBlock)) {
+            if (!match(lexer::TokenType::Colon)) unexpected();
+            {
                 auto block = parse_genesis_keyword_block();
                 if (block) {
                     auto* kw_block = static_cast<ast::GenesisKeywordBlockNode*>(block.get());
@@ -244,15 +247,7 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
                 }
                 continue;
             }
-            if (match(lexer::TokenType::Semi)) {
-                is_sovereign_ = true;
-                program->is_sovereign = true;
-                continue;
-            }
-            check_permission("genesis");
-            auto stmt = genesis_statement();
-            if (stmt) program->statements.push_back(std::move(stmt));
-            continue;
+            unexpected();
         }
 
         if (is_sanction_keyword(peek())) {
@@ -283,9 +278,9 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
         std::string need_kw;
         if (structural_keyword_needs_prefix(head_type_after_visibility(), need_kw)) {
             throw std::runtime_error(
-                "genesis prefix required for '" + need_kw + "': declare '" + need_kw +
-                ";' in a Genesis: block, enable @star_king / genesis;, or write 'genesis " +
-                need_kw + " ...'");
+                "keyword '" + need_kw + "' chưa được khai báo: thêm '" + need_kw +
+                ";' vào khối Genesis: (hoặc @star_king)" +
+                "");
         }
         auto stmt = genesis_statement();
         if (stmt) program->statements.push_back(std::move(stmt));
@@ -604,6 +599,10 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
                 advance();
                 if (!check(lexer::TokenType::Ident)) unexpected();
                 std::string dname = advance().lexeme;
+                if (match(lexer::TokenType::DoubleColon)) {  // module<->hàm: hàm của module được khai báo trong module
+                    if (!check(lexer::TokenType::Ident)) unexpected();
+                    dname += "<->" + advance().lexeme;
+                }
                 if (!match(lexer::TokenType::LParen)) unexpected();
                 if (!match(lexer::TokenType::RParen)) unexpected();
                 for (const auto& d : san->decls) {
@@ -890,10 +889,7 @@ std::unique_ptr<ast::Node> Parser::genesis_block_body(bool require_semi) {
         }
 
         if (check(lexer::TokenType::Genesis)) {
-            advance();
-            auto stmt = genesis_statement();
-            if (stmt) block->statements.push_back(std::move(stmt));
-            continue;
+            reject_genesis_prefix();
         }
 
         // ENFORCE thiết kế Genesis: statement trần chỉ hợp lệ khi keyword
@@ -901,9 +897,9 @@ std::unique_ptr<ast::Node> Parser::genesis_block_body(bool require_semi) {
         std::string need_kw;
         if (keyword_prefix_missing(need_kw)) {
             throw std::runtime_error(
-                "genesis prefix required for '" + need_kw + "': declare '" + need_kw +
-                ";' in a Genesis: block, enable @star_king / genesis;, or write 'genesis " +
-                need_kw + " ...'");
+                "keyword '" + need_kw + "' chưa được khai báo: thêm '" + need_kw +
+                ";' vào khối Genesis: (hoặc @star_king)" +
+                "");
         }
 
         auto stmt = genesis_statement();
@@ -1673,7 +1669,7 @@ static void validate_statement(ast::Node* node, const SanctionContext& ctx) {
 }
 
 void Parser::note_var_kind(lexer::TokenType kw) {
-    // Loại biến luôn phải được liệt kê trong Sanction, kể cả trên dòng '->+<-' (không cấp ngầm).
+    // Loại biến luôn phải được liệt kê trong Sanction, (không có cấp phép ngầm).
     used_var_kinds_.push_back(visibility_var_kind(kw));
 }
 
@@ -1778,13 +1774,13 @@ std::unique_ptr<ast::Node> Parser::parse_case_body() {
     auto block = std::make_unique<ast::BlockNode>();
     while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof) &&
            !check(lexer::TokenType::Case) && !check(lexer::TokenType::Default)) {
-        match(lexer::TokenType::Genesis);
+        if (check(lexer::TokenType::Genesis)) reject_genesis_prefix();
         std::string need_kw;
         if (keyword_prefix_missing(need_kw)) {
             throw std::runtime_error(
-                "genesis prefix required for '" + need_kw + "': declare '" + need_kw +
-                ";' in a Genesis: block, enable @star_king / genesis;, or write 'genesis " +
-                need_kw + " ...'");
+                "keyword '" + need_kw + "' chưa được khai báo: thêm '" + need_kw +
+                ";' vào khối Genesis: (hoặc @star_king)" +
+                "");
         }
         auto stmt = genesis_statement();
         if (stmt) block->statements.push_back(std::move(stmt));

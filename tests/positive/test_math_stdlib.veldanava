@@ -1,5 +1,9 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
+
+Genesis:
+    invoke;
+;
 Incorporate math;
 Incorporate revelation;
 
@@ -15,15 +19,15 @@ Sanction:
     revelation();
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis revelation(math<->sqrt(16));
-    genesis revelation(math<->sqrt(25));
-    genesis revelation(math<->sqrt(100));
-    genesis revelation(math<->pow(2, 10));
-    genesis revelation(math<->abs(-7));
-    genesis revelation(math<->abs(7));
-    genesis revelation(math<->min(3, 5));
-    genesis revelation(math<->max(3, 5));
-    genesis revelation(math<->floor(42));
-    genesis revelation(math<->ceil(42));
+Omniversal_Providence invoke main():
+    revelation(math<->sqrt(16));
+    revelation(math<->sqrt(25));
+    revelation(math<->sqrt(100));
+    revelation(math<->pow(2, 10));
+    revelation(math<->abs(-7));
+    revelation(math<->abs(7));
+    revelation(math<->min(3, 5));
+    revelation(math<->max(3, 5));
+    revelation(math<->floor(42));
+    revelation(math<->ceil(42));
 ;

@@ -1,6 +1,12 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    establish;
+    deliverance;
+    invoke;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -21,39 +27,39 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke half(x: origin_integer64) -> origin_integer64:
-    genesis deliverance x / 2;
+Omniversal_Providence invoke half(x: origin_integer64) -> origin_integer64:
+    deliverance x / 2;
 ;
 
-genesis Omniversal_Providence invoke wide_mul(a: origin_integer64, b: origin_integer32) -> origin_integer64:
-    genesis deliverance a * b;
+Omniversal_Providence invoke wide_mul(a: origin_integer64, b: origin_integer32) -> origin_integer64:
+    deliverance a * b;
 ;
 
-genesis Omniversal_Providence invoke narrow(a: origin_integer32) -> origin_integer32:
-    genesis deliverance a * 2;
+Omniversal_Providence invoke narrow(a: origin_integer32) -> origin_integer32:
+    deliverance a * 2;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer64 a = 3000000000;
-    genesis establish origin_integer64 b = a * 4;
-    genesis revelation(b);
-    genesis revelation(wide_mul(a, 3));
-    genesis revelation(narrow(1500000000));
-    genesis establish origin_integer64 c = 4000000000;
-    genesis c += 4000000000;
-    genesis revelation(c);
-    genesis c *= 2;
-    genesis revelation(c);
-    genesis revelation(half(c));
-    genesis establish origin_integer64 n = -3000000000;
-    genesis revelation(n);
-    genesis revelation(-a);
-    genesis establish origin_integer64 one = 1;
-    genesis revelation(one << 40, (one << 40) >> 3);
-    genesis revelation(a & 4294967295, a | 1, a ^ 255);
-    genesis establish origin_integer32 s = 2000000000;
-    genesis establish origin_integer64 wrapped = s + s;
-    genesis establish origin_integer64 wide_sum = s + a;
-    genesis revelation(wrapped, wide_sum);
-    genesis revelation(a > s, a == 3000000000);
+Omniversal_Providence invoke main():
+    establish origin_integer64 a = 3000000000;
+    establish origin_integer64 b = a * 4;
+    revelation(b);
+    revelation(wide_mul(a, 3));
+    revelation(narrow(1500000000));
+    establish origin_integer64 c = 4000000000;
+    c += 4000000000;
+    revelation(c);
+    c *= 2;
+    revelation(c);
+    revelation(half(c));
+    establish origin_integer64 n = -3000000000;
+    revelation(n);
+    revelation(-a);
+    establish origin_integer64 one = 1;
+    revelation(one << 40, (one << 40) >> 3);
+    revelation(a & 4294967295, a | 1, a ^ 255);
+    establish origin_integer32 s = 2000000000;
+    establish origin_integer64 wrapped = s + s;
+    establish origin_integer64 wide_sum = s + a;
+    revelation(wrapped, wide_sum);
+    revelation(a > s, a == 3000000000);
 ;

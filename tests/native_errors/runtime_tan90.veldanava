@@ -1,5 +1,9 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
+
+Genesis:
+    invoke;
+;
 Incorporate math;
 
 Sanction:
@@ -8,8 +12,8 @@ Sanction:
     revelation();
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis revelation("before");
-    genesis revelation(math<->tan(90));
-    genesis revelation("after");
+Omniversal_Providence invoke main():
+    revelation("before");
+    revelation(math<->tan(90));
+    revelation("after");
 ;

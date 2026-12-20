@@ -9,13 +9,13 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke bad() -> spatial_link_core_to origin_integer32:
-    genesis establish origin_integer32[] a = [1, 2];
-    genesis establish spatial_link_core_to origin_integer32 q = &a[0];
-    genesis deliverance q;
+Omniversal_Providence invoke bad() -> spatial_link_core_to origin_integer32:
+    establish origin_integer32[] a = [1, 2];
+    establish spatial_link_core_to origin_integer32 q = &a[0];
+    deliverance q;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish spatial_link_core_to origin_integer32 p = bad();
-    genesis revelation(*p);
+Omniversal_Providence invoke main():
+    establish spatial_link_core_to origin_integer32 p = bad();
+    revelation(*p);
 ;

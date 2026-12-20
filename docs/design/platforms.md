@@ -166,7 +166,7 @@ Kiểm chứng:
 - Đối chiếu với Linux trên 176 ca: 111 khớp, 64 cùng từ chối, 1 use-after-free như C2/C3 (không đổi).
 - 112 ELF Linux giống baseline từng byte; `bootstrap.sh` BOOTSTRAP OK; `baremetal_test.py` 27/27.
 
-## Ghi chú ngôn ngữ: phạm vi truy cập, `#Beginning_Eden`, `->+<-`
+## Ghi chú ngôn ngữ: phạm vi truy cập, `#Beginning_Eden`, cấp phép
 
 Không thuộc nền tảng nhưng đổi cú pháp chung, nên ghi ở đây để đối chiếu với bộ tự biên dịch.
 
@@ -183,7 +183,7 @@ Không thuộc nền tảng nhưng đổi cú pháp chung, nên ghi ở đây đ
 
 Bộ tự biên dịch (`selfhost/`) đã port đủ:
 
-- Parser: bảng phụ `NVB` (phạm vi) và `NIB` (cờ còn lại, không còn được đặt) theo chỉ số nút, xóa khi tạo nút. Không dùng ô của nút: slot 3/4 dùng cho nhiều loại nút, slot 10/11 chứa kiểu. Token `->+<-` là `TK_InlineSanction` (101).
+- Parser: bảng phụ `NVB` (phạm vi) và `NIB` (cờ còn lại, không còn được đặt) theo chỉ số nút, xóa khi tạo nút. Không dùng ô của nút: slot 3/4 dùng cho nhiều loại nút, slot 10/11 chứa kiểu. Cầu nối `->+<-` đã bỏ, không còn token tương ứng.
 - Typechecker: phạm vi của hàm nằm ở slot 6 của bản ghi FNB (chưa dùng); phạm vi trường nằm trong bảng `FVB` mới, ngay sau vùng cũ. `TC_END` tăng lên 15085080. Lớp đang kiểm là `tc_cur_cls`, đặt khi kiểm thân genus.
 - Lỗi phát hiện khi port: nhánh field trong thân class (`establish`/`immutable` có phạm vi) không ghi phạm vi, nên bị bỏ qua kiểm tra. Đã sửa.
 

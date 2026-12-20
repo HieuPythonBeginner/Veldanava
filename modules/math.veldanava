@@ -1,7 +1,29 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    endure;
+    establish;
+    deliverance;
+    verdict;
+;
+
 Sanction:
+    amplification;
+    unification;
+    fragmentation;
+    separation;
+    Sanc_invoke math<->tan();
+    Sanc_invoke math<->cos();
+    Sanc_invoke math<->sin();
+    Sanc_invoke math<->pow();
+    Sanc_invoke math<->sqrt();
+    Sanc_invoke math<->ceil();
+    Sanc_invoke math<->floor();
+    Sanc_invoke math<->max();
+    Sanc_invoke math<->min();
+    Sanc_invoke math<->abs();
+    establish;
     Existential_Archetype;
     Omniversal_Providence;
 ;

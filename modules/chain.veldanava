@@ -1,7 +1,17 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    deliverance;
+;
+
 Sanction:
+    Sanc_invoke chain<->concordance();
+    Sanc_invoke chain<->rune_fusion();
+    Sanc_invoke chain<->rune_at();
+    Sanc_invoke chain<->seek_rune();
+    Sanc_invoke chain<->fragment();
+    Sanc_invoke chain<->cardinality();
     Existential_Archetype;
     Omniversal_Providence;
 ;

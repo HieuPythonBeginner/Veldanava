@@ -1,6 +1,13 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    deliverance;
+    verdict;
+    establish;
+    invoke;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -14,38 +21,38 @@ Sanction:
 ;
 
 // Hàm trả về con trỏ sở hữu qua if/else: mọi nhánh đều chuyển quyền (return p).
-genesis Omniversal_Providence invoke pick(c: origin_integer32) -> spatial_link_core_to origin_integer32:
-    genesis establish spatial_link_core_to origin_integer32 p = bare_genesis(4);
-    genesis verdict c == 1:
-        genesis *p = 11;
-        genesis deliverance p;
+Omniversal_Providence invoke pick(c: origin_integer32) -> spatial_link_core_to origin_integer32:
+    establish spatial_link_core_to origin_integer32 p = bare_genesis(4);
+    verdict c == 1:
+        *p = 11;
+        deliverance p;
     ;
     otherwise:
-        genesis *p = 22;
-        genesis deliverance p;
+        *p = 22;
+        deliverance p;
     ;
 ;
 
 // if/else mà mọi nhánh đều free: không còn sở hữu sống sau khối.
-genesis Omniversal_Providence invoke release(c: origin_integer32):
-    genesis establish spatial_link_core_to origin_integer32 q = bare_genesis(4);
-    genesis *q = c;
-    genesis verdict c == 1:
-        genesis primordial_release(q);
+Omniversal_Providence invoke release(c: origin_integer32):
+    establish spatial_link_core_to origin_integer32 q = bare_genesis(4);
+    *q = c;
+    verdict c == 1:
+        primordial_release(q);
     ;
     otherwise:
-        genesis revelation(*q);
-        genesis primordial_release(q);
+        revelation(*q);
+        primordial_release(q);
     ;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish spatial_link_core_to origin_integer32 a = pick(1);
-    genesis revelation(*a);
-    genesis primordial_release(a);
-    genesis establish spatial_link_core_to origin_integer32 b = pick(0);
-    genesis revelation(*b);
-    genesis primordial_release(b);
-    genesis release(1);
-    genesis release(2);
+Omniversal_Providence invoke main():
+    establish spatial_link_core_to origin_integer32 a = pick(1);
+    revelation(*a);
+    primordial_release(a);
+    establish spatial_link_core_to origin_integer32 b = pick(0);
+    revelation(*b);
+    primordial_release(b);
+    release(1);
+    release(2);
 ;

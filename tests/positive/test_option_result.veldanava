@@ -1,6 +1,11 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    establish;
+    invoke;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -9,16 +14,16 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish uncertainty<origin_integer32> s = existent(5);
-    genesis revelation(has_essence(s));
-    genesis revelation(unseal(s));
-    genesis establish uncertainty<origin_integer32> n = void();
-    genesis revelation(is_void(n));
-    genesis revelation(fallback_extract(n, 99));
-    genesis establish causality<origin_integer32, origin_integer32> o = fulfilled(8);
-    genesis revelation(unseal_virtue(o));
-    genesis establish causality<origin_integer32, origin_integer32> e = breached(3);
-    genesis revelation(is_breached(e));
-    genesis revelation(unseal_error(e));
+Omniversal_Providence invoke main():
+    establish uncertainty<origin_integer32> s = existent(5);
+    revelation(has_essence(s));
+    revelation(unseal(s));
+    establish uncertainty<origin_integer32> n = void();
+    revelation(is_void(n));
+    revelation(fallback_extract(n, 99));
+    establish causality<origin_integer32, origin_integer32> o = fulfilled(8);
+    revelation(unseal_virtue(o));
+    establish causality<origin_integer32, origin_integer32> e = breached(3);
+    revelation(is_breached(e));
+    revelation(unseal_error(e));
 ;

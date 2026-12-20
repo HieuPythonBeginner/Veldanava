@@ -1,11 +1,15 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    invoke;
+;
+
 Sanction:
     Omniversal_Providence;
 ;
 
 
-genesis Omniversal_Providence invoke main():
-    genesis revelation("Hello from genesis func!");
+Omniversal_Providence invoke main():
+    revelation("Hello from genesis func!");
 ;

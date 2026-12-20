@@ -1,6 +1,13 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    deliverance;
+    traverse;
+    establish;
+    invoke;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -11,24 +18,24 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke sum3() -> origin_integer32:
-    genesis establish origin_integer32[] a = [1, 2, 3];
-    genesis establish origin_integer32 t = 0;
-    genesis traverse i belong domain_span(cardinality(a)):
-        genesis t += a[i];
+Omniversal_Providence invoke sum3() -> origin_integer32:
+    establish origin_integer32[] a = [1, 2, 3];
+    establish origin_integer32 t = 0;
+    traverse i belong domain_span(cardinality(a)):
+        t += a[i];
     ;
-    genesis deliverance t;
+    deliverance t;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer32[] a = [4, 5, 6];
-    genesis a[1] = 50;
-    genesis revelation(a[0], a[1], a[2], cardinality(a));
-    genesis a[2] = 60;
-    genesis revelation(a[2], sum3());
-    genesis establish origin_integer32 idx = 0;
-    genesis traverse i belong domain_span(3):
-        genesis idx += a[i] * 2;
+Omniversal_Providence invoke main():
+    establish origin_integer32[] a = [4, 5, 6];
+    a[1] = 50;
+    revelation(a[0], a[1], a[2], cardinality(a));
+    a[2] = 60;
+    revelation(a[2], sum3());
+    establish origin_integer32 idx = 0;
+    traverse i belong domain_span(3):
+        idx += a[i] * 2;
     ;
-    genesis revelation(idx);
+    revelation(idx);
 ;

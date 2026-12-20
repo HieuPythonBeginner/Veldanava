@@ -8,9 +8,9 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer32 x = 1;
-    genesis establish bond origin_integer32 r = &x;
-    genesis *r = 2;
-    genesis revelation(x);
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = 1;
+    establish bond origin_integer32 r = &x;
+    *r = 2;
+    revelation(x);
 ;

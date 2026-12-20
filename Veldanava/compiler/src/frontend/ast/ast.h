@@ -222,7 +222,6 @@ struct FuncDefNode : Node {
     bool is_exported = false;
     // extern func: khai báo hàm C-ABI (không có thân), gọi qua dlsym.
     bool is_extern = false;
-    // Khai báo có dấu 'Sanction ->+<- genesis': được cấp phép ngầm.
     FuncDefNode() : Node(NodeKind::FuncDef) {}
 };
 

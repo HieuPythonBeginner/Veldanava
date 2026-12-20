@@ -1,6 +1,10 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    invoke;
+;
+
 Sanction:
     Omniversal_Providence;
 ;
@@ -8,6 +12,6 @@ Sanction:
 Incorporate math;
 Incorporate revelation;
 
-genesis Omniversal_Providence invoke main():
-    genesis revelation("Incorporate test passed");
+Omniversal_Providence invoke main():
+    revelation("Incorporate test passed");
 ;

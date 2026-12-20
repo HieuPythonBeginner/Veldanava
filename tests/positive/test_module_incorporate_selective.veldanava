@@ -1,5 +1,9 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
+
+Genesis:
+    invoke;
+;
 Incorporate math sanctioned_only abs, max, min;
 Incorporate io sanctioned_only read_line;
 
@@ -12,8 +16,8 @@ Sanction:
     revelation();
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis revelation(math<->abs(-5));
-    genesis revelation(math<->max(3, 7));
-    genesis revelation(math<->min(3, 7));
+Omniversal_Providence invoke main():
+    revelation(math<->abs(-5));
+    revelation(math<->max(3, 7));
+    revelation(math<->min(3, 7));
 ;

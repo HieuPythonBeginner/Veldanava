@@ -6,6 +6,6 @@ Sanction:
 ;
 
 
-genesis Omniversal_Providence invoke main():
-    genesis revelation(unknown_var);
+Omniversal_Providence invoke main():
+    revelation(unknown_var);
 ;

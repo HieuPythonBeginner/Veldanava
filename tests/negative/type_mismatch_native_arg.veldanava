@@ -10,7 +10,7 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer32 x = math<->sqrt("hello");
-    genesis revelation(x);
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = math<->sqrt("hello");
+    revelation(x);
 ;

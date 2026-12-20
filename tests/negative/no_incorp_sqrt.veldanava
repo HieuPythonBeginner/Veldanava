@@ -8,6 +8,6 @@ Sanction:
 ;
 
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer32 x = sqrt(9);
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = sqrt(9);
 ;

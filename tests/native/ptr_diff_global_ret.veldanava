@@ -1,6 +1,13 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    traverse;
+    deliverance;
+    invoke;
+    establish;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -12,35 +19,35 @@ Sanction:
     establish;
 ;
 
-genesis establish origin_integer32[] g = [5, 6, 7];
-genesis establish spatial_link_core_to origin_integer32 gp = &g[1];
+establish origin_integer32[] g = [5, 6, 7];
+establish spatial_link_core_to origin_integer32 gp = &g[1];
 
-genesis Omniversal_Providence invoke getg() -> origin_integer32[]:
-    genesis deliverance g;
+Omniversal_Providence invoke getg() -> origin_integer32[]:
+    deliverance g;
 ;
 
-genesis Omniversal_Providence invoke sum(a: origin_integer32[]) -> origin_integer32:
-    genesis establish origin_integer32 t = 0;
-    genesis traverse i belong domain_span(cardinality(a)):
-        genesis t += a[i];
+Omniversal_Providence invoke sum(a: origin_integer32[]) -> origin_integer32:
+    establish origin_integer32 t = 0;
+    traverse i belong domain_span(cardinality(a)):
+        t += a[i];
     ;
-    genesis deliverance t;
+    deliverance t;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer32[] a = [1, 2, 3, 4];
-    genesis establish spatial_link_core_to origin_integer32 p = &a[3];
-    genesis establish spatial_link_core_to origin_integer32 q = &a[1];
-    genesis revelation(p - q, q - p);
+Omniversal_Providence invoke main():
+    establish origin_integer32[] a = [1, 2, 3, 4];
+    establish spatial_link_core_to origin_integer32 p = &a[3];
+    establish spatial_link_core_to origin_integer32 q = &a[1];
+    revelation(p - q, q - p);
 
-    genesis revelation(*gp);
-    genesis gp = &g[2];
-    genesis revelation(*gp, *(gp - 1));
-    genesis *gp = 9;
-    genesis revelation(g[2], *(gp - 2));
+    revelation(*gp);
+    gp = &g[2];
+    revelation(*gp, *(gp - 1));
+    *gp = 9;
+    revelation(g[2], *(gp - 2));
 
-    genesis establish origin_integer32[] b = getg();
-    genesis revelation(cardinality(b), b[0], b[2], sum(b));
-    genesis b[1] = 10;
-    genesis revelation(g[1], *gp);
+    establish origin_integer32[] b = getg();
+    revelation(cardinality(b), b[0], b[2], sum(b));
+    b[1] = 10;
+    revelation(g[1], *gp);
 ;

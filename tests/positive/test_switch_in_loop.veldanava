@@ -1,6 +1,13 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    fate;
+    traverse;
+    establish;
+    invoke;
+;
+
 Sanction:
     Existential_Archetype;
     Omniversal_Providence;
@@ -9,21 +16,21 @@ Sanction:
     establish;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer32 total = 0;
-    genesis traverse i belong domain_span(6):
-        genesis fate i:
+Omniversal_Providence invoke main():
+    establish origin_integer32 total = 0;
+    traverse i belong domain_span(6):
+        fate i:
             fatebound 1:
-                genesis cycle_shift;
+                cycle_shift;
             ;
             fatebound 3:
-                genesis absolute_severance;
+                absolute_severance;
             ;
             baseline:
-                genesis total += 10;
+                total += 10;
             ;
         ;
-        genesis total += 1;
+        total += 1;
     ;
-    genesis revelation(total);
+    revelation(total);
 ;

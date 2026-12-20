@@ -3,7 +3,7 @@
 
 // Colon mode: khai báo keyword MỘT LẦN trong Genesis: block
 // → sau đó viết trần không cần prefix lại (thiết kế nấc 2).
-genesis:
+Genesis:
     invoke;
     establish;
     verdict;

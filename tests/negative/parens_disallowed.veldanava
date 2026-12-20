@@ -7,9 +7,9 @@ Sanction:
 ;
 
 
-genesis Omniversal_Providence invoke main():
-    genesis establish origin_integer32 x = 1;
-    genesis verdict (x > 0):
-        genesis revelation("positive");
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = 1;
+    verdict (x > 0):
+        revelation("positive");
     ;
 ;

@@ -6,6 +6,6 @@ Sanction:
     unification;
 ;
 
-genesis Omniversal_Providence invoke main():
-    genesis revelation(cardinality(5));
+Omniversal_Providence invoke main():
+    revelation(cardinality(5));
 ;
