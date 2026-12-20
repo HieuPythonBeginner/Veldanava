@@ -6,6 +6,7 @@ Sanction:
     Omniversal_Providence;
     revelation();
     Sanc_invoke bad;
+    establish;
 ;
 
 genesis Omniversal_Providence invoke bad() -> spatial_link_core_to origin_integer32:

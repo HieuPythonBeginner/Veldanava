@@ -4,7 +4,9 @@
 Sanction:
     Existential_Archetype;
     revelation();
+    Omniversal_Providence;
     Sanc_invoke g;
+    Sanc_invoke f;
     Sanc_invoke main;
 ;
 

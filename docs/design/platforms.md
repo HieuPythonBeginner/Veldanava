@@ -190,7 +190,7 @@ Bộ tự biên dịch (`selfhost/`) đã port đủ:
 
 Kiểm chứng:
 
-- `test_runner` 138/138 (mới: `keyword_license_stmt_ok`, `keyword_license_nested`; `keyword_groups_ok`, `type_individual_ok`, `type_unlicensed`, `sanction_capital_inline`, `ops_not_granted`; trước đó:  `visibility_tour`, `visibility_access_ok`, `visibility_license_ok`; từ chối: `vis_missing_on_func`, `vis_missing_on_genus`, `vis_missing_on_member`, `inline_sanction_no_vis`, `no_beginning_eden`, `private_field_outside_class`, `private_method_outside_class`, `vis_unlicensed_func`, `vis_inline_next_only`).
+- `test_runner` 138/138 khi chốt giai đoạn cấp phép trước (mới: `keyword_license_stmt_ok`, `keyword_license_nested`; `keyword_groups_ok`, `type_individual_ok`, `type_unlicensed`, `sanction_capital_inline`, `ops_not_granted`; trước đó:  `visibility_tour`, `visibility_access_ok`, `visibility_license_ok`; từ chối: `vis_missing_on_func`, `vis_missing_on_genus`, `vis_missing_on_member`, `inline_sanction_no_vis`, `no_beginning_eden`, `private_field_outside_class`, `private_method_outside_class`, `vis_unlicensed_func`, `vis_inline_next_only`).
 - `windows_test` 36/36, `baremetal_test` 27/27, `native_test` 44/44, `ownership_test` 13/13.
 - So ELF Linux với baseline `9346c32` trên 176 ca cũ: 112 giống từng byte, rc không đổi. Phần codegen không đổi trong vòng cấp phép này.
 - `bootstrap.sh`: G1 == G2 == G3; `check_gen` 25/25.
