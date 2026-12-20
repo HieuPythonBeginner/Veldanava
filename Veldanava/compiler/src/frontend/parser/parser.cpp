@@ -191,9 +191,10 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
             unexpected();
         }
         if (match(lexer::TokenType::Pre_Descent)) {
-            if (match(lexer::TokenType::Primordial_Regalia)) {
-                has_god_mode_ = true;
+            if (!match(lexer::TokenType::Primordial_Regalia)) {
+                throw std::runtime_error("[Veldanava] '#Pre_Descent' thiếu 'Primordial_Regalia': viết '#Pre_Descent Primordial_Regalia' (chế độ thần là bắt buộc)");
             }
+            has_god_mode_ = true;
             continue;
         }
         if (match(lexer::TokenType::Beginning_Eden)) {

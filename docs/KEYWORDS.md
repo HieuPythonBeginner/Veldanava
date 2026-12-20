@@ -37,7 +37,7 @@ Mỗi file `.veldanava` bắt đầu bằng hai dòng cổng:
 | Từ khóa | Nghĩa |
 |---|---|
 | `#Pre_Descent` | Cổng thứ nhất. Mở đầu dòng cổng. |
-| `Primordial_Regalia` | Viết ngay sau `#Pre_Descent` để bật **chế độ thần (god mode)**. Không có god mode thì không dùng được `@star_king`. |
+| `Primordial_Regalia` | **Bắt buộc**, viết ngay sau `#Pre_Descent` để bật **chế độ thần (god mode)**. `#Pre_Descent` không kèm nó bị báo lỗi. Không có god mode thì không dùng được `#Beginning_Eden` hay `@star_king`. |
 | `#Beginning_Eden` | Cổng thứ hai. Cần god mode trước. Bật các tính năng nền, ví dụ `@dragonoid` và `Initialize_Heaven`. |
 
 Sau hai dòng cổng, một file thường có các khối sau, theo thứ tự này:
@@ -680,7 +680,8 @@ Native sẽ báo lỗi rõ ràng thay vì sinh mã sai. Khi không chắc, chạ
 | `PARSE ERROR ... unexpected ':'` khi viết `foo::bar()` | Dùng `::` đã bỏ | Viết `foo<->bar()` |
 | `'Sanc_invoke f' thiếu '()'` | Viết `Sanc_invoke f;` không ngoặc | Viết `Sanc_invoke f();` (dạng có ngoặc là bắt buộc) |
 | `'f' khai báo trùng trong Sanction` | Cùng một hàm hoặc toán tử được cấp phép hai lần | Xóa dòng trùng |
-| `'#Beginning_Eden' cần chế độ thần` | Thiếu `Primordial_Regalia` trong `#Pre_Descent` | Viết `#Pre_Descent Primordial_Regalia` trước `#Beginning_Eden` |
+| `'#Beginning_Eden' cần chế độ thần` | Thiếu `#Pre_Descent` trước `#Beginning_Eden` | Viết `#Pre_Descent Primordial_Regalia` trước `#Beginning_Eden` |
+| `'#Pre_Descent' thiếu 'Primordial_Regalia'` | `#Pre_Descent` không kèm `Primordial_Regalia` | Viết `#Pre_Descent Primordial_Regalia` (bắt buộc) |
 | `'Initialize_Heaven' cần chế độ tối cao` | Dùng `Initialize_Heaven` khi chưa có `@star_king` | Thêm `@star_king` trước khai báo hàm |
 
 ---

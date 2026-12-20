@@ -1635,6 +1635,9 @@ Omniversal_Providence invoke pc_report(m: spatial_link_core_to origin_integer32,
         verdict perr_id == 21:
             revelation(pc_msg_vis(m, src, "composaggregate"));
         ;
+        verdict perr_id == 24:
+            revelation("[PARSE ERROR] [Veldanava] '#Pre_Descent' thiếu 'Primordial_Regalia': viết '#Pre_Descent Primordial_Regalia' (chế độ thần là bắt buộc)");
+        ;
         verdict perr_id == 22:
             revelation("[PARSE ERROR] 'verdict (' không hợp lệ: viết 'verdict cond:' không có ngoặc bao quanh điều kiện");
         ;
@@ -3868,9 +3871,11 @@ Omniversal_Providence invoke p_program(src: inscription, m: spatial_link_core_to
             absolute_severance;
         ;
         verdict accept(m, TK_Pre_Descent) == 1:
-            verdict accept(m, TK_Primordial_Regalia) == 1:
-                god = 1;
+            verdict accept(m, TK_Primordial_Regalia) == 0:
+                perr_setx(2, 24, tp);
+                absolute_severance;
             ;
+            god = 1;
             cycle_shift;
         ;
         verdict accept(m, TK_Beginning_Eden) == 1:
