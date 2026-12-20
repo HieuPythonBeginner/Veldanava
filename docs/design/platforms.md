@@ -174,18 +174,16 @@ Không thuộc nền tảng nhưng đổi cú pháp chung, nên ghi ở đây đ
 - Kiểm truy cập (cả C++ và bộ tự biên dịch): `private` thành viên chỉ dùng được trong class sở hữu; `protected` dùng được trong class sở hữu hoặc cùng realm. Hàm, genus và composaggregate cấp cao nhất không bị kiểm phạm vi (người dùng chọn).
 - `#Beginning_Eden` là bắt buộc: thiếu thì không dùng được gì (Sanction, genesis, toán tử, từ khóa). Cổng này có ở cả C++ và bộ tự biên dịch.
 - Cầu nối `sanction ->+<- genesis` đã bỏ: không còn khai báo ngầm, mọi khai báo nằm trong `Genesis:`/`Sanction:`.
-- Cầu nối `->+<-` là toán tử nối `sanction` (cấp phép) với `genesis` (từ khóa). Hai bên độc lập; cái nào chưa khai báo thì cầu nối khai báo ngầm cái đó. Phạm vi là dòng chứa `->+<-`: toán tử (`+ - * /`…) cùng dòng được cấp phép ngầm (`tests/positive/bridge_ops_ok`); dòng thân khối không được cấp phép (`tests/negative/bridge_body_op`). Viết `sanction` và `genesis` liền nhau mà không có `->+<-` thì báo `[POWER CONFLICT] xung đột quyền năng tại dòng N` (`tests/negative/power_conflict_fused`). Bộ tự biên dịch dùng bảng dòng token `TLB` (ngay sau vùng typechecker) và cờ `NIB` của nút; `TC_END` tăng lên `TLB + TMAX`.
 - Ba từ khóa nhóm trong khối `Sanction:` (cấp phép cả nhóm):
   - `Primordial_Actuation;`: mọi toán tử (cộng, trừ, nhân, chia, so sánh…).
   - `Ontological_Dominion;`: mọi phạm vi (`Genesis_Imperium`, `Celestial_Innheritance`, `Omniversal_Providence`).
   - `Existential_Archetype;`: mọi kiểu nguyên thủy (`origin_integer32`, `judgment`, `inscription`, `nihility`…). Có thể cấp phép từng kiểu, ví dụ `origin_integer32;`.
-- Chuỗi từ khóa: `sanction ->+<- genesis verdict ...` cấp ngầm cả chuỗi từ khóa khác cùng dòng với `->+<-` (C++ `keyword_prefix_missing`, selfhost `prefix_missing`). Chỉ cùng dòng, không lan sang dòng khác: `tests/negative/bridge_chain_no_leak`.
 - Kiểu nguyên thủy là mặc định cấm: dùng kiểu mà `Sanction:` không cấp phép thì báo `SANCTION ERROR kiểu '…' chưa được cấp phép`. Kiểm này không có ngoại lệ `->+<-`.
 - Cấp phép phạm vi (mặc định cấm): phạm vi dùng ở đâu cũng phải được một khối `Sanction:` cấp phép bằng dòng `Genesis_Imperium;`, `Celestial_Innheritance;` hoặc `Omniversal_Providence;`. Thiếu thì SANCTION ERROR `phạm vi '…' chưa được cấp phép`. Ngoại lệ: phạm vi trên dòng `->+<-` (cầu nối). Cấp phép có hiệu lực toàn tệp, kể cả khối `Sanction:` lồng trong thân hàm; khai báo lặp lại không bị lỗi. Module cũng được kiểm (C++ `check_visibility_licenses`; bộ tự biên dịch `vis_license_ok`).
 
 Bộ tự biên dịch (`selfhost/`) đã port đủ:
 
-- Parser: bảng phụ `NVB` (phạm vi) và `NIB` (cờ ->+<-) theo chỉ số nút, xóa khi tạo nút. Không dùng ô của nút: slot 3/4 dùng cho nhiều loại nút, slot 10/11 chứa kiểu. Token `->+<-` là `TK_InlineSanction` (101).
+- Parser: bảng phụ `NVB` (phạm vi) và `NIB` (cờ còn lại, không còn được đặt) theo chỉ số nút, xóa khi tạo nút. Không dùng ô của nút: slot 3/4 dùng cho nhiều loại nút, slot 10/11 chứa kiểu. Token `->+<-` là `TK_InlineSanction` (101).
 - Typechecker: phạm vi của hàm nằm ở slot 6 của bản ghi FNB (chưa dùng); phạm vi trường nằm trong bảng `FVB` mới, ngay sau vùng cũ. `TC_END` tăng lên 15085080. Lớp đang kiểm là `tc_cur_cls`, đặt khi kiểm thân genus.
 - Lỗi phát hiện khi port: nhánh field trong thân class (`establish`/`immutable` có phạm vi) không ghi phạm vi, nên bị bỏ qua kiểm tra. Đã sửa.
 
