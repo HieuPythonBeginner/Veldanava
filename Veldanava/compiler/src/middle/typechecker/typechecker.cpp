@@ -526,7 +526,7 @@ static void validate_expression(ast::Node* node, TypeContext& ctx) {
             validate_expression(bin->left.get(), ctx);
             validate_expression(bin->right.get(), ctx);
             std::string sanction = operator_sanction_name(bin->op);
-            if (!sanction.empty() && ctx.operators.find(sanction) == ctx.operators.end()) {
+            if (!sanction.empty() && !ctx.ops_all && ctx.operators.find(sanction) == ctx.operators.end()) {
                 ctx.errors.push_back(format_error("Operator not sanctioned: " + sanction, bin));
             }
              if (bin->op == ast::BinaryOp::Assign) {
@@ -1188,6 +1188,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
 std::vector<std::string> type_check(ast::ProgramNode* program) {
     TypeContext ctx;
     ctx.native_functions = g_native_registry;
+    ctx.ops_all = program->ops_granted;
     push_scope(ctx);
     collect_declarations(program, ctx);
     for (auto& stmt : program->statements) {

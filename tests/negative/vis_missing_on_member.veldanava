@@ -6,6 +6,7 @@ genesis Omniversal_Providence genus Box:
 ;
 
 Sanction:
+    Existential_Archetype;
     Omniversal_Providence;
     Sanc_invoke main;
 ;

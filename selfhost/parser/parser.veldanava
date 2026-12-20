@@ -10,6 +10,7 @@ Incorporate revelation;
 Incorporate chain;
 
 Sanction:
+    Existential_Archetype;
     Omniversal_Providence;
     revelation<->read_archive();
     chain<->cardinality();
@@ -179,6 +180,10 @@ establish origin_integer32 VIS_PUBLIC = 3;
 establish origin_integer32 GR_PRIV = 0;
 establish origin_integer32 GR_PROT = 0;
 establish origin_integer32 GR_PUB = 0;
+establish origin_integer32 GR_OPS = 0;     // Primordial_Actuation: mọi toán tử
+establish origin_integer32 TY_USED = 0;    // bit k: kiểu nguyên thủy thứ k đã dùng
+establish origin_integer32 TY_GRANT = 0;   // bit k: kiểu thứ k đã được Sanction cấp phép
+establish origin_integer32 TY_ALLG = 0;    // Existential_Archetype: mọi kiểu
 establish origin_integer32 tylen = 0;
 establish origin_integer32 pdepth = 0;
 
@@ -291,6 +296,10 @@ establish origin_integer32 TK_SancComposaggregate = 97;
 establish origin_integer32 TK_GenesisImperium = 98;
 establish origin_integer32 TK_CelestialInnheritance = 99;
 establish origin_integer32 TK_InlineSanction = 101;   // ->+<-
+establish origin_integer32 TK_SanctionPrefix = 102;  // sanction (thường): tiền tố của 'sanction ->+<- genesis'
+establish origin_integer32 TK_PrimordialActuation = 103;
+establish origin_integer32 TK_OntologicalDominion = 104;
+establish origin_integer32 TK_ExistentialArchetype = 105;
 establish origin_integer32 TK_OmniversalProvidence = 100;
 establish origin_integer32 NK_Program = 0;
 establish origin_integer32 NK_Block = 1;
@@ -717,6 +726,18 @@ Omniversal_Providence invoke kw_kind(src: inscription, s: origin_integer32, e: o
     ;
     verdict kw_is(src, s, e, "Omniversal_Providence") == 1:
         deliverance 100;
+    ;
+    verdict kw_is(src, s, e, "sanction") == 1:
+        deliverance 102;
+    ;
+    verdict kw_is(src, s, e, "Primordial_Actuation") == 1:
+        deliverance 103;
+    ;
+    verdict kw_is(src, s, e, "Ontological_Dominion") == 1:
+        deliverance 104;
+    ;
+    verdict kw_is(src, s, e, "Existential_Archetype") == 1:
+        deliverance 105;
     ;
     verdict kw_is(src, s, e, "Sanc_genus") == 1:
         deliverance 96;
@@ -1176,6 +1197,50 @@ Omniversal_Providence invoke perr_set(code: origin_integer32):
 Omniversal_Providence invoke nvis_put(m: spatial_link_core_to origin_integer32, id: origin_integer32, v: origin_integer32):
     verdict id >= 0 conjunction v != VIS_NONE:
         *(m + NVB + id) = v;
+    ;
+;
+
+// Chỉ số kiểu nguyên thủy (TK_I32..TK_Char -> 0..9), -1 nếu không phải.
+Omniversal_Providence invoke tyb_idx(t: origin_integer32) -> origin_integer32:
+    verdict t < TK_I32:
+        deliverance 0 - 1;
+    ;
+    verdict t > TK_Char:
+        deliverance 0 - 1;
+    ;
+    deliverance t - TK_I32;
+;
+
+Omniversal_Providence invoke tyb_pw(k: origin_integer32) -> origin_integer32:
+    establish origin_integer32 r = 1;
+    establish origin_integer32 i = 0;
+    endure i < k:
+        r = r * 2;
+        i = i + 1;
+    ;
+    deliverance r;
+;
+
+Omniversal_Providence invoke tyb_has(v: origin_integer32, k: origin_integer32) -> origin_integer32:
+    establish origin_integer32 q = v / tyb_pw(k);
+    deliverance q % 2;
+;
+
+Omniversal_Providence invoke tyb_use(t: origin_integer32):
+    establish origin_integer32 k = tyb_idx(t);
+    verdict k >= 0:
+        verdict tyb_has(TY_USED, k) == 0:
+            TY_USED = TY_USED + tyb_pw(k);
+        ;
+    ;
+;
+
+Omniversal_Providence invoke tyb_grant(t: origin_integer32):
+    establish origin_integer32 k = tyb_idx(t);
+    verdict k >= 0:
+        verdict tyb_has(TY_GRANT, k) == 0:
+            TY_GRANT = TY_GRANT + tyb_pw(k);
+        ;
     ;
 ;
 
@@ -1700,6 +1765,7 @@ Omniversal_Providence invoke p_primary(src: inscription, m: spatial_link_core_to
         deliverance inner;
     ;
     verdict is_tname(m) == 1:
+        tyb_use(tty(m));
         establish origin_integer32 h = thh(m);
         establish origin_integer32 hst = tstart(m);
         tp = tp + 1;
@@ -2076,6 +2142,7 @@ Omniversal_Providence invoke p_type(src: inscription, m: spatial_link_core_to or
         tyoff = 0;
         deliverance 0;
     ;
+    tyb_use(tty(m));
     establish origin_integer32 bh = thh(m);
     establish origin_integer32 bl = tlen(m);
     establish origin_integer32 bs = *(m + 4 * tp + 2);
@@ -2322,6 +2389,44 @@ Omniversal_Providence invoke p_sanction(m: spatial_link_core_to origin_integer32
             ;
             verdict gv == VIS_PUBLIC:
                 GR_PUB = 1;
+            ;
+            cycle_shift;
+        ;
+        verdict tty(m) == TK_PrimordialActuation:
+            GR_OPS = 1;
+            tp = tp + 1;
+            verdict accept(m, TK_Semi) == 0:
+                perr_set(2);
+                absolute_severance;
+            ;
+            cycle_shift;
+        ;
+        verdict tty(m) == TK_OntologicalDominion:
+            GR_PRIV = 1;
+            GR_PROT = 1;
+            GR_PUB = 1;
+            tp = tp + 1;
+            verdict accept(m, TK_Semi) == 0:
+                perr_set(2);
+                absolute_severance;
+            ;
+            cycle_shift;
+        ;
+        verdict tty(m) == TK_ExistentialArchetype:
+            TY_ALLG = 1;
+            tp = tp + 1;
+            verdict accept(m, TK_Semi) == 0:
+                perr_set(2);
+                absolute_severance;
+            ;
+            cycle_shift;
+        ;
+        verdict tyb_idx(tty(m)) >= 0:
+            tyb_grant(tty(m));
+            tp = tp + 1;
+            verdict accept(m, TK_Semi) == 0:
+                perr_set(2);
+                absolute_severance;
             ;
             cycle_shift;
         ;
@@ -3201,7 +3306,7 @@ Omniversal_Providence invoke p_program(src: inscription, m: spatial_link_core_to
             cycle_shift;
         ;
         // Sanction ->+<- genesis <khai báo>: khai báo được cấp phép ngầm (cùng quy tắc với C++).
-        verdict tty(m) == TK_Sanction conjunction tty_at(m, 1) == TK_InlineSanction:
+        verdict tty(m) == TK_SanctionPrefix conjunction tty_at(m, 1) == TK_InlineSanction:
             tp = tp + 2;
             need_god(m);
             verdict accept(m, TK_Genesis) == 0:
@@ -3774,7 +3879,7 @@ Omniversal_Providence invoke sv_expr(m: spatial_link_core_to origin_integer32, e
                 sv_kids_expr(m, e);
                 establish origin_integer32 opn = sv_opname(nget(m, e, 1));
                 verdict opn != 0 - 1:
-                    verdict sv_has(m, sv_ops, opn) == 0:
+                    verdict sv_has(m, sv_ops, opn) == 0 conjunction GR_OPS == 0:
                         sv_bad = 1;
                     ;
                 ;
@@ -3984,6 +4089,21 @@ Omniversal_Providence invoke vis_license_ok(m: spatial_link_core_to origin_integ
     deliverance 1;
 ;
 
+// Kiểu nguyên thủy đã dùng phải được cấp phép; trả 0 nếu thiếu (tương ứng check_licenses của C++).
+Omniversal_Providence invoke ty_license_ok() -> origin_integer32:
+    verdict TY_ALLG == 1:
+        deliverance 1;
+    ;
+    establish origin_integer32 k = 0;
+    endure k < 10:
+        verdict tyb_has(TY_USED, k) == 1 conjunction tyb_has(TY_GRANT, k) == 0:
+            deliverance 0;
+        ;
+        k = k + 1;
+    ;
+    deliverance 1;
+;
+
 // Điểm vào: trả 1 nếu có lỗi Sanction (tương ứng SANCTION ERROR của main.cpp).
 Omniversal_Providence invoke validate_sanctions(m: spatial_link_core_to origin_integer32, root: origin_integer32) -> origin_integer32:
     sv_ops = mk(m, KSTR, 0, 0);
@@ -3996,6 +4116,9 @@ Omniversal_Providence invoke validate_sanctions(m: spatial_link_core_to origin_i
     sv_decl(m, root, 0);
     sv_stmt(m, root);
     verdict vis_license_ok(m) == 0:
+        sv_bad = 1;
+    ;
+    verdict ty_license_ok() == 0:
         sv_bad = 1;
     ;
     deliverance sv_bad;

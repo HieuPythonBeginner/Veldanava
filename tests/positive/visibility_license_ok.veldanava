@@ -2,6 +2,7 @@
 #Beginning_Eden
 
 Sanction:
+    Existential_Archetype;
     revelation();
     unification;
     separation;
@@ -24,7 +25,7 @@ Celestial_Innheritance invoke h() -> origin_integer32:
     genesis deliverance 3;
 ;
 
-Sanction ->+<- genesis Genesis_Imperium invoke g() -> origin_integer32:
+sanction ->+<- genesis Genesis_Imperium invoke g() -> origin_integer32:
     genesis deliverance 2;
 ;
 

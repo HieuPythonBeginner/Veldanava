@@ -93,6 +93,12 @@ struct ProgramNode : Node {
     std::vector<std::string> used_visibilities;
     // Phạm vi đã được Sanction cấp phép (mọi khối Sanction trong tệp, kể cả lồng nhau).
     std::vector<std::string> granted_visibilities;
+    // Kiểu dữ liệu nguyên thủy đã dùng / đã được Sanction cấp phép (Existential_Archetype: cấp tất cả).
+    std::vector<std::string> used_types;
+    std::vector<std::string> granted_types;
+    bool all_types_granted = false;
+    // Primordial_Actuation: cấp phép mọi toán tử.
+    bool ops_granted = false;
     ProgramNode() : Node(NodeKind::Program) {}
 };
 

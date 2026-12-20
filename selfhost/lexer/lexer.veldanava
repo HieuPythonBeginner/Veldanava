@@ -10,6 +10,7 @@ Incorporate revelation;
 Incorporate chain;
 
 Sanction:
+    Existential_Archetype;
     revelation<->read_archive();
     chain<->cardinality();
     chain<->rune_at();

@@ -4,6 +4,7 @@ Incorporate revelation;
 Incorporate chain;
 
 Sanction:
+    Existential_Archetype;
     Omniversal_Providence;
     revelation<->inscribe_bytes();
     revelation<->read_archive();

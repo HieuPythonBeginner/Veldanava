@@ -173,7 +173,12 @@ Không thuộc nền tảng nhưng đổi cú pháp chung, nên ghi ở đây đ
 - Phạm vi truy cập bắt buộc: `Genesis_Imperium` (private), `Celestial_Innheritance` (protected), `Omniversal_Providence` (public). Áp dụng cho `invoke`, `genus`, `composaggregate`, `proclaim` và thành viên trong class/struct. Thiếu phạm vi là lỗi cú pháp, không có mặc định. `proclaim` giữ nguyên, không thay thế.
 - Kiểm truy cập (cả C++ và bộ tự biên dịch): `private` thành viên chỉ dùng được trong class sở hữu; `protected` dùng được trong class sở hữu hoặc cùng realm. Hàm, genus và composaggregate cấp cao nhất không bị kiểm phạm vi (người dùng chọn).
 - `#Beginning_Eden` là bắt buộc: thiếu thì không dùng được gì (Sanction, genesis, toán tử, từ khóa). Cổng này có ở cả C++ và bộ tự biên dịch.
-- `Sanction ->+<- genesis <khai báo>`: khai báo được cấp phép ngầm (không cần `Sanc_invoke`/`Sanc_genus`/`Sanc_composaggregate`) và vẫn phải có phạm vi truy cập. Người dùng xác nhận ý nghĩa này. Chỉ áp dụng cho `invoke`, `genus`, `composaggregate`.
+- `sanction ->+<- genesis <khai báo>` (tiền tố `sanction` viết thường; trước đây là `Sanction ->+<- genesis`, nay dạng hoa bị từ chối): khai báo được cấp phép ngầm (không cần `Sanc_invoke`/`Sanc_genus`/`Sanc_composaggregate`) và vẫn phải có phạm vi truy cập. Chỉ áp dụng cho `invoke`, `genus`, `composaggregate`, và chỉ cho đúng một khai báo ngay sau.
+- Ba từ khóa nhóm trong khối `Sanction:` (cấp phép cả nhóm):
+  - `Primordial_Actuation;`: mọi toán tử (cộng, trừ, nhân, chia, so sánh…).
+  - `Ontological_Dominion;`: mọi phạm vi (`Genesis_Imperium`, `Celestial_Innheritance`, `Omniversal_Providence`).
+  - `Existential_Archetype;`: mọi kiểu nguyên thủy (`origin_integer32`, `judgment`, `inscription`, `nihility`…). Có thể cấp phép từng kiểu, ví dụ `origin_integer32;`.
+- Kiểu nguyên thủy là mặc định cấm: dùng kiểu mà `Sanction:` không cấp phép thì báo `SANCTION ERROR kiểu '…' chưa được cấp phép`. Kiểm này không có ngoại lệ `->+<-`.
 - Cấp phép phạm vi (mặc định cấm): phạm vi dùng ở đâu cũng phải được một khối `Sanction:` cấp phép bằng dòng `Genesis_Imperium;`, `Celestial_Innheritance;` hoặc `Omniversal_Providence;`. Thiếu thì SANCTION ERROR `phạm vi '…' chưa được cấp phép`. Ngoại lệ duy nhất: phạm vi của đúng khai báo ngay sau `->+<-` (không cấp phép các khai báo khác). Cấp phép có hiệu lực toàn tệp, kể cả khối `Sanction:` lồng trong thân hàm; khai báo lặp lại không bị lỗi. Module cũng được kiểm (C++ `check_visibility_licenses`; bộ tự biên dịch `vis_license_ok`).
 
 Bộ tự biên dịch (`selfhost/`) đã port đủ:
@@ -184,11 +189,11 @@ Bộ tự biên dịch (`selfhost/`) đã port đủ:
 
 Kiểm chứng:
 
-- `test_runner` 131/131 (mới: `visibility_tour`, `visibility_access_ok`, `visibility_license_ok`; từ chối: `vis_missing_on_func`, `vis_missing_on_genus`, `vis_missing_on_member`, `inline_sanction_no_vis`, `no_beginning_eden`, `private_field_outside_class`, `private_method_outside_class`, `vis_unlicensed_func`, `vis_inline_next_only`).
+- `test_runner` 136/136 (mới: `keyword_groups_ok`, `type_individual_ok`, `type_unlicensed`, `sanction_capital_inline`, `ops_not_granted`; trước đó:  `visibility_tour`, `visibility_access_ok`, `visibility_license_ok`; từ chối: `vis_missing_on_func`, `vis_missing_on_genus`, `vis_missing_on_member`, `inline_sanction_no_vis`, `no_beginning_eden`, `private_field_outside_class`, `private_method_outside_class`, `vis_unlicensed_func`, `vis_inline_next_only`).
 - `windows_test` 36/36, `baremetal_test` 27/27, `native_test` 44/44, `ownership_test` 13/13.
 - So ELF Linux với baseline `9346c32` trên 176 ca cũ: 112 giống từng byte, rc không đổi. Phần codegen không đổi trong vòng cấp phép này.
 - `bootstrap.sh`: G1 == G2 == G3; `check_gen` 25/25.
-- `errcmp` (C++ và G2, 188 ca): 188/188 khớp về mã thoát và ELF.
+- `errcmp` (C++ và G2, 193 ca): 193/193 khớp về mã thoát và ELF.
 
 ## Thứ tự và cổng kiểm chứng
 

@@ -37,6 +37,7 @@ struct TypeContext {
     std::unordered_map<std::string, NativeFunctionInfo> native_functions;
     std::unordered_map<std::string, std::string> imports;
     std::unordered_set<std::string> operators;
+    bool ops_all = false;   // Primordial_Actuation: mọi toán tử được cấp phép
     std::string current_function_return_type;
     std::string current_class;   // lớp đang kiểm (thân method); rỗng nếu ngoài lớp
     std::string current_realm;   // realm đang kiểm; rỗng = gốc chương trình

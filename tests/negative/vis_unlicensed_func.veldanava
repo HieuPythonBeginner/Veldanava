@@ -2,6 +2,7 @@
 #Beginning_Eden
 
 Sanction:
+    Existential_Archetype;
     revelation();
     Sanc_invoke f;
     Sanc_invoke main;

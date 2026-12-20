@@ -243,7 +243,7 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
             continue;
         }
 
-        if (check(lexer::TokenType::Sanction) && peek_at(1).type == lexer::TokenType::InlineSanction) {
+        if (check(lexer::TokenType::SanctionPrefix) && peek_at(1).type == lexer::TokenType::InlineSanction) {
             advance();
             advance();
             if (!match(lexer::TokenType::Genesis)) unexpected();
@@ -252,7 +252,7 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
             auto stmt = genesis_statement();
             pending_inline_sanction_ = false;
             if (!stmt || (stmt->kind != ast::NodeKind::FuncDef && stmt->kind != ast::NodeKind::GenesisDecl)) {
-                throw std::runtime_error("'Sanction ->+<- genesis' chỉ dùng cho invoke, genus hoặc composaggregate");
+                throw std::runtime_error("'sanction ->+<- genesis' chỉ dùng cho invoke, genus hoặc composaggregate");
             }
             program->statements.push_back(std::move(stmt));
             continue;
@@ -296,6 +296,10 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
 
     program->used_visibilities = used_visibilities_;
     program->granted_visibilities = granted_visibilities_;
+    program->used_types = used_types_;
+    program->granted_types = granted_types_;
+    program->all_types_granted = granted_all_types_;
+    program->ops_granted = granted_ops_;
     return program;
 }
 
@@ -314,6 +318,7 @@ std::string Parser::parse_type_name() {
     if (!is_type_name_token(peek())) {
         unexpected();
     }
+    if (is_primitive_type_token(peek())) used_types_.push_back(peek().lexeme);
     std::string base = prefix + advance().lexeme;
     // Kiểu generic: Option<T>, Result<T,E>. Tên nội bộ: "Option<T>", "Result<T,E>".
     if (prefix.empty() && (base == "uncertainty" || base == "causality") && match(lexer::TokenType::Lt)) {
@@ -559,6 +564,31 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
 
     auto parse_flat_entries = [&]() {
         while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Semi) && !check(lexer::TokenType::Eof)) {
+            if (check(lexer::TokenType::PrimordialActuation)) {
+                advance();
+                granted_ops_ = true;
+                if (!match(lexer::TokenType::Semi)) unexpected();
+                continue;
+            }
+            if (check(lexer::TokenType::OntologicalDominion)) {
+                advance();
+                granted_visibilities_.push_back("Genesis_Imperium");
+                granted_visibilities_.push_back("Celestial_Innheritance");
+                granted_visibilities_.push_back("Omniversal_Providence");
+                if (!match(lexer::TokenType::Semi)) unexpected();
+                continue;
+            }
+            if (check(lexer::TokenType::ExistentialArchetype)) {
+                advance();
+                granted_all_types_ = true;
+                if (!match(lexer::TokenType::Semi)) unexpected();
+                continue;
+            }
+            if (is_primitive_type_token(peek())) {
+                granted_types_.push_back(advance().lexeme);
+                if (!match(lexer::TokenType::Semi)) unexpected();
+                continue;
+            }
             // Cấp phép phạm vi: Genesis_Imperium; / Celestial_Innheritance; / Omniversal_Providence;
             if (is_visibility_token(peek().type)) {
                 std::string vname = visibility_keyword_name(advance().type);
@@ -1208,6 +1238,7 @@ std::unique_ptr<ast::Node> Parser::primary() {
     }
     if (is_type_name_token(peek())) {
         auto id = std::make_unique<ast::IdentifierNode>();
+        if (is_primitive_type_token(peek())) used_types_.push_back(peek().lexeme);
         id->name = advance().lexeme;
         if (match(lexer::TokenType::LParen)) {
             auto call = std::make_unique<ast::FuncCallNode>();
@@ -1359,6 +1390,7 @@ static bool is_builtin_function(const std::string& name) {
 
 struct SanctionContext {
     std::unordered_set<std::string> operators;
+    bool ops_all = false;                            // Primordial_Actuation: mọi toán tử được cấp phép
     std::unordered_set<std::string> funcs;           // name(); : hàm dựng sẵn, hàm module (revelation<->read_archive), ...
     std::unordered_set<std::string> user_invoke;     // Sanc_invoke: hàm/phương thức do người dùng khai báo
     std::unordered_set<std::string> user_genus;      // Sanc_genus: class
@@ -1519,7 +1551,7 @@ static void validate_expression(ast::Node* node, const SanctionContext& ctx) {
             validate_expression(expr->left.get(), ctx);
             validate_expression(expr->right.get(), ctx);
             std::string sanction = operator_sanction_name(expr->op);
-            if (!sanction.empty() && ctx.operators.find(sanction) == ctx.operators.end()) {
+            if (!sanction.empty() && !ctx.ops_all && ctx.operators.find(sanction) == ctx.operators.end()) {
                 throw std::runtime_error("operator '" + sanction + "' is not sanctioned; add 'Sanction: " + sanction + ";'");
             }
             break;
@@ -1639,18 +1671,26 @@ static void validate_statement(ast::Node* node, const SanctionContext& ctx) {
     }
 }
 
-void check_visibility_licenses(ast::ProgramNode* program) {
+void check_licenses(ast::ProgramNode* program) {
     for (const auto& v : program->used_visibilities) {
         if (std::find(program->granted_visibilities.begin(), program->granted_visibilities.end(), v) == program->granted_visibilities.end()) {
             throw std::runtime_error("phạm vi '" + v + "' chưa được cấp phép: thêm '" + v + ";' vào Sanction:");
         }
     }
+    if (!program->all_types_granted) {
+        for (const auto& t : program->used_types) {
+            if (std::find(program->granted_types.begin(), program->granted_types.end(), t) == program->granted_types.end()) {
+                throw std::runtime_error("kiểu '" + t + "' chưa được cấp phép: thêm 'Existential_Archetype;' hoặc '" + t + ";' vào Sanction:");
+            }
+        }
+    }
 }
 
 void validate_sanctions(ast::ProgramNode* program) {
-    check_visibility_licenses(program);
+    check_licenses(program);
     SanctionContext ctx;
     collect_sanctions(program, ctx);
+    ctx.ops_all = program->ops_granted;
     check_declarations(program, ctx, "");
     validate_statement(program, ctx);
 }

@@ -2,11 +2,12 @@
 #Beginning_Eden
 
 Sanction:
+    Existential_Archetype;
     Omniversal_Providence;
 ;
 
 
-Sanction ->+<- genesis invoke f() -> origin_integer32:
+sanction ->+<- genesis invoke f() -> origin_integer32:
     genesis deliverance 4;
 ;
 

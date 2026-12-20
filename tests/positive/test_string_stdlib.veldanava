@@ -9,6 +9,7 @@ Incorporate chain;
 Incorporate origin_integer;
 
 Sanction:
+    Existential_Archetype;
     Omniversal_Providence;
     chain<->cardinality();
     chain<->rune_fusion();

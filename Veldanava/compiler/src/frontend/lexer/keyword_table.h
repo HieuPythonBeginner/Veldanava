@@ -27,6 +27,7 @@ inline std::unordered_map<std::string, TokenType> get_keywords() {
         {"Genesis", TokenType::GenesisBlock},
         {"Incorporate", TokenType::Incorporate},
         {"Sanction", TokenType::Sanction},
+        {"sanction", TokenType::SanctionPrefix},
         {"Sanc_invoke", TokenType::SancInvoke},
         {"Sanc_genus", TokenType::SancGenus},
         {"Sanc_composaggregate", TokenType::SancComposaggregate},
@@ -58,6 +59,9 @@ inline std::unordered_map<std::string, TokenType> get_keywords() {
         {"Genesis_Imperium", TokenType::Private},
         {"Celestial_Innheritance", TokenType::Protected},
         {"Omniversal_Providence", TokenType::Public},
+        {"Primordial_Actuation", TokenType::PrimordialActuation},
+        {"Ontological_Dominion", TokenType::OntologicalDominion},
+        {"Existential_Archetype", TokenType::ExistentialArchetype},
     };
 }
 

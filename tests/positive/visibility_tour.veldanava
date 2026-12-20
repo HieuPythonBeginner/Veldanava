@@ -2,6 +2,7 @@
 #Beginning_Eden
 
 Sanction:
+    Existential_Archetype;
     Genesis_Imperium;
     Celestial_Innheritance;
     Omniversal_Providence;
@@ -42,7 +43,7 @@ Omniversal_Providence genus Box:
     ;
 ;
 
-Sanction ->+<- genesis Omniversal_Providence invoke bump(n: origin_integer32) -> origin_integer32:
+sanction ->+<- genesis Omniversal_Providence invoke bump(n: origin_integer32) -> origin_integer32:
     genesis deliverance n + 1;
 ;
 
