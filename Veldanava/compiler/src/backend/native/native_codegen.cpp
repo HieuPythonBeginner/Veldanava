@@ -46,6 +46,8 @@ enum class Sys : std::int32_t { Read = 0, Write = 1, Open = 2, Close = 3, Lseek 
 class Asm {
 public:
     std::vector<std::uint8_t> code;
+    Target target_ = Target::LinuxX64;
+    int bare_write_ = -1, bare_read_ = -1, bare_halt_ = -1;  // routine thay syscall (baremetal)
 
     int new_label() {
         labels_.push_back(-1);
@@ -55,7 +57,19 @@ public:
 
     void bytes(std::initializer_list<std::uint8_t> bs) { code.insert(code.end(), bs.begin(), bs.end()); }
     // Lớp OS: lệnh syscall duy nhất của backend (hiện chỉ Linux x86-64). Số hiệu do chỗ gọi đặt.
-    void sys_insn() { bytes({0x0F, 0x05}); }
+    void sys_insn(Sys s) {
+        if (target_ == Target::LinuxX64) {
+            bytes({0x0F, 0x05});
+            return;
+        }
+        switch (s) {
+            case Sys::Write: call(bare_write_); break;
+            case Sys::Read: call(bare_read_); break;
+            case Sys::Exit: jmp(bare_halt_); break;
+            case Sys::Munmap: break;                 // bump allocator không trả bộ nhớ lại
+            default: bytes({0x0F, 0x0B}); break;     // ud2: thao tác file, không tới được (builtin đã bị từ chối)
+        }
+    }
     // Nạp số hiệu thao tác vào eax (Linux x86-64).
     void sys_nr(Sys s) {
         if (s == Sys::Read) {
@@ -118,7 +132,7 @@ public:
         imm32(static_cast<std::int32_t>(len));
         sys_nr(Sys::Write);  // mov eax, 1 (write)
         bytes({0xBF, 0x01, 0x00, 0x00, 0x00});  // mov edi, 1 (stdout)
-        sys_insn();                    // syscall
+        sys_insn(Sys::Write);                    // syscall
     }
 
     void patch32(std::size_t at, std::int32_t v) {
@@ -181,6 +195,9 @@ constexpr std::size_t kHeapHead = 0;  // đầu danh sách khối heap còn số
 constexpr std::size_t kBssSize = 8;
 // Biến toàn cục nằm trong BSS ngay sau kHeapHead, mỗi biến 8 byte.
 constexpr std::size_t kGlobalsBase = 8;
+// Baremetal: heap bump 4 MiB và stack 64 KiB nằm trong BSS.
+constexpr std::size_t kBareHeapSize = 4u << 20;
+constexpr std::size_t kBareStackSize = 64u << 10;
 
 // Mã điều kiện cho setcc/jcc (second opcode byte = 0x80 | cc, setcc = 0x90 | cc).
 constexpr std::uint8_t CC_E = 0x4, CC_NE = 0x5, CC_L = 0xC, CC_GE = 0xD, CC_LE = 0xE, CC_G = 0xF;
@@ -239,7 +256,10 @@ bool opt_match(const std::string& to, const std::string& from) {
 
 class Gen {
 public:
-    explicit Gen(ast::ProgramNode* program) : prog_(program) {}
+    explicit Gen(ast::ProgramNode* program, Target target = Target::LinuxX64) : prog_(program) {
+        target_ = target;
+        a_.target_ = target;
+    }
 
     std::vector<std::uint8_t> run() {
         // 1. Thu thập hàm; kiểm tra cấu trúc top-level.
@@ -313,11 +333,30 @@ public:
         L_pack_ = a_.new_label();
         L_write_all_ = a_.new_label();
         L_read_line_ = a_.new_label();
+        if (target_ == Target::BareMetalX64) {
+            bare_free_head_ = bss_next_;
+            bss_next_ += 8;
+            bare_heap_ptr_ = bss_next_;
+            bss_next_ += 8;
+            bss_next_ = (bss_next_ + 15) & ~15L;
+            bare_heap_base_ = bss_next_;
+            bss_next_ += static_cast<long>(kBareHeapSize);
+            bare_heap_end_ = bss_next_;
+            bss_next_ += static_cast<long>(kBareStackSize);
+            bss_next_ = (bss_next_ + 15) & ~15L;
+            bare_stack_top_ = bss_next_;
+            a_.bare_write_ = a_.new_label();
+            a_.bare_read_ = a_.new_label();
+            a_.bare_halt_ = a_.new_label();
+        }
         entry_off_ = bss_next_;  // ô lưu rsp lúc vào, cấp trước các biến toàn cục
         bss_next_ += 8;
         bss_size_ = bss_next_;
 
         // 2. Điểm vào _start: lưu rsp (argc/argv), khởi tạo biến toàn cục, gọi main rồi thoát.
+        if (target_ == Target::BareMetalX64) {
+            a_.rip_bss({0x48, 0x8D, 0x25}, static_cast<std::size_t>(bare_stack_top_));  // lea rsp, [stack_top]
+        }
         a_.rip_bss({0x48, 0x89, 0x25}, static_cast<std::size_t>(entry_off_));  // mov [rip+entry], rsp
         scopes_.assign(1, {});
         for (ast::Node* g : global_decls_) emit_global_init(g);
@@ -331,7 +370,7 @@ public:
             bytes({0x31, 0xFF});        // xor edi, edi
         }
         sys_nr(Sys::Exit);  // mov eax, 60 (exit)
-        sys_insn();        // syscall
+        sys_insn(Sys::Exit);        // syscall
 
         // 3. Các hàm người dùng.
         for (ast::Node* s : funcs) gen_function(s);
@@ -348,6 +387,7 @@ public:
         emit_pack();
         emit_write_all();
         emit_read_line();
+        if (target_ == Target::BareMetalX64) emit_bare_io();
 
         a_.finish();
         return a_.code;
@@ -395,6 +435,8 @@ private:
     std::map<std::string, Local> globals_;
     std::vector<ast::Node*> global_decls_;
     long bss_size_ = static_cast<long>(kBssSize);
+    Target target_ = Target::LinuxX64;
+    long bare_heap_ptr_ = 0, bare_heap_base_ = 0, bare_heap_end_ = 0, bare_stack_top_ = 0, bare_free_head_ = 0;
     long bss_next_ = static_cast<long>(kGlobalsBase);  // đầu vùng trống tiếp theo trong BSS
     int hidden_id_ = 0;
     std::string cur_ret_;
@@ -417,7 +459,7 @@ private:
     void bytes(std::initializer_list<std::uint8_t> bs) { a_.bytes(bs); }
 
     // Lớp OS: mọi lệnh gọi hệ điều hành của backend đi qua đây (Asm::sys_insn). Số hiệu gọi do chỗ gọi đặt.
-    void sys_insn() { a_.sys_insn(); }
+    void sys_insn(Sys s) { a_.sys_insn(s); }
     void sys_nr(Sys s) { a_.sys_nr(s); }
 
     void add_func(const std::string& name, const std::vector<std::pair<std::string, std::string>>& params,
@@ -940,7 +982,7 @@ private:
                 write_text("[Initialize_Heaven] Runtime reset complete (dragonoid values preserved)\n");
                 bytes({0x31, 0xFF});        // xor edi, edi
                 sys_nr(Sys::Exit);  // mov eax, 60 (exit)
-                sys_insn();        // syscall
+                sys_insn(Sys::Exit);        // syscall
                 break;
             }
             default:
@@ -2333,6 +2375,11 @@ private:
         if (c->qualified_name.empty() && funcs_.count(c->name)) return false;  // hàm người dùng
         static const std::set<std::string> names = {"invocation_count", "invocation_arguments", "labs", "revelation<->receive_line", "revelation<->read_archive", "revelation<->inscribe_archive", "revelation<->inscribe_bytes", "revelation<->inscribe_heap"};
         if (!names.count(nm)) return false;
+        if (target_ == Target::BareMetalX64 &&
+            (nm == "invocation_count" || nm == "invocation_arguments" || nm == "revelation<->read_archive" ||
+             nm == "revelation<->inscribe_archive" || nm == "revelation<->inscribe_bytes" || nm == "revelation<->inscribe_heap")) {
+            fail(c, "'" + nm + "' cần hệ điều hành (file hoặc đối số dòng lệnh), không hỗ trợ trên baremetal-x64");
+        }
         auto need = [&](std::size_t k) {
             if (c->args.size() != k) fail(c, "'" + nm + "' cần " + std::to_string(k) + " đối số, nhận " + std::to_string(c->args.size()));
         };
@@ -2403,7 +2450,7 @@ private:
             bytes({0x31, 0xF6});              // xor esi, esi (O_RDONLY)
             bytes({0x31, 0xD2});              // xor edx, edx
             sys_nr(Sys::Open);  // mov eax, 2 (open)
-            sys_insn();
+            sys_insn(Sys::Open);
             int nofile = a_.new_label(), sz_ok = a_.new_label(), loop = a_.new_label(), rd_done = a_.new_label(), after = a_.new_label();
             bytes({0x48, 0x85, 0xC0});        // test rax, rax
             a_.jcc(0x88, nofile);             // js: không mở được -> chuỗi rỗng
@@ -2412,13 +2459,13 @@ private:
             bytes({0x31, 0xF6});              // xor esi, esi
             bytes({0xBA, 0x02, 0x00, 0x00, 0x00});  // mov edx, 2 (SEEK_END)
             sys_nr(Sys::Lseek);  // mov eax, 8 (lseek)
-            sys_insn();
+            sys_insn(Sys::Lseek);
             bytes({0x49, 0x89, 0xC1});        // mov r9, rax (kích thước)
             bytes({0x4C, 0x89, 0xC7});        // mov rdi, r8
             bytes({0x31, 0xF6});              // xor esi, esi
             bytes({0x31, 0xD2});              // xor edx, edx (SEEK_SET)
             sys_nr(Sys::Lseek);
-            sys_insn();
+            sys_insn(Sys::Lseek);
             bytes({0x4D, 0x85, 0xC9});        // test r9, r9
             a_.jcc(0x89, sz_ok);              // jns
             bytes({0x45, 0x31, 0xC9});        // xor r9d, r9d
@@ -2439,7 +2486,7 @@ private:
             bytes({0x4C, 0x89, 0xD6});        // mov rsi, r10
             bytes({0x4C, 0x89, 0xCA});        // mov rdx, r9
             sys_nr(Sys::Read);              // xor eax, eax (read)
-            sys_insn();
+            sys_insn(Sys::Read);
             bytes({0x48, 0x85, 0xC0});        // test rax, rax
             a_.jcc(0x8E, rd_done);            // jle: EOF hoặc lỗi
             bytes({0x49, 0x01, 0xC2});        // add r10, rax
@@ -2453,7 +2500,7 @@ private:
             bytes({0x50, 0x52});              // push rax; push rdx
             bytes({0x4C, 0x89, 0xC7});        // mov rdi, r8
             sys_nr(Sys::Close);  // mov eax, 3 (close)
-            sys_insn();
+            sys_insn(Sys::Close);
             bytes({0x5A, 0x58});              // pop rdx; pop rax
             a_.jmp(after);
             a_.bind(nofile);
@@ -2473,7 +2520,7 @@ private:
             bytes({0xBE, 0x41, 0x02, 0x00, 0x00});  // mov esi, 0x241 (O_WRONLY|O_CREAT|O_TRUNC)
             bytes({0xBA, 0xA4, 0x01, 0x00, 0x00});  // mov edx, 0644
             sys_nr(Sys::Open);  // mov eax, 2 (open)
-            sys_insn();
+            sys_insn(Sys::Open);
             bytes({0x48, 0x85, 0xC0});              // test rax, rax
             a_.jcc(0x88, bad);                      // js
             bytes({0x49, 0x89, 0xC0});              // mov r8, rax (fd)
@@ -2483,7 +2530,7 @@ private:
             bytes({0x50});                          // push rax
             bytes({0x4C, 0x89, 0xC7});              // mov rdi, r8
             sys_nr(Sys::Close);  // mov eax, 3 (close)
-            sys_insn();
+            sys_insn(Sys::Close);
             bytes({0x58});                          // pop rax
             bytes({0x48, 0x83, 0xC4, 0x20});        // add rsp, 32
             a_.jmp(end);
@@ -2640,7 +2687,7 @@ private:
             bytes({0x48, 0x89, 0xC6});        // mov rsi, rax
             bytes({0xBF, 0x01, 0x00, 0x00, 0x00});  // mov edi, 1
             sys_nr(Sys::Write);  // mov eax, 1 (write)
-            sys_insn();              // syscall
+            sys_insn(Sys::Write);              // syscall
             return;
         }
         if (!is_int(t) && !is_ptr(t)) fail(arg, "print() không hỗ trợ kiểu '" + t + "' khi biên dịch native");
@@ -2710,7 +2757,7 @@ private:
         bytes({0x48, 0x29, 0xF2});              // sub rdx, rsi
         sys_nr(Sys::Write);  // mov eax, 1
         bytes({0xBF, 0x01, 0x00, 0x00, 0x00});  // mov edi, 1
-        sys_insn();                    // syscall
+        sys_insn(Sys::Write);                    // syscall
         bytes({0x48, 0x81, 0xC4});              // add rsp, 32
         a_.imm32(32);
         bytes({0xC3});
@@ -2726,24 +2773,71 @@ private:
         int oom = a_.new_label();
         a_.jcc(0x8E, bad);                          // jle
         bytes({0x50});                              // push rax (số byte yêu cầu, lấy lại sau syscall)
-        bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax
-        bytes({0x48, 0x81, 0xC6});                  // add rsi, 4127 (= 4095 + 32, làm tròn trang)
-        a_.imm32(4127);
-        bytes({0x48, 0x81, 0xE6});                  // and rsi, -4096
-        a_.imm32(-4096);
-        bytes({0x31, 0xFF});                        // xor edi, edi
-        bytes({0xBA});                              // mov edx, 3 (PROT_READ|PROT_WRITE)
-        a_.imm32(3);
-        bytes({0x41, 0xBA});                        // mov r10d, 0x22 (MAP_PRIVATE|MAP_ANONYMOUS)
-        a_.imm32(0x22);
-        bytes({0x49, 0xC7, 0xC0});                  // mov r8, -1
-        a_.imm32(-1);
-        bytes({0x45, 0x31, 0xC9});                  // xor r9d, r9d
-        sys_nr(Sys::Mmap);                              // mov eax, 9 (mmap); rsi giữ nguyên qua syscall
-        sys_insn();                        // syscall
-        bytes({0x48, 0x3D});                        // cmp rax, -4095
-        a_.imm32(-4095);
-        a_.jcc(0x83, oom);                          // jae: lỗi mmap
+        if (target_ == Target::BareMetalX64) {
+            bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax
+            bytes({0x48, 0x81, 0xC6});                  // add rsi, 47 (32 + làm tròn 16)
+            a_.imm32(47);
+            bytes({0x48, 0x81, 0xE6});                  // and rsi, -16
+            a_.imm32(-16);
+            int bump = a_.new_label(), fit = a_.new_label(), scan = a_.new_label();
+            int head_case = a_.new_label(), fit_done = a_.new_label(), have_block = a_.new_label();
+            // Tìm khối trống (free list) đủ lớn: r8 = khối đang xét, rdi = khối trước nó.
+            a_.rip_bss({0x4C, 0x8B, 0x05}, static_cast<std::size_t>(bare_free_head_));  // mov r8, [free_head]
+            bytes({0x31, 0xFF});                        // xor edi, edi
+            a_.bind(scan);
+            bytes({0x4D, 0x85, 0xC0});                  // test r8, r8
+            a_.jcc(0x84, bump);                         // jz: không còn khối nào, bump
+            bytes({0x49, 0x8B, 0x40, 0x10});            // mov rax, [r8+16]  (tổng kích thước)
+            bytes({0x48, 0x39, 0xF0});                  // cmp rax, rsi
+            a_.jcc(0x83, fit);                          // jae: đủ lớn
+            bytes({0x4C, 0x89, 0xC7});                  // mov rdi, r8
+            bytes({0x4D, 0x8B, 0x40, 0x18});            // mov r8, [r8+24]
+            a_.jmp(scan);
+            a_.bind(fit);
+            bytes({0x49, 0x8B, 0x40, 0x18});            // mov rax, [r8+24]  (kế tiếp)
+            bytes({0x48, 0x85, 0xFF});                  // test rdi, rdi
+            a_.jcc(0x84, head_case);                    // jz: khối là đầu danh sách
+            bytes({0x48, 0x89, 0x47, 0x18});            // mov [rdi+24], rax
+            a_.jmp(fit_done);
+            a_.bind(head_case);
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(bare_free_head_));  // mov [free_head], rax
+            a_.bind(fit_done);
+            bytes({0x4C, 0x89, 0xC0});                  // mov rax, r8       (header)
+            bytes({0x48, 0x8B, 0x70, 0x10});            // mov rsi, [rax+16] (tổng kích thước thật)
+            a_.jmp(have_block);
+            a_.bind(bump);
+            a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(bare_heap_ptr_));  // mov rax, [heap_ptr]
+            bytes({0x48, 0x85, 0xC0});                  // test rax, rax
+            int have = a_.new_label();
+            a_.jcc(0x85, have);                         // jnz: đã có heap
+            a_.rip_bss({0x48, 0x8D, 0x05}, static_cast<std::size_t>(bare_heap_base_));  // lea rax, [heap_base]
+            a_.bind(have);
+            bytes({0x48, 0x8D, 0x14, 0x30});            // lea rdx, [rax+rsi]
+            a_.rip_bss({0x48, 0x8D, 0x0D}, static_cast<std::size_t>(bare_heap_end_));   // lea rcx, [heap_end]
+            bytes({0x48, 0x39, 0xCA});                  // cmp rdx, rcx
+            a_.jcc(0x87, oom);                          // ja: hết heap
+            a_.rip_bss({0x48, 0x89, 0x15}, static_cast<std::size_t>(bare_heap_ptr_));   // mov [heap_ptr], rdx
+            a_.bind(have_block);
+        } else {
+            bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax
+            bytes({0x48, 0x81, 0xC6});                  // add rsi, 4127 (= 4095 + 32, làm tròn trang)
+            a_.imm32(4127);
+            bytes({0x48, 0x81, 0xE6});                  // and rsi, -4096
+            a_.imm32(-4096);
+            bytes({0x31, 0xFF});                        // xor edi, edi
+            bytes({0xBA});                              // mov edx, 3 (PROT_READ|PROT_WRITE)
+            a_.imm32(3);
+            bytes({0x41, 0xBA});                        // mov r10d, 0x22 (MAP_PRIVATE|MAP_ANONYMOUS)
+            a_.imm32(0x22);
+            bytes({0x49, 0xC7, 0xC0});                  // mov r8, -1
+            a_.imm32(-1);
+            bytes({0x45, 0x31, 0xC9});                  // xor r9d, r9d
+            sys_nr(Sys::Mmap);                              // mov eax, 9 (mmap); rsi giữ nguyên qua syscall
+            sys_insn(Sys::Mmap);                        // syscall
+            bytes({0x48, 0x3D});                        // cmp rax, -4095
+            a_.imm32(-4095);
+            a_.jcc(0x83, oom);                          // jae: lỗi mmap
+        }
         bytes({0x59});                              // pop rcx (số byte yêu cầu)
         bytes({0x4C, 0x8D, 0x48, 0x20});            // lea r9, [rax+32]
         bytes({0x4C, 0x89, 0x08});                  // mov [rax], r9        (lo)
@@ -2799,8 +2893,15 @@ private:
         a_.bind(unmap);
         bytes({0x49, 0x8B, 0x70, 0x10});            // mov rsi, [r8+16]  (tổng kích thước)
         bytes({0x4C, 0x89, 0xC7});                  // mov rdi, r8       (địa chỉ header)
-        sys_nr(Sys::Munmap);      // mov eax, 11 (munmap)
-        sys_insn();                        // syscall
+        if (target_ == Target::BareMetalX64) {
+            // Không có munmap: khối được đưa vào free list để raw_alloc dùng lại.
+            a_.rip_bss({0x48, 0x8B, 0x0D}, static_cast<std::size_t>(bare_free_head_));  // mov rcx, [free_head]
+            bytes({0x49, 0x89, 0x48, 0x18});            // mov [r8+24], rcx
+            a_.rip_bss({0x4C, 0x89, 0x05}, static_cast<std::size_t>(bare_free_head_));  // mov [free_head], r8
+        } else {
+            sys_nr(Sys::Munmap);      // mov eax, 11 (munmap)
+            sys_insn(Sys::Munmap);                        // syscall
+        }
         a_.bind(ret);
         bytes({0xC3});
         a_.bind(bad);
@@ -2900,7 +3001,7 @@ private:
         bytes({0x48, 0x8D, 0x74, 0x24, 0x18});  // lea rsi, [rsp+24]
         bytes({0xBA, 0x01, 0x00, 0x00, 0x00});  // mov edx, 1
         sys_nr(Sys::Read);                    // xor eax, eax        (read)
-        sys_insn();                    // syscall
+        sys_insn(Sys::Read);                    // syscall
         bytes({0x48, 0x85, 0xC0});              // test rax, rax
         a_.jcc(0x8E, eol);                      // jle: EOF hoặc lỗi
         bytes({0x80, 0x7C, 0x24, 0x18, 0x0A});  // cmp byte [rsp+24], 10
@@ -2944,7 +3045,7 @@ private:
         bytes({0x4C, 0x89, 0xD6});              // mov rsi, r10
         bytes({0x4C, 0x89, 0xCA});              // mov rdx, r9
         sys_nr(Sys::Write);  // mov eax, 1 (write)
-        sys_insn();
+        sys_insn(Sys::Write);
         bytes({0x48, 0x85, 0xC0});              // test rax, rax
         a_.jcc(0x8E, bad);                      // jle
         bytes({0x49, 0x01, 0xC2});              // add r10, rax
@@ -3035,17 +3136,81 @@ private:
         bytes({0xC3});                              // ret
     }
 
+    // Routine thay syscall trên baremetal-x64 (chỉ dùng khi target là baremetal).
+    // Quy ước như syscall Linux: rsi/rdx là địa chỉ và độ dài; mọi thanh ghi khác được giữ nguyên.
+    // Dùng cổng serial COM1: 0x3F8 là dữ liệu, 0x3FD là trạng thái (bit 0 có dữ liệu, bit 5 bộ đệm phát trống).
+    void emit_bare_io() {
+        // write: ra rax = độ dài.
+        a_.bind(a_.bare_write_);
+        {
+            int loop = a_.new_label(), wait = a_.new_label(), done = a_.new_label();
+            bytes({0x52, 0x56, 0x57});                  // push rdx; push rsi; push rdi
+            bytes({0x48, 0x89, 0xD1});                  // mov rcx, rdx
+            a_.bind(loop);
+            bytes({0x48, 0x85, 0xC9});                  // test rcx, rcx
+            a_.jcc(0x84, done);
+            a_.bind(wait);
+            bytes({0x66, 0xBA, 0xFD, 0x03});            // mov dx, 0x3FD
+            bytes({0xEC});                              // in al, dx
+            bytes({0xA8, 0x20});                        // test al, 0x20 (bộ đệm phát trống)
+            a_.jcc(0x84, wait);
+            bytes({0x66, 0xBA, 0xF8, 0x03});            // mov dx, 0x3F8
+            bytes({0x8A, 0x06});                        // mov al, [rsi]
+            bytes({0xEE});                              // out dx, al
+            bytes({0x48, 0xFF, 0xC6});                  // inc rsi
+            bytes({0x48, 0xFF, 0xC9});                  // dec rcx
+            a_.jmp(loop);
+            a_.bind(done);
+            bytes({0x48, 0x8B, 0x44, 0x24, 0x10});      // mov rax, [rsp+16] (độ dài ban đầu)
+            bytes({0x5F, 0x5E, 0x5A});                  // pop rdi; pop rsi; pop rdx
+            bytes({0xC3});
+        }
+        // read: đọc đến khi gặp '\n', Ctrl-D (EOF) hoặc đủ rdx byte. Ra rax = số byte đã đọc.
+        a_.bind(a_.bare_read_);
+        {
+            int loop = a_.new_label(), wait = a_.new_label(), done = a_.new_label();
+            bytes({0x52, 0x56, 0x57});                  // push rdx; push rsi; push rdi
+            bytes({0x48, 0x89, 0xD1});                  // mov rcx, rdx
+            a_.bind(loop);
+            bytes({0x48, 0x85, 0xC9});                  // test rcx, rcx
+            a_.jcc(0x84, done);
+            a_.bind(wait);
+            bytes({0x66, 0xBA, 0xFD, 0x03});            // mov dx, 0x3FD
+            bytes({0xEC});                              // in al, dx
+            bytes({0xA8, 0x01});                        // test al, 0x01 (có dữ liệu)
+            a_.jcc(0x84, wait);
+            bytes({0x66, 0xBA, 0xF8, 0x03});            // mov dx, 0x3F8
+            bytes({0xEC});                              // in al, dx
+            bytes({0x3C, 0x04});                        // cmp al, 0x04 (Ctrl-D = EOF như tty)
+            a_.jcc(0x84, done);                         // je: trả số byte đã đọc, không tính Ctrl-D
+            bytes({0x88, 0x06});                        // mov [rsi], al
+            bytes({0x48, 0xFF, 0xC6});                  // inc rsi
+            bytes({0x48, 0xFF, 0xC9});                  // dec rcx
+            bytes({0x3C, 0x0A});                        // cmp al, '\n'
+            a_.jcc(0x84, done);
+            a_.jmp(loop);
+            a_.bind(done);
+            bytes({0x48, 0x8B, 0x44, 0x24, 0x10});      // mov rax, [rsp+16] (độ dài ban đầu)
+            bytes({0x48, 0x29, 0xC8});                  // sub rax, rcx
+            bytes({0x5F, 0x5E, 0x5A});                  // pop rdi; pop rsi; pop rdx
+            bytes({0xC3});
+        }
+        // halt: thoát = dừng CPU (không có OS để trả mã thoát).
+        a_.bind(a_.bare_halt_);
+        bytes({0xFA, 0xF4, 0xEB, 0xFD});                // cli; hlt; jmp (lặp hlt)
+    }
+
     void emit_die() {
         // Vào: rsi = địa chỉ thông báo, rdx = độ dài. Ghi ra stderr rồi thoát mã 1.
         a_.bind(L_die_);
         sys_nr(Sys::Write);              // mov eax, 1 (write)
         bytes({0xBF});              // mov edi, 2 (stderr)
         a_.imm32(2);
-        sys_insn();
+        sys_insn(Sys::Write);
         sys_nr(Sys::Exit);              // mov eax, 60 (exit)
         bytes({0xBF});              // mov edi, 1
         a_.imm32(1);
-        sys_insn();
+        sys_insn(Sys::Exit);
     }
 };
 
@@ -3059,12 +3224,10 @@ bool parse_target(const std::string& name, Target& out) {
 }
 
 void compile_to_elf(ast::ProgramNode* program, const std::filesystem::path& out_path, Target target) {
-    if (target != Target::LinuxX64) {
-        throw std::runtime_error(std::string("hệ đích '") +
-                                 (target == Target::BareMetalX64 ? "baremetal-x64" : "windows-x64") +
-                                 "' chưa được hỗ trợ");
+    if (target == Target::WindowsX64) {
+        throw std::runtime_error("hệ đích 'windows-x64' chưa được hỗ trợ");
     }
-    Gen gen(program);
+    Gen gen(program, target);
     std::vector<std::uint8_t> code = gen.run();
     std::vector<std::uint8_t> image = vel::native::build_elf_x64(code, 0x400000,
                                                                  static_cast<std::size_t>(gen.bss_size()));

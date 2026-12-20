@@ -1,6 +1,6 @@
 # Đa nền tảng cho backend native: freestanding, bare-metal, Windows
 
-Trạng thái: bước A1, A2 và B0 xong. B0: `veldanc --native --target <hệ>` với `linux-x64` (mặc định), `baremetal-x64` và `windows-x64`; hai hệ sau báo `[NATIVE ERROR] ... chưa được hỗ trợ` và không tạo file. ELF Linux không đổi (112 ca giống baseline từng byte). Việc triển khai bare-metal và PE là các bước B1, C1 trở đi.
+Trạng thái: bước A1, A2, B0 và B1 xong. B0: `veldanc --native --target <hệ>` với `linux-x64` (mặc định), `baremetal-x64` và `windows-x64`; `windows-x64` vẫn báo `[NATIVE ERROR] ... chưa được hỗ trợ` và không tạo file. B1: `baremetal-x64` đã sinh ELF chạy được (xem mục "Kết quả B1"). ELF Linux không đổi (112 ca giống baseline từng byte). PE là bước C.
 
 ## Hiện trạng (đo trên mã nguồn)
 
@@ -36,6 +36,37 @@ Trạng thái: bước A1, A2 và B0 xong. B0: `veldanc --native --target <hệ>
    tham số rcx, rdx, r8, r9, shadow space 32 byte, stack căn 16. Gọi qua IAT.
    Cross-compile từ Linux chỉ cần bộ ghi PE (không cần máy Windows). Chạy native trên
    Windows cần thêm kiểm chứng trên máy Windows thật.
+
+## Kết quả B1 (bare-metal)
+
+Thiết kế đã triển khai trong `native_codegen.cpp` (nhánh `Target::BareMetalX64`; nhánh Linux giữ nguyên byte):
+
+- **Console:** `write` và `read` qua cổng serial COM1 (0x3F8 dữ liệu, 0x3FD trạng thái). Routine
+  `emit_bare_io` giữ quy ước thanh ghi của syscall (rsi, rdx, rdi được khôi phục; rcx, r11, rax
+  bị ghi như syscall Linux). `read` dừng ở `\n`, ở Ctrl-D (EOF như tty) hoặc khi đủ số byte yêu cầu.
+- **Thoát:** `exit` nhảy tới `cli; hlt` (lặp). Không có mã thoát để trả về; mã thoát không quan sát được.
+- **Heap:** bump allocator trong BSS (4 MiB), cộng danh sách khối trống first-fit. `raw_free` đưa khối
+  vào danh sách trống thay cho `munmap`. Kiểm tra double free vẫn hoạt động (danh sách khối sống).
+- **Stack:** 64 KiB trong BSS, `rsp` đặt ở đầu `_start`.
+- **Builtin cần hệ điều hành:** `revelation<->read_archive`, `revelation<->inscribe_archive`,
+  `revelation<->inscribe_bytes`, `revelation<->inscribe_heap`, `invocation_count`,
+  `invocation_arguments` báo `[NATIVE ERROR] ... cần hệ điều hành` lúc biên dịch.
+
+Kiểm chứng (`tests/baremetal_test.py`, chạy bằng Python có `unicorn`; không có thì bỏ qua):
+
+- 24 ca `tests/native` có `.expected` chạy trong Unicorn, stdout khớp từng byte (kể cả `read_line` với `.stdin`).
+- 3 ca dùng builtin file/argv bị từ chối lúc biên dịch.
+- Đối chiếu thêm (không nằm trong bộ repo): 94 ca khớp đầu ra với bản Linux, 13 ca lỗi lúc chạy khớp thông báo lỗi Linux,
+  64 ca lỗi lúc biên dịch trùng với Linux.
+- 112 ELF Linux vẫn giống baseline từng byte; `bootstrap.sh` vẫn BOOTSTRAP OK.
+
+Giới hạn đã biết (ghi nhận, không sửa trong B1):
+
+- Không có MMU, nên không có bẫy truy cập bộ nhớ đã giải phóng. `test_heap_use_after_free`
+  trên Linux bị SIGSEGV (do `munmap`); trên bare-metal chương trình đọc giá trị cũ (0) và thoát bình thường.
+  Đây là khác biệt có chủ đích cho đến khi có kiểm tra vùng sống.
+- Không có EOF thật trên cổng serial: đọc hết dữ liệu nhập thì người dùng phải gõ Ctrl-D.
+- Selfhost (`selfhost/native/`) chưa có cờ `--target`. Chỉ backend C++ hỗ trợ bare-metal.
 
 ## Thứ tự và cổng kiểm chứng
 
