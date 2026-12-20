@@ -145,9 +145,21 @@ bool Parser::structural_keyword_needs_prefix(lexer::TokenType type, std::string&
     return true;                                   // Nấc 1: cần prefix
 }
 
+// Lỗi 'xung đột quyền năng': 'sanction' và 'genesis' đứng liền nhau mà không có '->+<-'.
+std::string Parser::fused_conflict_message() const {
+    int line = tokens_[pos_].line;
+    return "[POWER CONFLICT] xung đột quyền năng tại dòng " + std::to_string(line) +
+           ": 'sanction' và 'genesis' không được đứng liền nhau. Nối bằng '->+<-': "
+           "sanction ->+<- genesis <từ khóa> ...";
+}
+
 // 'sanction ->+<- genesis <từ khóa>': cấp phép ngầm đúng câu lệnh kế tiếp (thay cho tiền tố genesis).
 void Parser::begin_keyword_license() {
+    if (check(lexer::TokenType::SanctionPrefix) && peek_at(1).type == lexer::TokenType::Genesis) {
+        throw std::runtime_error(fused_conflict_message());
+    }
     if (!(check(lexer::TokenType::SanctionPrefix) && peek_at(1).type == lexer::TokenType::InlineSanction)) return;
+    bridge_line_ = peek().line;
     advance();
     advance();
     if (!match(lexer::TokenType::Genesis)) unexpected();
@@ -271,7 +283,11 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
             continue;
         }
 
+        if (check(lexer::TokenType::SanctionPrefix) && peek_at(1).type == lexer::TokenType::Genesis) {
+            throw std::runtime_error(fused_conflict_message());
+        }
         if (check(lexer::TokenType::SanctionPrefix) && peek_at(1).type == lexer::TokenType::InlineSanction) {
+            bridge_line_ = peek().line;
             advance();
             advance();
             if (!match(lexer::TokenType::Genesis)) unexpected();
@@ -999,6 +1015,7 @@ std::unique_ptr<ast::Node> Parser::assignment() {
     if (left && is_lvalue(left.get())) {
         if (match(lexer::TokenType::Assign)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::Assign;
             bin->left = std::move(left);
             bin->right = assignment();
@@ -1006,6 +1023,7 @@ std::unique_ptr<ast::Node> Parser::assignment() {
         }
         if (match(lexer::TokenType::AddAssign)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::AddAssign;
             bin->left = std::move(left);
             bin->right = assignment();
@@ -1013,6 +1031,7 @@ std::unique_ptr<ast::Node> Parser::assignment() {
         }
         if (match(lexer::TokenType::SubAssign)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::SubAssign;
             bin->left = std::move(left);
             bin->right = assignment();
@@ -1020,6 +1039,7 @@ std::unique_ptr<ast::Node> Parser::assignment() {
         }
         if (match(lexer::TokenType::MulAssign)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::MulAssign;
             bin->left = std::move(left);
             bin->right = assignment();
@@ -1027,6 +1047,7 @@ std::unique_ptr<ast::Node> Parser::assignment() {
         }
         if (match(lexer::TokenType::DivAssign)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::DivAssign;
             bin->left = std::move(left);
             bin->right = assignment();
@@ -1034,6 +1055,7 @@ std::unique_ptr<ast::Node> Parser::assignment() {
         }
         if (match(lexer::TokenType::ModAssign)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::ModAssign;
             bin->left = std::move(left);
             bin->right = assignment();
@@ -1047,6 +1069,7 @@ std::unique_ptr<ast::Node> Parser::or_expr() {
     auto left = and_expr();
     while (match(lexer::TokenType::OrKw)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
+        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         bin->op = ast::BinaryOp::Or;
         bin->left = std::move(left);
         bin->right = and_expr();
@@ -1059,6 +1082,7 @@ std::unique_ptr<ast::Node> Parser::and_expr() {
     auto left = bitwise_or_expr();
     while (match(lexer::TokenType::AndKw)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
+        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         bin->op = ast::BinaryOp::And;
         bin->left = std::move(left);
         bin->right = bitwise_or_expr();
@@ -1071,6 +1095,7 @@ std::unique_ptr<ast::Node> Parser::bitwise_or_expr() {
     auto left = bitwise_xor_expr();
     while (match(lexer::TokenType::BitOr)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
+        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         bin->op = ast::BinaryOp::BitOr;
         bin->left = std::move(left);
         bin->right = bitwise_xor_expr();
@@ -1083,6 +1108,7 @@ std::unique_ptr<ast::Node> Parser::bitwise_xor_expr() {
     auto left = bitwise_and_expr();
     while (match(lexer::TokenType::BitXor)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
+        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         bin->op = ast::BinaryOp::BitXor;
         bin->left = std::move(left);
         bin->right = bitwise_and_expr();
@@ -1095,6 +1121,7 @@ std::unique_ptr<ast::Node> Parser::bitwise_and_expr() {
     auto left = shift_expr();
     while (match(lexer::TokenType::BitAnd)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
+        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         bin->op = ast::BinaryOp::BitAnd;
         bin->left = std::move(left);
         bin->right = shift_expr();
@@ -1108,12 +1135,14 @@ std::unique_ptr<ast::Node> Parser::shift_expr() {
     while (true) {
         if (match(lexer::TokenType::Shl)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::Shl;
             bin->left = std::move(left);
             bin->right = comparison();
             left = std::move(bin);
         } else if (match(lexer::TokenType::Shr)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
+            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::Shr;
             bin->left = std::move(left);
             bin->right = comparison();
@@ -1130,6 +1159,7 @@ std::unique_ptr<ast::Node> Parser::comparison() {
     while (match(lexer::TokenType::Lt) || match(lexer::TokenType::Gt) || match(lexer::TokenType::Le) ||
            match(lexer::TokenType::Ge) || match(lexer::TokenType::Eq) || match(lexer::TokenType::Ne)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
+        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         lexer::TokenType t = prev().type;
         if (t == lexer::TokenType::Lt) bin->op = ast::BinaryOp::Lt;
         else if (t == lexer::TokenType::Gt) bin->op = ast::BinaryOp::Gt;
@@ -1148,6 +1178,7 @@ std::unique_ptr<ast::Node> Parser::term() {
     auto left = factor();
     while (match(lexer::TokenType::Add) || match(lexer::TokenType::Sub)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
+        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         bin->op = prev().type == lexer::TokenType::Add ? ast::BinaryOp::Add : ast::BinaryOp::Sub;
         bin->left = std::move(left);
         bin->right = factor();
@@ -1160,6 +1191,7 @@ std::unique_ptr<ast::Node> Parser::factor() {
     auto left = unary();
     while (match(lexer::TokenType::Mul) || match(lexer::TokenType::Div) || match(lexer::TokenType::Mod)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
+        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         if (prev().type == lexer::TokenType::Mul) bin->op = ast::BinaryOp::Mul;
         else if (prev().type == lexer::TokenType::Div) bin->op = ast::BinaryOp::Div;
         else bin->op = ast::BinaryOp::Mod;
@@ -1580,7 +1612,8 @@ static void validate_expression(ast::Node* node, const SanctionContext& ctx) {
             validate_expression(expr->left.get(), ctx);
             validate_expression(expr->right.get(), ctx);
             std::string sanction = operator_sanction_name(expr->op);
-            if (!sanction.empty() && !ctx.ops_all && ctx.operators.find(sanction) == ctx.operators.end()) {
+            if (!sanction.empty() && !ctx.ops_all && !static_cast<ast::BinaryExprNode*>(node)->bridged &&
+                ctx.operators.find(sanction) == ctx.operators.end()) {
                 throw std::runtime_error("operator '" + sanction + "' is not sanctioned; add 'Sanction: " + sanction + ";'");
             }
             break;

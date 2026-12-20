@@ -120,6 +120,7 @@ struct VarDeclNode : Node {
 
 struct BinaryExprNode : Node {
     BinaryOp op;
+    bool bridged = false;  // toán tử cùng dòng với '->+<-' gần nhất: được cấp phép ngầm
     std::unique_ptr<Node> left;
     std::unique_ptr<Node> right;
     BinaryExprNode() : Node(NodeKind::BinaryExpr) {}

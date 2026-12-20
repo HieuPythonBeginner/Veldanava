@@ -40,7 +40,7 @@ establish origin_integer32 MODB = 14673752;    // hàm module: MODMAX * 6 ô (mo
 establish origin_integer32 MODMAX = 512;
 establish origin_integer32 FVB = 15076824;         // phạm vi của trường lớp, theo chỉ số bản ghi FLB: FLMAX ô
 establish origin_integer32 tc_cur_cls = 2000000000; // lớp đang kiểm (thân genus); 2000000000 = ngoài lớp
-establish origin_integer32 TC_END = 15085080;
+establish origin_integer32 TC_END = 15285080;   // = TLB + TMAX (bảng dòng token tại TLB, xem parser.veldanava)
 
 // Trạng thái văn bản.
 establish origin_integer32 tx_top = 0;          // ô tiếp theo trong TXA (tính từ TXA)

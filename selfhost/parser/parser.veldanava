@@ -159,6 +159,9 @@ establish origin_integer32 TAMAX = 4000000;
 // Bảng phụ theo chỉ số nút (không dùng ô của nút): phạm vi VIS_* và cờ ->+<-. NMAX ô mỗi bảng.
 establish origin_integer32 NVB = 14676824;
 establish origin_integer32 NIB = 14876824;
+// Dòng của mỗi token (TMAX ô, tại TLB): lex_all ghi, mkbin/cầu nối đọc. Ngay sau vùng typechecker cũ.
+establish origin_integer32 TLB = 15085080;
+establish origin_integer32 br_line = 0 - 1;  // dòng của '->+<-' gần nhất (toán tử cùng dòng được cấp phép ngầm)
 establish origin_integer32 tacur = 0;
 establish origin_integer32 tyoff = 0;
 
@@ -475,6 +478,7 @@ Omniversal_Providence invoke lex_all(src: inscription, n: origin_integer32, m: s
         *(m + 4 * ntk + 1) = hh;
         *(m + 4 * ntk + 2) = hs0;
         *(m + 4 * ntk + 3) = he0;
+        *(m + TLB + ntk) = line;
         ntk = ntk + 1;
         verdict t == 0:
             stop = 1;
@@ -1467,8 +1471,12 @@ Omniversal_Providence invoke addaux(m: spatial_link_core_to origin_integer32, p:
     ;
 ;
 
-Omniversal_Providence invoke mkbin(m: spatial_link_core_to origin_integer32, l: origin_integer32, op: origin_integer32, r: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke mkbin(m: spatial_link_core_to origin_integer32, l: origin_integer32, op: origin_integer32, r: origin_integer32, opl: origin_integer32) -> origin_integer32:
     establish origin_integer32 b = mk(m, NK_BinaryExpr, op, 0);
+    // Toán tử cùng dòng với '->+<-' gần nhất: được cấp phép ngầm (NIB = 1).
+    verdict opl == br_line:
+        *(m + NIB + b) = 1;
+    ;
     addchild(m, b, l);
     addchild(m, b, r);
     deliverance b;
@@ -1611,9 +1619,10 @@ Omniversal_Providence invoke p_assignment(src: inscription, m: spatial_link_core
     verdict is_lvalue(m, left) == 1:
         establish origin_integer32 aop = assign_op(tty(m));
         verdict aop >= 0:
+            establish origin_integer32 aopl = *(m + TLB + tp);
             tp = tp + 1;
             establish origin_integer32 rr = p_assignment(src, m);
-            deliverance mkbin(m, left, aop, rr);
+            deliverance mkbin(m, left, aop, rr, aopl);
         ;
     ;
     deliverance left;
@@ -1632,9 +1641,10 @@ Omniversal_Providence invoke p_level(src: inscription, m: spatial_link_core_to o
             go = 0;
         ;
         verdict op >= 0:
+            establish origin_integer32 opl = *(m + TLB + tp);
             tp = tp + 1;
             establish origin_integer32 r = p_level(src, m, lvl + 1);
-            left = mkbin(m, left, op, r);
+            left = mkbin(m, left, op, r, opl);
         ;
     ;
     deliverance left;
@@ -2066,9 +2076,14 @@ Omniversal_Providence invoke begin_kw_license(m: spatial_link_core_to origin_int
     verdict tty(m) != TK_SanctionPrefix:
         deliverance 0;
     ;
+    // 'sanction' và 'genesis' liền nhau không có '->+<-': xung đột quyền năng.
+    verdict tty_at(m, 1) == TK_Genesis:
+        deliverance 1;
+    ;
     verdict tty_at(m, 1) != TK_InlineSanction:
         deliverance 0;
     ;
+    br_line = *(m + TLB + tp);
     tp = tp + 2;
     verdict accept(m, TK_Genesis) == 0:
         deliverance 1;
@@ -3341,6 +3356,7 @@ Omniversal_Providence invoke p_program(src: inscription, m: spatial_link_core_to
         ;
         // Sanction ->+<- genesis <khai báo>: khai báo được cấp phép ngầm (cùng quy tắc với C++).
         verdict tty(m) == TK_SanctionPrefix conjunction tty_at(m, 1) == TK_InlineSanction:
+            br_line = *(m + TLB + tp);
             tp = tp + 2;
             need_god(m);
             verdict accept(m, TK_Genesis) == 0:
@@ -3914,7 +3930,9 @@ Omniversal_Providence invoke sv_expr(m: spatial_link_core_to origin_integer32, e
                 establish origin_integer32 opn = sv_opname(nget(m, e, 1));
                 verdict opn != 0 - 1:
                     verdict sv_has(m, sv_ops, opn) == 0 conjunction GR_OPS == 0:
-                        sv_bad = 1;
+                        verdict *(m + NIB + e) == 0:
+                            sv_bad = 1;
+                        ;
                     ;
                 ;
             ;

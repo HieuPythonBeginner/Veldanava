@@ -202,7 +202,9 @@ Omniversal_Providence invoke tc_validate_expr(m: spatial_link_core_to origin_int
         establish origin_integer32 need = tc_op_need(op);
         verdict need > 0:
             verdict tc_op_has(m, tc_op_hash(m, need)) == 0 conjunction GR_OPS == 0:
-                tc_err(tc_ms(m, "Operator not sanctioned: ", tc_op_name(m, need)));
+                verdict *(m + NIB + n) == 0:
+                    tc_err(tc_ms(m, "Operator not sanctioned: ", tc_op_name(m, need)));
+                ;
             ;
         ;
         verdict op == BO_Assign:

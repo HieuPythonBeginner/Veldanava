@@ -24,6 +24,7 @@ private:
     bool in_class_body_ = false;
     // Phạm vi đã đọc cho field, chờ genesis_statement áp vào VarDecl.
     ast::Visibility pending_vis_ = ast::Visibility::None;
+    int bridge_line_ = -1;  // dòng của '->+<-' gần nhất (toán tử cùng dòng được cấp phép ngầm)
     bool pending_inline_sanction_ = false;  // đặt bởi 'Sanction ->+<- genesis', đọc trong genesis_declaration
     std::unordered_set<std::string> genesis_keywords_;
 
@@ -84,6 +85,7 @@ private:
     bool structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out);
     bool structural_keyword_name(lexer::TokenType type, std::string& kw_out);
     void begin_keyword_license();
+    std::string fused_conflict_message() const;
     bool keyword_prefix_missing(std::string& need_kw);
     std::string kw_license_;  // từ khóa vừa được cấp phép bởi 'sanction ->+<- genesis' (dùng một lần)
 
