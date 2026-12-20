@@ -1,6 +1,6 @@
 # Đa nền tảng cho backend native: freestanding, bare-metal, Windows
 
-Trạng thái: bước A1 và A2 xong. A1: mọi lệnh `syscall` đi qua `sys_insn()`. A2: số hiệu gom vào enum `Sys` và hàm `sys_nr()` (18 chỗ gọi). ELF Linux không đổi: 112 ca giống hệt baseline từng byte, 64 ca lỗi giống mã thoát, `bootstrap.sh` đạt điểm cố định. Bộ tự host (`selfhost/native/`) chưa đổi, nên chưa có đường cho hệ điều hành khác. Các bước B, C chưa làm.
+Trạng thái: bước A1, A2 và B0 xong. B0: `veldanc --native --target <hệ>` với `linux-x64` (mặc định), `baremetal-x64` và `windows-x64`; hai hệ sau báo `[NATIVE ERROR] ... chưa được hỗ trợ` và không tạo file. ELF Linux không đổi (112 ca giống baseline từng byte). Việc triển khai bare-metal và PE là các bước B1, C1 trở đi.
 
 ## Hiện trạng (đo trên mã nguồn)
 

@@ -34,6 +34,7 @@ int main(int argc, char** argv) {
     // Không có --native thì chạy bằng VM như trước.
     std::string native_out;
     bool native_mode = false;
+    std::string target_name;  // rỗng = mặc định linux-x64
     std::vector<std::string> program_args;
     for (int i = 2; i < argc; ++i) {
         std::string a = argv[i];
@@ -41,6 +42,8 @@ int main(int argc, char** argv) {
             native_mode = true;
         } else if (a == "-o" && i + 1 < argc) {
             native_out = argv[++i];
+        } else if (a == "--target" && i + 1 < argc) {
+            target_name = argv[++i];
         } else if (a == "--") {
             for (int j = i + 1; j < argc; ++j) program_args.push_back(argv[j]);
             break;
@@ -52,6 +55,18 @@ int main(int argc, char** argv) {
     if (native_mode && native_out.empty()) {
         std::cerr << "Error: --native cần -o <file thực thi>\n";
         return 1;
+    }
+    native::Target native_target = native::Target::LinuxX64;
+    if (!target_name.empty()) {
+        if (!native_mode) {
+            std::cerr << "Error: --target chỉ dùng cùng --native\n";
+            return 1;
+        }
+        if (!native::parse_target(target_name, native_target)) {
+            std::cerr << "Error: hệ đích không hợp lệ '" << target_name
+                      << "' (linux-x64, baremetal-x64, windows-x64)\n";
+            return 1;
+        }
     }
     if (argc > 1) {
         std::string filepath = argv[1];
@@ -147,7 +162,7 @@ int main(int argc, char** argv) {
             
             if (native_mode) {
                 try {
-                    native::compile_to_elf(program.get(), native_out);
+                    native::compile_to_elf(program.get(), native_out, native_target);
                 } catch (const exception& e) {
                     cerr << "[NATIVE ERROR] " << e.what() << "\n";
                     return 1;

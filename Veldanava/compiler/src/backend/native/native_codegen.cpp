@@ -3051,7 +3051,19 @@ private:
 
 }  // namespace
 
-void compile_to_elf(ast::ProgramNode* program, const std::filesystem::path& out_path) {
+bool parse_target(const std::string& name, Target& out) {
+    if (name == "linux-x64") { out = Target::LinuxX64; return true; }
+    if (name == "baremetal-x64") { out = Target::BareMetalX64; return true; }
+    if (name == "windows-x64") { out = Target::WindowsX64; return true; }
+    return false;
+}
+
+void compile_to_elf(ast::ProgramNode* program, const std::filesystem::path& out_path, Target target) {
+    if (target != Target::LinuxX64) {
+        throw std::runtime_error(std::string("hệ đích '") +
+                                 (target == Target::BareMetalX64 ? "baremetal-x64" : "windows-x64") +
+                                 "' chưa được hỗ trợ");
+    }
     Gen gen(program);
     std::vector<std::uint8_t> code = gen.run();
     std::vector<std::uint8_t> image = vel::native::build_elf_x64(code, 0x400000,
