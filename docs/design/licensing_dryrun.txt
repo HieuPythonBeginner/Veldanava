@@ -1,0 +1,1359 @@
+modules/chain.veldanava
+    Sanction: + Sanc_invoke cardinality;
+    Sanction: + Sanc_invoke fragment;
+    Sanction: + Sanc_invoke seek_rune;
+    Sanction: + Sanc_invoke rune_at;
+    Sanction: + Sanc_invoke rune_fusion;
+    Sanction: + Sanc_invoke concordance;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+modules/math.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke abs;
+    Sanction: + Sanc_invoke min;
+    Sanction: + Sanc_invoke max;
+    Sanction: + Sanc_invoke floor;
+    Sanction: + Sanc_invoke ceil;
+    Sanction: + Sanc_invoke sqrt;
+    Sanction: + Sanc_invoke pow;
+    Sanction: + Sanc_invoke sin;
+    Sanction: + Sanc_invoke cos;
+    Sanction: + Sanc_invoke tan;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Genesis: -> tạo mới)
+modules/origin_integer.veldanava
+    Sanction: + Sanc_invoke to_inscription;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+modules/revelation.veldanava
+    Sanction: + Sanc_invoke receive_line;
+    Sanction: + Sanc_invoke inscribe_archive;
+    Sanction: + Sanc_invoke read_archive;
+    Sanction: + Sanc_invoke inscribe_bytes;
+    Sanction: + Sanc_invoke inscribe_heap;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/lexer/lexer.veldanava
+    Sanction: + establish;
+selfhost/native/cg_asm.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke cg_b;
+    Sanction: + Sanc_invoke cg_imm32;
+    Sanction: + Sanc_invoke cg_imm64;
+    Sanction: + Sanc_invoke cg_new_label;
+    Sanction: + Sanc_invoke cg_bind;
+    Sanction: + Sanc_invoke cg_label_ref;
+    Sanction: + Sanc_invoke cg_jmp;
+    Sanction: + Sanc_invoke cg_jcc;
+    Sanction: + Sanc_invoke cg_call;
+    Sanction: + Sanc_invoke cg_data_string;
+    Sanction: + Sanc_invoke cg_data_ref;
+    Sanction: + Sanc_invoke cg_bss_ref;
+    Sanction: + Sanc_invoke cg_lea_rax_data;
+    Sanction: + Sanc_invoke cg_lea_rsi_data;
+    Sanction: + Sanc_invoke cg_write_stdout;
+    Sanction: + Sanc_invoke cg_patch32;
+    Sanction: + Sanc_invoke cg_finish;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/native/cg_core.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke cg_qual;
+    Sanction: + Sanc_invoke cg_init;
+    Sanction: + Sanc_invoke cg_fail;
+    Sanction: + Sanc_invoke cg_is_int;
+    Sanction: + Sanc_invoke cg_wide;
+    Sanction: + Sanc_invoke cg_push_val;
+    Sanction: + Sanc_invoke cg_fn_add;
+    Sanction: + Sanc_invoke cg_fn_find;
+    Sanction: + Sanc_invoke cg_nname;
+    Sanction: + Sanc_invoke cg_mov_rax_imm;
+    Sanction: + Sanc_invoke cg_is_strlit;
+    Sanction: + Sanc_invoke cg_is_min_lit;
+    Sanction: + Sanc_invoke cg_expr;
+    Sanction: + Sanc_invoke cg_binary;
+    Sanction: + Sanc_invoke cg_movsxd_eax;
+    Sanction: + Sanc_invoke cg_div_sequence;
+    Sanction: + Sanc_invoke cg_unary;
+    Sanction: + Sanc_invoke cg_plain_intrinsic;
+    Sanction: + Sanc_invoke cg_is_opt;
+    Sanction: + Sanc_invoke cg_type_arg;
+    Sanction: + Sanc_invoke cg_opt_match;
+    Sanction: + Sanc_invoke cg_option_builtin;
+    Sanction: + Sanc_invoke cg_recog_payload;
+    Sanction: + Sanc_invoke cg_recognition;
+    Sanction: + Sanc_invoke cg_fstring;
+    Sanction: + Sanc_invoke cg_call_expr;
+    Sanction: + Sanc_invoke cg_write_text;
+    Sanction: + Sanc_invoke cg_write_lit;
+    Sanction: + Sanc_invoke cg_print_value;
+    Sanction: + Sanc_invoke cg_stmt;
+    Sanction: + Sanc_invoke cg_epilogue;
+    Sanction: + Sanc_invoke cg_function;
+    Sanction: + Sanc_invoke cg_start;
+    Sanction: + Sanc_invoke cg_math_body;
+    Sanction: + Sanc_invoke cg_uses_math;
+    Sanction: + Sanc_invoke cg_sym_pick;
+    Sanction: + Sanc_invoke cg_mod_key;
+    Sanction: + Sanc_invoke cg_mod_add;
+    Sanction: + Sanc_invoke cg_incorporate_mod;
+    Sanction: + Sanc_invoke cg_math_module_text;
+    Sanction: + Sanc_invoke cg_program;
+    Sanction: + Sanc_invoke cg_emit_all;
+    Sanction: + Sanc_invoke cg_load_local;
+    Sanction: + Sanc_invoke cg_store_local;
+    Sanction: + Sanc_invoke cg_sc_push;
+    Sanction: + Sanc_invoke cg_sc_pop;
+    Sanction: + Sanc_invoke cg_lt_add;
+    Sanction: + Sanc_invoke cg_find_local;
+    Sanction: + Sanc_invoke cg_find_scoped;
+    Sanction: + Sanc_invoke cg_new_slot;
+    Sanction: + Sanc_invoke cg_assignable;
+    Sanction: + Sanc_invoke cg_cond_false;
+    Sanction: + Sanc_invoke cg_vardecl;
+    Sanction: + Sanc_invoke cg_if;
+    Sanction: + Sanc_invoke cg_while;
+    Sanction: + Sanc_invoke cg_logical;
+    Sanction: + Sanc_invoke cg_assign;
+    Sanction: + Sanc_invoke cg_compare;
+    Sanction: + Sanc_invoke cg_stmt_known;
+    Sanction: + Sanc_invoke cg_arith;
+    Sanction: + Sanc_invoke cg_compound;
+    Sanction: + Sanc_invoke cg_lit_limbs;
+    Sanction: + Sanc_invoke cg_mov_rax_lit;
+    Sanction: + Sanc_invoke cg_find_global;
+    Sanction: + Sanc_invoke cg_resolve;
+    Sanction: + Sanc_invoke cg_r_base;
+    Sanction: + Sanc_invoke cg_var_type;
+    Sanction: + Sanc_invoke cg_load_global;
+    Sanction: + Sanc_invoke cg_store_global;
+    Sanction: + Sanc_invoke cg_load_var;
+    Sanction: + Sanc_invoke cg_store_var;
+    Sanction: + Sanc_invoke cg_gt_add;
+    Sanction: + Sanc_invoke cg_global_one;
+    Sanction: + Sanc_invoke cg_global_inits;
+    Sanction: + Sanc_invoke cg_for;
+    Sanction: + Sanc_invoke cg_tname;
+    Sanction: + Sanc_invoke cg_switch;
+    Sanction: + Sanc_invoke cg_lea_local;
+    Sanction: + Sanc_invoke cg_lt_add_arr;
+    Sanction: + Sanc_invoke cg_count_children;
+    Sanction: + Sanc_invoke cg_declare_array;
+    Sanction: + Sanc_invoke cg_declare_array64;
+    Sanction: + Sanc_invoke cg_elem_type;
+    Sanction: + Sanc_invoke cg_index_addr;
+    Sanction: + Sanc_invoke cg_is_pair;
+    Sanction: + Sanc_invoke cg_load_local_rdx;
+    Sanction: + Sanc_invoke cg_store_local_rdx;
+    Sanction: + Sanc_invoke cg_lea_local_rdx;
+    Sanction: + Sanc_invoke cg_new_var;
+    Sanction: + Sanc_invoke cg_check_access;
+    Sanction: + Sanc_invoke cg_deref;
+    Sanction: + Sanc_invoke cg_addr_of;
+    Sanction: + Sanc_invoke cg_param_slots;
+    Sanction: + Sanc_invoke cg_is_ptr;
+    Sanction: + Sanc_invoke cg_scale4_rcx;
+    Sanction: + Sanc_invoke cg_ptr_arith;
+    Sanction: + Sanc_invoke cg_heap_call;
+    Sanction: + Sanc_invoke cg_is_arr_type;
+    Sanction: + Sanc_invoke cg_first_arg;
+    Sanction: + Sanc_invoke cg_count_args;
+    Sanction: + Sanc_invoke cg_is_str;
+    Sanction: + Sanc_invoke cg_two_strings;
+    Sanction: + Sanc_invoke cg_emit_open_write;
+    Sanction: + Sanc_invoke cg_read_archive;
+    Sanction: + Sanc_invoke cg_io_call;
+    Sanction: + Sanc_invoke cg_gptr_elem_ok;
+    Sanction: + Sanc_invoke cg_gptr_ok;
+    Sanction: + Sanc_invoke cg_addr_depth;
+    Sanction: + Sanc_invoke cg_stack_depth;
+    Sanction: + Sanc_invoke cg_cardinality;
+    Sanction: + Sanc_invoke cg_array_return;
+    Sanction: + Sanc_invoke cg_push_array_arg;
+    Sanction: + Sanc_invoke cg_declare_array_call;
+    Sanction: + Sanc_invoke cg_make_desc;
+    Sanction: + Sanc_invoke cg_global_arr;
+    Sanction: + Sanc_invoke cg_global_ptr;
+    Sanction: + Sanc_invoke cg_push_arr_emit;
+    Sanction: + Sanc_invoke cg_global_arr_top;
+    Sanction: + Sanc_invoke cg_global_scalar;
+    Sanction: + Sanc_invoke cg_param_at;
+    Sanction: + Sanc_invoke cg_cls_find;
+    Sanction: + Sanc_invoke cg_method_key;
+    Sanction: + Sanc_invoke cg_class_add;
+    Sanction: + Sanc_invoke cg_fld_index;
+    Sanction: + Sanc_invoke cg_is_cls_entry;
+    Sanction: + Sanc_invoke cg_cls_local;
+    Sanction: + Sanc_invoke cg_recv_is_cls;
+    Sanction: + Sanc_invoke cg_cls_base;
+    Sanction: + Sanc_invoke cg_field_read;
+    Sanction: + Sanc_invoke cg_field_write;
+    Sanction: + Sanc_invoke cg_push_cls_arg;
+    Sanction: + Sanc_invoke cg_push_one;
+    Sanction: + Sanc_invoke cg_method_call;
+    Sanction: + Sanc_invoke cg_declare_cls;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/native/cg_layout.veldanava
+    Sanction: + establish;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+selfhost/native/cg_main.veldanava
+    Sanction: + establish;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/native/cg_rt.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke cg_newline_text;
+    Sanction: + Sanc_invoke cg_die_with;
+    Sanction: + Sanc_invoke cg_test_rax;
+    Sanction: + Sanc_invoke cg_runtime;
+    Sanction: + Sanc_invoke cg_emit_print_int;
+    Sanction: + Sanc_invoke cg_emit_raw_alloc;
+    Sanction: + Sanc_invoke cg_emit_raw_free;
+    Sanction: + Sanc_invoke cg_emit_str_concat;
+    Sanction: + Sanc_invoke cg_emit_cstr;
+    Sanction: + Sanc_invoke cg_emit_pack;
+    Sanction: + Sanc_invoke cg_emit_read_line;
+    Sanction: + Sanc_invoke cg_emit_write_all;
+    Sanction: + Sanc_invoke cg_emit_str_index;
+    Sanction: + Sanc_invoke cg_emit_int_to_str;
+    Sanction: + Sanc_invoke cg_emit_die;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/native/elf_writer.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke elf_put;
+    Sanction: + Sanc_invoke elf_header;
+    Sanction: + Sanc_invoke elf_build;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+selfhost/native/test_asm_main.veldanava
+    Sanction: + establish;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/native/test_rt_main.veldanava
+    Sanction: + establish;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/ownership/cases/c01_break_leak.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c02_continue_leak.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c03_break_ok.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c04_traverse_ok.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c05_switch_default_ok.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c06_switch_missing_free.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c07_and_side_effect.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c08_if_chain_free.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c09_if_chain_mismatch.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c10_discard_call.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c11_return_owned_nested.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c12_move_chain.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c13_move_then_free_old.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c14_reassign_after_free_ok.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c15_while_realloc_ok.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c16_nested_scope_leak.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c17_param_borrow_ok.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c18_return_in_loop_leak.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c19_top_level_leak.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c20_helper_ok.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c21_free_zero_ok.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c22_raw_free_expr.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c23_break_in_switch_in_loop_leak.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c24_switch_break_ok.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c25_double_free_branch.veldanava
+    Sanction: + establish;
+selfhost/ownership/cases/c26_pass_owned_to_user_fn_borrow.veldanava
+    Sanction: + establish;
+selfhost/ownership/heap_ownership.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke ho_eqlit;
+    Sanction: + Sanc_invoke ho_wlen;
+    Sanction: + Sanc_invoke ho_neq;
+    Sanction: + Sanc_invoke ho_child;
+    Sanction: + Sanc_invoke ho_isptr;
+    Sanction: + Sanc_invoke ho_char;
+    Sanction: + Sanc_invoke ho_name;
+    Sanction: + Sanc_invoke ho_where;
+    Sanction: + Sanc_invoke ho_emit;
+    Sanction: + Sanc_invoke ho_fail;
+    Sanction: + Sanc_invoke ho_snap;
+    Sanction: + Sanc_invoke ho_snap_load;
+    Sanction: + Sanc_invoke ho_snap_diff;
+    Sanction: + Sanc_invoke ho_lpush;
+    Sanction: + Sanc_invoke ho_newid;
+    Sanction: + Sanc_invoke ho_nspush;
+    Sanction: + Sanc_invoke ho_owpush;
+    Sanction: + Sanc_invoke ho_push;
+    Sanction: + Sanc_invoke ho_pop;
+    Sanction: + Sanc_invoke ho_leak_from;
+    Sanction: + Sanc_invoke ho_resolve;
+    Sanction: + Sanc_invoke ho_tracked;
+    Sanction: + Sanc_invoke ho_use_check;
+    Sanction: + Sanc_invoke ho_add_param;
+    Sanction: + Sanc_invoke ho_eval;
+    Sanction: + Sanc_invoke ho_andor;
+    Sanction: + Sanc_invoke ho_bind;
+    Sanction: + Sanc_invoke ho_call;
+    Sanction: + Sanc_invoke ho_eval_args;
+    Sanction: + Sanc_invoke ho_retowned;
+    Sanction: + Sanc_invoke ho_canon;
+    Sanction: + Sanc_invoke ho_is_zero;
+    Sanction: + Sanc_invoke ho_assign;
+    Sanction: + Sanc_invoke ho_declare;
+    Sanction: + Sanc_invoke ho_merge;
+    Sanction: + Sanc_invoke ho_run_branch;
+    Sanction: + Sanc_invoke ho_if;
+    Sanction: + Sanc_invoke ho_cx_push;
+    Sanction: + Sanc_invoke ho_req_cs;
+    Sanction: + Sanc_invoke ho_req_snap;
+    Sanction: + Sanc_invoke ho_loop;
+    Sanction: + Sanc_invoke ho_switch;
+    Sanction: + Sanc_invoke ho_jump;
+    Sanction: + Sanc_invoke ho_return;
+    Sanction: + Sanc_invoke ho_stmt;
+    Sanction: + Sanc_invoke ho_known_stmt;
+    Sanction: + Sanc_invoke ho_process;
+    Sanction: + Sanc_invoke ho_collect;
+    Sanction: + Sanc_invoke ho_collect_node;
+    Sanction: + Sanc_invoke ho_reset;
+    Sanction: + Sanc_invoke ho_check_fn;
+    Sanction: + Sanc_invoke ho_check_top;
+    Sanction: + Sanc_invoke ho_check_all;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/ownership/normal_ownership.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke no_qlen;
+    Sanction: + Sanc_invoke no_qeq;
+    Sanction: + Sanc_invoke no_failmsg;
+    Sanction: + Sanc_invoke no_msg2;
+    Sanction: + Sanc_invoke no_kid;
+    Sanction: + Sanc_invoke no_nkids;
+    Sanction: + Sanc_invoke no_last;
+    Sanction: + Sanc_invoke no_newty;
+    Sanction: + Sanc_invoke no_tkind;
+    Sanction: + Sanc_invoke no_tin;
+    Sanction: + Sanc_invoke no_pointee;
+    Sanction: + Sanc_invoke no_tapfx;
+    Sanction: + Sanc_invoke no_parse_ty;
+    Sanction: + Sanc_invoke no_vname;
+    Sanction: + Sanc_invoke no_vtype;
+    Sanction: + Sanc_invoke no_vmut;
+    Sanction: + Sanc_invoke no_vbor;
+    Sanction: + Sanc_invoke no_vdep;
+    Sanction: + Sanc_invoke no_setbor;
+    Sanction: + Sanc_invoke no_lookup;
+    Sanction: + Sanc_invoke no_push;
+    Sanction: + Sanc_invoke no_declare;
+    Sanction: + Sanc_invoke no_pop;
+    Sanction: + Sanc_invoke no_check_direct;
+    Sanction: + Sanc_invoke no_is_lval;
+    Sanction: + Sanc_invoke no_lname;
+    Sanction: + Sanc_invoke no_is_assign;
+    Sanction: + Sanc_invoke no_fn_add;
+    Sanction: + Sanc_invoke no_fn_type;
+    Sanction: + Sanc_invoke no_type_of;
+    Sanction: + Sanc_invoke no_reg_borrow;
+    Sanction: + Sanc_invoke no_vexpr;
+    Sanction: + Sanc_invoke no_incdec;
+    Sanction: + Sanc_invoke no_vstmt;
+    Sanction: + Sanc_invoke no_check_all;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/parser/parser.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke nvis_put;
+    Sanction: + Sanc_invoke tyb_idx;
+    Sanction: + Sanc_invoke tyb_pw;
+    Sanction: + Sanc_invoke tyb_has;
+    Sanction: + Sanc_invoke tyb_use;
+    Sanction: + Sanc_invoke tyb_grant;
+    Sanction: + Sanc_invoke begin_kw_license;
+    Sanction: + Sanc_invoke vis_license_ok;
+    Sanction: + Sanc_invoke ty_license_ok;
+selfhost/typechecker/tc_check.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke tc_naux;
+    Sanction: + Sanc_invoke tc_aux_at;
+    Sanction: + Sanc_invoke tc_ntype;
+    Sanction: + Sanc_invoke tc_ms;
+    Sanction: + Sanc_invoke tc_gname;
+    Sanction: + Sanc_invoke tc_is_kind;
+    Sanction: + Sanc_invoke tc_nparams;
+    Sanction: + Sanc_invoke tc_ret_or_default;
+    Sanction: + Sanc_invoke tc_check_name;
+    Sanction: + Sanc_invoke tc_op_need;
+    Sanction: + Sanc_invoke tc_op_name;
+    Sanction: + Sanc_invoke tc_op_hash;
+    Sanction: + Sanc_invoke tc_is_lvalue;
+    Sanction: + Sanc_invoke tc_validate_expr;
+    Sanction: + Sanc_invoke tc_mark_mutation;
+    Sanction: + Sanc_invoke tc_validate_stmt;
+    Sanction: + Sanc_invoke tc_validate_func;
+    Sanction: + Sanc_invoke tc_check_extern;
+    Sanction: + Sanc_invoke tc_ffi_ok;
+    Sanction: + Sanc_invoke tc_validate_genesis;
+    Sanction: + Sanc_invoke tc_add_fn;
+    Sanction: + Sanc_invoke tc_collect_method;
+    Sanction: + Sanc_invoke tc_collect_class;
+    Sanction: + Sanc_invoke tc_collect;
+    Sanction: + Sanc_invoke tc_incorporate_one;
+    Sanction: + Sanc_invoke tc_hash_name;
+    Sanction: + Sanc_invoke tc_add_mod_fn;
+    Sanction: + Sanc_invoke tc_program;
+    Sanction: + Sanc_invoke tc_recog_name;
+    Sanction: + Sanc_invoke tc_recog_payload;
+    Sanction: + Sanc_invoke tc_switch_case;
+    Sanction: + Sanc_invoke tc_case_body;
+    Sanction: + Sanc_invoke tc_validate_switch;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/typechecker/tc_gen.veldanava
+    Sanction: + Sanc_invoke tc_chr;
+    Sanction: + Sanc_invoke tc_init_natives;
+    Sanction: + Sanc_invoke tc_init_modules;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/typechecker/tc_infer.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke tc_err;
+    Sanction: + Sanc_invoke tc_err_raw;
+    Sanction: + Sanc_invoke tc_s;
+    Sanction: + Sanc_invoke tc_kid;
+    Sanction: + Sanc_invoke tc_nkids;
+    Sanction: + Sanc_invoke tc_nname;
+    Sanction: + Sanc_invoke tc_name_at;
+    Sanction: + Sanc_invoke tc_isword;
+    Sanction: + Sanc_invoke tc_fn_first;
+    Sanction: + Sanc_invoke tc_par_type;
+    Sanction: + Sanc_invoke tc_npar;
+    Sanction: + Sanc_invoke tc_ret;
+    Sanction: + Sanc_invoke tc_nat_par;
+    Sanction: + Sanc_invoke tc_arg;
+    Sanction: + Sanc_invoke tc_nargs;
+    Sanction: + Sanc_invoke tc_targ;
+    Sanction: + Sanc_invoke tc_resolve;
+    Sanction: + Sanc_invoke tc_overload_msg;
+    Sanction: + Sanc_invoke tc_is_enum_builtin;
+    Sanction: + Sanc_invoke tc_expect_ctor;
+    Sanction: + Sanc_invoke tc_arity;
+    Sanction: + Sanc_invoke tc_enum_builtin;
+    Sanction: + Sanc_invoke tc_call;
+    Sanction: + Sanc_invoke tc_infer;
+    Sanction: + Sanc_invoke tc_im_target;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/typechecker/tc_main.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/typechecker/tc_tables.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke tc_push_scope;
+    Sanction: + Sanc_invoke tc_pop_scope;
+    Sanction: + Sanc_invoke tc_var_index;
+    Sanction: + Sanc_invoke tc_declare;
+    Sanction: + Sanc_invoke tc_lookup;
+    Sanction: + Sanc_invoke tc_is_mutable;
+    Sanction: + Sanc_invoke tc_borrow_count;
+    Sanction: + Sanc_invoke tc_fn_add;
+    Sanction: + Sanc_invoke tc_fn_par;
+    Sanction: + Sanc_invoke tc_fn_has;
+    Sanction: + Sanc_invoke tc_cls_has_methods;
+    Sanction: + Sanc_invoke tc_method_index;
+    Sanction: + Sanc_invoke tc_nat_begin;
+    Sanction: + Sanc_invoke tc_nat_param;
+    Sanction: + Sanc_invoke tc_nat_index;
+    Sanction: + Sanc_invoke tc_mod_begin;
+    Sanction: + Sanc_invoke tc_mod_param;
+    Sanction: + Sanc_invoke tc_mod_loaded;
+    Sanction: + Sanc_invoke tc_fld_add;
+    Sanction: + Sanc_invoke tc_field_count;
+    Sanction: + Sanc_invoke tc_field_type;
+    Sanction: + Sanc_invoke tc_field_rec;
+    Sanction: + Sanc_invoke tc_vis_ok;
+    Sanction: + Sanc_invoke tc_field_index;
+    Sanction: + Sanc_invoke tc_field_nth;
+    Sanction: + Sanc_invoke tc_im_add;
+    Sanction: + Sanc_invoke tc_im_index;
+    Sanction: + Sanc_invoke tc_op_add;
+    Sanction: + Sanc_invoke tc_op_has;
+    Sanction: + Sanc_invoke tc_tables_init;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/typechecker/tc_text.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke tx_put;
+    Sanction: + Sanc_invoke tx_slen;
+    Sanction: + Sanc_invoke tx_sst;
+    Sanction: + Sanc_invoke tx_ch;
+    Sanction: + Sanc_invoke tx_hash;
+    Sanction: + Sanc_invoke tx_intern_top;
+    Sanction: + Sanc_invoke tx_lit;
+    Sanction: + Sanc_invoke tx_src;
+    Sanction: + Sanc_invoke tx_cat;
+    Sanction: + Sanc_invoke tx_sub;
+    Sanction: + Sanc_invoke tx_starts;
+    Sanction: + Sanc_invoke tx_ins;
+    Sanction: + Sanc_invoke tc_num;
+    Sanction: + Sanc_invoke tc_text_init;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+selfhost/typechecker/tc_types.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke tc_ptr;
+    Sanction: + Sanc_invoke tc_ref;
+    Sanction: + Sanc_invoke tc_pointee;
+    Sanction: + Sanc_invoke tc_base;
+    Sanction: + Sanc_invoke tc_is_prim;
+    Sanction: + Sanc_invoke tc_is_num;
+    Sanction: + Sanc_invoke tc_ctor;
+    Sanction: + Sanc_invoke tc_args;
+    Sanction: + Sanc_invoke tc_cl_add;
+    Sanction: + Sanc_invoke tc_is_class;
+    Sanction: + Sanc_invoke tc_known;
+    Sanction: + Sanc_invoke tc_compat;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+showcase.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    (chưa có khối Genesis: -> tạo mới)
+showcase_clean.veldanava
+    Sanction: + establish;
+    Genesis:  + composaggregate;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + genus;
+    Genesis:  + invoke;
+    Genesis:  + traverse;
+    Genesis:  + verdict;
+    (chưa có khối Genesis: -> tạo mới)
+tests/demo/demo1_sovereign.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/demo/demo2_dragonoid.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Genesis: -> tạo mới)
+tests/demo/demo3_user_annotations.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/demo/demo4_no_dragonoid.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Genesis: -> tạo mới)
+tests/demo/demo5_with_dragonoid.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/array_pointers.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/arrays.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/control_flow.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/elem_ptr_direct.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/elem_ptr_param.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/fat_ptr_mix.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/forward_call.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/functions.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/global_array_ptr.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/globals_loops.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/heap_churn_free.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/heap_inscribe.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/heap_ownership_branches.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/heap_ownership_ok.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/hello.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/i64_array_param.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/i64_basic.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/i64_wide_ops.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/int_min_div.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/pointers_heap.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/ptr_diff_global_ret.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/ptr_scopes_ok.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/read_line.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/switch_in_loop.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native/var_declaration.veldanava
+    Sanction: + vessel_of_creation;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/array_oob.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/compile_break_outside_loop.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/compile_i64_to_i32.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/compile_int_overflow.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/compile_no_main.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/escape_scope.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/global_ptr_local.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/return_elem_addr.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/return_local_array.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/return_local_indirect.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/return_stack_ptr.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/runtime_alloc_negative.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/runtime_div_zero.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/runtime_elem_ptr_below.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/runtime_elem_ptr_oob.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/runtime_heap_ptr_oob.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/runtime_null_ptr.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/runtime_ptr_diff_regions.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/native_errors/runtime_tan90.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/array_assign_wrong_type.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/array_elem_type_mismatch.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/array_oob_read.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/array_oob_write.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/break_outside_loop.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/bridge_body_op.veldanava
+    Sanction: + establish;
+tests/negative/builtin_name_as_var.veldanava
+    Sanction: + establish;
+tests/negative/escape_scope.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/fate_arm_missing_semi.veldanava
+    Sanction: + establish;
+tests/negative/i64_to_i32_assign.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/index_non_array.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/inline_sanction_no_vis.veldanava
+    Sanction: + Sanc_invoke f;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/len_non_array.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/method_no_self.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + genus;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/missing_primordial.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/nested_fn_no_sanction.veldanava
+    Sanction: + Sanc_invoke inner;
+tests/negative/no_beginning_eden.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/no_incorp_sqrt.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/no_sanction_func.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/no_sanction_plus.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/ops_not_granted.veldanava
+    Sanction: + establish;
+tests/negative/panic_string_literal.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/parens_disallowed.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/power_conflict_fused.veldanava
+    Sanction: + establish;
+tests/negative/private_field_outside_class.veldanava
+    Sanction: + establish;
+tests/negative/private_method_outside_class.veldanava
+    Sanction: + establish;
+tests/negative/recognition_type_mismatch.veldanava
+    Sanction: + establish;
+tests/negative/return_elem_indirect.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/return_local_addr.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/return_local_indirect.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/sanction_capital_inline.veldanava
+    Sanction: + Sanc_invoke g;
+tests/negative/test_dragonoid_no_eden.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    (chưa có khối Sanction: -> tạo mới sau #Beginning_Eden)
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/test_extern_bad_type.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/test_genesis_with_operator.veldanava
+    Genesis:  + invoke;
+tests/negative/test_heap_out_of_bounds.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/test_heap_use_after_free.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/test_initialize_heaven_no_eden.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/test_initialize_heaven_no_sovereign.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/test_module_incorporate_selective_fail.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/test_no_genesis_prefix.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/test_option_unwrap_none.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/test_overload_wrong_type.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/test_ref_assign_while_borrowed.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/test_ref_assign_while_borrowed_ptr.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/test_ref_mutation.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/test_sanction_with_keyword.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/test_star_king_no_god_mode.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/type_mismatch_native_arg.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/type_mismatch_string_to_i32.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/type_unknown_identifier.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/type_unlicensed.veldanava
+    Sanction: + establish;
+tests/negative/type_wrong_arg_count.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke foo;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/verdict_branch_missing_semi.veldanava
+    Sanction: + establish;
+tests/negative/vis_inline_next_only.veldanava
+    Sanction: + Sanc_invoke f;
+tests/negative/vis_missing_on_func.veldanava
+    Sanction: + Sanc_invoke f;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/vis_missing_on_genus.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/negative/vis_missing_on_member.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_genus Box;
+    Genesis:  + genus;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/ownership/branch_mismatch.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/ownership/discard_temp.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/ownership/double_free.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/ownership/free_borrowed.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/ownership/free_param.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/ownership/leak_return.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/ownership/leak_scope.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/ownership/loop_mismatch.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/ownership/move_then_use.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/ownership/overwrite_live.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/ownership/return_mixed.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/ownership/switch_mismatch.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/ownership/use_after_move_arg.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/bridge_ops_ok.veldanava
+    Sanction: + establish;
+tests/positive/debug_loop.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/hello.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/keyword_groups_ok.veldanava
+    Sanction: + establish;
+    Sanction: + Sanc_invoke g;
+tests/positive/method_zero_arg_self.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + genus;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/nested_builtin_args.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/nested_call_args.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/printf.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/printtest.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/printvar.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/recognition_baseline.veldanava
+    Sanction: + establish;
+tests/positive/recognition_existent_void.veldanava
+    Sanction: + establish;
+tests/positive/recognition_option_result.veldanava
+    Sanction: + establish;
+tests/positive/test01.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_all_types.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_argv_bytes.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_array_basic.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_array_pointers.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_bool_string_loops.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_chain_origin_names.veldanava
+    Sanction: + establish;
+tests/positive/test_class_struct_backend.veldanava
+    Sanction: + establish;
+    Genesis:  + composaggregate;
+    Genesis:  + establish;
+    Genesis:  + genus;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_elem_ptr_param.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_elif_chain.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_elif_else.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_extern_labs.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_for_print.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_forward_call.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_fstring.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_func_without_genesis.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_genesis.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_genesis_bare_with_block.veldanava
+    Sanction: + establish;
+    Genesis:  + endure;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + traverse;
+    Genesis:  + verdict;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_genesis_colon_mode.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_genesis_full.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_genesis_keyword_block.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    Genesis:  + verdict;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_global_shared.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_heap_mem.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_i64_array.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_i64_wide_ops.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_if_while_parentheses_disallowed.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_incorporate.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_initialize_heaven.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_int_1000.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_io_stdlib.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_keyword_tour.veldanava
+    Sanction: + establish;
+    Sanction: + immutable;
+    Sanction: + vessel_of_creation;
+tests/positive/test_logical_keywords.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_main_exit_code.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_math_stdlib.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_module_incorporate_selective.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_nested_quotes.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_new_syntax.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_no_permission.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_option_result.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_pointer_reference.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_print.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_ptr_diff_global_ret.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_ptr_scopes_ok.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_read_line.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_ref_autoderef.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_ref_scope_release.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_sanction.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_sanction_flat_cross_shape.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_sanction_func_oop.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_sanction_func_oop_real_example.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_sanction_func_oop_valid.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_sanction_func_oop_valid_genesis_scope.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_scope_shadowing.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_simple_genesis.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_simple_loop.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_string_concat.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_string_stdlib.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_string_while.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_switch_in_loop.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_trig_table.veldanava
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_user_annotations.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_user_var_annotations.veldanava
+    Sanction: + establish;
+    Genesis:  + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/test_while_loop.veldanava
+    Sanction: + establish;
+    Genesis:  + invoke;
+    (chưa có khối Genesis: -> tạo mới)
+tests/positive/type_individual_ok.veldanava
+    Sanction: + establish;
+tests/positive/visibility_access_ok.veldanava
+    Sanction: + establish;
+tests/positive/visibility_license_ok.veldanava
+    Sanction: + Sanc_invoke g;
+tests/positive/visibility_tour.veldanava
+    Sanction: + establish;
+
+== TỔNG ==
+files_changed: 250
+add_sanction: 613
+replace_sanction: 0
+add_genesis: 274
+no_sanction_block: 18
+no_genesis_block: 195
+prefix_uses: 415

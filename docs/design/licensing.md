@@ -1,0 +1,80 @@
+# Cấp phép và từ khóa: thiết kế đã chốt
+
+Trạng thái: **thiết kế đã chốt, chưa cài đặt.** Code hiện tại (commit `8b3d12a`) vẫn theo
+quy tắc cũ: biến không cần `Sanction:`, và hàm/class/struct được cấp phép bằng `Sanc_*`
+hoặc bằng `sanction ->+<- genesis`. Việc cài đặt và migrate chờ quyết định về kế hoạch
+migrate (xem cuối tài liệu).
+
+## 1. Hai bảng: Genesis và Sanction
+
+**`Genesis:` chỉ liệt kê tên từ khóa.** Không có loại, không có tham số.
+
+```
+Genesis:
+    verdict;
+    establish;
+    immutable;
+    vessel_of_creation;
+    invoke;
+    genus;
+;
+```
+
+**`Sanction:` liệt kê quyền.** Mỗi mục thuộc một trong các nhóm:
+
+| Nhóm | Dạng khai báo | Ghi chú |
+|---|---|---|
+| Toán tử | `unification;` `separation;` ... hoặc `Primordial_Actuation;` | `+ - * /` mặc định; `Primordial_Actuation` cấp mọi toán tử |
+| Kiểu | `origin_integer32;` ... hoặc `Existential_Archetype;` | Kiểu của biến, tham số, giá trị trả về |
+| Loại biến | `establish;` `immutable;` `vessel_of_creation;` | **Cấp theo loại**, không theo tên biến |
+| Phạm vi | `Genesis_Imperium;` `Celestial_Innheritance;` `Omniversal_Providence;` | Hoặc `Ontological_Dominion;` cho cả ba |
+| Hàm | `Sanc_invoke f;` | **Cả loại lẫn tên** |
+| Class | `Sanc_genus Foo;` | **Cả loại lẫn tên** |
+| Struct | `Sanc_composaggregate Bar;` | **Cả loại lẫn tên** |
+| Hàm dựng sẵn | `revelation();` | Tên hàm builtin hoặc hàm module |
+
+## 2. Khai báo cần đủ cả hai bên
+
+Một khai báo chỉ dùng được khi:
+- từ khóa của nó có trong `Genesis:` (hoặc được cấp qua cầu nối, xem mục 4), và
+- quyền của nó có trong `Sanction:`: loại biến cho biến; `Sanc_*` theo tên cho hàm, class, struct; phạm vi nếu có.
+
+Thiếu bên nào thì báo lỗi tương ứng: `PARSE ERROR` cho thiếu từ khóa, `SANCTION ERROR` cho thiếu quyền.
+
+## 3. Phân bên trên một dòng
+
+Trong một câu lệnh, mỗi thành phần thuộc một bên:
+
+- **Genesis:** từ khóa và tên. Ví dụ `verdict`, `i`.
+- **Sanction:** toán tử, kiểu, loại biến, phạm vi. Ví dụ `+`, `var`, `i32`.
+
+Ví dụ: `verdict i + 1 == 2:` có `verdict` và `i` thuộc Genesis, `+` thuộc Sanction.
+`verdict var i32 i + 1` có thêm `var` và `i32` thuộc Sanction.
+
+## 4. Cầu nối `->+<-`
+
+`sanction ->+<- genesis` nối hai bên trên **đúng dòng đó**:
+- Bên nào trên dòng còn thiếu thì cầu nối khai báo ngầm bên đó, chỉ cho dòng này.
+- Không lan sang các dòng thân khối bên dưới. Dòng thân phải khai báo đầy đủ.
+- Dòng không có cầu nối: không có khai báo ngầm.
+
+Ví dụ:
+
+```
+sanction ->+<- genesis verdict i + 1 == 2:   // verdict, i, + đều được cấp trên dòng này
+    revelation(i);                            // dòng thân: phải khai báo đủ
+;
+```
+
+## 5. Lỗi "xung đột quyền năng"
+
+`sanction` và `genesis` đứng liền nhau mà không có `->+<-` thì báo:
+
+```
+[POWER CONFLICT] xung đột quyền năng tại dòng N: 'sanction' và 'genesis' không được đứng liền nhau. Nối bằng '->+<-': sanction ->+<- genesis <từ khóa> ...
+```
+
+## 6. Ngoài phạm vi, chưa quyết
+
+- Kế hoạch migrate: khoảng 197 tệp `.veldanava` và 44 tệp selfhost dùng biến, cần thêm `Genesis:` và `Sanction:`; test dùng `sanction ->+<- genesis invoke/genus` cần viết lại. Chưa quyết: làm ngay bằng script dry-run, chỉ dry-run trước, hay hoãn.
+- Lộ trình sau khi có kế hoạch: cài C++, port selfhost, bootstrap, chạy test.
