@@ -8,10 +8,10 @@ Sanction:
     amplification;
     unification;
     cardinality();
-    Sanc_invoke fill;
-    Sanc_invoke total;
-    Sanc_invoke bump;
-    Sanc_invoke show;
+    Sanc_invoke fill();
+    Sanc_invoke total();
+    Sanc_invoke bump();
+    Sanc_invoke show();
     establish;
 ;
 

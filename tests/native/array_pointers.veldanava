@@ -8,9 +8,9 @@ Sanction:
     unification;
     separation;
     amplification;
-    Sanc_invoke sum;
-    Sanc_invoke bump;
-    Sanc_invoke second;
+    Sanc_invoke sum();
+    Sanc_invoke bump();
+    Sanc_invoke second();
     establish;
 ;
 

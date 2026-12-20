@@ -10,10 +10,10 @@ Sanction:
     amplification;
     fragmentation;
     modulusesidue;
-    Sanc_invoke twice;
-    Sanc_invoke get;
-    Sanc_genus Box;
-    Sanc_composaggregate Pt;
+    Sanc_invoke twice();
+    Sanc_invoke get();
+    Sanc_genus Box();
+    Sanc_composaggregate Pt();
     metatron_and;
     uriel_or;
     sariel_xor;

@@ -9,13 +9,13 @@ Sanction:
     separation;
     bare_genesis();
     primordial_release();
-    Sanc_invoke mk_ptr;
-    Sanc_invoke pass_through;
-    Sanc_invoke pick;
-    Sanc_invoke consume;
-    Sanc_invoke make;
-    Sanc_invoke find;
-    Sanc_invoke helper;
+    Sanc_invoke mk_ptr();
+    Sanc_invoke pass_through();
+    Sanc_invoke pick();
+    Sanc_invoke consume();
+    Sanc_invoke make();
+    Sanc_invoke find();
+    Sanc_invoke helper();
     establish;
 ;
 Genesis:

@@ -6,8 +6,8 @@ Sanction:
     Omniversal_Providence;
     revelation();
     unification;
-    Sanc_genus Box;
-    Sanc_invoke get;
+    Sanc_genus Box();
+    Sanc_invoke get();
     establish;
 ;
 

@@ -3,8 +3,9 @@
 
 Quy tắc đề xuất:
   - biến (establish/immutable/vessel_of_creation): Sanction: phải có loại đó.
-  - invoke/genus/composaggregate khai báo trong tệp: Sanction: phải có Sanc_<loại> <tên>;
-    (dạng cũ 'tên();' được đề xuất đổi thành Sanc_<loại> <tên>;)
+  - invoke/genus/composaggregate khai báo trong tệp: Sanction: phải có Sanc_<loại> <tên>();
+    (bắt buộc dạng có ngoặc; dạng cũ 'Sanc_<loại> <tên>;' được đề xuất đổi thành 'Sanc_<loại> <tên>();';
+     'tên();' đứng riêng không cấp phép cho hàm/class/struct do người dùng viết)
   - từ khóa cần Genesis: không tiền tố 'genesis' và không có trong Genesis: -> thêm vào Genesis:
     (dùng tiền tố 'genesis' là việc cần quyết định, chỉ đếm).
 """
@@ -88,10 +89,10 @@ def analyze(path):
             name = m.group(1)
             if name in EXEMPT:
                 continue
-            want = sanc + " " + name + ";"
+            want = sanc + " " + name + "();"
             if any(e == want for e in s_entries):
                 continue
-            old = name + "();"
+            old = sanc + " " + name + ";"
             if any(e == old for e in s_entries):
                 result["replace_sanction"].append((old, want))
             else:

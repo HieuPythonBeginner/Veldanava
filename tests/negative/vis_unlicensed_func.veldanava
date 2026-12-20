@@ -4,8 +4,8 @@
 Sanction:
     Existential_Archetype;
     revelation();
-    Sanc_invoke f;
-    Sanc_invoke main;
+    Sanc_invoke f();
+    Sanc_invoke main();
 ;
 
 Genesis:

@@ -105,14 +105,14 @@ compile error.
 
 Functions, classes and structs you write yourself must be listed too, with
 `Sanc_invoke`, `Sanc_genus` and `Sanc_composaggregate`. Methods count as
-functions, so a method needs `Sanc_invoke <name>;` as well. A method must take
+functions, so a method needs `Sanc_invoke <name>();` as well. A method must take
 `self` as its first parameter, for example `genesis invoke get(self: Box) -> origin_integer32:`.
 
 ```veldanava
 Sanction:
-    Sanc_invoke helper;        // allows helper() and declares genesis invoke helper
-    Sanc_genus Box;            // allows the class Box
-    Sanc_composaggregate Pt;   // allows the struct Pt
+    Sanc_invoke helper();        // allows helper() and declares genesis invoke helper
+    Sanc_genus Box();            // allows the class Box
+    Sanc_composaggregate Pt();   // allows the struct Pt
 ;
 ```
 

@@ -8,7 +8,7 @@ Sanction:
     amplification;
     Existential_Archetype;
     Omniversal_Providence;
-    Sanc_invoke main;
+    Sanc_invoke main();
 ;
 
 Genesis:

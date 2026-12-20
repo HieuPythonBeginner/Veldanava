@@ -6,7 +6,7 @@ Sanction:
     origin_integer32;
     unification;
     Ontological_Dominion;
-    Sanc_invoke main;
+    Sanc_invoke main();
     establish;
 ;
 

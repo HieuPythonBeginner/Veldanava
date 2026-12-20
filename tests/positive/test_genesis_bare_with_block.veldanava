@@ -24,7 +24,7 @@ Sanction:
     eq;
     revelation();
     classify();
-    Sanc_invoke classify;
+    Sanc_invoke classify();
     establish;
 ;
 

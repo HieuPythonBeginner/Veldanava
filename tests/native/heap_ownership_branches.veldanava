@@ -6,8 +6,8 @@ Sanction:
     Omniversal_Providence;
     revelation();
     unification;
-    Sanc_invoke pick;
-    Sanc_invoke release;
+    Sanc_invoke pick();
+    Sanc_invoke release();
     bare_genesis();
     primordial_release();
     establish;

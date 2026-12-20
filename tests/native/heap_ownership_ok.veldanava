@@ -7,10 +7,10 @@ Sanction:
     revelation();
     unification;
     amplification;
-    Sanc_invoke make_buf;
-    Sanc_invoke wrap;
-    Sanc_invoke sum_buf;
-    Sanc_invoke both;
+    Sanc_invoke make_buf();
+    Sanc_invoke wrap();
+    Sanc_invoke sum_buf();
+    Sanc_invoke both();
     bare_genesis();
     primordial_release();
     establish;

@@ -1,7 +1,7 @@
 #Pre_Descent Primordial_Regalia
 Sanction:
     Omniversal_Providence;
-    Sanc_invoke main;
+    Sanc_invoke main();
 ;
 
 genesis Omniversal_Providence invoke main():

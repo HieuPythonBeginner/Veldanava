@@ -27,9 +27,9 @@ Genesis:
 | Kiểu | `origin_integer32;` ... hoặc `Existential_Archetype;` | Kiểu của biến, tham số, giá trị trả về |
 | Loại biến | `establish;` `immutable;` `vessel_of_creation;` | **Cấp theo loại**, không theo tên biến |
 | Phạm vi | `Genesis_Imperium;` `Celestial_Innheritance;` `Omniversal_Providence;` | Hoặc `Ontological_Dominion;` cho cả ba |
-| Hàm | `Sanc_invoke f;` | **Cả loại lẫn tên** |
-| Class | `Sanc_genus Foo;` | **Cả loại lẫn tên** |
-| Struct | `Sanc_composaggregate Bar;` | **Cả loại lẫn tên** |
+| Hàm | `Sanc_invoke f();` | **Cả loại lẫn tên** |
+| Class | `Sanc_genus Foo();` | **Cả loại lẫn tên** |
+| Struct | `Sanc_composaggregate Bar();` | **Cả loại lẫn tên** |
 | Hàm dựng sẵn | `revelation();` | Tên hàm builtin hoặc hàm module |
 
 **Tiền tố `genesis` là dự phòng.** `genesis verdict ...` vẫn dùng được, nhưng chỉ khi khai báo bị quên trong `Genesis:`. Dạng chuẩn là khối `Genesis:`.

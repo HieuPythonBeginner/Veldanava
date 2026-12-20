@@ -7,7 +7,7 @@ Sanction:
     revelation();
     unification;
     separation;
-    Sanc_invoke bad;
+    Sanc_invoke bad();
     establish;
 ;
 

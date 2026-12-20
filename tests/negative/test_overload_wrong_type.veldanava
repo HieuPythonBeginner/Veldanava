@@ -5,7 +5,7 @@ Sanction:
     Existential_Archetype;
     Omniversal_Providence;
     revelation();
-    Sanc_invoke flag_only;
+    Sanc_invoke flag_only();
 ;
 
 genesis Omniversal_Providence invoke flag_only(b: judgment):

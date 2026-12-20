@@ -6,7 +6,7 @@ Sanction:
     Omniversal_Providence;
     revelation();
     unification;
-    Sanc_invoke main;
+    Sanc_invoke main();
 ;
 
 Genesis:

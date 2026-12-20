@@ -7,7 +7,7 @@ Sanction:
     revelation();
     unification;
     amplification;
-    Sanc_invoke make_base;
+    Sanc_invoke make_base();
     bare_genesis();
     primordial_release();
     establish;

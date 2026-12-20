@@ -5,7 +5,7 @@ Sanction:
     revelation();
     Primordial_Actuation;
     Ontological_Dominion;
-    Sanc_invoke main;
+    Sanc_invoke main();
 ;
 
 Genesis:

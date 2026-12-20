@@ -10,7 +10,7 @@ Sanction:
     amplification;
     fragmentation;
     modulusesidue;
-    Sanc_invoke twice;
+    Sanc_invoke twice();
     establish;
 ;
 

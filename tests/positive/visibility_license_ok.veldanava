@@ -8,11 +8,11 @@ Sanction:
     separation;
     Omniversal_Providence;
     Celestial_Innheritance;
-    Sanc_invoke f;
-    Sanc_invoke h;
-    Sanc_invoke main;
+    Sanc_invoke f();
+    Sanc_invoke h();
+    Sanc_invoke main();
     Genesis_Imperium;
-    Sanc_invoke g;
+    Sanc_invoke g();
 ;
 
 Genesis:

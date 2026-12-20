@@ -6,7 +6,7 @@ Sanction:
     Omniversal_Providence;
     revelation();
     unification;
-    Sanc_invoke bad;
+    Sanc_invoke bad();
 ;
 
 genesis Omniversal_Providence foreign invoke bad(v: astral_float64) -> origin_integer32;

@@ -2,7 +2,7 @@
 #Beginning_Eden
 Sanction:
     Omniversal_Providence;
-    Sanc_invoke helper;
+    Sanc_invoke helper();
 ;
 
 

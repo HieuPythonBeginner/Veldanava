@@ -30,9 +30,9 @@ Sanction:
     genesis_memory();
     akashic_write();
     manifest();
-    Sanc_invoke elf_put;
-    Sanc_invoke elf_header;
-    Sanc_invoke elf_build;
+    Sanc_invoke elf_put();
+    Sanc_invoke elf_header();
+    Sanc_invoke elf_build();
     unification;
     separation;
     amplification;

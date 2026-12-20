@@ -15,9 +15,9 @@ Sanction:
     sariel_xor;
     celestial_shift;
     inverse_shift;
-    Sanc_invoke half;
-    Sanc_invoke wide_mul;
-    Sanc_invoke narrow;
+    Sanc_invoke half();
+    Sanc_invoke wide_mul();
+    Sanc_invoke narrow();
     establish;
 ;
 

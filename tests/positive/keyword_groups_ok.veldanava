@@ -6,9 +6,9 @@ Sanction:
     Primordial_Actuation;
     Ontological_Dominion;
     Existential_Archetype;
-    Sanc_invoke main;
+    Sanc_invoke main();
     establish;
-    Sanc_invoke g;
+    Sanc_invoke g();
 ;
 
 Genesis:

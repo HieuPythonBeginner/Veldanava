@@ -7,8 +7,8 @@ Sanction:
     revelation();
     unification;
     amplification;
-    Sanc_invoke sum_n;
-    Sanc_invoke fill;
+    Sanc_invoke sum_n();
+    Sanc_invoke fill();
     bare_genesis();
     primordial_release();
     establish;

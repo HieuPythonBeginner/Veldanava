@@ -50,7 +50,7 @@ def main():
     srcs.append(open((MAIN_FILE if os.path.isabs(MAIN_FILE) else os.path.join(SELF, MAIN_FILE)), encoding="utf-8").read())
     body = "\n".join(srcs)
     names = re.findall(r"^(?:(?:Omniversal_Providence|Genesis_Imperium|Celestial_Innheritance) )?invoke (\w+)\(", body, re.M)
-    sanc = list(EXTRA_SANC) + [f"Sanc_invoke {n};" for n in names if n != "main"]
+    sanc = list(EXTRA_SANC) + [f"Sanc_invoke {n}();" for n in names if n != "main"]
     for _ in range(300):
         head = ("#Pre_Descent Primordial_Regalia\n#Beginning_Eden\nIncorporate revelation;\nIncorporate chain;\n\n"
                 "Sanction:\n" + "".join("    " + s + "\n" for s in sanc) + ";\n\n")
@@ -67,7 +67,7 @@ def main():
         if not m:
             sys.stdout.write(r.stdout[-4000:]); sys.stderr.write(r.stderr[-2000:])
             return r.returncode or 4
-        sanc.append(f"Sanc_invoke {m.group(1)};")
+        sanc.append(f"Sanc_invoke {m.group(1)}();")
     print("vượt quá số vòng sanction", file=sys.stderr)
     return 3
 

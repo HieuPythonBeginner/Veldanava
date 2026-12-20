@@ -650,7 +650,8 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
                 if (!match(lexer::TokenType::Semi)) unexpected();
                 continue;
             }
-            // Sanc_invoke / Sanc_genus / Sanc_composaggregate <tên>;  -> cấp phép hàm/class/struct do người dùng khai báo.
+            // Sanc_invoke / Sanc_genus / Sanc_composaggregate <tên>();  -> cấp phép hàm/class/struct do người dùng khai báo.
+            // Bắt buộc dạng có ngoặc, tên và ngoặc viết liền nhau: 'Sanc_invoke point();' (không có 'Sanc_invoke point();').
             if (check(lexer::TokenType::SancInvoke) || check(lexer::TokenType::SancGenus) ||
                 check(lexer::TokenType::SancComposaggregate)) {
                 std::string kind = peek().type == lexer::TokenType::SancInvoke ? "invoke"
@@ -659,6 +660,8 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
                 advance();
                 if (!check(lexer::TokenType::Ident)) unexpected();
                 std::string dname = advance().lexeme;
+                if (!match(lexer::TokenType::LParen)) unexpected();
+                if (!match(lexer::TokenType::RParen)) unexpected();
                 for (const auto& d : san->decls) {
                     if (d.first == kind && d.second == dname) unexpected();
                 }
@@ -1582,7 +1585,7 @@ static void check_declarations(ast::Node* node, const SanctionContext& ctx, cons
             auto* f = static_cast<ast::FuncDefNode*>(node);
             std::string full = prefix + f->name;
             if (full != "main" && !ctx.user_invoke.count(full)) {
-                throw std::runtime_error("function '" + full + "' is declared but not sanctioned; add 'Sanc_invoke " + full + ";' to Sanction:");
+                throw std::runtime_error("function '" + full + "' is declared but not sanctioned; add 'Sanc_invoke " + full + "();' to Sanction:");
             }
             check_declarations(f->body.get(), ctx, prefix);
             break;
@@ -1590,10 +1593,10 @@ static void check_declarations(ast::Node* node, const SanctionContext& ctx, cons
         case ast::NodeKind::GenesisDecl: {
             auto* g = static_cast<ast::GenesisDeclNode*>(node);
             if (g->kind == "genus" && !ctx.user_genus.count(prefix + g->name)) {
-                throw std::runtime_error("class '" + prefix + g->name + "' is declared but not sanctioned; add 'Sanc_genus " + prefix + g->name + ";' to Sanction:");
+                throw std::runtime_error("class '" + prefix + g->name + "' is declared but not sanctioned; add 'Sanc_genus " + prefix + g->name + "();' to Sanction:");
             }
             if (g->kind == "composaggregate" && !ctx.user_struct.count(prefix + g->name)) {
-                throw std::runtime_error("struct '" + prefix + g->name + "' is declared but not sanctioned; add 'Sanc_composaggregate " + prefix + g->name + ";' to Sanction:");
+                throw std::runtime_error("struct '" + prefix + g->name + "' is declared but not sanctioned; add 'Sanc_composaggregate " + prefix + g->name + "();' to Sanction:");
             }
             check_declarations(g->body.get(), ctx, prefix);
             break;
@@ -1651,7 +1654,7 @@ static void validate_expression(ast::Node* node, const SanctionContext& ctx) {
             }
             if (!is_builtin_function(call->name) && !call_is_sanctioned(effective_name, ctx)) {
                 throw std::runtime_error("function '" + effective_name + "' is not sanctioned; add 'Sanc_invoke " +
-                                         effective_name + ";' or '" + effective_name + "();' to Sanction:");
+                                         effective_name + "();' to Sanction:");
             }
             for (auto& arg : call->args) validate_expression(arg.get(), ctx);
             break;

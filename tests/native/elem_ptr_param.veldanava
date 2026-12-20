@@ -8,7 +8,7 @@ Sanction:
     unification;
     separation;
     amplification;
-    Sanc_invoke setp;
+    Sanc_invoke setp();
     establish;
 ;
 

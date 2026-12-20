@@ -8,8 +8,8 @@ Sanction:
     unification;
     amplification;
     separation;
-    Sanc_invoke readg;
-    Sanc_invoke bump;
+    Sanc_invoke readg();
+    Sanc_invoke bump();
     establish;
 ;
 

@@ -7,8 +7,8 @@ Sanction:
     revelation();
     unification;
     separation;
-    Sanc_invoke getg;
-    Sanc_invoke sum;
+    Sanc_invoke getg();
+    Sanc_invoke sum();
     establish;
 ;
 

@@ -161,7 +161,7 @@ def build_vel(tmp: Path, name: str, files: list, main_file: Path, veldanc: str) 
     bodies.append(main_file.read_text(encoding="utf-8"))
     body = "\n".join(bodies)
     names = re.findall(r"^(?:(?:Omniversal_Providence|Genesis_Imperium|Celestial_Innheritance) )?invoke (\w+)\(", body, re.M)
-    sanc = list(EXTRA_SANC) + [f"Sanc_invoke {n};" for n in names if n != "main"]
+    sanc = list(EXTRA_SANC) + [f"Sanc_invoke {n}();" for n in names if n != "main"]
     prog = tmp / f"{name}.veldanava"
     binp = tmp / f"{name}.bin"
     for _ in range(300):
@@ -182,7 +182,7 @@ def build_vel(tmp: Path, name: str, files: list, main_file: Path, veldanc: str) 
             sanc.append(f"{mk.group(1)};")
             continue
         if m:
-            sanc.append(f"Sanc_invoke {m.group(1)};")
+            sanc.append(f"Sanc_invoke {m.group(1)}();")
             continue
         if r.returncode != 0 or not binp.exists():
             sys.exit(f"[{name}] không biên dịch được:\n{msg[:3000]}")

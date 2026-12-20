@@ -8,8 +8,8 @@ Sanction:
     unification;
     separation;
     amplification;
-    Sanc_invoke make;
-    Sanc_invoke bump;
+    Sanc_invoke make();
+    Sanc_invoke bump();
     bare_genesis();
     primordial_release();
     establish;

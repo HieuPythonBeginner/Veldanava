@@ -7,10 +7,10 @@ Sanction:
     revelation();
     unification;
     amplification;
-    Sanc_invoke f;
-    Sanc_invoke g;
-    Sanc_invoke h;
-    Sanc_invoke k;
+    Sanc_invoke f();
+    Sanc_invoke g();
+    Sanc_invoke h();
+    Sanc_invoke k();
 ;
 
 genesis Omniversal_Providence invoke main():

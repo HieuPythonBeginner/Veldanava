@@ -7,7 +7,7 @@ Sanction:
     revelation();
     unification;
     amplification;
-    Sanc_invoke sum3;
+    Sanc_invoke sum3();
     establish;
 ;
 

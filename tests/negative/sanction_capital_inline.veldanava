@@ -3,7 +3,7 @@
 
 Sanction:
     revelation();
-    Sanc_invoke main;
+    Sanc_invoke main();
 ;
 
 Genesis:

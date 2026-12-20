@@ -5,7 +5,7 @@ Sanction:
     revelation();
     Existential_Archetype;
     Ontological_Dominion;
-    Sanc_invoke main;
+    Sanc_invoke main();
     establish;
 ;
 

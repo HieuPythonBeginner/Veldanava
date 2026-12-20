@@ -270,7 +270,7 @@ Mọi hàm (và method) do bạn viết phải được liệt kê trong `Sancti
 ```veldanava
 Sanction:
     revelation();
-    Sanc_invoke add;
+    Sanc_invoke add();
 ;
 ```
 
@@ -361,9 +361,9 @@ Toán tử logic không cần khai báo trong `Sanction:`.
 Sanction:
     revelation();          // cho phép hàm dựng sẵn revelation(...)
     unification;           // cho phép phép cộng +
-    Sanc_invoke add;       // cho phép hàm do bạn viết tên add
-    Sanc_genus Box;        // cho phép class Box
-    Sanc_composaggregate Pt;   // cho phép struct Pt
+    Sanc_invoke add();       // cho phép hàm do bạn viết tên add
+    Sanc_genus Box();        // cho phép class Box
+    Sanc_composaggregate Pt();   // cho phép struct Pt
 ;
 ```
 
@@ -386,15 +386,16 @@ Sanction:
 
 | Từ khóa | Cấp phép cho |
 |---|---|
-| `Sanc_invoke <tên>;` | hàm hoặc method do bạn viết |
-| `Sanc_genus <tên>;` | class (`genus`) |
-| `Sanc_composaggregate <tên>;` | struct (`composaggregate`) |
+| `Sanc_invoke <tên>();` | hàm hoặc method do bạn viết |
+| `Sanc_genus <tên>();` | class (`genus`) |
+| `Sanc_composaggregate <tên>();` | struct (`composaggregate`) |
 
 Quy tắc:
 
+- Dạng bắt buộc là `Sanc_<loại> <tên>();`: tên và ngoặc viết liền nhau, không tách. Dạng `Sanc_<loại> <tên>;` là lỗi cú pháp (`PARSE ERROR`).
 - Dùng toán tử hoặc hàm không được cấp phép → `SANCTION ERROR`.
 - Khai báo hàm, class hoặc struct mà thiếu dòng `Sanc_*` tương ứng → lỗi ngay tại khai báo.
-- **Method** được tính là hàm: cần `Sanc_invoke <tên method>;`. Method phải có `self` làm tham số đầu tiên:
+- **Method** được tính là hàm: cần `Sanc_invoke <tên method>();`. Method phải có `self` làm tham số đầu tiên:
 
   ```veldanava
   genus Box:
@@ -405,7 +406,7 @@ Quy tắc:
   ;
   ```
 
-  Với class `Box` ở trên, cần `Sanc_genus Box;` và `Sanc_invoke get;`.
+  Với class `Box` ở trên, cần `Sanc_genus Box();` và `Sanc_invoke get();`.
 
 - Hàm, class và struct không được khai báo bên trong `realm` (mục 11), vì tên trong realm (dạng `ns<->f`) không khớp với mục `Sanc_*` nào.
 
@@ -418,8 +419,8 @@ Quy tắc:
 ```veldanava
 Sanction:
     revelation();
-    Sanc_genus Point;
-    Sanc_invoke double_x;
+    Sanc_genus Point();
+    Sanc_invoke double_x();
 ;
 
 genesis genus Point:
@@ -451,7 +452,7 @@ genesis composaggregate Pair:
 ;
 ```
 
-Cần `Sanc_composaggregate Pair;` trong `Sanction:`.
+Cần `Sanc_composaggregate Pair();` trong `Sanction:`.
 
 ### `spatial_link_core_to`: con trỏ
 
@@ -681,7 +682,7 @@ Native sẽ báo lỗi rõ ràng thay vì sinh mã sai. Khi không chắc, chạ
 | Thông báo | Nguyên nhân | Cách sửa |
 |---|---|---|
 | `genesis prefix required for 'invoke'` | Thiếu `genesis` trước từ khóa trong thân hàm | Thêm `genesis`, hoặc khai báo trong `Genesis:`, hoặc dùng `@star_king` |
-| `SANCTION ERROR ... add 'Sanc_invoke f;'` | Hàm do bạn viết chưa được cấp phép | Thêm `Sanc_invoke f;` vào `Sanction:` |
+| `SANCTION ERROR ... add 'Sanc_invoke f();'` | Hàm do bạn viết chưa được cấp phép | Thêm `Sanc_invoke f();` vào `Sanction:` |
 | `missing ';' to close this verdict branch` | Nhánh `verdict`, `nextlaw` hoặc `otherwise` thiếu `;` | Thêm `;` đúng thụt lề với dòng tiêu đề |
 | `Method call on non-class type module<chain>` | Chưa `Incorporate chain;`, hoặc chạy trình biên dịch từ thư mục khác gốc repo | Thêm `Incorporate`, chạy từ gốc repo |
 | `Cannot assign to const variable 'k'` | Gán lại biến `immutable` | Dùng `establish` nếu cần gán lại |

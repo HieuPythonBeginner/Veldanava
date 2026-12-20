@@ -9,13 +9,13 @@ Sanction:
     revelation();
     unification;
     separation;
-    Sanc_invoke twice;
-    Sanc_invoke get;
-    Sanc_genus Box;
-    Sanc_invoke bump;
-    Sanc_invoke hidden;
-    Sanc_invoke shown;
-    Sanc_invoke main;
+    Sanc_invoke twice();
+    Sanc_invoke get();
+    Sanc_genus Box();
+    Sanc_invoke bump();
+    Sanc_invoke hidden();
+    Sanc_invoke shown();
+    Sanc_invoke main();
     establish;
 ;
 

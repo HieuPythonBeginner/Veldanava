@@ -9,11 +9,11 @@ Sanction:
     revelation();
     unification;
     separation;
-    Sanc_genus Box;
-    Sanc_invoke main;
-    Sanc_invoke get;
-    Sanc_invoke secret;
-    Sanc_invoke hidden_fn;
+    Sanc_genus Box();
+    Sanc_invoke main();
+    Sanc_invoke get();
+    Sanc_invoke secret();
+    Sanc_invoke hidden_fn();
     establish;
 ;
 
