@@ -125,6 +125,27 @@ Kiểm chứng:
 - Ca lỗi file: đọc tệp không có trả 0; ghi vào thư mục không có trả 0; ghi rồi đọc lại đúng nội dung. Kết quả khớp Linux.
 - 112 ELF Linux giống baseline từng byte; `bootstrap.sh` BOOTSTRAP OK; `baremetal_test.py` 27/27.
 
+## Kết quả C3 (đối số dòng lệnh trên Windows)
+
+Triển khai trong `emit_win_argv()` của `native_codegen.cpp`. Đường Linux không đổi.
+
+- `invocation_count` và `invocation_arguments` trên windows-x64 gọi `GetCommandLineA` (lần gọi đầu) rồi tách
+  chuỗi dòng lệnh thành khối kiểu argv Linux: `[argc][argv[0]]...[argv[n-1]][NULL]`, các chuỗi nằm phía sau.
+  Ô entry trỏ tới khối, nên hai builtin này dùng y hệt đường Linux (`argc-1`, bỏ tên chương trình).
+- Tách theo khoảng trắng (space, tab). Dấu nháy kép bao quanh đối số có khoảng trắng và không vào chuỗi kết quả;
+  `""` là một đối số rỗng, như Linux. Cờ BSS `argv_flag_` đảm bảo chỉ tách một lần.
+- Giới hạn: không xử lý escape bằng dấu gạch chéo ngược như CRT của Windows; đối số chứa nháy kép hoặc gạch chéo ngược chưa được kiểm.
+- Bare-metal vẫn từ chối `invocation_count` và `invocation_arguments` lúc biên dịch.
+
+Kiểm chứng:
+
+- `tests/windows_test.py` (36 ca): `test_argv_bytes` chuyển từ danh sách "từ chối" sang ca chạy được; harness
+  dựng dòng lệnh từ `.args` và so `.expected`, `.exitcode` (3).
+- Đối chiếu với Linux trên 176 ca: 111 ca khớp cả đầu ra và mã thoát; 64 ca lỗi biên dịch trùng; 1 ca use-after-free
+  (Linux: SIGSEGV, Windows: lỗi đọc bộ nhớ). Không còn ca argv bị từ chối.
+- 112 ELF Linux giống baseline từng byte; `bootstrap.sh` BOOTSTRAP OK (khớp 25, lỗi 0; `ok 176 bad 0`);
+  `baremetal_test.py` 27/27.
+
 ## Thứ tự và cổng kiểm chứng
 
 | Bước | Nội dung | Cổng kiểm chứng |

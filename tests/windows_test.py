@@ -2,10 +2,11 @@
 """Kiểm thử windows-x64: biên dịch bằng `veldanc --native --target windows-x64`, chạy PE trong Unicorn.
 
 - Bảng import kernel32 được điền bằng stub Python (GetStdHandle, WriteFile, ReadFile, ExitProcess,
-  VirtualAlloc, VirtualFree) theo ABI Windows x64, đóng vai trò của loader.
+  VirtualAlloc, VirtualFree, CreateFileA, CloseHandle, SetFilePointerEx, GetCommandLineA) theo ABI
+  Windows x64, đóng vai trò của loader.
 - tests/native/*.veldanava có *.expected: stdout phải khớp từng byte, mã thoát phải là 0.
   Ca lỗi lúc chạy (tests/native_errors) phải có mã thoát 1 và thông báo khớp.
-- Builtin file và đối số dòng lệnh phải bị từ chối lúc biên dịch với [NATIVE ERROR].
+- Builtin file và đối số dòng lệnh chạy được trên windows-x64 (ca có *.args, *.exitcode).
 - Thêm một ca: read_line với đầu vào CRLF (console Windows) phải cho cùng kết quả.
 
 Không chạy được trên Windows thật ở đây; đây là kiểm chứng bằng mô phỏng và kiểm định cấu trúc PE.
@@ -21,10 +22,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NATIVE_DIR = ROOT / "tests" / "native"
 ERROR_DIR = ROOT / "tests" / "native_errors"
-# Builtin đối số dòng lệnh chưa có trên Windows (file thì đã có). Phải bị từ chối lúc biên dịch.
-OS_ONLY = [ROOT / "tests" / "positive" / "test_argv_bytes.veldanava"]
 # Ca đọc/ghi tệp thật (không nằm trong tests/native): phải khớp .expected.
 FILE_TESTS = [ROOT / "tests" / "positive" / "test_io_stdlib.veldanava"]
+# Ca đối số dòng lệnh: .args truyền vào dòng lệnh (GetCommandLineA), .exitcode là mã thoát mong đợi.
+ARGV_TESTS = [ROOT / "tests" / "positive" / "test_argv_bytes.veldanava"]
 
 
 import struct
@@ -37,7 +38,8 @@ from unicorn.x86_const import UC_X86_REG_RSP, UC_X86_REG_RIP, UC_X86_REG_RAX, UC
 PAGE = 0x1000
 STUB = 0x70000000
 STUB_FUNCS = ['GetStdHandle', 'WriteFile', 'ReadFile', 'ExitProcess', 'VirtualAlloc', 'VirtualFree',
-              'CreateFileA', 'CloseHandle', 'SetFilePointerEx']
+              'CreateFileA', 'CloseHandle', 'SetFilePointerEx', 'GetCommandLineA']
+CMD_BASE = 0x60000000  # chuỗi dòng lệnh do GetCommandLineA trả về
 INVALID_HANDLE = 0xFFFFFFFFFFFFFFFF
 STDIN_H, STDOUT_H, STDERR_H = 0x11, 0x12, 0x13
 STACK_TOP = 0x7F000000
@@ -45,7 +47,7 @@ STACK_SIZE = 1 << 20
 VA_NEXT = 0x40000000
 
 
-def run(path, stdin=b'', max_insn=200_000_000):
+def run(path, stdin=b'', max_insn=200_000_000, cmdline=b''):
     data = open(path, 'rb').read()
     assert data[:2] == b'MZ', 'không phải PE'
     pe = struct.unpack_from('<I', data, 0x3C)[0]
@@ -93,6 +95,9 @@ def run(path, stdin=b'', max_insn=200_000_000):
     mu.mem_map(STUB, PAGE, UC_PROT_ALL)
     mu.mem_write(STUB, b'\xC3' * PAGE)
     mu.mem_map(STACK_TOP - STACK_SIZE, STACK_SIZE, UC_PROT_ALL)
+    cmd_len = (len(cmdline) + 1 + PAGE - 1) & ~(PAGE - 1)
+    mu.mem_map(CMD_BASE, cmd_len, UC_PROT_ALL)
+    mu.mem_write(CMD_BASE, cmdline + b'\0')
 
     out = bytearray()
     inq = bytearray(stdin)
@@ -234,6 +239,8 @@ def run(path, stdin=b'', max_insn=200_000_000):
             if f is not None:
                 f.close()
             ret(uc, 1)
+        elif name == 'GetCommandLineA':
+            ret(uc, CMD_BASE)
         elif name == 'SetFilePointerEx':
             h, dist, pnew, method = arg(uc, 0), arg(uc, 1), arg(uc, 2), arg(uc, 3) & 0xFFFFFFFF
             f = st['files'].get(h)
@@ -286,6 +293,14 @@ def check_pe_structure(path):
     return True
 
 
+def command_line(exe, prog_args):
+    """Dòng lệnh kiểu Windows: tên chương trình có nháy kép, đối số chứa khoảng trắng được bọc nháy kép."""
+    parts = ['"%s"' % exe]
+    for a in prog_args:
+        parts.append('"%s"' % a if (not a or any(c in a for c in ' \t')) else a)
+    return ' '.join(parts).encode('utf-8')
+
+
 def compile_win(veldanc, src, out):
     return subprocess.run([veldanc, str(src), "--native", "--target", "windows-x64", "-o", str(out)],
                           capture_output=True, text=True, timeout=120, cwd=ROOT)
@@ -308,7 +323,7 @@ def main():
         os.chdir(tmp)  # tệp tạm của các ca ghi/đọc nằm trong thư mục tạm
         for src in sorted(NATIVE_DIR.glob("*.veldanava")):
             exp_path = src.with_suffix(".expected")
-            if not exp_path.exists() or src in OS_ONLY:
+            if not exp_path.exists():
                 continue
             exe = Path(tmp) / (src.stem + ".exe")
             p = compile_win(veldanc, src, exe)
@@ -345,7 +360,7 @@ def main():
             else:
                 passed += 1
 
-        for src in FILE_TESTS:
+        for src in FILE_TESTS + ARGV_TESTS:
             exp_path = src.with_suffix(".expected")
             if not src.exists() or not exp_path.exists():
                 continue
@@ -354,11 +369,14 @@ def main():
             if p.returncode != 0:
                 failures.append("%s: không biên dịch được: %s" % (src.name, (p.stdout + p.stderr).strip()[-200:]))
                 continue
-            r = run(exe, b"")
+            args_path = src.with_suffix(".args")
+            prog_args = args_path.read_text(encoding="utf-8").split() if args_path.exists() else []
+            want_exit = int(src.with_suffix(".exitcode").read_text().strip()) if src.with_suffix(".exitcode").exists() else 0
+            r = run(exe, b"", cmdline=command_line(exe, prog_args))
             if r["err"] or r["unsupported"]:
                 failures.append("%s: mô phỏng lỗi (%s %s)" % (src.name, r["err"], r["unsupported"]))
-            elif r["out"] != exp_path.read_bytes() or r["exit"] != 0:
-                failures.append("%s: stdout khác *.expected hoặc mã thoát khác 0" % src.name)
+            elif r["out"] != exp_path.read_bytes() or r["exit"] != want_exit:
+                failures.append("%s: stdout khác *.expected hoặc mã thoát %s, cần %s" % (src.name, r["exit"], want_exit))
             else:
                 passed += 1
 
@@ -371,15 +389,6 @@ def main():
             r = run(exe, stdin)
             if r["out"] != (NATIVE_DIR / "read_line.expected").read_bytes() or r["exit"] != 0:
                 failures.append("read_line với CRLF: kết quả khác bản LF")
-            else:
-                passed += 1
-
-        for src in OS_ONLY:
-            if not src.exists():
-                continue
-            p = compile_win(veldanc, src, Path(tmp) / "reject.exe")
-            if p.returncode == 0 or "[NATIVE ERROR]" not in (p.stdout + p.stderr):
-                failures.append("%s: phải bị từ chối lúc biên dịch" % src.name)
             else:
                 passed += 1
 

@@ -375,6 +375,9 @@ public:
             a_.bare_halt_ = a_.new_label();
         }
         if (target_ == Target::WindowsX64) {
+            L_win_argv_ = a_.new_label();
+            argv_flag_ = bss_next_;
+            bss_next_ += 8;
             a_.win_write_ = a_.new_label();
             a_.win_read_ = a_.new_label();
             a_.win_exit_ = a_.new_label();
@@ -423,7 +426,10 @@ public:
         emit_write_all();
         emit_read_line();
         if (target_ == Target::BareMetalX64) emit_bare_io();
-        if (target_ == Target::WindowsX64) emit_win_io();
+        if (target_ == Target::WindowsX64) {
+            emit_win_io();
+            emit_win_argv();
+        }
 
         a_.finish();
         return a_.code;
@@ -473,6 +479,8 @@ private:
     std::vector<ast::Node*> global_decls_;
     long bss_size_ = static_cast<long>(kBssSize);
     Target target_ = Target::LinuxX64;
+    int L_win_argv_ = -1;   // Windows: tách GetCommandLineA thành khối kiểu argv (lần gọi đầu)
+    long argv_flag_ = 0;    // Windows: ô BSS đánh dấu đã tách đối số
     long bare_heap_ptr_ = 0, bare_heap_base_ = 0, bare_heap_end_ = 0, bare_stack_top_ = 0, bare_free_head_ = 0;
     long bss_next_ = static_cast<long>(kGlobalsBase);  // đầu vùng trống tiếp theo trong BSS
     int hidden_id_ = 0;
@@ -2415,9 +2423,7 @@ private:
         const bool argv_op = (nm == "invocation_count" || nm == "invocation_arguments");
         const bool file_op = (nm == "revelation<->read_archive" || nm == "revelation<->inscribe_archive" ||
                               nm == "revelation<->inscribe_bytes" || nm == "revelation<->inscribe_heap");
-        const bool reject = target_ == Target::BareMetalX64 ? (argv_op || file_op)
-                            : target_ == Target::WindowsX64 ? argv_op
-                                                            : false;
+        const bool reject = target_ == Target::BareMetalX64 && (argv_op || file_op);
         if (reject) {
             fail(c, "'" + nm + "' chưa được hỗ trợ trên " +
                         std::string(target_ == Target::BareMetalX64 ? "baremetal-x64" : "windows-x64") +
@@ -2428,6 +2434,7 @@ private:
         };
         if (nm == "invocation_count") {
             need(0);
+            if (target_ == Target::WindowsX64) a_.call(L_win_argv_);
             a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(entry_off_));  // mov rax, [rip+entry]
             bytes({0x48, 0x8B, 0x00});        // mov rax, [rax]        (argc thật)
             bytes({0x48, 0x83, 0xE8, 0x01});  // sub rax, 1            (bỏ tên chương trình)
@@ -2439,6 +2446,11 @@ private:
             std::string t = expr(c->args[0].get());
             if (!is_int(t)) fail(c, "argv cần số nguyên, nhận '" + t + "'");
             if (t == "origin_integer32") movsxd_eax();
+            if (target_ == Target::WindowsX64) {
+                bytes({0x50});                      // push rax (chỉ số i)
+                a_.call(L_win_argv_);
+                bytes({0x58});                      // pop rax
+            }
             bytes({0x48, 0x89, 0xC1});        // mov rcx, rax          (i)
             a_.rip_bss({0x48, 0x8B, 0x35}, static_cast<std::size_t>(entry_off_));  // mov rsi, [rip+entry]
             bytes({0x48, 0x8B, 0x3E});        // mov rdi, [rsi]        (argc thật)
@@ -3452,6 +3464,100 @@ private:
         }
     }
 
+    // Đối số dòng lệnh trên Windows (lần gọi đầu): GetCommandLineA được tách thành khối kiểu argv Linux:
+    // [argc][argv[0]]...[argv[n-1]][NULL], các chuỗi nối phía sau; tách theo khoảng trắng và dấu nháy kép
+    // (dấu nháy không vào chuỗi kết quả, không xử lý dấu gạch chéo ngược). Ô entry trỏ tới khối,
+    // nên invocation_count/invocation_arguments dùng y hệt đường Linux. Ghi cờ để không tách lại.
+    void emit_win_argv() {
+        a_.bind(L_win_argv_);
+        int done = a_.new_label(), skip = a_.new_label(), adv = a_.new_label(), tok = a_.new_label(),
+            ch = a_.new_label(), notq = a_.new_label(), copy = a_.new_label(), tokend = a_.new_label(),
+            end = a_.new_label(), scan = a_.new_label(), scan_done = a_.new_label();
+        a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(argv_flag_));  // mov rax, [flag]
+        bytes({0x48, 0x85, 0xC0});                  // test rax, rax
+        a_.jcc(0x85, done);                         // jnz: đã tách
+        win_prologue(64);
+        // Biến cục bộ: [rsp+32] khối, [rsp+40] dòng lệnh, [rsp+48] độ dài dòng lệnh.
+        a_.call_iat(9);                             // rax = GetCommandLineA()
+        bytes({0x48, 0x89, 0x44, 0x24, 0x28});      // mov [rsp+40], rax
+        bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax
+        bytes({0x31, 0xD2});                        // xor edx, edx
+        a_.bind(scan);
+        bytes({0x80, 0x3C, 0x16, 0x00});            // cmp byte [rsi+rdx], 0
+        a_.jcc(0x84, scan_done);
+        bytes({0x48, 0xFF, 0xC2});                  // inc rdx
+        a_.jmp(scan);
+        a_.bind(scan_done);
+        bytes({0x48, 0x89, 0x54, 0x24, 0x30});      // mov [rsp+48], rdx (độ dài)
+        bytes({0x48, 0x6B, 0xC2, 0x0B});            // imul rax, rdx, 11  (8*(n+3) con trỏ + 3*n chuỗi)
+        bytes({0x48, 0x83, 0xC0, 0x20});            // add rax, 32
+        a_.call(L_raw_alloc_);                      // rax = khối mới (zero)
+        bytes({0x48, 0x89, 0x44, 0x24, 0x20});      // mov [rsp+32], rax
+        bytes({0x48, 0x8B, 0x7C, 0x24, 0x20});      // mov rdi, [rsp+32]
+        bytes({0x48, 0x8B, 0x44, 0x24, 0x30});      // mov rax, [rsp+48]
+        bytes({0x48, 0x83, 0xC0, 0x03});            // add rax, 3
+        bytes({0x48, 0xC1, 0xE0, 0x03});            // shl rax, 3
+        bytes({0x48, 0x01, 0xC7});                  // add rdi, rax       (dst: sau mảng con trỏ)
+        bytes({0x4C, 0x8B, 0x54, 0x24, 0x20});      // mov r10, [rsp+32]
+        bytes({0x49, 0x83, 0xC2, 0x08});            // add r10, 8         (argv[0])
+        bytes({0x48, 0x8B, 0x74, 0x24, 0x28});      // mov rsi, [rsp+40]  (src)
+        bytes({0x45, 0x31, 0xDB});                  // xor r11d, r11d     (n)
+        // Vòng ngoài: bỏ khoảng trắng; hết chuỗi thì kết thúc.
+        a_.bind(skip);
+        bytes({0x0F, 0xB6, 0x0E});                  // movzx ecx, byte [rsi]
+        bytes({0x80, 0xF9, 0x00});                  // cmp cl, 0
+        a_.jcc(0x84, end);
+        bytes({0x80, 0xF9, 0x20});                  // cmp cl, ' '
+        a_.jcc(0x84, adv);
+        bytes({0x80, 0xF9, 0x09});                  // cmp cl, '\t'
+        a_.jcc(0x85, tok);                          // khác khoảng trắng: bắt đầu token
+        a_.bind(adv);
+        bytes({0x48, 0xFF, 0xC6});                  // inc rsi
+        a_.jmp(skip);
+        // Bắt đầu token: argv[n] = dst; inq = 0.
+        a_.bind(tok);
+        bytes({0x4B, 0x89, 0x3C, 0xDA});            // mov [r10+r11*8], rdi
+        bytes({0x49, 0xFF, 0xC3});                  // inc r11
+        bytes({0x45, 0x31, 0xC9});                  // xor r9d, r9d       (inq)
+        a_.bind(ch);
+        bytes({0x0F, 0xB6, 0x0E});                  // movzx ecx, byte [rsi]
+        bytes({0x84, 0xC9});                        // test cl, cl
+        a_.jcc(0x84, tokend);
+        bytes({0x80, 0xF9, 0x22});                  // cmp cl, '"'
+        a_.jcc(0x85, notq);
+        bytes({0x49, 0x83, 0xF1, 0x01});            // xor r9, 1
+        bytes({0x48, 0xFF, 0xC6});                  // inc rsi
+        a_.jmp(ch);
+        a_.bind(notq);
+        bytes({0x4D, 0x85, 0xC9});                  // test r9, r9
+        a_.jcc(0x85, copy);                         // trong nháy kép: chép cả khoảng trắng
+        bytes({0x80, 0xF9, 0x20});                  // cmp cl, ' '
+        a_.jcc(0x84, tokend);
+        bytes({0x80, 0xF9, 0x09});                  // cmp cl, '\t'
+        a_.jcc(0x84, tokend);
+        a_.bind(copy);
+        bytes({0x88, 0x0F});                        // mov [rdi], cl
+        bytes({0x48, 0xFF, 0xC7});                  // inc rdi
+        bytes({0x48, 0xFF, 0xC6});                  // inc rsi
+        a_.jmp(ch);
+        a_.bind(tokend);
+        bytes({0xC6, 0x07, 0x00});                  // mov byte [rdi], 0
+        bytes({0x48, 0xFF, 0xC7});                  // inc rdi
+        a_.jmp(skip);
+        // Kết thúc: argv[n] = NULL; argc = n; entry = khối; cờ = 1.
+        a_.bind(end);
+        bytes({0x4B, 0xC7, 0x04, 0xDA});            // mov qword [r10+r11*8], 0
+        a_.imm32(0);
+        bytes({0x48, 0x8B, 0x44, 0x24, 0x20});      // mov rax, [rsp+32]
+        bytes({0x4C, 0x89, 0x18});                  // mov [rax], r11     (argc)
+        a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(entry_off_));   // mov [entry], rax
+        bytes({0x48, 0xC7, 0xC0, 0x01, 0x00, 0x00, 0x00});                    // mov rax, 1
+        a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(argv_flag_));  // mov [flag], rax
+        win_epilogue();
+        a_.bind(done);
+        bytes({0xC3});                              // ret
+    }
+
     void emit_die() {
         // Vào: rsi = địa chỉ thông báo, rdx = độ dài. Ghi ra stderr rồi thoát mã 1.
         a_.bind(L_die_);
@@ -3482,7 +3588,8 @@ void compile_to_elf(ast::ProgramNode* program, const std::filesystem::path& out_
         // Hàm lấy từ kernel32; thứ tự phải khớp với slot trong emit_win_io().
         static const std::vector<std::string> kKernel32 = {"GetStdHandle", "WriteFile", "ReadFile",
                                                            "ExitProcess", "VirtualAlloc", "VirtualFree",
-                                                           "CreateFileA", "CloseHandle", "SetFilePointerEx"};
+                                                           "CreateFileA", "CloseHandle", "SetFilePointerEx",
+                                                           "GetCommandLineA"};
         std::vector<std::uint8_t> pe = vel::native::build_pe_x64(code, gen.ext_refs(), "kernel32.dll", kKernel32,
                                                                  0, static_cast<std::size_t>(gen.bss_size()));
         vel::native::write_executable(out_path, pe);
