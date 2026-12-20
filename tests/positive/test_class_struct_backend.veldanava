@@ -6,10 +6,6 @@ Sanction:
     Omniversal_Providence;
     unification;
     revelation();
-    Point();
-    Pair();
-    sum_pair();
-    double_x();
     Sanc_genus Point;
     Sanc_invoke double_x;
     Sanc_composaggregate Pair;
