@@ -16,7 +16,7 @@ Genesis:
     establish;
 ;
 
-sanction ->+<- genesis Omniversal_Providence invoke g() -> origin_integer32:
+genesis Omniversal_Providence invoke g() -> origin_integer32:
     genesis deliverance 2;
 ;
 

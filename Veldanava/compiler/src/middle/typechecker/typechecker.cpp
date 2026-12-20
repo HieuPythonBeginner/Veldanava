@@ -532,7 +532,7 @@ static void validate_expression(ast::Node* node, TypeContext& ctx) {
             validate_expression(bin->left.get(), ctx);
             validate_expression(bin->right.get(), ctx);
             std::string sanction = operator_sanction_name(bin->op);
-            if (!sanction.empty() && !ctx.ops_all && !bin->bridged &&
+            if (!sanction.empty() && !ctx.ops_all &&
                 ctx.operators.find(sanction) == ctx.operators.end()) {
                 ctx.errors.push_back(format_error("Operator not sanctioned: " + sanction, bin));
             }

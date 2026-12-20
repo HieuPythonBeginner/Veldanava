@@ -143,7 +143,6 @@ Sanction:
     Sanc_invoke vk_grant();
     Sanc_invoke vk_license_ok();
     Sanc_invoke tyb_grant();
-    Sanc_invoke begin_kw_license();
     Sanc_invoke vis_license_ok();
     Sanc_invoke ty_license_ok();
 ;
@@ -175,7 +174,6 @@ establish origin_integer32 NVB = 14676824;
 establish origin_integer32 NIB = 14876824;
 // Dòng của mỗi token (TMAX ô, tại TLB): lex_all ghi, mkbin/cầu nối đọc. Ngay sau vùng typechecker cũ.
 establish origin_integer32 TLB = 15085080;
-establish origin_integer32 br_line = 0 - 1;  // dòng của '->+<-' gần nhất (toán tử cùng dòng được cấp phép ngầm)
 establish origin_integer32 tacur = 0;
 establish origin_integer32 tyoff = 0;
 
@@ -200,7 +198,6 @@ establish origin_integer32 GR_PUB = 0;
 establish origin_integer32 GR_OPS = 0;     // Primordial_Actuation: mọi toán tử
 establish origin_integer32 TY_USED = 0;    // bit k: kiểu nguyên thủy thứ k đã dùng
 establish origin_integer32 TY_GRANT = 0;   // bit k: kiểu thứ k đã được Sanction cấp phép
-establish origin_integer32 KW_LIC = 0 - 1;  // từ khóa câu lệnh vừa được cấp phép (dùng một lần)
 establish origin_integer32 TY_ALLG = 0;    // Existential_Archetype: mọi kiểu
 establish origin_integer32 VK_USED = 0;   // bit: 1 establish, 2 immutable, 4 vessel_of_creation đã dùng
 establish origin_integer32 VK_GRANT = 0;  // bit: loại biến đã được Sanction cấp phép
@@ -315,8 +312,6 @@ establish origin_integer32 TK_SancGenus = 96;
 establish origin_integer32 TK_SancComposaggregate = 97;
 establish origin_integer32 TK_GenesisImperium = 98;
 establish origin_integer32 TK_CelestialInnheritance = 99;
-establish origin_integer32 TK_InlineSanction = 101;   // ->+<-
-establish origin_integer32 TK_SanctionPrefix = 102;  // sanction (thường): tiền tố của 'sanction ->+<- genesis'
 establish origin_integer32 TK_PrimordialActuation = 103;
 establish origin_integer32 TK_OntologicalDominion = 104;
 establish origin_integer32 TK_ExistentialArchetype = 105;
@@ -747,9 +742,6 @@ Omniversal_Providence invoke kw_kind(src: inscription, s: origin_integer32, e: o
     ;
     verdict kw_is(src, s, e, "Omniversal_Providence") == 1:
         deliverance 100;
-    ;
-    verdict kw_is(src, s, e, "sanction") == 1:
-        deliverance 102;
     ;
     verdict kw_is(src, s, e, "Primordial_Actuation") == 1:
         deliverance 103;
@@ -1186,9 +1178,6 @@ Omniversal_Providence invoke scan(src: inscription, n: origin_integer32) -> orig
         verdict peek(src, n, pos, 1) == 61:
             deliverance emit_fill(31, 2);
         ;
-        verdict peek(src, n, pos, 1) == 62 conjunction peek(src, n, pos, 2) == 43 conjunction peek(src, n, pos, 3) == 60 conjunction peek(src, n, pos, 4) == 45:
-            deliverance emit_fill(101, 5);
-        ;
         verdict peek(src, n, pos, 1) == 62:
             deliverance emit_fill(37, 2);
         ;
@@ -1519,10 +1508,6 @@ Omniversal_Providence invoke addaux(m: spatial_link_core_to origin_integer32, p:
 
 Omniversal_Providence invoke mkbin(m: spatial_link_core_to origin_integer32, l: origin_integer32, op: origin_integer32, r: origin_integer32, opl: origin_integer32) -> origin_integer32:
     establish origin_integer32 b = mk(m, NK_BinaryExpr, op, 0);
-    // Toán tử cùng dòng với '->+<-' gần nhất: được cấp phép ngầm (NIB = 1).
-    verdict opl == br_line:
-        *(m + NIB + b) = 1;
-    ;
     addchild(m, b, l);
     addchild(m, b, r);
     deliverance b;
@@ -2109,43 +2094,7 @@ Omniversal_Providence invoke prefix_missing(m: spatial_link_core_to origin_integ
     verdict kw_has(m, kw) == 1:
         deliverance 0;
     ;
-    verdict kw == KW_LIC:
-        KW_LIC = 0 - 1;
-        deliverance 0;
-    ;
-    // Chuỗi cấp ngầm cùng dòng với '->+<-' (cùng C++ keyword_prefix_missing, sau bước tiêu thụ cấp phép).
-    verdict br_line >= 0:
-        verdict *(m + TLB + tp) == br_line:
-            deliverance 0;
-        ;
-    ;
     deliverance 1;
-;
-
-// 'sanction ->+<- genesis <từ khóa câu lệnh>': cấp phép ngầm đúng câu lệnh kế tiếp (cùng C++).
-// Trả 1 nếu lỗi.
-Omniversal_Providence invoke begin_kw_license(m: spatial_link_core_to origin_integer32) -> origin_integer32:
-    verdict tty(m) != TK_SanctionPrefix:
-        deliverance 0;
-    ;
-    // 'sanction' và 'genesis' liền nhau không có '->+<-': xung đột quyền năng.
-    verdict tty_at(m, 1) == TK_Genesis:
-        deliverance 1;
-    ;
-    verdict tty_at(m, 1) != TK_InlineSanction:
-        deliverance 0;
-    ;
-    br_line = *(m + TLB + tp);
-    tp = tp + 2;
-    verdict accept(m, TK_Genesis) == 0:
-        deliverance 1;
-    ;
-    establish origin_integer32 blk_kw = need_kw_hash(head_after_vis(m));
-    verdict blk_kw < 0:
-        deliverance 1;
-    ;
-    KW_LIC = blk_kw;
-    deliverance 0;
 ;
 
 // Kiểu: tiền tố (*, &, ~ -> con trỏ; ref -> bond), tên cơ sở, generic, hậu tố [].
@@ -2838,10 +2787,6 @@ Omniversal_Providence invoke p_block(src: inscription, m: spatial_link_core_to o
             addchild(m, blk, p_statement(src, m));
             cycle_shift;
         ;
-        verdict begin_kw_license(m) == 1:
-            perr_set(2);
-            absolute_severance;
-        ;
         verdict prefix_missing(m) == 1:
             perr_set(2);
             absolute_severance;
@@ -3196,10 +3141,6 @@ Omniversal_Providence invoke p_case_body(src: inscription, m: spatial_link_core_
             absolute_severance;
         ;
         establish origin_integer32 gg = accept(m, TK_Genesis);
-        verdict begin_kw_license(m) == 1:
-            perr_set(2);
-            absolute_severance;
-        ;
         verdict prefix_missing(m) == 1:
             perr_set(2);
             absolute_severance;
@@ -3446,36 +3387,6 @@ Omniversal_Providence invoke p_program(src: inscription, m: spatial_link_core_to
                 absolute_severance;
             ;
             addchild(m, prog, pst_g);
-            cycle_shift;
-        ;
-        // Sanction ->+<- genesis <khai báo>: khai báo được cấp phép ngầm (cùng quy tắc với C++).
-        verdict tty(m) == TK_SanctionPrefix conjunction tty_at(m, 1) == TK_InlineSanction:
-            br_line = *(m + TLB + tp);
-            tp = tp + 2;
-            need_god(m);
-            verdict accept(m, TK_Genesis) == 0:
-                perr_set(2);
-                absolute_severance;
-            ;
-            establish origin_integer32 pst_i = p_statement(src, m);
-            verdict perr != 0:
-                absolute_severance;
-            ;
-            establish origin_integer32 okinl = 0;
-            verdict nget(m, pst_i, 0) == NK_FuncDef:
-                okinl = 1;
-            ;
-            verdict nget(m, pst_i, 0) == NK_GenesisDecl:
-                verdict nget(m, pst_i, 2) == hlit("genus") alternity nget(m, pst_i, 2) == hlit("composaggregate"):
-                    okinl = 1;
-                ;
-            ;
-            verdict okinl == 0:
-                perr_set(2);
-                absolute_severance;
-            ;
-            *(m + NIB + pst_i) = 1;
-            addchild(m, prog, pst_i);
             cycle_shift;
         ;
         verdict accept(m, TK_Sanction) == 1:
@@ -3933,17 +3844,6 @@ Omniversal_Providence invoke sv_collect(m: spatial_link_core_to origin_integer32
     verdict nd != 0 - 1:
         establish origin_integer32 k = nget(m, nd, 0);
         // ->+<- : khai báo được cấp phép ngầm (như Sanc_invoke / Sanc_genus / Sanc_composaggregate).
-        verdict *(m + NIB + nd) == 1:
-            verdict k == NK_FuncDef:
-                addaux(m, sv_inv, mk(m, KSTR, 0, nget(m, nd, 2)));
-            ;
-            verdict k == NK_GenesisDecl conjunction nget(m, nd, 2) == hlit("genus"):
-                addaux(m, sv_gen, mk(m, KSTR, 0, nget(m, nd, 3)));
-            ;
-            verdict k == NK_GenesisDecl conjunction nget(m, nd, 2) == hlit("composaggregate"):
-                addaux(m, sv_str, mk(m, KSTR, 0, nget(m, nd, 3)));
-            ;
-        ;
         verdict k == NK_SanctionBlock:
             establish origin_integer32 x = nget(m, nd, 8);
             endure x != 0 - 1:
@@ -4024,9 +3924,7 @@ Omniversal_Providence invoke sv_expr(m: spatial_link_core_to origin_integer32, e
                 establish origin_integer32 opn = sv_opname(nget(m, e, 1));
                 verdict opn != 0 - 1:
                     verdict sv_has(m, sv_ops, opn) == 0 conjunction GR_OPS == 0:
-                        verdict *(m + NIB + e) == 0:
-                            sv_bad = 1;
-                        ;
+                        sv_bad = 1;
                     ;
                 ;
             ;
@@ -4219,7 +4117,7 @@ Omniversal_Providence invoke vis_license_ok(m: spatial_link_core_to origin_integ
     establish origin_integer32 vi = 0;
     endure vi < nn:
         establish origin_integer32 vv = *(m + NVB + vi);
-        verdict vv != VIS_NONE conjunction *(m + NIB + vi) == 0:
+        verdict vv != VIS_NONE:
             verdict vv == VIS_PRIVATE conjunction GR_PRIV == 0:
                 deliverance 0;
             ;

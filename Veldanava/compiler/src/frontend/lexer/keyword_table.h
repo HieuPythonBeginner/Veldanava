@@ -27,7 +27,6 @@ inline std::unordered_map<std::string, TokenType> get_keywords() {
         {"Genesis", TokenType::GenesisBlock},
         {"Incorporate", TokenType::Incorporate},
         {"Sanction", TokenType::Sanction},
-        {"sanction", TokenType::SanctionPrefix},
         {"Sanc_invoke", TokenType::SancInvoke},
         {"Sanc_genus", TokenType::SancGenus},
         {"Sanc_composaggregate", TokenType::SancComposaggregate},

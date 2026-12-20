@@ -27,7 +27,7 @@ Celestial_Innheritance invoke h() -> origin_integer32:
     genesis deliverance 3;
 ;
 
-sanction ->+<- genesis Genesis_Imperium invoke g() -> origin_integer32:
+genesis Genesis_Imperium invoke g() -> origin_integer32:
     genesis deliverance 2;
 ;
 

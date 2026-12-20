@@ -123,7 +123,6 @@ struct VarDeclNode : Node {
 
 struct BinaryExprNode : Node {
     BinaryOp op;
-    bool bridged = false;  // toán tử cùng dòng với '->+<-' gần nhất: được cấp phép ngầm
     std::unique_ptr<Node> left;
     std::unique_ptr<Node> right;
     BinaryExprNode() : Node(NodeKind::BinaryExpr) {}
@@ -224,7 +223,6 @@ struct FuncDefNode : Node {
     // extern func: khai báo hàm C-ABI (không có thân), gọi qua dlsym.
     bool is_extern = false;
     // Khai báo có dấu 'Sanction ->+<- genesis': được cấp phép ngầm.
-    bool inline_sanctioned = false;
     FuncDefNode() : Node(NodeKind::FuncDef) {}
 };
 
@@ -271,7 +269,6 @@ struct GenesisDeclNode : Node {
     std::string kind;
     std::string name;
     Visibility visibility = Visibility::None;
-    bool inline_sanctioned = false;  // 'Sanction ->+<- genesis'
     std::vector<std::pair<std::string, std::string>> params;
     std::string return_type;
     std::unique_ptr<Node> body;

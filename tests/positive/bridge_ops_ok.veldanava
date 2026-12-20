@@ -2,6 +2,7 @@
 #Beginning_Eden
 
 Sanction:
+    unification;
     revelation();
     Existential_Archetype;
     Omniversal_Providence;
@@ -17,7 +18,7 @@ Genesis:
 
 Omniversal_Providence invoke main():
     establish origin_integer32 i = 1;
-    sanction ->+<- genesis verdict i + 1 == 2:
+    genesis verdict i + 1 == 2:
         revelation(i);
     ;
 ;

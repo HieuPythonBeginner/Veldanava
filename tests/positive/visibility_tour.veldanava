@@ -44,7 +44,7 @@ Omniversal_Providence genus Box:
     ;
 ;
 
-sanction ->+<- genesis Omniversal_Providence invoke bump(n: origin_integer32) -> origin_integer32:
+genesis Omniversal_Providence invoke bump(n: origin_integer32) -> origin_integer32:
     genesis deliverance n + 1;
 ;
 

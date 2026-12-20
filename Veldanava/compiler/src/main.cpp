@@ -99,8 +99,7 @@ int main(int argc, char** argv) {
             program = parser::parse_source(src);
         } catch (const exception& e) {
             std::string msg = e.what();
-            if (msg.rfind("[POWER CONFLICT] ", 0) == 0) cerr << msg << "\n";
-            else cerr << "[PARSE ERROR] " << msg << "\n";
+            cerr << "[PARSE ERROR] " << msg << "\n";
             return 1;
         }
         try {

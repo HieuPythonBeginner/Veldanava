@@ -147,41 +147,9 @@ bool Parser::structural_keyword_needs_prefix(lexer::TokenType type, std::string&
     return true;                                   // Nấc 1: cần prefix
 }
 
-// Lỗi 'xung đột quyền năng': 'sanction' và 'genesis' đứng liền nhau mà không có '->+<-'.
-std::string Parser::fused_conflict_message() const {
-    int line = tokens_[pos_].line;
-    return "[POWER CONFLICT] xung đột quyền năng tại dòng " + std::to_string(line) +
-           ": 'sanction' và 'genesis' không được đứng liền nhau. Nối bằng '->+<-': "
-           "sanction ->+<- genesis <từ khóa> ...";
-}
-
-// 'sanction ->+<- genesis <từ khóa>': cấp phép ngầm đúng câu lệnh kế tiếp (thay cho tiền tố genesis).
-void Parser::begin_keyword_license() {
-    if (check(lexer::TokenType::SanctionPrefix) && peek_at(1).type == lexer::TokenType::Genesis) {
-        throw std::runtime_error(fused_conflict_message());
-    }
-    if (!(check(lexer::TokenType::SanctionPrefix) && peek_at(1).type == lexer::TokenType::InlineSanction)) return;
-    bridge_line_ = peek().line;
-    advance();
-    advance();
-    if (!match(lexer::TokenType::Genesis)) unexpected();
-    std::string kw;
-    if (!structural_keyword_name(peek().type, kw)) {
-        throw std::runtime_error("'sanction ->+<- genesis' trong thân khối chỉ cấp phép cho từ khóa câu lệnh, không phải '" + peek().lexeme + "'");
-    }
-    kw_license_ = kw;
-}
-
-// Từ khóa cấu trúc đứng đầu câu lệnh có cần tiền tố không? Cấp phép 'sanction ->+<- genesis' dùng một lần.
+// Từ khóa cấu trúc đứng đầu câu lệnh cần khai báo trong Genesis: block (hoặc @star_king).
 bool Parser::keyword_prefix_missing(std::string& need_kw) {
-    if (!structural_keyword_needs_prefix(head_type_after_visibility(), need_kw)) return false;
-    if (!kw_license_.empty() && kw_license_ == need_kw) {
-        kw_license_.clear();
-        return false;
-    }
-    // Chuỗi cấp ngầm: từ khóa khác cùng dòng với '->+<-' được cấp ngầm (cùng dòng, không lan sang dòng khác).
-    if (bridge_line_ >= 0 && peek().line == bridge_line_) return false;
-    return true;
+    return structural_keyword_needs_prefix(head_type_after_visibility(), need_kw);
 }
 
 static bool is_primitive_type_token(const lexer::Token& tok) {
@@ -287,25 +255,6 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
             continue;
         }
 
-        if (check(lexer::TokenType::SanctionPrefix) && peek_at(1).type == lexer::TokenType::Genesis) {
-            throw std::runtime_error(fused_conflict_message());
-        }
-        if (check(lexer::TokenType::SanctionPrefix) && peek_at(1).type == lexer::TokenType::InlineSanction) {
-            bridge_line_ = peek().line;
-            advance();
-            advance();
-            if (!match(lexer::TokenType::Genesis)) unexpected();
-            check_permission("genesis");
-            pending_inline_sanction_ = true;
-            auto stmt = genesis_statement();
-            pending_inline_sanction_ = false;
-            if (!stmt || (stmt->kind != ast::NodeKind::FuncDef && stmt->kind != ast::NodeKind::GenesisDecl)) {
-                throw std::runtime_error("'sanction ->+<- genesis' chỉ dùng cho invoke, genus hoặc composaggregate");
-            }
-            program->statements.push_back(std::move(stmt));
-            continue;
-        }
-
         if (is_sanction_keyword(peek())) {
             if (match(lexer::TokenType::Sanction)) {
                 auto san = parse_sanction();
@@ -368,7 +317,7 @@ std::string Parser::parse_type_name() {
     if (!is_type_name_token(peek())) {
         unexpected();
     }
-    if (is_primitive_type_token(peek()) && peek().line != bridge_line_) used_types_.push_back(peek().lexeme);
+    if (is_primitive_type_token(peek())) used_types_.push_back(peek().lexeme);
     std::string base = prefix + advance().lexeme;
     // Kiểu generic: Option<T>, Result<T,E>. Tên nội bộ: "Option<T>", "Result<T,E>".
     if (prefix.empty() && (base == "uncertainty" || base == "causality") && match(lexer::TokenType::Lt)) {
@@ -394,8 +343,6 @@ std::string Parser::parse_type_name() {
 }
 
 std::unique_ptr<ast::Node> Parser::genesis_declaration() {
-    bool inline_sanc = pending_inline_sanction_;
-    pending_inline_sanction_ = false;
     ast::Visibility vis = parse_visibility_opt();
     bool is_extern = match(lexer::TokenType::Extern);
     bool exported = match(lexer::TokenType::Export);
@@ -411,7 +358,6 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
         func->name = advance().lexeme;
         if (vis == ast::Visibility::None) missing_visibility("invoke", func->name);
         func->visibility = vis;
-        func->inline_sanctioned = inline_sanc;
         if (check(lexer::TokenType::LParen)) {
             advance();
             while (!check(lexer::TokenType::RParen) && !check(lexer::TokenType::Eof)) {
@@ -455,7 +401,6 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
         cls->name = advance().lexeme;
         if (vis == ast::Visibility::None) missing_visibility("genus", cls->name);
         cls->visibility = vis;
-        cls->inline_sanctioned = inline_sanc;
         if (match(lexer::TokenType::Colon)) {
             if (!check(lexer::TokenType::Indent)) {
                 unexpected();
@@ -478,7 +423,6 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
         st->name = advance().lexeme;
         if (vis == ast::Visibility::None) missing_visibility("composaggregate", st->name);
         st->visibility = vis;
-        st->inline_sanctioned = inline_sanc;
         if (match(lexer::TokenType::Colon)) {
             if (!check(lexer::TokenType::Indent)) {
                 unexpected();
@@ -954,7 +898,6 @@ std::unique_ptr<ast::Node> Parser::genesis_block_body(bool require_semi) {
 
         // ENFORCE thiết kế Genesis: statement trần chỉ hợp lệ khi keyword
         // được cấp trong Genesis: block hoặc đang ở chế độ sovereign.
-        begin_keyword_license();
         std::string need_kw;
         if (keyword_prefix_missing(need_kw)) {
             throw std::runtime_error(
@@ -1030,7 +973,6 @@ std::unique_ptr<ast::Node> Parser::assignment() {
     if (left && is_lvalue(left.get())) {
         if (match(lexer::TokenType::Assign)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
-            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::Assign;
             bin->left = std::move(left);
             bin->right = assignment();
@@ -1038,7 +980,6 @@ std::unique_ptr<ast::Node> Parser::assignment() {
         }
         if (match(lexer::TokenType::AddAssign)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
-            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::AddAssign;
             bin->left = std::move(left);
             bin->right = assignment();
@@ -1046,7 +987,6 @@ std::unique_ptr<ast::Node> Parser::assignment() {
         }
         if (match(lexer::TokenType::SubAssign)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
-            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::SubAssign;
             bin->left = std::move(left);
             bin->right = assignment();
@@ -1054,7 +994,6 @@ std::unique_ptr<ast::Node> Parser::assignment() {
         }
         if (match(lexer::TokenType::MulAssign)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
-            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::MulAssign;
             bin->left = std::move(left);
             bin->right = assignment();
@@ -1062,7 +1001,6 @@ std::unique_ptr<ast::Node> Parser::assignment() {
         }
         if (match(lexer::TokenType::DivAssign)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
-            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::DivAssign;
             bin->left = std::move(left);
             bin->right = assignment();
@@ -1070,7 +1008,6 @@ std::unique_ptr<ast::Node> Parser::assignment() {
         }
         if (match(lexer::TokenType::ModAssign)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
-            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::ModAssign;
             bin->left = std::move(left);
             bin->right = assignment();
@@ -1084,7 +1021,6 @@ std::unique_ptr<ast::Node> Parser::or_expr() {
     auto left = and_expr();
     while (match(lexer::TokenType::OrKw)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
-        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         bin->op = ast::BinaryOp::Or;
         bin->left = std::move(left);
         bin->right = and_expr();
@@ -1097,7 +1033,6 @@ std::unique_ptr<ast::Node> Parser::and_expr() {
     auto left = bitwise_or_expr();
     while (match(lexer::TokenType::AndKw)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
-        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         bin->op = ast::BinaryOp::And;
         bin->left = std::move(left);
         bin->right = bitwise_or_expr();
@@ -1110,7 +1045,6 @@ std::unique_ptr<ast::Node> Parser::bitwise_or_expr() {
     auto left = bitwise_xor_expr();
     while (match(lexer::TokenType::BitOr)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
-        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         bin->op = ast::BinaryOp::BitOr;
         bin->left = std::move(left);
         bin->right = bitwise_xor_expr();
@@ -1123,7 +1057,6 @@ std::unique_ptr<ast::Node> Parser::bitwise_xor_expr() {
     auto left = bitwise_and_expr();
     while (match(lexer::TokenType::BitXor)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
-        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         bin->op = ast::BinaryOp::BitXor;
         bin->left = std::move(left);
         bin->right = bitwise_and_expr();
@@ -1136,7 +1069,6 @@ std::unique_ptr<ast::Node> Parser::bitwise_and_expr() {
     auto left = shift_expr();
     while (match(lexer::TokenType::BitAnd)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
-        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         bin->op = ast::BinaryOp::BitAnd;
         bin->left = std::move(left);
         bin->right = shift_expr();
@@ -1150,14 +1082,12 @@ std::unique_ptr<ast::Node> Parser::shift_expr() {
     while (true) {
         if (match(lexer::TokenType::Shl)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
-            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::Shl;
             bin->left = std::move(left);
             bin->right = comparison();
             left = std::move(bin);
         } else if (match(lexer::TokenType::Shr)) {
             auto bin = std::make_unique<ast::BinaryExprNode>();
-            bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
             bin->op = ast::BinaryOp::Shr;
             bin->left = std::move(left);
             bin->right = comparison();
@@ -1174,7 +1104,6 @@ std::unique_ptr<ast::Node> Parser::comparison() {
     while (match(lexer::TokenType::Lt) || match(lexer::TokenType::Gt) || match(lexer::TokenType::Le) ||
            match(lexer::TokenType::Ge) || match(lexer::TokenType::Eq) || match(lexer::TokenType::Ne)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
-        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         lexer::TokenType t = prev().type;
         if (t == lexer::TokenType::Lt) bin->op = ast::BinaryOp::Lt;
         else if (t == lexer::TokenType::Gt) bin->op = ast::BinaryOp::Gt;
@@ -1193,7 +1122,6 @@ std::unique_ptr<ast::Node> Parser::term() {
     auto left = factor();
     while (match(lexer::TokenType::Add) || match(lexer::TokenType::Sub)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
-        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         bin->op = prev().type == lexer::TokenType::Add ? ast::BinaryOp::Add : ast::BinaryOp::Sub;
         bin->left = std::move(left);
         bin->right = factor();
@@ -1206,7 +1134,6 @@ std::unique_ptr<ast::Node> Parser::factor() {
     auto left = unary();
     while (match(lexer::TokenType::Mul) || match(lexer::TokenType::Div) || match(lexer::TokenType::Mod)) {
         auto bin = std::make_unique<ast::BinaryExprNode>();
-        bin->bridged = (tokens_[pos_ > 0 ? pos_ - 1 : 0].line == bridge_line_);
         if (prev().type == lexer::TokenType::Mul) bin->op = ast::BinaryOp::Mul;
         else if (prev().type == lexer::TokenType::Div) bin->op = ast::BinaryOp::Div;
         else bin->op = ast::BinaryOp::Mod;
@@ -1314,7 +1241,7 @@ std::unique_ptr<ast::Node> Parser::primary() {
     }
     if (is_type_name_token(peek())) {
         auto id = std::make_unique<ast::IdentifierNode>();
-        if (is_primitive_type_token(peek()) && peek().line != bridge_line_) used_types_.push_back(peek().lexeme);
+        if (is_primitive_type_token(peek())) used_types_.push_back(peek().lexeme);
         id->name = advance().lexeme;
         if (match(lexer::TokenType::LParen)) {
             auto call = std::make_unique<ast::FuncCallNode>();
@@ -1624,7 +1551,7 @@ static void validate_expression(ast::Node* node, const SanctionContext& ctx) {
             validate_expression(expr->left.get(), ctx);
             validate_expression(expr->right.get(), ctx);
             std::string sanction = operator_sanction_name(expr->op);
-            if (!sanction.empty() && !ctx.ops_all && !static_cast<ast::BinaryExprNode*>(node)->bridged &&
+            if (!sanction.empty() && !ctx.ops_all &&
                 ctx.operators.find(sanction) == ctx.operators.end()) {
                 throw std::runtime_error("operator '" + sanction + "' is not sanctioned; add 'Sanction: " + sanction + ";'");
             }
@@ -1852,7 +1779,6 @@ std::unique_ptr<ast::Node> Parser::parse_case_body() {
     while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof) &&
            !check(lexer::TokenType::Case) && !check(lexer::TokenType::Default)) {
         match(lexer::TokenType::Genesis);
-        begin_keyword_license();
         std::string need_kw;
         if (keyword_prefix_missing(need_kw)) {
             throw std::runtime_error(
