@@ -1,6 +1,6 @@
 # Đa nền tảng cho backend native: freestanding, bare-metal, Windows
 
-Trạng thái: bước A1, A2, B0, B1, C1 và C2 xong. `veldanc --native --target <hệ>` nhận `linux-x64` (mặc định), `baremetal-x64` (B1) và `windows-x64` (C1: PE32+ x64, import kernel32; C2: file I/O qua CreateFileA/ReadFile/WriteFile/SetFilePointerEx/CloseHandle). ELF Linux không đổi (112 ca giống baseline từng byte). Kiểm chứng Windows chỉ bằng mô phỏng và kiểm định cấu trúc PE; chưa chạy trên Windows thật (xem mục "Kết quả C1").
+Trạng thái: bước A1, A2, B0, B1, C1, C2 và C3 xong, cộng với tách section W^X của PE. `veldanc --native --target <hệ>` nhận `linux-x64` (mặc định), `baremetal-x64` (B1) và `windows-x64` (C1: PE32+ x64, import kernel32; C2: file I/O qua CreateFileA/ReadFile/WriteFile/SetFilePointerEx/CloseHandle; C3: đối số dòng lệnh qua GetCommandLineA; W^X: .idata RW, .text RX, .bss RW). ELF Linux không đổi (112 ca giống baseline từng byte). Kiểm chứng Windows chỉ bằng mô phỏng và kiểm định cấu trúc PE; chưa chạy trên Windows thật (xem mục "Kết quả C1").
 
 ## Hiện trạng (đo trên mã nguồn)
 
