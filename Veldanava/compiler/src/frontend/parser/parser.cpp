@@ -198,18 +198,18 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
         }
         if (match(lexer::TokenType::Beginning_Eden)) {
             if (!has_god_mode_) {
-                unexpected();
+                throw std::runtime_error("[Veldanava] '#Beginning_Eden' cần chế độ thần: viết '#Pre_Descent Primordial_Regalia' trước đó");
             }
             has_beginning_eden_ = true;
             has_basic_features_ = true;
             continue;
         }
         // #Beginning_Eden là cổng quyền thứ hai: thiếu nó thì không dùng được gì
-        // (Sanction, genesis, toán tử, từ khóa, @star_king, Incorporate...).
+        // (Sanction, toán tử, từ khóa, @star_king, Incorporate...).
         if (!has_beginning_eden_) {
             throw std::runtime_error(
                 "[Veldanava] thiếu #Beginning_Eden: viết '#Beginning_Eden' ngay sau "
-                "'#Pre_Descent Primordial_Regalia' trước khi dùng Sanction, genesis, toán tử, "
+                "'#Pre_Descent Primordial_Regalia' trước khi dùng Sanction, toán tử, "
                 "từ khóa hay thứ khác");
         }
 
@@ -540,7 +540,7 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
         const auto& existing_names = is_call ? func_names : operator_names;
         for (const auto& existing : existing_names) {
             if (existing == name) {
-                unexpected();
+                throw std::runtime_error("'" + name + "' khai báo trùng trong Sanction: chỉ khai báo một lần");
             }
         }
         if (is_call) {
@@ -590,7 +590,7 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
                 continue;
             }
             // Sanc_invoke / Sanc_genus / Sanc_composaggregate <tên>();  -> cấp phép hàm/class/struct do người dùng khai báo.
-            // Bắt buộc dạng có ngoặc, tên và ngoặc viết liền nhau: 'Sanc_invoke point();' (không có 'Sanc_invoke point();').
+            // Bắt buộc dạng có ngoặc, tên và ngoặc viết liền nhau: 'Sanc_invoke point();' (không chấp nhận 'Sanc_invoke point;').
             if (check(lexer::TokenType::SancInvoke) || check(lexer::TokenType::SancGenus) ||
                 check(lexer::TokenType::SancComposaggregate)) {
                 std::string kind = peek().type == lexer::TokenType::SancInvoke ? "invoke"
@@ -603,10 +603,14 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
                     if (!check(lexer::TokenType::Ident)) unexpected();
                     dname += "<->" + advance().lexeme;
                 }
-                if (!match(lexer::TokenType::LParen)) unexpected();
+                if (!match(lexer::TokenType::LParen)) {
+                    throw std::runtime_error("'Sanc_" + kind + " " + dname + "' thiếu '()': viết 'Sanc_" + kind + " " + dname + "();'");
+                }
                 if (!match(lexer::TokenType::RParen)) unexpected();
                 for (const auto& d : san->decls) {
-                    if (d.first == kind && d.second == dname) unexpected();
+                    if (d.first == kind && d.second == dname) {
+                        throw std::runtime_error("'" + dname + "' được Sanc_" + kind + " khai báo trùng trong Sanction: chỉ khai báo một lần");
+                    }
                 }
                 san->decls.emplace_back(kind, dname);
                 if (!match(lexer::TokenType::Semi)) unexpected();
@@ -736,10 +740,10 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
 
     if (match(lexer::TokenType::Initialize_Heaven)) {
         if (!is_sovereign_) {
-            unexpected();
+            throw std::runtime_error("'Initialize_Heaven' cần chế độ tối cao: viết '@star_king' trước khai báo hàm");
         }
         if (!has_basic_features_) {
-            unexpected();
+            throw std::runtime_error("'Initialize_Heaven' cần '#Beginning_Eden' trong header");
         }
         if (!match(lexer::TokenType::Semi)) {
             unexpected();

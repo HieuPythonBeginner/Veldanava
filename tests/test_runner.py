@@ -33,6 +33,15 @@ def run_test(filepath, expect_success=True):
         # Positive: rc phải bằng mã mong đợi. Negative: rc phải khác 0 (chương trình bị từ chối).
         passed = (result.returncode == want_rc) if expect_success else (result.returncode != 0)
 
+        # Negative: nếu có <tên>.errmsg cạnh test, thông báo lỗi phải chứa nội dung trong đó (bắt lỗi sai lý do).
+        errmsg_path = filepath.with_suffix(".errmsg")
+        if passed and not expect_success and errmsg_path.exists():
+            want_msg = errmsg_path.read_text(encoding="utf-8").strip()
+            if want_msg not in (result.stdout + result.stderr):
+                print(f"  [FAIL] {filepath.name}: thông báo lỗi không chứa '{want_msg}'")
+                print(f"       got: {(result.stdout + result.stderr).strip()[:200]}")
+                return False
+
         # Nếu có <tên>.expected cạnh test positive: so stdout (bỏ dòng "[OK]") để bắt sai âm thầm.
         expected_path = filepath.with_suffix(".expected")
         if passed and expect_success and expected_path.exists():

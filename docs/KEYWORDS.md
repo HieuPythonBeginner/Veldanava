@@ -678,6 +678,10 @@ Native sẽ báo lỗi rõ ràng thay vì sinh mã sai. Khi không chắc, chạ
 | `[NATIVE ERROR] kiểu 'rune' chưa được hỗ trợ` | Native chưa có kiểu này | Chạy trên VM hoặc bỏ kiểu đó |
 | `Unknown identifier 'x'` | Dùng tên không khai báo, hoặc tên cũ đã đổi | Kiểm tra mục 13 |
 | `PARSE ERROR ... unexpected ':'` khi viết `foo::bar()` | Dùng `::` đã bỏ | Viết `foo<->bar()` |
+| `'Sanc_invoke f' thiếu '()'` | Viết `Sanc_invoke f;` không ngoặc | Viết `Sanc_invoke f();` (dạng có ngoặc là bắt buộc) |
+| `'f' khai báo trùng trong Sanction` | Cùng một hàm hoặc toán tử được cấp phép hai lần | Xóa dòng trùng |
+| `'#Beginning_Eden' cần chế độ thần` | Thiếu `Primordial_Regalia` trong `#Pre_Descent` | Viết `#Pre_Descent Primordial_Regalia` trước `#Beginning_Eden` |
+| `'Initialize_Heaven' cần chế độ tối cao` | Dùng `Initialize_Heaven` khi chưa có `@star_king` | Thêm `@star_king` trước khai báo hàm |
 
 ---
 
