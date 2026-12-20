@@ -21,6 +21,9 @@ Incorporate revelation;
 Incorporate chain;
 
 Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    establish;
     revelation();
     revelation<->inscribe_heap();
     cardinality();

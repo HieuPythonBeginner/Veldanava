@@ -163,6 +163,10 @@ def build_vel(tmp: Path, name: str, files: list, main_file: Path, veldanc: str) 
                            timeout=900, cwd=str(ROOT))
         msg = r.stdout + r.stderr
         m = re.search(r"function '([^']+)' is not sanctioned", msg)
+        mk = re.search(r"loại biến '(\w+)' chưa được cấp phép", msg)
+        if mk and not m:
+            sanc.append(f"{mk.group(1)};")
+            continue
         if m:
             sanc.append(f"Sanc_invoke {m.group(1)};")
             continue

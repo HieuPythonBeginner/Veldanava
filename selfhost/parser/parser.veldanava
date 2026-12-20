@@ -132,6 +132,20 @@ Sanction:
     Sanc_invoke sv_kids_expr;
     Sanc_invoke sv_decl_kids;
     Sanc_invoke sv_decl;
+    establish;
+    Sanc_invoke nvis_put;
+    Sanc_invoke tyb_idx;
+    Sanc_invoke tyb_pw;
+    Sanc_invoke tyb_has;
+    Sanc_invoke tyb_use;
+    Sanc_invoke vk_has;
+    Sanc_invoke vk_use;
+    Sanc_invoke vk_grant;
+    Sanc_invoke vk_license_ok;
+    Sanc_invoke tyb_grant;
+    Sanc_invoke begin_kw_license;
+    Sanc_invoke vis_license_ok;
+    Sanc_invoke ty_license_ok;
 ;
 
 Genesis:
@@ -188,6 +202,8 @@ establish origin_integer32 TY_USED = 0;    // bit k: kiểu nguyên thủy thứ
 establish origin_integer32 TY_GRANT = 0;   // bit k: kiểu thứ k đã được Sanction cấp phép
 establish origin_integer32 KW_LIC = 0 - 1;  // từ khóa câu lệnh vừa được cấp phép (dùng một lần)
 establish origin_integer32 TY_ALLG = 0;    // Existential_Archetype: mọi kiểu
+establish origin_integer32 VK_USED = 0;   // bit: 1 establish, 2 immutable, 4 vessel_of_creation đã dùng
+establish origin_integer32 VK_GRANT = 0;  // bit: loại biến đã được Sanction cấp phép
 establish origin_integer32 tylen = 0;
 establish origin_integer32 pdepth = 0;
 
@@ -1238,6 +1254,36 @@ Omniversal_Providence invoke tyb_use(t: origin_integer32):
             TY_USED = TY_USED + tyb_pw(k);
         ;
     ;
+;
+
+Omniversal_Providence invoke vk_has(v: origin_integer32, bit: origin_integer32) -> origin_integer32:
+    deliverance (v / bit) % 2;
+;
+
+Omniversal_Providence invoke vk_use(bit: origin_integer32):
+    verdict vk_has(VK_USED, bit) == 0:
+        VK_USED = VK_USED + bit;
+    ;
+;
+
+Omniversal_Providence invoke vk_grant(bit: origin_integer32):
+    verdict vk_has(VK_GRANT, bit) == 0:
+        VK_GRANT = VK_GRANT + bit;
+    ;
+;
+
+// Loại biến đã dùng phải được cấp phép; trả 0 nếu thiếu (tương ứng check_var_kinds của C++).
+Omniversal_Providence invoke vk_license_ok() -> origin_integer32:
+    verdict vk_has(VK_USED, 1) == 1 conjunction vk_has(VK_GRANT, 1) == 0:
+        deliverance 0;
+    ;
+    verdict vk_has(VK_USED, 2) == 1 conjunction vk_has(VK_GRANT, 2) == 0:
+        deliverance 0;
+    ;
+    verdict vk_has(VK_USED, 4) == 1 conjunction vk_has(VK_GRANT, 4) == 0:
+        deliverance 0;
+    ;
+    deliverance 1;
 ;
 
 Omniversal_Providence invoke tyb_grant(t: origin_integer32):
@@ -2453,6 +2499,33 @@ Omniversal_Providence invoke p_sanction(m: spatial_link_core_to origin_integer32
             ;
             cycle_shift;
         ;
+        verdict tty(m) == TK_Let:
+            vk_grant(1);
+            tp = tp + 1;
+            verdict accept(m, TK_Semi) == 0:
+                perr_set(2);
+                absolute_severance;
+            ;
+            cycle_shift;
+        ;
+        verdict tty(m) == TK_Const:
+            vk_grant(2);
+            tp = tp + 1;
+            verdict accept(m, TK_Semi) == 0:
+                perr_set(2);
+                absolute_severance;
+            ;
+            cycle_shift;
+        ;
+        verdict tty(m) == TK_Var:
+            vk_grant(4);
+            tp = tp + 1;
+            verdict accept(m, TK_Semi) == 0:
+                perr_set(2);
+                absolute_severance;
+            ;
+            cycle_shift;
+        ;
         verdict tty(m) == TK_ExistentialArchetype:
             TY_ALLG = 1;
             tp = tp + 1;
@@ -2709,6 +2782,7 @@ Omniversal_Providence invoke p_decl(src: inscription, m: spatial_link_core_to or
         deliverance sg;
     ;
     verdict accept(m, TK_Var) == 1:
+        vk_use(4);
         establish origin_integer32 vg = mk(m, NK_GenesisDecl, 0, 0);
         nset(m, vg, 2, hlit("vessel_of_creation"));
         verdict is_tname(m) == 0:
@@ -2783,6 +2857,12 @@ Omniversal_Providence invoke p_block(src: inscription, m: spatial_link_core_to o
 
 // Khai báo biến let/const (không gồm tiền tố chú thích; caller đã tiêu thụ từ khóa).
 Omniversal_Providence invoke p_vardecl(src: inscription, m: spatial_link_core_to origin_integer32, mut: origin_integer32, dragon: origin_integer32, holder: origin_integer32, nann: origin_integer32) -> origin_integer32:
+    verdict mut == 1:
+        vk_use(1);
+    ;
+    verdict mut == 0:
+        vk_use(2);
+    ;
     establish origin_integer32 decl = mk(m, NK_VarDecl, mut + 2 * dragon, 0);
     verdict nann > 0:
         nset(m, decl, 8, nget(m, holder, 8));
@@ -4171,6 +4251,9 @@ Omniversal_Providence invoke validate_sanctions(m: spatial_link_core_to origin_i
         sv_bad = 1;
     ;
     verdict ty_license_ok() == 0:
+        sv_bad = 1;
+    ;
+    verdict vk_license_ok() == 0:
         sv_bad = 1;
     ;
     deliverance sv_bad;

@@ -60,6 +60,10 @@ def main():
             print("biên dịch OK:", out + ".bin")
             return 0
         m = re.search(r"function '([^']+)' is not sanctioned", r.stdout + r.stderr)
+        mk = re.search(r"loại biến '(\w+)' chưa được cấp phép", r.stdout + r.stderr)
+        if mk and not m:
+            sanc.append(f"{mk.group(1)};")  # loại biến (establish/immutable/vessel_of_creation) của bộ sinh mã
+            continue
         if not m:
             sys.stdout.write(r.stdout[-4000:]); sys.stderr.write(r.stderr[-2000:])
             return r.returncode or 4
