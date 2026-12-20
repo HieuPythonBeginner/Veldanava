@@ -743,6 +743,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         }
         advance();
         lexer::TokenType keyword = prev().type;
+        note_var_kind(keyword);  // biến có chú thích vẫn là biến: phải được cấp loại trong Sanction
         auto decl = std::make_unique<ast::VarDeclNode>();
         decl->is_mutable = keyword == lexer::TokenType::Let;
         decl->is_dragonoid = is_dragonoid;
