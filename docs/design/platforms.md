@@ -173,7 +173,7 @@ Không thuộc nền tảng nhưng đổi cú pháp chung, nên ghi ở đây đ
 - Phạm vi truy cập bắt buộc: `Genesis_Imperium` (private), `Celestial_Innheritance` (protected), `Omniversal_Providence` (public). Áp dụng cho `invoke`, `genus`, `composaggregate`, `proclaim` và thành viên trong class/struct. Thiếu phạm vi là lỗi cú pháp, không có mặc định. `proclaim` giữ nguyên, không thay thế.
 - Kiểm truy cập (cả C++ và bộ tự biên dịch): `private` thành viên chỉ dùng được trong class sở hữu; `protected` dùng được trong class sở hữu hoặc cùng realm. Hàm, genus và composaggregate cấp cao nhất không bị kiểm phạm vi (người dùng chọn).
 - `#Beginning_Eden` là bắt buộc: thiếu thì không dùng được gì (Sanction, genesis, toán tử, từ khóa). Cổng này có ở cả C++ và bộ tự biên dịch.
-- `sanction ->+<- genesis <khai báo>` (tiền tố `sanction` viết thường; trước đây là `Sanction ->+<- genesis`, nay dạng hoa bị từ chối): khai báo được cấp phép ngầm (không cần `Sanc_invoke`/`Sanc_genus`/`Sanc_composaggregate`) và vẫn phải có phạm vi truy cập. Chỉ áp dụng cho `invoke`, `genus`, `composaggregate`, và chỉ cho đúng một khai báo ngay sau.
+- `sanction ->+<- genesis <khai báo>` (tiền tố `sanction` viết thường; trước đây là `Sanction ->+<- genesis`, nay dạng hoa bị từ chối): khai báo được cấp phép ngầm (không cần `Sanc_invoke`/`Sanc_genus`/`Sanc_composaggregate`) và vẫn phải có phạm vi truy cập. Chỉ áp dụng cho `invoke`, `genus`, `composaggregate`, và chỉ cho đúng một khai báo ngay sau. Ở thân khối (câu lệnh trong hàm, `verdict`/`endure`/`traverse`/`fate`…) `sanction ->+<- genesis <từ khóa câu lệnh>` cấp phép đúng câu lệnh kế tiếp thay cho tiền tố `genesis`; không lan vào khối lồng bên trong (`tests/negative/keyword_license_nested`).
 - Ba từ khóa nhóm trong khối `Sanction:` (cấp phép cả nhóm):
   - `Primordial_Actuation;`: mọi toán tử (cộng, trừ, nhân, chia, so sánh…).
   - `Ontological_Dominion;`: mọi phạm vi (`Genesis_Imperium`, `Celestial_Innheritance`, `Omniversal_Providence`).
@@ -189,7 +189,7 @@ Bộ tự biên dịch (`selfhost/`) đã port đủ:
 
 Kiểm chứng:
 
-- `test_runner` 136/136 (mới: `keyword_groups_ok`, `type_individual_ok`, `type_unlicensed`, `sanction_capital_inline`, `ops_not_granted`; trước đó:  `visibility_tour`, `visibility_access_ok`, `visibility_license_ok`; từ chối: `vis_missing_on_func`, `vis_missing_on_genus`, `vis_missing_on_member`, `inline_sanction_no_vis`, `no_beginning_eden`, `private_field_outside_class`, `private_method_outside_class`, `vis_unlicensed_func`, `vis_inline_next_only`).
+- `test_runner` 138/138 (mới: `keyword_license_stmt_ok`, `keyword_license_nested`; `keyword_groups_ok`, `type_individual_ok`, `type_unlicensed`, `sanction_capital_inline`, `ops_not_granted`; trước đó:  `visibility_tour`, `visibility_access_ok`, `visibility_license_ok`; từ chối: `vis_missing_on_func`, `vis_missing_on_genus`, `vis_missing_on_member`, `inline_sanction_no_vis`, `no_beginning_eden`, `private_field_outside_class`, `private_method_outside_class`, `vis_unlicensed_func`, `vis_inline_next_only`).
 - `windows_test` 36/36, `baremetal_test` 27/27, `native_test` 44/44, `ownership_test` 13/13.
 - So ELF Linux với baseline `9346c32` trên 176 ca cũ: 112 giống từng byte, rc không đổi. Phần codegen không đổi trong vòng cấp phép này.
 - `bootstrap.sh`: G1 == G2 == G3; `check_gen` 25/25.

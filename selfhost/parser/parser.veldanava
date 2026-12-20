@@ -183,6 +183,7 @@ establish origin_integer32 GR_PUB = 0;
 establish origin_integer32 GR_OPS = 0;     // Primordial_Actuation: mọi toán tử
 establish origin_integer32 TY_USED = 0;    // bit k: kiểu nguyên thủy thứ k đã dùng
 establish origin_integer32 TY_GRANT = 0;   // bit k: kiểu thứ k đã được Sanction cấp phép
+establish origin_integer32 KW_LIC = 0 - 1;  // từ khóa câu lệnh vừa được cấp phép (dùng một lần)
 establish origin_integer32 TY_ALLG = 0;    // Existential_Archetype: mọi kiểu
 establish origin_integer32 tylen = 0;
 establish origin_integer32 pdepth = 0;
@@ -2052,7 +2053,32 @@ Omniversal_Providence invoke prefix_missing(m: spatial_link_core_to origin_integ
     verdict kw_has(m, kw) == 1:
         deliverance 0;
     ;
+    verdict kw == KW_LIC:
+        KW_LIC = 0 - 1;
+        deliverance 0;
+    ;
     deliverance 1;
+;
+
+// 'sanction ->+<- genesis <từ khóa câu lệnh>': cấp phép ngầm đúng câu lệnh kế tiếp (cùng C++).
+// Trả 1 nếu lỗi.
+Omniversal_Providence invoke begin_kw_license(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    verdict tty(m) != TK_SanctionPrefix:
+        deliverance 0;
+    ;
+    verdict tty_at(m, 1) != TK_InlineSanction:
+        deliverance 0;
+    ;
+    tp = tp + 2;
+    verdict accept(m, TK_Genesis) == 0:
+        deliverance 1;
+    ;
+    establish origin_integer32 blk_kw = need_kw_hash(head_after_vis(m));
+    verdict blk_kw < 0:
+        deliverance 1;
+    ;
+    KW_LIC = blk_kw;
+    deliverance 0;
 ;
 
 // Kiểu: tiền tố (*, &, ~ -> con trỏ; ref -> bond), tên cơ sở, generic, hậu tố [].
@@ -2709,6 +2735,10 @@ Omniversal_Providence invoke p_block(src: inscription, m: spatial_link_core_to o
             addchild(m, blk, p_statement(src, m));
             cycle_shift;
         ;
+        verdict begin_kw_license(m) == 1:
+            perr_set(2);
+            absolute_severance;
+        ;
         verdict prefix_missing(m) == 1:
             perr_set(2);
             absolute_severance;
@@ -3057,6 +3087,10 @@ Omniversal_Providence invoke p_case_body(src: inscription, m: spatial_link_core_
             absolute_severance;
         ;
         establish origin_integer32 gg = accept(m, TK_Genesis);
+        verdict begin_kw_license(m) == 1:
+            perr_set(2);
+            absolute_severance;
+        ;
         verdict prefix_missing(m) == 1:
             perr_set(2);
             absolute_severance;

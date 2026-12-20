@@ -113,7 +113,7 @@ void Parser::consume_genesis_if_present() {
     }
 }
 
-bool Parser::structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out) {
+bool Parser::structural_keyword_name(lexer::TokenType type, std::string& kw_out) {
     kw_out.clear();
     switch (type) {
         case lexer::TokenType::Let:    kw_out = "establish";    break;
@@ -135,9 +135,37 @@ bool Parser::structural_keyword_needs_prefix(lexer::TokenType type, std::string&
             // Statement biểu thức do Sanction quản.
             return false;
     }
+    return true;
+}
+
+bool Parser::structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out) {
+    if (!structural_keyword_name(type, kw_out)) return false;
     if (is_sovereign_) return false;              // @star_king / genesis;
     if (genesis_keywords_.count(kw_out)) return false;  // Nấc 2: Genesis: block
     return true;                                   // Nấc 1: cần prefix
+}
+
+// 'sanction ->+<- genesis <từ khóa>': cấp phép ngầm đúng câu lệnh kế tiếp (thay cho tiền tố genesis).
+void Parser::begin_keyword_license() {
+    if (!(check(lexer::TokenType::SanctionPrefix) && peek_at(1).type == lexer::TokenType::InlineSanction)) return;
+    advance();
+    advance();
+    if (!match(lexer::TokenType::Genesis)) unexpected();
+    std::string kw;
+    if (!structural_keyword_name(peek().type, kw)) {
+        throw std::runtime_error("'sanction ->+<- genesis' trong thân khối chỉ cấp phép cho từ khóa câu lệnh, không phải '" + peek().lexeme + "'");
+    }
+    kw_license_ = kw;
+}
+
+// Từ khóa cấu trúc đứng đầu câu lệnh có cần tiền tố không? Cấp phép 'sanction ->+<- genesis' dùng một lần.
+bool Parser::keyword_prefix_missing(std::string& need_kw) {
+    if (!structural_keyword_needs_prefix(head_type_after_visibility(), need_kw)) return false;
+    if (!kw_license_.empty() && kw_license_ == need_kw) {
+        kw_license_.clear();
+        return false;
+    }
+    return true;
 }
 
 static bool is_primitive_type_token(const lexer::Token& tok) {
@@ -895,8 +923,9 @@ std::unique_ptr<ast::Node> Parser::genesis_block_body(bool require_semi) {
 
         // ENFORCE thiết kế Genesis: statement trần chỉ hợp lệ khi keyword
         // được cấp trong Genesis: block hoặc đang ở chế độ sovereign.
+        begin_keyword_license();
         std::string need_kw;
-        if (structural_keyword_needs_prefix(head_type_after_visibility(), need_kw)) {
+        if (keyword_prefix_missing(need_kw)) {
             throw std::runtime_error(
                 "genesis prefix required for '" + need_kw + "': declare '" + need_kw +
                 ";' in a Genesis: block, enable @star_king / genesis;, or write 'genesis " +
@@ -1755,8 +1784,9 @@ std::unique_ptr<ast::Node> Parser::parse_case_body() {
     while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof) &&
            !check(lexer::TokenType::Case) && !check(lexer::TokenType::Default)) {
         match(lexer::TokenType::Genesis);
+        begin_keyword_license();
         std::string need_kw;
-        if (structural_keyword_needs_prefix(head_type_after_visibility(), need_kw)) {
+        if (keyword_prefix_missing(need_kw)) {
             throw std::runtime_error(
                 "genesis prefix required for '" + need_kw + "': declare '" + need_kw +
                 ";' in a Genesis: block, enable @star_king / genesis;, or write 'genesis " +

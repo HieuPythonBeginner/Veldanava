@@ -82,6 +82,10 @@ private:
     // Trả về true nếu statement bắt đầu bằng token `type` cần prefix mà
     // chưa được cấp; đồng thời xuất tên keyword cần báo lỗi.
     bool structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out);
+    bool structural_keyword_name(lexer::TokenType type, std::string& kw_out);
+    void begin_keyword_license();
+    bool keyword_prefix_missing(std::string& need_kw);
+    std::string kw_license_;  // từ khóa vừa được cấp phép bởi 'sanction ->+<- genesis' (dùng một lần)
 
     std::unique_ptr<ast::Node> parse_incorporate();
     std::unique_ptr<ast::Node> parse_namespace();
