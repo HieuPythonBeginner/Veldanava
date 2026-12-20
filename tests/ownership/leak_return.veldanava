@@ -9,6 +9,7 @@ Sanction:
     amplification;
     Sanc_invoke f;
     bare_genesis();
+    establish;
 ;
 
 genesis Omniversal_Providence invoke f() -> origin_integer32:

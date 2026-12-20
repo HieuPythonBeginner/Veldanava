@@ -15,6 +15,7 @@ Sanction:
     sariel_xor;
     celestial_shift;
     inverse_shift;
+    establish;
 ;
 
 genesis Omniversal_Providence invoke main():

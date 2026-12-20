@@ -6,6 +6,7 @@ Sanction:
     Omniversal_Providence;
     revelation();
     fragmentation;
+    establish;
 ;
 
 genesis Omniversal_Providence invoke main():

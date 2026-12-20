@@ -15,6 +15,7 @@ Sanction:
     Sanc_invoke add3;
     Sanc_invoke is_even;
     Sanc_invoke is_odd;
+    establish;
 ;
 
 genesis Omniversal_Providence invoke square(n: origin_integer32) -> origin_integer32:

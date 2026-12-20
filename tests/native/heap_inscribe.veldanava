@@ -14,6 +14,7 @@ Sanction:
     genesis_memory();
     akashic_write();
     manifest();
+    establish;
 ;
 
 genesis Omniversal_Providence invoke main() -> origin_integer32:

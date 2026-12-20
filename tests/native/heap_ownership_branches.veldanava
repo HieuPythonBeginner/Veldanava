@@ -10,6 +10,7 @@ Sanction:
     Sanc_invoke release;
     bare_genesis();
     primordial_release();
+    establish;
 ;
 
 // Hàm trả về con trỏ sở hữu qua if/else: mọi nhánh đều chuyển quyền (return p).

@@ -11,6 +11,7 @@ Sanction:
     fragmentation;
     modulusesidue;
     Sanc_invoke twice;
+    establish;
 ;
 
 genesis Omniversal_Providence invoke twice(x: origin_integer64) -> origin_integer64:

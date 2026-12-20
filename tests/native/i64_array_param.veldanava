@@ -12,6 +12,7 @@ Sanction:
     Sanc_invoke total;
     Sanc_invoke bump;
     Sanc_invoke show;
+    establish;
 ;
 
 genesis Omniversal_Providence invoke fill(xs: origin_integer64[], k: origin_integer32):

@@ -8,6 +8,7 @@ Sanction:
     unification;
     amplification;
     Sanc_invoke sum3;
+    establish;
 ;
 
 genesis Omniversal_Providence invoke sum3() -> origin_integer32:

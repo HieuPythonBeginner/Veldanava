@@ -49,6 +49,11 @@ Sanction:
     Sanc_invoke banner;
     math<->sqrt();
     math<->abs();
+    Omniversal_Providence;
+    origin_integer32;
+    judgment;
+    inscription;
+    establish;
 ;
 
 // ---------- MODULE: chỉ nhập đúng symbol cần ----------
@@ -58,46 +63,46 @@ Incorporate math sanctioned_only sqrt, abs;
 genesis establish origin_integer32 star_count = 4;
 
 // ---------- CLASS: trường + constructor + method ----------
-genesis genus Point:
-    genesis establish origin_integer32 x;
-    genesis establish origin_integer32 y;
-    genesis invoke manhattan(self: Point) -> origin_integer32:
+genesis Omniversal_Providence genus Point:
+    genesis Omniversal_Providence establish origin_integer32 x;
+    genesis Omniversal_Providence establish origin_integer32 y;
+    genesis Omniversal_Providence invoke manhattan(self: Point) -> origin_integer32:
         genesis deliverance self.x + self.y;
     ;
 ;
 
-genesis composaggregate Pair:
-    genesis establish origin_integer32 left;
-    genesis establish origin_integer32 right;
+genesis Omniversal_Providence composaggregate Pair:
+    genesis Omniversal_Providence establish origin_integer32 left;
+    genesis Omniversal_Providence establish origin_integer32 right;
 ;
 
-genesis invoke sum_pair(p: Pair) -> origin_integer32:
+genesis Omniversal_Providence invoke sum_pair(p: Pair) -> origin_integer32:
     genesis deliverance p.left + p.right;
 ;
 
 // ---------- ĐỆ QUY ----------
-genesis invoke fact(n: origin_integer32) -> origin_integer32:
+genesis Omniversal_Providence invoke fact(n: origin_integer32) -> origin_integer32:
     genesis verdict n <= 1:
         genesis deliverance 1;
     ;
     genesis deliverance n * fact(n - 1);
 ;
 
-genesis invoke fib(n: origin_integer32) -> origin_integer32:
+genesis Omniversal_Providence invoke fib(n: origin_integer32) -> origin_integer32:
     genesis verdict n < 2:
         genesis deliverance n;
     ;
     genesis deliverance fib(n - 1) + fib(n - 2);
 ;
 
-genesis invoke banner():
+genesis Omniversal_Providence invoke banner():
     genesis revelation("===========================");
     genesis revelation("   VELDANAVA LIVE SHOWCASE   ");
     genesis revelation("===========================");
 ;
 
 // ---------- MAIN ----------
-genesis invoke main():
+genesis Omniversal_Providence invoke main():
     genesis banner();
 
     // --- kiểu & phép toán ---

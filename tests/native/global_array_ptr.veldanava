@@ -6,6 +6,7 @@ Sanction:
     Omniversal_Providence;
     revelation();
     Sanc_invoke pick;
+    establish;
 ;
 
 genesis establish origin_integer32[] g = [5, 6];
