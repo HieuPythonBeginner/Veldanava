@@ -31,7 +31,7 @@ ARGV_TESTS = [ROOT / "tests" / "positive" / "test_argv_bytes.veldanava"]
 import struct
 import sys
 
-from unicorn import Uc, UC_ARCH_X86, UC_MODE_64, UC_PROT_ALL, UC_HOOK_CODE, UC_ERR_OK
+from unicorn import Uc, UC_ARCH_X86, UC_MODE_64, UC_PROT_ALL, UC_PROT_READ, UC_PROT_WRITE, UC_PROT_EXEC, UC_HOOK_CODE, UC_ERR_OK
 from unicorn.x86_const import UC_X86_REG_RSP, UC_X86_REG_RIP, UC_X86_REG_RAX, UC_X86_REG_RCX, \
     UC_X86_REG_RDX, UC_X86_REG_R8, UC_X86_REG_R9
 
@@ -62,16 +62,18 @@ def run(path, stdin=b'', max_insn=200_000_000, cmdline=b''):
     size_of_image = struct.unpack_from('<I', data, opt + 56)[0]
     imp_rva, imp_size = struct.unpack_from('<II', data, opt + 112 + 8)
     sec0 = opt + optsz
-    sections = []
-    for i in range(nsec):
-        name, vsize, vaddr, rawsize, rawptr = struct.unpack_from('<8sIIII', data, sec0 + 40 * i)
-        sections.append((vaddr, vsize, rawptr, rawsize))
+    sections = section_table(data)
 
     mu = Uc(UC_ARCH_X86, UC_MODE_64)
-    mu.mem_map(image_base, (size_of_image + PAGE - 1) & ~(PAGE - 1), UC_PROT_ALL)
-    for vaddr, vsize, rawptr, rawsize in sections:
+    # Mỗi section có quyền riêng (đúng như loader): ghi vào .text hoặc chạy .bss/.idata sẽ lỗi.
+    mu.mem_map(image_base, PAGE, UC_PROT_READ)  # header
+    for name, vsize, vaddr, rawsize, rawptr, chars in sections:
+        prot = ((UC_PROT_READ if chars & 0x40000000 else 0) | (UC_PROT_WRITE if chars & 0x80000000 else 0)
+                | (UC_PROT_EXEC if chars & 0x20000000 else 0))
+        mu.mem_map(image_base + vaddr, (max(vsize, 1) + PAGE - 1) & ~(PAGE - 1), prot)
         n = min(rawsize, vsize)
         mu.mem_write(image_base + vaddr, data[rawptr:rawptr + n])
+    mu.mem_write(image_base, data[:0x200])
     # Bảng import: IDT -> ILT/IAT. Điền IAT bằng địa chỉ stub (đóng vai loader).
     idt = image_base + imp_rva
     oft, _, _, name_rva, first_thunk = struct.unpack('<IIIII', bytes(mu.mem_read(idt, 20)))
@@ -282,6 +284,19 @@ def run(path, stdin=b'', max_insn=200_000_000, cmdline=b''):
 
 
 
+def section_table(data):
+    """Danh sách (tên, vsize, vaddr, rawsize, rawptr, characteristics) của mọi section."""
+    pe = struct.unpack_from('<I', data, 0x3C)[0]
+    nsec, optsz = struct.unpack_from('<HH', data, pe + 6)[0], struct.unpack_from('<H', data, pe + 20)[0]
+    sec0 = pe + 24 + optsz
+    out = []
+    for i in range(nsec):
+        name, vsize, vaddr, rawsize, rawptr = struct.unpack_from('<8sIIII', data, sec0 + 40 * i)
+        chars = struct.unpack_from('<I', data, sec0 + 40 * i + 36)[0]
+        out.append((name.rstrip(b'\0').decode(), vsize, vaddr, rawsize, rawptr, chars))
+    return out
+
+
 def check_pe_structure(path):
     data = Path(path).read_bytes()
     assert data[:2] == b"MZ", "thiếu chữ ký MZ"
@@ -290,6 +305,12 @@ def check_pe_structure(path):
     machine = struct.unpack_from("<H", data, pe + 4)[0]
     assert machine == 0x8664, "không phải x64"
     assert struct.unpack_from("<H", data, pe + 24)[0] == 0x20B, "không phải PE32+"
+    secs = section_table(data)
+    assert {s[0] for s in secs} == {".idata", ".text", ".bss"}, "section lạ: %r" % [s[0] for s in secs]
+    for name, _vs, _va, _rs, _rp, chars in secs:
+        assert not (chars & 0x80000000 and chars & 0x20000000), "section RWX: " + name
+    text = next(s for s in secs if s[0] == ".text")
+    assert text[5] & 0x20000000 and not text[5] & 0x80000000, ".text phải RX"
     return True
 
 

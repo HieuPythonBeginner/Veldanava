@@ -1,7 +1,11 @@
 #pragma once
 // Ghi file PE32+ (Windows x64) trực tiếp từ machine code, không cần linker ngoài.
-// Bố cục: một section ".veld" (RWX) tại RVA 0x1000 gồm: bảng import (IDT/ILT/IAT, tên hàm)
-// rồi đến code, rồi vùng BSS (chỉ có kích thước ảo, loader điền 0).
+// Ba section, không section nào vừa ghi được vừa thực thi được (W^X):
+//   .idata (RW)  RVA 0x1000: bảng import (IDT/ILT/IAT, tên hàm, tên DLL).
+//   .text  (RX)  ngay sau .idata, RVA bội của 0x1000: code.
+//   .bss   (RW)  ngay sau .text: biến toàn cục, chỉ có kích thước ảo, loader điền 0.
+// Điều kiện: code phải dài bội của 0x1000 (đã đệm lúc sinh mã) để .bss bắt đầu đúng ngay sau code;
+// codegen tính sẵn độ lệch rip-relative tới BSS theo bố cục này.
 // Mọi lệnh gọi hàm Windows là `call qword [rip+slot]` qua IAT; PeExtRef ghi vị trí disp32 đó.
 
 #include <algorithm>
@@ -22,16 +26,20 @@ struct PeExtRef {
 inline std::vector<std::uint8_t> build_pe_x64(std::vector<std::uint8_t> code, const std::vector<PeExtRef>& refs,
                                               const std::string& dll, const std::vector<std::string>& funcs,
                                               std::size_t entry_off, std::uint64_t bss_size) {
-    constexpr std::uint32_t kSecRva = 0x1000;
+    constexpr std::uint32_t kIdataRva = 0x1000;
     constexpr std::uint32_t kFileAlign = 0x200;
     constexpr std::uint32_t kSecAlign = 0x1000;
     constexpr std::uint64_t kImageBase = 0x140000000ULL;
+    constexpr std::uint32_t kCharIdata = 0xC0000040;  // INITIALIZED_DATA | READ | WRITE (IAT được loader ghi)
+    constexpr std::uint32_t kCharText = 0x60000020;   // CODE | EXECUTE | READ
+    constexpr std::uint32_t kCharBss = 0xC0000080;    // UNINITIALIZED_DATA | READ | WRITE
     auto align = [](std::uint64_t v, std::uint64_t a) { return (v + a - 1) / a * a; };
 
+    if (code.size() % kSecAlign != 0) throw std::runtime_error("pe: code phải dài bội của 0x1000 (BSS nằm ngay sau code)");
     const std::size_t n = funcs.size();
     if (n == 0) throw std::runtime_error("pe: không có hàm import");
 
-    // --- Bố cục bảng import (offset trong section) ---
+    // --- Bố cục bảng import (offset trong .idata) ---
     const std::size_t off_idt = 0;
     const std::size_t idt_size = 20 * 2;              // một descriptor + descriptor rỗng
     const std::size_t off_ilt = off_idt + idt_size;   // đã căn 8
@@ -47,13 +55,12 @@ inline std::vector<std::uint8_t> build_pe_x64(std::vector<std::uint8_t> code, co
     const std::size_t off_dll = cur;
     cur += dll.size() + 1;
     const std::size_t import_size = static_cast<std::size_t>(align(cur, 16));
-    const std::size_t code_off = import_size;         // code nằm ngay sau bảng import
 
-    std::vector<std::uint8_t> sec(import_size, 0);
-    auto put = [&sec](std::size_t off, std::uint64_t v, int bytes) {
-        for (int i = 0; i < bytes; ++i) sec[off + i] = static_cast<std::uint8_t>(v >> (8 * i));
+    std::vector<std::uint8_t> idata(import_size, 0);
+    auto put = [&idata](std::size_t off, std::uint64_t v, int bytes) {
+        for (int i = 0; i < bytes; ++i) idata[off + i] = static_cast<std::uint8_t>(v >> (8 * i));
     };
-    const std::uint64_t S = kSecRva;
+    const std::uint64_t S = kIdataRva;
     // IDT[0]
     put(off_idt + 0, S + off_ilt, 4);    // OriginalFirstThunk
     put(off_idt + 4, 0, 4);              // TimeDateStamp
@@ -64,28 +71,32 @@ inline std::vector<std::uint8_t> build_pe_x64(std::vector<std::uint8_t> code, co
         put(off_ilt + 8 * i, S + hn_off[i], 8);
         put(off_iat + 8 * i, S + hn_off[i], 8);
         put(hn_off[i], 0, 2);            // hint
-        for (std::size_t k = 0; k < funcs[i].size(); ++k) sec[hn_off[i] + 2 + k] = static_cast<std::uint8_t>(funcs[i][k]);
+        for (std::size_t k = 0; k < funcs[i].size(); ++k) idata[hn_off[i] + 2 + k] = static_cast<std::uint8_t>(funcs[i][k]);
     }
-    for (std::size_t k = 0; k < dll.size(); ++k) sec[off_dll + k] = static_cast<std::uint8_t>(dll[k]);
+    for (std::size_t k = 0; k < dll.size(); ++k) idata[off_dll + k] = static_cast<std::uint8_t>(dll[k]);
+
+    // --- Bố cục section ---
+    const std::uint64_t text_rva = S + align(import_size, kSecAlign);
+    const std::uint64_t bss_rva = text_rva + code.size();  // BSS ngay sau code (đã đệm tới bội 0x1000)
+    const std::uint64_t entry_rva = text_rva + entry_off;
 
     // --- Vá các lệnh gọi IAT trong code ---
-    const std::uint64_t code_rva = S + code_off;
     for (const PeExtRef& r : refs) {
         if (r.slot >= n) throw std::runtime_error("pe: ô IAT ngoài phạm vi");
         if (r.at + 4 > code.size()) throw std::runtime_error("pe: vị trí vá ngoài code");
         std::uint64_t target = S + off_iat + 8 * r.slot;
-        std::uint64_t field_rva = code_rva + r.at;
+        std::uint64_t field_rva = text_rva + r.at;
         auto rel = static_cast<std::int64_t>(target) - static_cast<std::int64_t>(field_rva + 4);
         auto v = static_cast<std::uint32_t>(static_cast<std::int32_t>(rel));
         for (int i = 0; i < 4; ++i) code[r.at + i] = static_cast<std::uint8_t>(v >> (8 * i));
     }
+    // Phần đuôi toàn 0 không cần lưu trong file: loader điền 0 cho phần còn lại của VirtualSize.
+    std::size_t code_raw_len = code.size();
+    while (code_raw_len > 0 && code[code_raw_len - 1] == 0) --code_raw_len;
 
-    // --- Kích thước section ---
-    const std::uint64_t raw_code = import_size + code.size();
-    const std::uint64_t raw_size = align(raw_code, kFileAlign);
-    const std::uint64_t vsize = raw_code + bss_size;
-    const std::uint64_t image_size = kSecRva + align(vsize, kSecAlign);
-    const std::uint64_t entry_rva = code_rva + entry_off;
+    const std::uint64_t idata_raw = align(import_size, kFileAlign);
+    const std::uint64_t text_raw = align(code_raw_len, kFileAlign);
+    const std::uint64_t image_size = align(bss_rva + bss_size, kSecAlign);
 
     std::vector<std::uint8_t> f(kFileAlign, 0);  // header được căn tới FileAlignment
     auto hput = [&f](std::size_t off, std::uint64_t v, int bytes) {
@@ -100,7 +111,7 @@ inline std::vector<std::uint8_t> build_pe_x64(std::vector<std::uint8_t> code, co
     f[pe] = 'P';
     f[pe + 1] = 'E';
     hput(pe + 4, 0x8664, 2);             // Machine = AMD64
-    hput(pe + 6, 1, 2);                  // NumberOfSections
+    hput(pe + 6, 3, 2);                  // NumberOfSections: .idata, .text, .bss
     hput(pe + 8, 0, 4);                  // TimeDateStamp
     hput(pe + 12, 0, 4);                 // PointerToSymbolTable
     hput(pe + 16, 0, 4);                 // NumberOfSymbols
@@ -110,11 +121,11 @@ inline std::vector<std::uint8_t> build_pe_x64(std::vector<std::uint8_t> code, co
     const std::size_t opt = pe + 24;
     hput(opt + 0, 0x20B, 2);             // Magic
     f[opt + 2] = 1;                      // MajorLinkerVersion
-    hput(opt + 4, raw_size, 4);          // SizeOfCode
-    hput(opt + 8, raw_size, 4);          // SizeOfInitializedData
+    hput(opt + 4, text_raw, 4);          // SizeOfCode
+    hput(opt + 8, idata_raw, 4);         // SizeOfInitializedData
     hput(opt + 12, bss_size, 4);         // SizeOfUninitializedData
     hput(opt + 16, entry_rva, 4);        // AddressOfEntryPoint
-    hput(opt + 20, kSecRva, 4);          // BaseOfCode
+    hput(opt + 20, text_rva, 4);         // BaseOfCode
     hput(opt + 24, kImageBase, 8);       // ImageBase
     hput(opt + 32, kSecAlign, 4);        // SectionAlignment
     hput(opt + 36, kFileAlign, 4);       // FileAlignment
@@ -136,18 +147,26 @@ inline std::vector<std::uint8_t> build_pe_x64(std::vector<std::uint8_t> code, co
     hput(dd + 12 * 8 + 4, thunk_size, 4);
     // Bảng section (ngay sau optional header)
     const std::size_t sh = opt + 240;
-    const char name[8] = {'.', 'v', 'e', 'l', 'd', 0, 0, 0};
-    for (int i = 0; i < 8; ++i) f[sh + i] = static_cast<std::uint8_t>(name[i]);
-    hput(sh + 8, vsize, 4);              // VirtualSize
-    hput(sh + 12, kSecRva, 4);           // VirtualAddress
-    hput(sh + 16, raw_size, 4);          // SizeOfRawData
-    hput(sh + 20, kFileAlign, 4);        // PointerToRawData
-    hput(sh + 36, 0xE0000060, 4);        // CODE | INITIALIZED_DATA | EXECUTE | READ | WRITE
+    auto put_section = [&](std::size_t i, const std::string& name, std::uint64_t vsize, std::uint64_t rva,
+                           std::uint64_t rawsize, std::uint64_t rawptr, std::uint32_t chars) {
+        const std::size_t at = sh + 40 * i;
+        for (std::size_t k = 0; k < 8; ++k) f[at + k] = k < name.size() ? static_cast<std::uint8_t>(name[k]) : 0;
+        hput(at + 8, vsize, 4);          // VirtualSize
+        hput(at + 12, rva, 4);           // VirtualAddress
+        hput(at + 16, rawsize, 4);       // SizeOfRawData
+        hput(at + 20, rawptr, 4);        // PointerToRawData
+        hput(at + 36, chars, 4);         // Characteristics
+    };
+    const std::uint64_t idata_off = kFileAlign;
+    const std::uint64_t text_off = idata_off + idata_raw;
+    put_section(0, ".idata", import_size, S, idata_raw, idata_off, kCharIdata);
+    put_section(1, ".text", code.size(), text_rva, text_raw, text_off, kCharText);
+    put_section(2, ".bss", bss_size, bss_rva, 0, 0, kCharBss);
 
-    // Dữ liệu section: bảng import + code, phần còn lại của raw là 0 (BSS nằm ngoài raw).
-    f.resize(kFileAlign + raw_size, 0);
-    std::copy(sec.begin(), sec.end(), f.begin() + kFileAlign);
-    std::copy(code.begin(), code.end(), f.begin() + kFileAlign + code_off);
+    // Dữ liệu section: .idata và phần code có nội dung; phần còn lại của .text và toàn bộ .bss là 0 ảo.
+    f.resize(text_off + text_raw, 0);
+    std::copy(idata.begin(), idata.end(), f.begin() + idata_off);
+    std::copy(code.begin(), code.begin() + code_raw_len, f.begin() + text_off);
     return f;
 }
 

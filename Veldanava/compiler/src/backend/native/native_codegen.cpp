@@ -174,9 +174,11 @@ public:
     }
 
     // Ghép dữ liệu sau code và vá mọi tham chiếu. BSS nằm ngay sau dữ liệu.
-    void finish() {
+    // pad_to > 1: đệm code tới bội của pad_to trước BSS (PE cần BSS bắt đầu tại ranh giới section).
+    void finish(std::size_t pad_to = 1) {
         std::size_t data_base = code.size();
-        std::size_t bss_base = data_base + data_.size();
+        std::size_t end = data_base + data_.size();
+        std::size_t bss_base = pad_to > 1 ? (end + pad_to - 1) / pad_to * pad_to : end;
         for (const auto& f : fixups_) {
             long target = labels_[f.label];
             if (target < 0) throw std::runtime_error("native: nhãn chưa được gắn (lỗi nội bộ)");
@@ -191,6 +193,7 @@ public:
                                                     static_cast<long>(d.at + 4)));
         }
         code.insert(code.end(), data_.begin(), data_.end());
+        code.resize(bss_base, 0);
     }
 
 private:
@@ -218,6 +221,8 @@ private:
 // Biến toàn cục của runtime (nằm trong BSS, khởi tạo 0).
 constexpr std::size_t kHeapHead = 0;  // đầu danh sách khối heap còn sống (kiểm tra raw_free)
 constexpr std::size_t kBssSize = 8;
+// Bội của code trên Windows (SectionAlignment của PE): BSS nằm ngay sau code, đúng ranh giới section.
+constexpr std::size_t kPeCodePad = 0x1000;
 // Biến toàn cục nằm trong BSS ngay sau kHeapHead, mỗi biến 8 byte.
 constexpr std::size_t kGlobalsBase = 8;
 // Baremetal: heap bump 4 MiB và stack 64 KiB nằm trong BSS.
@@ -431,7 +436,8 @@ public:
             emit_win_argv();
         }
 
-        a_.finish();
+        // PE: code đệm tới 0x1000 để BSS (section riêng, RW) bắt đầu đúng ranh giới section.
+        a_.finish(target_ == Target::WindowsX64 ? kPeCodePad : 1);
         return a_.code;
     }
 

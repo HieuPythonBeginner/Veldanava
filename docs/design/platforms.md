@@ -99,7 +99,7 @@ Kiểm chứng (`tests/windows_test.py`, cần `unicorn`; không có thì bỏ q
 Giới hạn đã biết (ghi nhận):
 
 - Chưa chạy trên Windows thật. Cần máy Windows để xác nhận `hello.exe` và chương trình native khác chạy đúng.
-- Section RWX: `pefile` cảnh báo "Both IMAGE_SCN_MEM_WRITE and IMAGE_SCN_MEM_EXECUTE". Tách `.text`/`.data` cần vá lại tham chiếu BSS; để bước sau.
+- Section RWX: `pefile` cảnh báo "Both IMAGE_SCN_MEM_WRITE and IMAGE_SCN_MEM_EXECUTE". Đã xử lý ở mục "Kết quả W^X".
 - Không có đối số dòng lệnh trên Windows (2 builtin `invocation_*`; cần đọc `GetCommandLineA` và tách tham số).
 - Không ký số, không manifest, không tài nguyên; không có bảng exception (không cần vì không có C++ EH).
 
@@ -145,6 +145,26 @@ Kiểm chứng:
   (Linux: SIGSEGV, Windows: lỗi đọc bộ nhớ). Không còn ca argv bị từ chối.
 - 112 ELF Linux giống baseline từng byte; `bootstrap.sh` BOOTSTRAP OK (khớp 25, lỗi 0; `ok 176 bad 0`);
   `baremetal_test.py` 27/27.
+
+## Kết quả W^X (PE tách section)
+
+Thay section `.veld` RWX bằng ba section, không section nào vừa ghi được vừa thực thi được:
+
+- `.idata` (RW, RVA 0x1000): IDT, ILT, IAT, tên hàm, tên DLL. IAT phải ghi được vì loader điền địa chỉ hàm.
+- `.text` (RX): code, bắt đầu tại bội của 0x1000.
+- `.bss` (RW, kích thước ảo): biến toàn cục, loader điền 0.
+
+BSS phải nằm ngay sau code vì codegen tính sẵn độ lệch rip-relative tới biến toàn cục. Vì vậy Asm đệm code
+tới bội 0x1000 khi sinh Windows (`finish(kPeCodePad)`); Linux và bare-metal giữ `pad = 1`. Bộ ghi PE từ chối
+code không đệm đúng, và cắt phần đuôi toàn 0 khỏi file (loader điền 0 cho phần còn lại của VirtualSize).
+
+Kiểm chứng:
+
+- `tests/windows_test.py` (36/36): mô phỏng map mỗi section với quyền riêng (`.text` không ghi được, `.bss` và `.idata` không chạy được).
+  `check_pe_structure` từ chối mọi section vừa ghi vừa chạy. Kiểm âm: ghi vào trang RX cho `UC_ERR_WRITE_PROT`.
+- `pefile` đọc đúng ba section với đặc tính trên, không cảnh báo RWX.
+- Đối chiếu với Linux trên 176 ca: 111 khớp, 64 cùng từ chối, 1 use-after-free như C2/C3 (không đổi).
+- 112 ELF Linux giống baseline từng byte; `bootstrap.sh` BOOTSTRAP OK; `baremetal_test.py` 27/27.
 
 ## Thứ tự và cổng kiểm chứng
 
