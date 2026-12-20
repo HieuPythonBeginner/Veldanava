@@ -1,6 +1,6 @@
 # Đa nền tảng cho backend native: freestanding, bare-metal, Windows
 
-Trạng thái: bước A1, A2, B0 và B1 xong. B0: `veldanc --native --target <hệ>` với `linux-x64` (mặc định), `baremetal-x64` và `windows-x64`; `windows-x64` vẫn báo `[NATIVE ERROR] ... chưa được hỗ trợ` và không tạo file. B1: `baremetal-x64` đã sinh ELF chạy được (xem mục "Kết quả B1"). ELF Linux không đổi (112 ca giống baseline từng byte). PE là bước C.
+Trạng thái: bước A1, A2, B0, B1 và C1 xong. `veldanc --native --target <hệ>` nhận `linux-x64` (mặc định), `baremetal-x64` (B1) và `windows-x64` (C1: PE32+ x64, import kernel32). ELF Linux không đổi (112 ca giống baseline từng byte). Kiểm chứng Windows chỉ bằng mô phỏng và kiểm định cấu trúc PE; chưa chạy trên Windows thật (xem mục "Kết quả C1").
 
 ## Hiện trạng (đo trên mã nguồn)
 
@@ -67,6 +67,42 @@ Giới hạn đã biết (ghi nhận, không sửa trong B1):
   Đây là khác biệt có chủ đích cho đến khi có kiểm tra vùng sống.
 - Không có EOF thật trên cổng serial: đọc hết dữ liệu nhập thì người dùng phải gõ Ctrl-D.
 - Selfhost (`selfhost/native/`) chưa có cờ `--target`. Chỉ backend C++ hỗ trợ bare-metal.
+
+## Kết quả C1 (Windows x64, cross-compile)
+
+Triển khai trong `Veldanava/native/include/vel/native/x64_pe.h` (bộ ghi PE) và nhánh `Target::WindowsX64` của `native_codegen.cpp`:
+
+- **Định dạng:** PE32+ (AMD64), console subsystem, không ASLR (không có bảng reloc), entry là `_start`.
+  Một section `.veld` RWX gồm: bảng import (IDT, ILT, IAT, tên hàm), code, rồi BSS (vùng ảo, loader điền 0).
+- **Import:** chỉ `kernel32.dll`: `GetStdHandle`, `WriteFile`, `ReadFile`, `ExitProcess`, `VirtualAlloc`, `VirtualFree`.
+  Mọi lệnh gọi là `call qword [rip+IAT]`; bộ ghi vá disp32 theo vị trí IAT.
+- **ABI:** mỗi routine (`win_write`, `win_read`, `win_exit`, `win_mmap`, `win_munmap`) nhận đối số theo quy ước
+  syscall Linux (rdi, rsi, rdx), tự căn stack 16 byte, cấp shadow space 32 byte, và khôi phục rdi, rsi, rdx, r8, r9, r10.
+  Code người dùng không đổi; chỉ năm điểm OS đổi.
+- **Console:** `write` tới STD_OUTPUT (fd 1) hoặc STD_ERROR (fd 2); `read` từ STD_INPUT. Ctrl-Z/EOF: `ReadFile` trả 0 byte.
+  `read_line` bỏ `\r` của CRLF (chỉ đích Windows, để khớp chế độ text).
+- **Heap:** `VirtualAlloc(MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE)` cho mỗi khối, `VirtualFree(MEM_RELEASE)` khi giải phóng,
+  giữ cùng kích thước làm tròn trang như Linux. Dùng bộ nhớ thật: truy cập sau giải phóng gây lỗi bộ nhớ (như Linux).
+- **Builtin file và đối số dòng lệnh:** báo `[NATIVE ERROR] ... chưa được hỗ trợ trên windows-x64` lúc biên dịch
+  (`CreateFileA`/`ReadFile`/`WriteFile` cho file là việc của bước sau).
+
+Kiểm chứng (`tests/windows_test.py`, cần `unicorn`; không có thì bỏ qua):
+
+- Mô phỏng PE trong Unicorn: IAT trỏ tới stub Python theo ABI Windows x64, `ExitProcess` cho mã thoát.
+- 24 ca `tests/native` có `.expected`: stdout khớp từng byte, mã thoát 0.
+- 8 ca lỗi lúc chạy: thông báo khớp, mã thoát 1. Một ca `read_line` với đầu vào CRLF cho cùng kết quả.
+- 3 ca dùng builtin file/argv bị từ chối lúc biên dịch.
+- Đối chiếu thêm (ngoài repo, 176 ca): 108 ca khớp cả đầu ra và mã thoát với Linux; 64 ca lỗi biên dịch trùng với Linux;
+  1 ca use-after-free thoát bằng lỗi truy cập bộ nhớ (Linux: SIGSEGV); 3 ca file/argv bị từ chối như trên.
+- `pefile` đọc đúng: machine, entry point, PE32+, subsystem, bảng import kernel32.
+- 112 ELF Linux giống baseline từng byte; `bootstrap.sh` vẫn BOOTSTRAP OK; `baremetal_test.py` 27/27.
+
+Giới hạn đã biết (ghi nhận):
+
+- Chưa chạy trên Windows thật. Cần máy Windows để xác nhận `hello.exe` và chương trình native khác chạy đúng.
+- Section RWX: `pefile` cảnh báo "Both IMAGE_SCN_MEM_WRITE and IMAGE_SCN_MEM_EXECUTE". Tách `.text`/`.data` cần vá lại tham chiếu BSS; để bước sau.
+- Không có file I/O và đối số dòng lệnh trên Windows (3 builtin, xem trên).
+- Không ký số, không manifest, không tài nguyên; không có bảng exception (không cần vì không có C++ EH).
 
 ## Thứ tự và cổng kiểm chứng
 

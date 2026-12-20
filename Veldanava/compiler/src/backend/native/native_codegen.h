@@ -10,15 +10,16 @@
 
 namespace native {
 
-// Hệ đích của bản native. Hiện chỉ LinuxX64 được triển khai; hai hệ còn lại được nhận diện
-// để báo lỗi rõ ràng thay vì sinh file sai (xem docs/design/platforms.md).
+// Hệ đích của bản native: LinuxX64 (ELF), BareMetalX64 (ELF, console qua serial COM1),
+// WindowsX64 (PE32+, kernel32). Builtin file và đối số dòng lệnh chỉ có trên LinuxX64
+// (xem docs/design/platforms.md).
 enum class Target { LinuxX64, BareMetalX64, WindowsX64 };
 
 // Đọc tên hệ đích: "linux-x64", "baremetal-x64", "windows-x64". Trả false nếu tên không hợp lệ.
 bool parse_target(const std::string& name, Target& out);
 
 // Ghi file thực thi ra out_path. Chương trình phải đã qua parser, ownership và typechecker.
-// Ném std::runtime_error nếu hệ đích chưa được triển khai.
+// Ném std::runtime_error nếu chương trình dùng cấu trúc không hỗ trợ trên hệ đích.
 void compile_to_elf(ast::ProgramNode* program, const std::filesystem::path& out_path,
                     Target target = Target::LinuxX64);
 
