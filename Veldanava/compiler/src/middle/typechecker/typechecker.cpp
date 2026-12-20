@@ -8,6 +8,12 @@
 #include <algorithm>
 #include <iostream>
 
+static bool is_int_zero_literal(const ast::Node* n) {
+    if (n->kind != ast::NodeKind::Literal) return false;
+    const auto* lit = static_cast<const ast::LiteralNode*>(n);
+    return lit->kind == ast::LiteralKind::Int && lit->value == "0";
+}
+
 namespace typechecker {
 
 static std::unordered_map<std::string, NativeFunctionInfo> g_native_registry;
@@ -873,7 +879,9 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                       for (size_t i = 0; i < call->args.size() && i < nf.param_types.size(); i++) {
                           std::string actual = infer_type(call->args[i].get(), ctx);
                           std::string expected = nf.param_types[i];
-                          if (!is_compatible(expected, actual)) {
+                          // free(0): literal nguyên 0 là con trỏ null, primordial_release không làm gì (xem heap_ownership).
+                          bool free_null = call->name == "primordial_release" && is_int_zero_literal(call->args[i].get());
+                          if (!is_compatible(expected, actual) && !free_null) {
                               ctx.errors.push_back(format_error("Native function '" + call->name + "' argument " + std::to_string(i + 1) + " expects " + expected + ", got " + actual, call));
 }
             }

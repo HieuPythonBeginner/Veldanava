@@ -2842,6 +2842,10 @@ Omniversal_Providence invoke cg_heap_call(m: spatial_link_core_to origin_integer
             cg_call_t = T_NIH;
             deliverance 1;
         ;
+        verdict tc_free_zero(m, src, name, a0) == 1:
+            cg_call_t = T_NIH;
+            deliverance 1;
+        ;
         establish origin_integer32 tp = cg_expr(m, src, a0);
         verdict cg_is_ptr(tp) == 0:
             cg_fail(m, "raw_free cần con trỏ");

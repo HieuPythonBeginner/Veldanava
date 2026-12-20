@@ -1,0 +1,20 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    bare_genesis();
+    primordial_release();
+    establish;
+;
+Genesis:
+    establish;
+    deliverance;
+    invoke;
+;
+
+Omniversal_Providence invoke main() -> origin_integer32:
+    primordial_release(5);
+    deliverance 0;
+;

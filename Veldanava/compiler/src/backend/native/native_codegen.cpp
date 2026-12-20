@@ -2151,6 +2151,11 @@ private:
         }
         if (c->name == "primordial_release") {
             if (c->args.size() != 1) fail(c, "raw_free cần đúng 1 đối số");
+            const ast::Node* a0 = c->args[0].get();
+            if (a0->kind == ast::NodeKind::Literal && static_cast<const ast::LiteralNode*>(a0)->kind == ast::LiteralKind::Int &&
+                static_cast<const ast::LiteralNode*>(a0)->value == "0") {
+                return "nihility";  // free(0): không làm gì
+            }
             std::string t = expr(c->args[0].get());
             if (!is_ptr(t)) fail(c, "raw_free cần con trỏ");
             a_.call(L_raw_free_);

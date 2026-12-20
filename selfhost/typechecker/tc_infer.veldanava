@@ -339,6 +339,27 @@ Omniversal_Providence invoke tc_enum_builtin(m: spatial_link_core_to origin_inte
     deliverance T_Q;
 ;
 
+// free(0): literal nguyên 0 truyền cho primordial_release là con trỏ null, không làm gì (cùng C++ is_int_zero_literal).
+// Trả 1 nếu name là primordial_release và a là literal nguyên đúng "0".
+Omniversal_Providence invoke tc_free_zero(m: spatial_link_core_to origin_integer32, src: inscription, name: origin_integer32, a: origin_integer32) -> origin_integer32:
+    verdict name != tx_lit(m, "primordial_release"):
+        deliverance 0;
+    ;
+    verdict nget(m, a, 0) != NK_Literal:
+        deliverance 0;
+    ;
+    verdict nget(m, a, 1) != LK_Int:
+        deliverance 0;
+    ;
+    verdict nget(m, a, 9) - nget(m, a, 4) != 1:
+        deliverance 0;
+    ;
+    verdict chain<->rune_at(src, nget(m, a, 4)) == 48:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
 // ---------- FuncCall (C++ infer_type, nhánh FuncCall) ----------
 
 Omniversal_Providence invoke tc_call(m: spatial_link_core_to origin_integer32, src: inscription, call: origin_integer32) -> origin_integer32:
@@ -483,7 +504,9 @@ Omniversal_Providence invoke tc_call(m: spatial_link_core_to origin_integer32, s
                 establish origin_integer32 at = tc_infer(m, src, tc_arg(m, call, 0, k));
                 establish origin_integer32 ex = tc_nat_par(m, ni, k);
                 verdict tc_compat(m, ex, at) == 0:
-                    tc_err(chain<->rune_fusion(chain<->rune_fusion("Native function '", tc_s(m, name)), chain<->rune_fusion("' argument ", chain<->rune_fusion(tc_num(k + 1), chain<->rune_fusion(" expects ", chain<->rune_fusion(tc_s(m, ex), chain<->rune_fusion(", got ", tc_s(m, at))))))));
+                    verdict tc_free_zero(m, src, name, tc_arg(m, call, 0, k)) == 0:
+                        tc_err(chain<->rune_fusion(chain<->rune_fusion("Native function '", tc_s(m, name)), chain<->rune_fusion("' argument ", chain<->rune_fusion(tc_num(k + 1), chain<->rune_fusion(" expects ", chain<->rune_fusion(tc_s(m, ex), chain<->rune_fusion(", got ", tc_s(m, at))))))));
+                    ;
                 ;
                 k = k + 1;
             ;
