@@ -4270,7 +4270,7 @@ Omniversal_Providence invoke main() -> origin_integer32:
     establish inscription src = revelation<->read_archive(invocation_arguments(0));
     establish origin_integer32 n = chain<->cardinality(src);
     // Cấp theo BYTE: vùng i32 cần tới TA + TAMAX ô (xem bố cục ở trên).
-    establish spatial_link_core_to origin_integer32 m = bare_genesis((TA + TAMAX + 16) * 4);
+    establish spatial_link_core_to origin_integer32 m = bare_genesis((TLB + TMAX + 64) * 4);  // = (TC_END + 64) * 4 của cg_main; TLB/NIB/NVB nằm trên TA+TAMAX
     establish origin_integer32 lx = lex_all(src, n, m);
     verdict lx < 0:
         revelation(0 - 1);
