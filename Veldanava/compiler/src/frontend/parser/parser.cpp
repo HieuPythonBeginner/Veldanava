@@ -56,7 +56,7 @@ lexer::TokenType Parser::head_type_after_visibility() const {
 [[noreturn]] void Parser::missing_visibility(const std::string& what, const std::string& name) const {
     throw std::runtime_error("[Veldanava] thiếu phạm vi truy cập cho " + what + " '" + name +
                              "': ghi Genesis_Imperium (private), Celestial_Innheritance (protected) "
-                             "hoặc Omniversal_Providence (public) sau 'genesis' và trước khai báo");
+                             "hoặc Omniversal_Providence (public) ngay trước khai báo");
 }
 
 [[noreturn]] void Parser::unexpected() const {
@@ -660,7 +660,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
     }
 
     if (is_visibility_token(peek().type)) {
-        // Phạm vi đứng sau 'genesis': field trong thân class, hoặc func/genus/composaggregate.
+        // Phạm vi đứng trước khai báo: field trong thân class, hoặc func/genus/composaggregate.
         lexer::TokenType next = peek_at(1).type;
         if (next == lexer::TokenType::Let || next == lexer::TokenType::Const) {
             if (!in_class_body_) unexpected();

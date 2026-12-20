@@ -1,5 +1,9 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
+
+Genesis:
+    invoke;
+;
 Incorporate math sanctioned_only abs;
 
 Sanction:

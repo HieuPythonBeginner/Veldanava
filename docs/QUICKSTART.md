@@ -1,6 +1,6 @@
 # Veldanava Quick Start
 
-> **Lưu ý:** các ví dụ dưới đây có thể dùng cú pháp cũ. Cú pháp hiện tại: [README.md](../README.md) (đã kiểm chứng bằng chương trình chạy được).
+> Các ví dụ dưới đây đã được biên dịch và chạy với trình biên dịch hiện tại. Đặc tả từ khóa: [KEYWORDS.md](KEYWORDS.md); cú pháp tổng quan: [README.md](../README.md).
 
 ## 1. Build
 
@@ -26,20 +26,22 @@ sudo cmake --build build --target install
 ./build/veldanc hello.veldanava
 
 # Hoặc dùng unified driver (tự động theo extension)
-./velrun hello.veldanava
-./velrun hello.veldora
-./velrun hello.velzard
-./velrun hello.velgrynd
+./build/velrun hello.veldanava
+./build/velrun hello.veldora
+./build/velrun hello.velzard
+./build/velrun hello.velgrynd
 ```
 
 ## 4. Cú pháp cơ bản
 
-### File header (bắt buộc)
+Mọi ví dụ dưới đây là file đầy đủ, đã biên dịch và chạy với trình biên dịch hiện tại. Quy tắc chung:
 
-```veldanava
-#Pre_Descent Primordial_Regalia
-#Beginning_Eden
-```
+- Header hai dòng `#Pre_Descent Primordial_Regalia` và `#Beginning_Eden` ở đầu file.
+- Từ khóa viết trần, nhưng phải được khai báo trong khối `Genesis:` (ví dụ `verdict;`).
+- Toán tử, hàm, kiểu, loại biến, class phải được cấp phép trong `Sanction:`.
+- Hàm cần phạm vi: `Omniversal_Providence invoke ...`.
+
+Chi tiết từng từ khóa: [KEYWORDS.md](KEYWORDS.md).
 
 ### Hello World
 
@@ -47,163 +49,372 @@ sudo cmake --build build --target install
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-genesis func main():
-    genesis print("hello");
+Genesis:
+    invoke;
+;
+
+Sanction:
+    revelation();
+    Omniversal_Providence;
+;
+
+Omniversal_Providence invoke main():
+    revelation(42);
 ;
 ```
+
+Kết quả: `42`
 
 ### Biến
 
 ```veldanava
-genesis let i32 x = 42;
-genesis let string name = "veldanava";
-genesis print(name);
-```
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
 
-### Toán tử
-
-```veldanava
-genesis let i32 a = 10;
-genesis let i32 b = 3;
-
-genesis print(a + b);    # 13
-genesis print(a - b);    # 7
-genesis print(a * b);    # 30
-genesis print(a / b);    # 3
-genesis print(a % b);    # 1
-```
-
-### If / elif / else
-
-```veldanava
-genesis let i32 x = 10;
-
-genesis if x > 0:
-    genesis print("positive");
-genesis elif x < 0:
-    genesis print("negative");
-genesis else:
-    genesis print("zero");
-;
-```
-
-### While
-
-```veldanava
-genesis let i32 i = 0;
-
-genesis while i < 5:
-    genesis print(i);
-    i = i + 1;
-;
-```
-
-### For
-
-```veldanava
-genesis for i in range(5):
-    genesis print(i);
-;
-```
-
-### Function
-
-```veldanava
-genesis func add(i32 a, i32 b) -> i32:
-    genesis return a + b;
+Genesis:
+    invoke;
+    establish;
 ;
 
-genesis print(add(5, 3));    # 8
-```
-
-### Array
-
-```veldanava
-genesis let i32[] arr = [1, 2, 3];
-genesis print(arr[0]);      # 1
-
-genesis let i32[] arr2 = [10];
-genesis arr2[0] = 99;
-genesis print(arr2[0]);     # 99
-```
-
-### Logical operators
-
-```veldanava
-genesis let bool a = true;
-genesis let bool b = false;
-
-genesis if a and b:
-    genesis print("both");
-genesis elif a or b:
-    genesis print("either");
-genesis elif not b:
-    genesis print("not b");
-;
-```
-
-### Pointer / Reference
-
-```veldanava
-genesis let i32 x = 42;
-
-genesis let ptr<i32> p = &x;
-genesis deref *p = 99;
-
-genesis let i32 y = x;
-genesis ref<i32> r = y;
-genesis deref *r = 77;
-```
-
-### Class / Struct
-
-```veldanava
-genesis class Dragon:
-    genesis let i32 age;
-    genesis let string name;
-;
-
-genesis struct Data:
-    genesis let i32 value;
-;
-```
-
-### Math functions
-
-```veldanava
-genesis Incorporate "math";
-
-genesis print(sqrt(16));     # 4
-genesis print(sin(0));       # 0
-genesis print(cos(0));       # 1000
-genesis print(abs(-5));      # 5
-genesis print(pow(2, 3));    # 8
-```
-
-`sin`, `cos`, `tan` nhận góc tính bằng độ nguyên và trả giá trị nhân 1000
-(ví dụ `sin(30)` = 500). `tan(90)` không xác định nên báo lỗi lúc chạy
-(`division by zero`).
-
-### Sanction (flat whitelist)
-
-```veldanava
 Sanction:
-    print;
-    add();
-    Dragon();
+    revelation();
+    Existential_Archetype;
+    Primordial_Actuation;
+    Omniversal_Providence;
+    establish;
 ;
 
-genesis print("ok");    # cho phép
-genesis print(x);       # lỗi nếu x chưa được khai báo
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = 42;
+    establish origin_integer32 y = x + 1;
+    revelation(y);
+;
+```
+
+Kết quả: `43`
+
+### Toán tử số học
+
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+    establish;
+;
+
+Sanction:
+    revelation();
+    Existential_Archetype;
+    Primordial_Actuation;
+    Omniversal_Providence;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 a = 10;
+    establish origin_integer32 b = 3;
+    revelation(a + b);
+    revelation(a - b);
+    revelation(a * b);
+    revelation(a / b);
+    revelation(a % b);
+;
+```
+
+Kết quả: ```
+13
+7
+30
+3
+1
+```
+
+### If / nextlaw / otherwise
+
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+    establish;
+    verdict;
+    nextlaw;
+    otherwise;
+;
+
+Sanction:
+    revelation();
+    Existential_Archetype;
+    Omniversal_Providence;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = 10;
+    verdict x > 0:
+        revelation(1);
+    ;
+    nextlaw x < 0:
+        revelation(2);
+    ;
+    otherwise:
+        revelation(3);
+    ;
+;
+```
+
+Kết quả: `1`
+
+### endure (vòng lặp while)
+
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+    establish;
+    endure;
+;
+
+Sanction:
+    revelation();
+    Existential_Archetype;
+    Primordial_Actuation;
+    Omniversal_Providence;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 i = 0;
+    endure i < 5:
+        revelation(i);
+        i = i + 1;
+    ;
+;
+```
+
+Kết quả: ```
+0
+1
+2
+3
+4
+```
+
+### traverse … belong domain_span
+
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+    traverse;
+    belong;
+;
+
+Sanction:
+    revelation();
+    Omniversal_Providence;
+;
+
+Omniversal_Providence invoke main():
+    traverse i belong domain_span(5):
+        revelation(i);
+    ;
+;
+```
+
+Kết quả: ```
+0
+1
+2
+3
+4
+```
+
+### Hàm
+
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+    establish;
+    deliverance;
+;
+
+Sanction:
+    revelation();
+    Existential_Archetype;
+    Primordial_Actuation;
+    Omniversal_Providence;
+    establish;
+    Sanc_invoke add();
+;
+
+Omniversal_Providence invoke add(a: origin_integer32, b: origin_integer32) -> origin_integer32:
+    deliverance a + b;
+;
+
+Omniversal_Providence invoke main():
+    revelation(add(5, 3));
+;
+```
+
+Kết quả: `8`
+
+### Mảng
+
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+    establish;
+;
+
+Sanction:
+    revelation();
+    Existential_Archetype;
+    Omniversal_Providence;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32[] arr = [1, 2, 3];
+    revelation(arr[0]);
+    arr[0] = 99;
+    revelation(arr[0]);
+;
+```
+
+Kết quả: ```
+1
+99
+```
+
+### Toán tử logic
+
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+    establish;
+    verdict;
+    nextlaw;
+;
+
+Sanction:
+    revelation();
+    Existential_Archetype;
+    Omniversal_Providence;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish judgment a = veracious;
+    establish judgment b = fallacious;
+    verdict a conjunction b:
+        revelation(1);
+    ;
+    nextlaw a alternity b:
+        revelation(2);
+    ;
+    nextlaw antithesis b:
+        revelation(3);
+    ;
+;
+```
+
+Kết quả: `2`
+
+### Thư viện math
+
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Incorporate math;
+Incorporate revelation;
+
+Genesis:
+    invoke;
+;
+
+Sanction:
+    revelation();
+    Omniversal_Providence;
+    math<->sqrt();
+;
+
+Omniversal_Providence invoke main():
+    revelation(math<->sqrt(16));
+;
+```
+
+Kết quả: `4`
+
+### Class (genus)
+
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+    establish;
+    genus;
+    deliverance;
+;
+
+Sanction:
+    revelation();
+    Existential_Archetype;
+    Primordial_Actuation;
+    Omniversal_Providence;
+    establish;
+    Sanc_genus Point();
+    Sanc_invoke double_x();
+;
+
+Omniversal_Providence genus Point:
+    Omniversal_Providence establish origin_integer32 x;
+    Omniversal_Providence establish origin_integer32 y;
+    Omniversal_Providence invoke double_x(self: Point) -> origin_integer32:
+        deliverance self.x + self.x;
+    ;
+;
+
+Omniversal_Providence invoke main():
+    establish Point p = Point(2, 3);
+    revelation(p.x);
+    revelation(p.double_x());
+;
+```
+
+Kết quả: ```
+2
+4
 ```
 
 ## 5. Quy tắc quan trọng
 
 | Không được | Phải dùng |
 |-----------|-----------|
-| `if (x > 0):` | `if x > 0:` |
-| `while (i < 10):` | `while i < 10:` |
-| Thiếu `genesis` prefix | `genesis print()`, `genesis let` |
+| `verdict (x > 0):` | `verdict x > 0:` |
+| `endure (i < 10):` | `endure i < 10:` |
+| Từ khóa không có trong `Genesis:` | Khai báo, ví dụ `verdict;` trong `Genesis:` |
+| Hàm không có phạm vi | `Omniversal_Providence invoke ...` |
+| `and`, `or`, `not` | `conjunction`, `alternity`, `antithesis` |
 | Thiếu header `#Beginning_Eden` | Thêm vào line 2 |
 | `x++;` | `x = x + 1;` |
 | `x += 1;` | `x = x + 1;` |
@@ -211,14 +422,12 @@ genesis print(x);       # lỗi nếu x chưa được khai báo
 
 ## 6. Extension
 
-| File | Ngôn ngữ |
+| File | Trạng thái |
 |------|---------|
-| `.veldanava` | Veldanava |
-| `.veldora` | Veldora |
-| `.velzard` | Velzard |
-| `.velgrynd` | Velgrynd |
+| `.veldanava` | Ngôn ngữ chính, được hỗ trợ đầy đủ. |
+| `.veldora`, `.velzard`, `.velgrynd` | Chưa dùng được với file Veldanava. Đây là các ngôn ngữ khác, có trình biên dịch riêng. |
 
-Chạy bằng `velrun <file>` hoặc build tool tương ứng.
+Chạy file Veldanava bằng `./build/velrun <file>.veldanava` hoặc `./build/veldanc <file>.veldanava`.
 
 ## 7. Limitations (alpha)
 

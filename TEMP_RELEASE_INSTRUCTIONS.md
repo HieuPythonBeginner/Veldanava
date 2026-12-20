@@ -17,7 +17,7 @@ Veldanava can build and run small programs, but it is not a complete compiler ye
 Known limitations:
 
 - `Sanction` enforces arithmetic operators and non-built-in calls; real backend policy can still be expanded.
-- `Incorporate` has minimal module tracking; known math functions require `genesis Incorporate "math";`.
+- `Incorporate` has minimal module tracking; known math functions require `Incorporate math;`.
 - `ownership::init()` is currently a no-op.
 - Class/struct support is incomplete.
 - Legacy tests have been migrated to current syntax.
@@ -34,16 +34,14 @@ cmake --build build -j 4 --target veldanc
 From the extracted folder:
 
 ```bash
-./build/veldanc tests/test_genesis_full.veldanava
+./build/veldanc tests/positive/hello.veldanava
 ```
 
 Expected output:
 
 ```text
-0
-1
-2
-[OK] Executed tests/test_genesis_full.veldanava
+42
+[OK] Executed tests/positive/hello.veldanava
 ```
 
 ## Current sanctioned syntax

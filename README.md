@@ -42,23 +42,34 @@ Build a native executable (x86-64 Linux, subset of the language):
 ```veldanava
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
+
+Genesis:
+    verdict;
+    traverse;
+    establish;
+    invoke;
+;
 Incorporate math;
 
 Sanction:
+    math<->max();
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
     unification;
     revelation();
 ;
 
-genesis invoke main():
-    genesis establish origin_integer32 total = 0;
-    genesis traverse i belong domain_span(4):
-        genesis total = total + i;
+Omniversal_Providence invoke main():
+    establish origin_integer32 total = 0;
+    traverse i belong domain_span(4):
+        total = total + i;
     ;
-    genesis verdict total > 3:
-        genesis revelation(math<->max(total, 3));
+    verdict total > 3:
+        revelation(math<->max(total, 3));
     ;
     otherwise:
-        genesis revelation(0);
+        revelation(0);
     ;
 ;
 ```
@@ -70,21 +81,38 @@ and `#Beginning_Eden`.
 
 ## Syntax overview
 
-- **Functions:** `genesis invoke name(params) -> type:` ... `;`. Without `->`,
-  the function returns nothing.
-- **Variables:** `genesis establish origin_integer32 x = 1;`
-- **Output:** `genesis revelation(expr);`
-- **Branches:** `genesis verdict cond:` ... `;`, then optional `nextlaw cond:`
+- **Keywords:** write them without a prefix, but every keyword a file uses must be
+  declared in a `Genesis:` block (for example `verdict;`). Missing declarations are
+  a compile error. The only exception is `@star_king` (sovereign mode), which
+  exempts the file from declarations.
+- **Functions:** `Omniversal_Providence invoke name(params) -> type:` ... `;`. Without `->`,
+  the function returns nothing. The visibility keyword is required.
+- **Variables:** `establish origin_integer32 x = 1;`
+- **Output:** `revelation(expr);`
+- **Branches:** `verdict cond:` ... `;`, then optional `nextlaw cond:`
   and `otherwise:` blocks. Every branch must end with `;`.
-- **While loop:** `genesis endure cond:` ... `;`
-- **For loop:** `genesis traverse i belong domain_span(n):` ... `;`
+- **While loop:** `endure cond:` ... `;`
+- **For loop:** `traverse i belong domain_span(n):` ... `;`
 - **Exit code:** if `main` declares `-> origin_integer32`, its `deliverance`
   value becomes the process exit code (low 8 bits).
 
 ```veldanava
-genesis invoke main() -> origin_integer32:
-    genesis revelation(7);
-    genesis deliverance 7;
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    origin_integer32;
+    Omniversal_Providence;
+;
+
+Genesis:
+    deliverance;
+    invoke;
+;
+
+Omniversal_Providence invoke main() -> origin_integer32:
+    revelation(7);
+    deliverance 7;
 ;
 ```
 
@@ -106,11 +134,11 @@ compile error.
 Functions, classes and structs you write yourself must be listed too, with
 `Sanc_invoke`, `Sanc_genus` and `Sanc_composaggregate`. Methods count as
 functions, so a method needs `Sanc_invoke <name>();` as well. A method must take
-`self` as its first parameter, for example `genesis invoke get(self: Box) -> origin_integer32:`.
+`self` as its first parameter, for example `Omniversal_Providence invoke get(self: Box) -> origin_integer32:`.
 
 ```veldanava
 Sanction:
-    Sanc_invoke helper();        // allows helper() and declares genesis invoke helper
+    Sanc_invoke helper();        // allows helper()
     Sanc_genus Box();            // allows the class Box
     Sanc_composaggregate Pt();   // allows the struct Pt
 ;

@@ -312,9 +312,9 @@ establish origin_integer32 TK_SancGenus = 96;
 establish origin_integer32 TK_SancComposaggregate = 97;
 establish origin_integer32 TK_GenesisImperium = 98;
 establish origin_integer32 TK_CelestialInnheritance = 99;
-establish origin_integer32 TK_PrimordialActuation = 103;
-establish origin_integer32 TK_OntologicalDominion = 104;
-establish origin_integer32 TK_ExistentialArchetype = 105;
+establish origin_integer32 TK_PrimordialActuation = 101;
+establish origin_integer32 TK_OntologicalDominion = 102;
+establish origin_integer32 TK_ExistentialArchetype = 103;
 establish origin_integer32 TK_OmniversalProvidence = 100;
 establish origin_integer32 NK_Program = 0;
 establish origin_integer32 NK_Block = 1;
@@ -744,13 +744,13 @@ Omniversal_Providence invoke kw_kind(src: inscription, s: origin_integer32, e: o
         deliverance 100;
     ;
     verdict kw_is(src, s, e, "Primordial_Actuation") == 1:
-        deliverance 103;
+        deliverance 101;
     ;
     verdict kw_is(src, s, e, "Ontological_Dominion") == 1:
-        deliverance 104;
+        deliverance 102;
     ;
     verdict kw_is(src, s, e, "Existential_Archetype") == 1:
-        deliverance 105;
+        deliverance 103;
     ;
     verdict kw_is(src, s, e, "Sanc_genus") == 1:
         deliverance 96;
