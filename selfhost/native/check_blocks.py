@@ -69,6 +69,13 @@ def cpp_runtime() -> str:
 
 
 CPP_HELPERS = r'''
+    // Thành viên của Gen mà đoạn runtime dùng (bản gốc ở native_codegen.cpp: Gen 'Lớp OS' và trường bare_*).
+    Target target_ = Target::LinuxX64;
+    long bare_heap_ptr_ = 0, bare_heap_base_ = 0, bare_heap_end_ = 0, bare_stack_top_ = 0, bare_free_head_ = 0;
+    int L_win_argv_ = -1;
+    long argv_flag_ = 0, entry_off_ = 0;
+    void sys_insn(Sys s) { a_.sys_insn(s); }
+    void sys_nr(Sys s) { a_.sys_nr(s); }
     void bytes(std::initializer_list<std::uint8_t> bs) { a_.bytes(bs); }
     void test_rax() { bytes({0x48, 0x85, 0xC0}); }
     void die_with(const std::string& msg) {

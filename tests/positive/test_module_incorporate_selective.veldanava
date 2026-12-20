@@ -5,7 +5,7 @@ Genesis:
     invoke;
 ;
 Incorporate math sanctioned_only abs, max, min;
-Incorporate io sanctioned_only read_line;
+Incorporate revelation sanctioned_only receive_line;
 
 Sanction:
     Omniversal_Providence;
