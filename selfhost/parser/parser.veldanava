@@ -49,6 +49,10 @@ Sanction:
     Sanc_invoke scan_annot();
     Sanc_invoke scan();
     Sanc_invoke perr_set();
+    Sanc_invoke perr_setx();
+    Sanc_invoke pc_tokname();
+    Sanc_invoke pc_msg_miss();
+    Sanc_invoke pc_msg_dup();
     Sanc_invoke pc_chr();
     Sanc_invoke pc_num();
     Sanc_invoke pc_lex();
@@ -95,6 +99,9 @@ Sanction:
     Sanc_invoke tty_at();
     Sanc_invoke head_after_vis();
     Sanc_invoke need_vis_here();
+    Sanc_invoke need_vis_id();
+    Sanc_invoke need_vis_tok();
+    Sanc_invoke pc_msg_vis();
     Sanc_invoke need_basic();
     Sanc_invoke kw_has();
     Sanc_invoke kw_add();
@@ -189,6 +196,7 @@ establish origin_integer32 nn = 0;
 establish origin_integer32 nkw = 0;
 establish origin_integer32 perr = 0;
 establish origin_integer32 perr_tok = 0;
+establish origin_integer32 perr_id = 0;
 establish origin_integer32 god = 0;
 establish origin_integer32 basic = 0;
 establish origin_integer32 sovereign = 0;
@@ -1527,13 +1535,109 @@ Omniversal_Providence invoke pc_tokmsg(m: spatial_link_core_to origin_integer32,
     deliverance chain<->rune_fusion("unexpected ", chain<->rune_fusion(what, chain<->rune_fusion(" at line ", chain<->rune_fusion(pc_num(*(m + TLB + t)), chain<->rune_fusion(", col ", pc_num(a - ls + 1))))));
 ;
 
-// In lỗi đầu tiên (cùng dạng C++ main.cpp: "[PARSE ERROR] ..."). Chỉ một dòng lỗi.
+// Lexeme của token t dùng trong thông báo (tên, từ khóa).
+Omniversal_Providence invoke pc_tokname(m: spatial_link_core_to origin_integer32, src: inscription, t: origin_integer32) -> inscription:
+    deliverance pc_lex(src, *(m + 4 * t + 2), *(m + 4 * t + 3));
+;
+
+// Thông báo "Sanc_<kw> <tên>() thiếu ()" và "Sanc_<kw> <tên> trùng".
+Omniversal_Providence invoke pc_msg_miss(m: spatial_link_core_to origin_integer32, src: inscription, kw: inscription) -> inscription:
+    establish inscription nm = pc_tokname(m, src, perr_tok);
+    establish inscription sc = chain<->rune_fusion("[PARSE ERROR] 'Sanc_", kw);
+    sc = chain<->rune_fusion(sc, " ");
+    sc = chain<->rune_fusion(sc, nm);
+    sc = chain<->rune_fusion(sc, "' thiếu '()': viết 'Sanc_");
+    sc = chain<->rune_fusion(sc, kw);
+    sc = chain<->rune_fusion(sc, " ");
+    sc = chain<->rune_fusion(sc, nm);
+    deliverance chain<->rune_fusion(sc, "();'");
+;
+
+Omniversal_Providence invoke pc_msg_dup(m: spatial_link_core_to origin_integer32, src: inscription, kw: inscription) -> inscription:
+    establish inscription nm = pc_tokname(m, src, perr_tok);
+    establish inscription sd = chain<->rune_fusion("[PARSE ERROR] '", nm);
+    sd = chain<->rune_fusion(sd, "' được Sanc_");
+    sd = chain<->rune_fusion(sd, kw);
+    deliverance chain<->rune_fusion(sd, " khai báo trùng trong Sanction: chỉ khai báo một lần");
+;
+
+// In lỗi đầu tiên (cùng dạng C++ main.cpp: "[PARSE ERROR] ...") theo định danh perr_id; 0 = unexpected chung.
+Omniversal_Providence invoke pc_msg_vis(m: spatial_link_core_to origin_integer32, src: inscription, kw: inscription) -> inscription:
+    establish inscription nm = pc_tokname(m, src, perr_tok);
+    establish inscription sv = chain<->rune_fusion("[PARSE ERROR] [Veldanava] thiếu phạm vi truy cập cho ", kw);
+    sv = chain<->rune_fusion(sv, " '");
+    sv = chain<->rune_fusion(sv, nm);
+    deliverance chain<->rune_fusion(sv, "': ghi Genesis_Imperium (private), Celestial_Innheritance (protected) hoặc Omniversal_Providence (public) ngay trước khai báo");
+;
+
 Omniversal_Providence invoke pc_report(m: spatial_link_core_to origin_integer32, src: inscription):
-    verdict perr == 2:
-        revelation(chain<->rune_fusion("[PARSE ERROR] ", pc_tokmsg(m, src, perr_tok)));
-    ;
     verdict perr == 4:
         revelation("[PARSE ERROR] vượt giới hạn kích thước parser");
+    ;
+    verdict perr == 2:
+        verdict perr_id == 0:
+            revelation(chain<->rune_fusion("[PARSE ERROR] ", pc_tokmsg(m, src, perr_tok)));
+        ;
+        verdict perr_id == 1:
+            revelation("[PARSE ERROR] [Veldanava] thiếu #Beginning_Eden: viết '#Beginning_Eden' ngay sau '#Pre_Descent Primordial_Regalia' trước khi dùng Sanction, toán tử, từ khóa hay thứ khác");
+        ;
+        verdict perr_id == 2:
+            revelation("[PARSE ERROR] [Veldanava] '#Beginning_Eden' cần chế độ thần: viết '#Pre_Descent Primordial_Regalia' trước đó");
+        ;
+        verdict perr_id == 4:
+            revelation("[PARSE ERROR] 'Initialize_Heaven' cần chế độ tối cao: viết '@star_king' trước khai báo hàm");
+        ;
+        verdict perr_id == 5:
+            revelation(pc_msg_miss(m, src, "invoke"));
+        ;
+        verdict perr_id == 12:
+            revelation(pc_msg_miss(m, src, "genus"));
+        ;
+        verdict perr_id == 13:
+            revelation(pc_msg_miss(m, src, "composaggregate"));
+        ;
+        verdict perr_id == 6:
+            revelation(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' khai báo trùng trong Sanction: chỉ khai báo một lần")));
+        ;
+        verdict perr_id == 14:
+            revelation(pc_msg_dup(m, src, "invoke"));
+        ;
+        verdict perr_id == 15:
+            revelation(pc_msg_dup(m, src, "genus"));
+        ;
+        verdict perr_id == 16:
+            revelation(pc_msg_dup(m, src, "composaggregate"));
+        ;
+        verdict perr_id == 7:
+            revelation("[PARSE ERROR] missing ';' to close this verdict branch: every verdict/elif/otherwise branch must end with ';' at the same indentation as its header");
+        ;
+        verdict perr_id == 8:
+            revelation("[PARSE ERROR] missing ';' to close this fate/recognition branch: every branch must end with ';' at the same indentation as its header");
+        ;
+        verdict perr_id == 9:
+            establish inscription k9 = pc_tokname(m, src, perr_tok);
+            revelation(chain<->rune_fusion("[PARSE ERROR] keyword '", chain<->rune_fusion(k9, chain<->rune_fusion("' chưa được khai báo: thêm '", chain<->rune_fusion(k9, ";' vào khối Genesis: (hoặc @star_king)")))));
+        ;
+        verdict perr_id == 10:
+            establish inscription k10 = pc_tokname(m, src, perr_tok);
+            revelation(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(k10, chain<->rune_fusion("()' is a builtin operator, not a language keyword. Use Sanction: ", chain<->rune_fusion(k10, "(); instead")))));
+        ;
+        verdict perr_id == 11:
+            establish inscription k11 = pc_tokname(m, src, perr_tok);
+            revelation(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(k11, chain<->rune_fusion("' is a language keyword, not a builtin operator. Use Genesis: ", chain<->rune_fusion(k11, "; instead")))));
+        ;
+        verdict perr_id == 19:
+            revelation(pc_msg_vis(m, src, "invoke"));
+        ;
+        verdict perr_id == 20:
+            revelation(pc_msg_vis(m, src, "genus"));
+        ;
+        verdict perr_id == 21:
+            revelation(pc_msg_vis(m, src, "composaggregate"));
+        ;
+        verdict perr_id == 17:
+            revelation(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' is not a recognized language keyword")));
+        ;
     ;
 ;
 
@@ -1543,6 +1647,16 @@ Omniversal_Providence invoke perr_set(code: origin_integer32):
     verdict perr == 0:
         perr = code;
         perr_tok = tp;
+    ;
+    tp = ntk;
+;
+
+// Lỗi có thông báo riêng: định danh id (xem pc_report) và token tok làm tên/từ khóa trong thông báo.
+Omniversal_Providence invoke perr_setx(code: origin_integer32, id: origin_integer32, tok: origin_integer32):
+    verdict perr == 0:
+        perr = code;
+        perr_tok = tok;
+        perr_id = id;
     ;
     tp = ntk;
 ;
@@ -1650,6 +1764,41 @@ Omniversal_Providence invoke head_after_vis(m: spatial_link_core_to origin_integ
         deliverance *(m + 4 * (tp + 1));
     ;
     deliverance tty(m);
+;
+
+// Mã lỗi (19 invoke, 20 genus, 21 composaggregate), 0 nếu không phải khai báo cần phạm vi.
+Omniversal_Providence invoke need_vis_id(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    establish origin_integer32 h = tty(m);
+    verdict h == TK_Extern:
+        h = tty_at(m, 1);
+    ;
+    verdict h == TK_Export:
+        h = tty_at(m, 1);
+    ;
+    verdict h == TK_Func:
+        deliverance 19;
+    ;
+    verdict h == TK_Class:
+        deliverance 20;
+    ;
+    verdict h == TK_Struct:
+        deliverance 21;
+    ;
+    deliverance 0;
+;
+
+// Token báo lỗi: tên khai báo (kw + 1) khi có mã; nếu không thì token hiện tại (thông báo unexpected chung).
+Omniversal_Providence invoke need_vis_tok(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+    verdict need_vis_id(m) == 0:
+        deliverance tp;
+    ;
+    verdict tty(m) == TK_Extern:
+        deliverance tp + 2;
+    ;
+    verdict tty(m) == TK_Export:
+        deliverance tp + 2;
+    ;
+    deliverance tp + 1;
 ;
 
 // Khai báo func/genus/composaggregate thiếu phạm vi ở vị trí cần phạm vi (cấp cao nhất hoặc thành viên thân class).
@@ -2702,7 +2851,7 @@ Omniversal_Providence invoke p_namespace(src: inscription, m: spatial_link_core_
             cycle_shift;
         ;
         verdict need_vis_here(m) == 1:
-            perr_set(2);
+            perr_setx(2, need_vis_id(m), need_vis_tok(m));
             absolute_severance;
         ;
         establish origin_integer32 nvis = vis_of_token(tty(m));
@@ -2736,7 +2885,7 @@ Omniversal_Providence invoke san_dup(m: spatial_link_core_to origin_integer32, s
     deliverance 0;
 ;
 
-Omniversal_Providence invoke p_sanction(m: spatial_link_core_to origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke p_sanction(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
     need_god(m);
     establish origin_integer32 san = mk(m, NK_SanctionBlock, 0, 0);
     verdict accept(m, TK_Colon) == 0:
@@ -2861,6 +3010,7 @@ Omniversal_Providence invoke p_sanction(m: spatial_link_core_to origin_integer32
             ;
             establish origin_integer32 dh = thh(m);
             tp = tp + 1;
+            establish origin_integer32 snt = tp - 1;
             verdict accept(m, TK_DoubleColon) == 1:
                 verdict tty(m) != TK_Ident:
                     perr_set(2);
@@ -2870,7 +3020,15 @@ Omniversal_Providence invoke p_sanction(m: spatial_link_core_to origin_integer32
                 tp = tp + 1;
             ;
             verdict accept(m, TK_LParen) == 0:
-                perr_set(2);
+                verdict dk == 2:
+                    perr_setx(2, 5, snt);
+                ;
+                verdict dk == 3:
+                    perr_setx(2, 12, snt);
+                ;
+                verdict dk == 4:
+                    perr_setx(2, 13, snt);
+                ;
                 absolute_severance;
             ;
             verdict accept(m, TK_RParen) == 0:
@@ -2878,7 +3036,7 @@ Omniversal_Providence invoke p_sanction(m: spatial_link_core_to origin_integer32
                 absolute_severance;
             ;
             verdict san_dup(m, san, dh, dk) == 1:
-                perr_set(2);
+                perr_setx(2, dk + 12, snt);
                 absolute_severance;
             ;
             addaux(m, san, mk(m, KSTR, dk, dh));
@@ -2889,9 +3047,13 @@ Omniversal_Providence invoke p_sanction(m: spatial_link_core_to origin_integer32
         ;
         verdict dk == 0:
             verdict is_tname(m) == 0:
+                verdict kw_kind(src, *(m + 4 * tp + 2), *(m + 4 * tp + 3)) != 7:
+                    perr_setx(2, 11, tp);
+                ;
                 perr_set(2);
                 absolute_severance;
             ;
+            establish origin_integer32 nt0 = tp;
             establish origin_integer32 nh = thh(m);
             establish origin_integer32 nhs = tstart(m);
             establish origin_integer32 nl = tlen(m);
@@ -2912,7 +3074,7 @@ Omniversal_Providence invoke p_sanction(m: spatial_link_core_to origin_integer32
                     absolute_severance;
                 ;
                 verdict san_dup(m, san, nh, 1) == 1:
-                    perr_set(2);
+                    perr_setx(2, 6, nt0);
                     absolute_severance;
                 ;
                 establish origin_integer32 sk1 = mk(m, KSTR, 1, nh);
@@ -2921,7 +3083,7 @@ Omniversal_Providence invoke p_sanction(m: spatial_link_core_to origin_integer32
             ;
             verdict isf == 0:
                 verdict san_dup(m, san, nh, 0) == 1:
-                    perr_set(2);
+                    perr_setx(2, 6, nt0);
                     absolute_severance;
                 ;
                 establish origin_integer32 sk0 = mk(m, KSTR, 0, nh);
@@ -2960,7 +3122,12 @@ Omniversal_Providence invoke p_kwblock(src: inscription, m: spatial_link_core_to
             absolute_severance;
         ;
         verdict kw_kind(src, *(m + 4 * tp + 2), *(m + 4 * tp + 3)) == 7:
-            perr_set(2);
+            verdict sv_builtin(thh(m)) == 1:
+                perr_setx(2, 10, tp);
+            ;
+            verdict sv_builtin(thh(m)) == 0:
+                perr_setx(2, 17, tp);
+            ;
             absolute_severance;
         ;
         kw_add(m, thh(m));
@@ -3140,7 +3307,11 @@ Omniversal_Providence invoke p_block(src: inscription, m: spatial_link_core_to o
             cycle_shift;
         ;
         verdict prefix_missing(m) == 1:
-            perr_set(2);
+            establish origin_integer32 kt = tp;
+            verdict vis_of_token(tty(m)) != VIS_NONE:
+                kt = tp + 1;
+            ;
+            perr_setx(2, 9, kt);
             absolute_severance;
         ;
         addchild(m, blk, p_statement(src, m));
@@ -3150,7 +3321,7 @@ Omniversal_Providence invoke p_block(src: inscription, m: spatial_link_core_to o
     ;
     verdict req == 1:
         verdict accept(m, TK_Semi) == 0:
-            perr_set(2);
+            perr_setx(2, 7, tp);
         ;
         deliverance blk;
     ;
@@ -3249,7 +3420,7 @@ Omniversal_Providence invoke p_statement(src: inscription, m: spatial_link_core_
     // (2) Initialize_Heaven
     verdict accept(m, TK_Initialize_Heaven) == 1:
         verdict sovereign == 0:
-            perr_set(2);
+            perr_setx(2, 4, tp - 1);
         ;
         need_basic(m);
         verdict accept(m, TK_Semi) == 0:
@@ -3259,7 +3430,7 @@ Omniversal_Providence invoke p_statement(src: inscription, m: spatial_link_core_
     ;
     // (3) Sanction
     verdict accept(m, TK_Sanction) == 1:
-        deliverance p_sanction(m);
+        deliverance p_sanction(src, m);
     ;
     // (3b) phạm vi trước establish/immutable: chỉ trong thân class
     verdict vis_of_token(tty(m)) != VIS_NONE:
@@ -3494,7 +3665,11 @@ Omniversal_Providence invoke p_case_body(src: inscription, m: spatial_link_core_
         ;
         establish origin_integer32 gg = accept(m, TK_Genesis);
         verdict prefix_missing(m) == 1:
-            perr_set(2);
+            establish origin_integer32 kt = tp;
+            verdict vis_of_token(tty(m)) != VIS_NONE:
+                kt = tp + 1;
+            ;
+            perr_setx(2, 9, kt);
             absolute_severance;
         ;
         addchild(m, blk, p_statement(src, m));
@@ -3505,7 +3680,7 @@ Omniversal_Providence invoke p_case_body(src: inscription, m: spatial_link_core_
     ;
     tp = tp + 1;
     verdict accept(m, TK_Semi) == 0:
-        perr_set(2);
+        perr_setx(2, 8, tp);
     ;
     deliverance blk;
 ;
@@ -3690,13 +3865,16 @@ Omniversal_Providence invoke p_program(src: inscription, m: spatial_link_core_to
             cycle_shift;
         ;
         verdict accept(m, TK_Beginning_Eden) == 1:
+            verdict god == 0:
+                perr_setx(2, 2, tp - 1);
+            ;
             need_god(m);
             basic = 1;
             cycle_shift;
         ;
         // Thiếu #Beginning_Eden thì không dùng được gì (cùng quy tắc với parser C++).
         verdict basic == 0:
-            perr_set(2);
+            perr_setx(2, 1, tp);
             absolute_severance;
         ;
         verdict accept(m, TK_Annotation) == 1:
@@ -3742,7 +3920,7 @@ Omniversal_Providence invoke p_program(src: inscription, m: spatial_link_core_to
             cycle_shift;
         ;
         verdict accept(m, TK_Sanction) == 1:
-            addchild(m, prog, p_sanction(m));
+            addchild(m, prog, p_sanction(src, m));
             cycle_shift;
         ;
         verdict accept(m, TK_Namespace) == 1:
@@ -3754,8 +3932,16 @@ Omniversal_Providence invoke p_program(src: inscription, m: spatial_link_core_to
             cycle_shift;
         ;
         need_god(m);
+        verdict need_vis_here(m) == 1:
+            perr_setx(2, need_vis_id(m), need_vis_tok(m));
+            absolute_severance;
+        ;
         verdict prefix_missing(m) == 1:
-            perr_set(2);
+            establish origin_integer32 kt = tp;
+            verdict vis_of_token(tty(m)) != VIS_NONE:
+                kt = tp + 1;
+            ;
+            perr_setx(2, 9, kt);
             absolute_severance;
         ;
         establish origin_integer32 pst_n = p_statement(src, m);
