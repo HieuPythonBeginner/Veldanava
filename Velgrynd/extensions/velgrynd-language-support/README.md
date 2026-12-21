@@ -1,41 +1,63 @@
-# Veldanava Language Support
+# Velgrynd Language Support
 
-Syntax highlighting for the Veldanava programming language in Visual Studio Code.
+Tô màu cú pháp cho ngôn ngữ **Velgrynd** (rồng lửa thiêu đốt) trong Visual Studio Code.
 
----
-
-## The Star King Dragon's Gift
-
-Named after **Veldanava** (ヴェルダナーヴァ), the Star King Dragon and Creator God of the Tensura universe who shaped reality itself through ultimate divine power. This extension brings the cosmic elegance of the True Dragon's language to your code editor.
-
-> *"The being who created the Central World and countless other worlds, giving up omnipotence to become part of his own creation."*
+> Velgrynd có cú pháp và grammar riêng. Không liên quan đến cú pháp Veldanava (`Genesis:`, `Sanction:`, `Primordial_Regalia`).
 
 ---
 
-## Features
+## Ngôn ngữ
 
-- Syntax highlighting for `.veldanava` files
-- Support for keywords: `genesis`, `Sanction`, `Incorporate`, `func`, `class`, `struct`, `let`, `const`, `if`, `else`, `elif`, `while`, `for`
-- Support for type keywords: `i32`, `i64`, `u32`, `u64`, `f32`, `f64`, `bool`, `string`, `char`, `void`
-- String literals, f-strings, integers and floats
-- Comment toggling with `//`
+- Đuôi tệp: `.velgrynd`. Trình biên dịch từ chối đuôi khác.
+- Chú thích: `//`.
+- Trạng thái: hiện là **demo JIT**. Parser nhận các từ khóa rồng, nhưng chưa sinh mã GPU thật. Đích GPU (shader) mới ở bản thiết kế, xem `docs/design/velgrynd.md`.
+
+## Từ khóa (theo `Velgrynd/src/frontend/lexer/lexer.cpp`)
+
+- **Điều khiển:** `if`, `else`, `elif`, `while`, `for`, `in`, `break`, `continue`, `return`
+- **Khai báo:** `let`, `const`, `var`, `func`, `class`, `struct`
+- **Kiểu:** `i32`, `i64`, `u32`, `u64`, `f32`, `f64`, `bool`, `string`, `char`, `void`
+- **Logic:** `and`, `or`, `not`
+- **Nhóm rồng (dragon keywords):** `ignite`, `accelerate`, `overdrive`, `burst`, `parallel`, `scorch`, `blaze`, `warp`, `inferno`, `leap`
+
+Grammar tô màu đầy đủ các từ trên.
+
+## Ví dụ (đã biên dịch với `velgrynd_JIT`)
+
+```velgrynd
+func scale(a, b) {
+    return a * b;
+}
+
+ignite;
+
+let x = 10;
+let y = scale(x, 3);
+
+overdrive;
+
+let i = 0;
+while (i < 5) {
+    i = i + 1;
+}
+
+burst scale;
+```
+
+Kết quả: `[OK] JIT compiled g1.velgrynd (416 bytes)`. JIT biên dịch chương trình, không in giá trị khi chạy.
+
+Lưu ý: điều kiện `while` nằm trong ngoặc tròn, như trong ví dụ.
 
 ---
 
-## Installation (Local)
+## Cài đặt (cục bộ)
 
-1. Download and install the extension manually:
-   - Zip the `veldanava-syntax` folder
-   - In VS Code: `Extensions` → `...` → `Install from VSIX`
+1. Đóng gói thư mục extension thành `.vsix` hoặc cài thủ công.
+2. VS Code: `Extensions` → `...` → `Install from VSIX`.
 
----
-
-## Publishing to VS Code Marketplace
+## Đóng gói
 
 ```bash
 npm install -g @vscode/vsce
 vsce package
-vsce publish
 ```
-
-Requires a Personal Access Token from https://marketplace.visualstudio.com/manage.

@@ -121,7 +121,7 @@ Mảng `array[origin_integer64]` làm tham số đã được port (ca `tests/na
 
 Thông điệp: parser tự host (`parser/parser.veldanava`) in đúng thông báo của C++ (`check_msgs.py` 34/34). Driver native `cg_main` (G2) thì không in thông báo lỗi, chỉ trả mã thoát; `errcmp` chỉ đối chiếu mã thoát cho các ca này.
 
-Số liệu trên đo lại khi cập nhật tài liệu (2026-12-17) với `build/veldanc` của repo và G2 từ `bootstrap.sh`.
+Số liệu trên đo lại khi cập nhật tài liệu (2026-12-21) với `build/veldanc` của repo và G2 từ `bootstrap.sh`.
 
 Trạng thái: giai đoạn 4 hoàn thành theo bộ đối chiếu trên (`check_gen` 25/25, `errcmp` 203/203).
 Phạm vi chưa được đối chiếu là các đường C++ không có trong `tests/` và không nằm trong các probe đã kiểm.
