@@ -2947,8 +2947,17 @@ Omniversal_Providence invoke cg_addr_of(m: spatial_link_core_to origin_integer32
             verdict r == CG_NONE:
                 cg_fail(m, "biến không tồn tại trong phạm vi hiện tại khi biên dịch native");
             ;
-            verdict r < 0 alternity r == CG_NONE:
-                cg_fail(m, "'&' chưa hỗ trợ biến toàn cục khi biên dịch native");
+            verdict r < 0:
+                verdict cg_var_type(m, r) != T_I32:
+                    cg_fail(m, "'&' hiện chỉ hỗ trợ biến origin_integer32 khi biên dịch native");
+                ;
+                verdict cg_var_type(m, r) == T_I32:
+                    establish origin_integer32 gb = cg_r_base(m, r);
+                    cg_b(m, 72); cg_b(m, 141); cg_b(m, 5);      // lea rax, [rip+g]
+                    cg_bss_ref(m, *(m + gb + 2));
+                    cg_b(m, 72); cg_b(m, 141); cg_b(m, 21);     // lea rdx, [rip+desc]
+                    cg_bss_ref(m, *(m + gb + 6));
+                ;
             ;
             verdict r >= 0:
                 verdict cg_var_type(m, r) != T_I32:
@@ -3634,6 +3643,27 @@ Omniversal_Providence invoke cg_gptr_elem_ok(m: spatial_link_core_to origin_inte
     deliverance 0;
 ;
 
+// &g với g là biến toàn cục origin_integer32 (có ô mô tả) (C++: global_ptr_src_ok, nhánh AddressOf biến).
+Omniversal_Providence invoke cg_gptr_scalar_ok(m: spatial_link_core_to origin_integer32, src: inscription, operand: origin_integer32) -> origin_integer32:
+    verdict operand < 0:
+        deliverance 0;
+    ;
+    verdict nget(m, operand, 0) != NK_Identifier:
+        deliverance 0;
+    ;
+    establish origin_integer32 r = cg_resolve(m, cg_nname(m, src, operand));
+    verdict r >= 0 alternity r == CG_NONE:
+        deliverance 0;
+    ;
+    verdict cg_var_type(m, r) != T_I32:
+        deliverance 0;
+    ;
+    verdict *(m + cg_r_base(m, r) + 6) >= 0:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
 // Con trỏ toàn cục chỉ nhận địa chỉ phần tử mảng toàn cục hoặc con trỏ toàn cục khác (C++: global_ptr_src_ok).
 Omniversal_Providence invoke cg_gptr_ok(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
     verdict n < 0:
@@ -3641,7 +3671,10 @@ Omniversal_Providence invoke cg_gptr_ok(m: spatial_link_core_to origin_integer32
     ;
     verdict nget(m, n, 0) == NK_UnaryExpr:
         verdict nget(m, n, 1) == UO_AddressOf:
-            deliverance cg_gptr_elem_ok(m, src, nget(m, n, 5));
+            verdict cg_gptr_elem_ok(m, src, nget(m, n, 5)) == 1:
+                deliverance 1;
+            ;
+            deliverance cg_gptr_scalar_ok(m, src, nget(m, n, 5));
         ;
     ;
     verdict nget(m, n, 0) == NK_Identifier:
@@ -3997,6 +4030,21 @@ Omniversal_Providence invoke cg_global_scalar(m: spatial_link_core_to origin_int
     cg_bss_size = cg_bss_next;
     cg_gt_add(m, name, ty, off);
     cg_store_global(m, off);
+    verdict ty == T_I32:
+        // Ô mô tả {lo = &g, hi = &g + 4} cho '&g' (C++: emit_global_init, nhánh vô hướng i32).
+        establish origin_integer32 desc = cg_bss_next;
+        cg_bss_next = cg_bss_next + 16;
+        cg_bss_size = cg_bss_next;
+        cg_b(m, 72); cg_b(m, 141); cg_b(m, 5);                  // lea rax, [rip+g]
+        cg_bss_ref(m, off);
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 5);                  // mov [rip+desc], rax (lo)
+        cg_bss_ref(m, desc);
+        cg_b(m, 72); cg_b(m, 141); cg_b(m, 5);                  // lea rax, [rip+g+4]
+        cg_bss_ref(m, off + 4);
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 5);                  // mov [rip+desc+8], rax (hi)
+        cg_bss_ref(m, desc + 8);
+        *(m + CG_GT + 8 * (cg_gt_n - 1) + 6) = desc;
+    ;
 ;
 
 // Nút tham số thứ k (từ 0) của hàm f (C++: f.params[k]).

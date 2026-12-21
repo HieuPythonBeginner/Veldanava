@@ -1224,12 +1224,20 @@ private:
             Local* l = find_local(static_cast<ast::IdentifierNode*>(ix->object.get())->name);
             return l && l->global && l->type == "array[origin_integer32]";
         };
+        auto addr_of_global_scalar = [&](ast::Node* operand) {
+            if (!operand || operand->kind != ast::NodeKind::Identifier) return false;
+            Local* l = find_local(static_cast<ast::IdentifierNode*>(operand)->name);
+            return l && l->global && l->type == "origin_integer32" && l->desc >= 0;
+        };
         switch (n->kind) {
-            case ast::NodeKind::AddressOfExpr:
-                return addr_of_global_elem(static_cast<ast::AddressOfExprNode*>(n)->operand.get());
+            case ast::NodeKind::AddressOfExpr: {
+                auto* ao = static_cast<ast::AddressOfExprNode*>(n);
+                return addr_of_global_elem(ao->operand.get()) || addr_of_global_scalar(ao->operand.get());
+            }
             case ast::NodeKind::UnaryExpr: {
                 auto* u = static_cast<ast::UnaryExprNode*>(n);
-                return u->op == ast::UnaryOp::AddressOf && addr_of_global_elem(u->operand.get());
+                return u->op == ast::UnaryOp::AddressOf &&
+                       (addr_of_global_elem(u->operand.get()) || addr_of_global_scalar(u->operand.get()));
             }
             case ast::NodeKind::Identifier: {
                 Local* l = find_local(static_cast<ast::IdentifierNode*>(n)->name);
@@ -1381,6 +1389,17 @@ private:
         Local l{off, t, true};
         globals_[name] = l;
         store_var(&globals_[name]);
+        if (t == "origin_integer32") {
+            // Ô mô tả {lo = &g, hi = &g + 4} cho '&g' (con trỏ không sở hữu tới biến toàn cục).
+            long desc = bss_next_;
+            bss_next_ += 16;
+            bss_size_ = bss_next_;
+            a_.rip_bss({0x48, 0x8D, 0x05}, static_cast<std::size_t>(off));           // lea rax, [rip+g]
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(desc));          // lo
+            a_.rip_bss({0x48, 0x8D, 0x05}, static_cast<std::size_t>(off + 4));       // lea rax, [rip+g+4]
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(desc + 8));      // hi
+            globals_[name].desc = desc;
+        }
     }
 
     void for_stmt(ast::ForStmtNode* f) {
@@ -1764,8 +1783,13 @@ private:
         auto* id = static_cast<ast::IdentifierNode*>(operand);
         Local* l = find_local(id->name);
         if (!l) fail(n, "biến '" + id->name + "' không tồn tại trong phạm vi hiện tại");
-        if (l->global) fail(n, "'&' chưa hỗ trợ biến toàn cục khi biên dịch native");
         if (l->type != "origin_integer32") fail(n, "'&' hiện chỉ hỗ trợ biến origin_integer32 khi biên dịch native");
+        if (l->global) {
+            if (l->desc < 0) fail(n, "'&' biến toàn cục này chưa có ô mô tả khi biên dịch native");
+            a_.rip_bss({0x48, 0x8D, 0x05}, static_cast<std::size_t>(l->disp));   // lea rax, [rip+g]
+            a_.rip_bss({0x48, 0x8D, 0x15}, static_cast<std::size_t>(l->desc));   // lea rdx, [rip+desc]
+            return "spatial_link_core_to " + l->type;
+        }
         // Mô tả {lo = &x, hi = &x + 4} trong 2 ô khung riêng cho lần lấy địa chỉ này.
         slots_ += 2;
         if (slots_ > max_slots_) max_slots_ = slots_;

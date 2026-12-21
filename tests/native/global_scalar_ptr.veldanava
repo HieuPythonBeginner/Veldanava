@@ -1,0 +1,30 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+    invoke;
+    deliverance;
+    spatial_link_core_to;
+;
+
+Sanction:
+    revelation();
+    origin_integer32;
+    establish;
+    Omniversal_Providence;
+    Sanc_invoke bump();
+    unification;
+;
+
+establish origin_integer32 g = 5;
+establish spatial_link_core_to origin_integer32 pg = &g;
+
+Omniversal_Providence invoke bump(p: spatial_link_core_to origin_integer32):
+    *p = *p + 1;
+;
+
+Omniversal_Providence invoke main():
+    bump(pg);
+    revelation(g);
+;
