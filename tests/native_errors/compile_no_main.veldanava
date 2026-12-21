@@ -5,6 +5,7 @@ Genesis:
     invoke;
 ;
 Sanction:
+    establish;
     Omniversal_Providence;
     Sanc_invoke helper();
 ;

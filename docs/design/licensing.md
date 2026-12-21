@@ -84,11 +84,11 @@ Lỗi `[POWER CONFLICT]` không còn vì không còn cầu nối để nối `sa
 - Đổi dạng `Sanc_* tên;` sang `Sanc_* tên();`. Dạng không ngoặc không còn hợp lệ.
 - Selfhost parser nhận `Sanc_*` với tên đủ điều kiện (`module<->hàm()`), khớp C++.
 - Selfhost parser: `module<->từ_khóa` không bị coi là từ khóa; `genesis` ở thân khối và top-level báo perr 36 (tiền tố đã bỏ), khớp C++.
-- Migrate cấp phép: 109 tệp giữ nguyên; 31 tệp NOLIC đã khôi phục `establish;`; 5 tệp NOLIC còn chờ quyết định người dùng.
+- Migrate cấp phép: 109 tệp giữ nguyên; 31 tệp NOLIC đã khôi phục `establish;`. Nhóm 5 tệp NOLIC (không dùng `establish`): người dùng chọn thêm `establish;` vào `Sanction:`. Thực tế grep ra 6 tệp ứng viên (`tests/native_errors/compile_break_outside_loop`, `compile_no_main`, `runtime_tan90`, `tests/ownership/discard_temp`, `free_param`, `tests/positive/test_main_exit_code`); cả 6 đã thêm dòng này, kết quả biên dịch và chạy trước/sau giống hệt.
 
 Còn mở:
 
-- 5 tệp NOLIC chờ quyết định (không dùng `establish`).
+- Tái cấu trúc selfhost từ `perr_set` sang `throw` (không đổi hành vi): người dùng chọn không làm.
 - Lỗi kiểu (`[TYPE ERROR]`) chỉ C++ kiểm; bộ tự biên dịch không kiểm kiểu nên các ca fuzz chỉ bị C++ từ chối là ngoài phạm vi parser.
 - Selfhost lexer có mã thoát 2 khi thụt lề sai (xem `selfhost/README.md`), khác `veldanc` (1); chỉ đối chiếu lỗi, không đối chiếu mã.
 - Tài liệu ví dụ trong `README.md`, `docs/QUICKSTART.md`, `docs/LANGUAGE_RULES.md`: xem mục tương ứng bên dưới.
