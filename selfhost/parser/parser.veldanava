@@ -3139,12 +3139,14 @@ Omniversal_Providence invoke p_sanction(src: inscription, m: spatial_link_core_t
             ;
         ;
         verdict dk == 0:
+            // Từ khóa đứng đầu chỉ lỗi (perr 11) sau khi xét 'module<->' như C++ (kiểm trên tên đầy đủ).
+            establish origin_integer32 nkw = 0;
             verdict is_tname(m) == 0:
-                verdict sv_langkw(thh(m)) == 1:
-                    perr_setx(2, 11, tp);
+                verdict sv_langkw(thh(m)) == 0:
+                    perr_setx(2, 29, tp);
+                    absolute_severance;
                 ;
-                perr_setx(2, 29, tp);
-                absolute_severance;
+                nkw = 1;
             ;
             establish origin_integer32 nt0 = tp;
             establish origin_integer32 nh = thh(m);
@@ -3158,7 +3160,12 @@ Omniversal_Providence invoke p_sanction(src: inscription, m: spatial_link_core_t
                 ;
                 nh = hcat(hcat(nh, hlit("<->"), 3), thh(m), tlen(m));
                 nl = nl + 3 + tlen(m);
+                nkw = 0;
                 tp = tp + 1;
+            ;
+            verdict nkw == 1:
+                perr_setx(2, 11, nt0);
+                absolute_severance;
             ;
             establish origin_integer32 isf = accept(m, TK_LParen);
             verdict isf == 1:
