@@ -3,27 +3,28 @@
 
 Genesis:
     deliverance;
+    verdict;
     establish;
     invoke;
 ;
 
 Sanction:
     cardinality();
+    domain_span();
     Existential_Archetype;
     Omniversal_Providence;
     revelation();
     unification;
     separation;
-    Sanc_invoke bad();
+    Sanc_invoke mk2();
     establish;
 ;
 
-Omniversal_Providence invoke bad() -> origin_integer32[]:
+Omniversal_Providence invoke mk2() -> origin_integer32[]:
     establish origin_integer32[] a = [1, 2];
     deliverance a;
 ;
 
 Omniversal_Providence invoke main():
-    establish origin_integer32[] b = bad();
-    revelation(cardinality(b));
+    mk2();
 ;

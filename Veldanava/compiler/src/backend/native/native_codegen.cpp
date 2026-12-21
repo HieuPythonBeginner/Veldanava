@@ -491,6 +491,7 @@ private:
         int label;
         std::vector<std::pair<std::string, std::string>> params;
         std::string ret;
+        ast::Node* body = nullptr;  // thân hàm (để phân tích độ dài mảng trả về)
     };
 
     ast::ProgramNode* prog_;
@@ -510,6 +511,14 @@ private:
     long bss_next_ = static_cast<long>(kGlobalsBase);  // đầu vùng trống tiếp theo trong BSS
     int hidden_id_ = 0;
     std::string cur_ret_;
+    // Mảng cục bộ trả về theo giá trị: bên gọi cấp đích trong khung của nó, rồi đặt địa chỉ vào ô BSS ret_dst.
+    struct PendingDst { bool set = false; bool slot = false; long disp = 0; };  // slot: đích lưu trong ô khung
+    PendingDst pending_dst_;                 // đích cho lời gọi hàm kế tiếp (chỉ lời gọi hàm người dùng)
+    long ret_dst_off_ = -1;                  // ô BSS, cấp khi cần
+    long ret_save_disp_ = 0;                 // ô khung lưu đích của hàm đang sinh
+    long cur_ret_len_ = 0;                   // độ dài sao chép của hàm đang sinh (0: con trỏ toàn cục)
+    std::map<std::string, long> ret_len_cache_;
+    std::set<std::string> ret_len_busy_;
     int cur_line_ = 0;
 
     int L_print_int_ = -1, L_print_uint_ = -1, L_raw_alloc_ = -1, L_raw_free_ = -1, L_die_ = -1, L_str_concat_ = -1, L_int_to_str_ = -1, L_str_index_ = -1, L_cstr_ = -1, L_pack_ = -1, L_write_all_ = -1, L_read_line_ = -1;
@@ -532,6 +541,102 @@ private:
     void sys_insn(Sys s) { a_.sys_insn(s); }
     void sys_nr(Sys s) { a_.sys_nr(s); }
 
+    long ret_dst_bss() {
+        if (ret_dst_off_ < 0) {
+            ret_dst_off_ = bss_next_;
+            bss_next_ += 8;
+            bss_size_ = bss_next_;
+        }
+        return ret_dst_off_;
+    }
+
+    // Thu thập khai báo mảng literal cục bộ (tên -> độ dài; -1 nếu trùng tên khác độ dài) và các lệnh return.
+    void collect_array_returns(ast::Node* n, std::map<std::string, long>& locals,
+                               std::vector<ast::ReturnStmtNode*>& rets) {
+        if (!n) return;
+        switch (n->kind) {
+            case ast::NodeKind::Block:
+                for (auto& st : static_cast<ast::BlockNode*>(n)->statements) collect_array_returns(st.get(), locals, rets);
+                break;
+            case ast::NodeKind::VarDecl: {
+                auto* d = static_cast<ast::VarDeclNode*>(n);
+                if (norm_type(d->type) == "array[origin_integer32]" && d->initializer &&
+                    d->initializer->kind == ast::NodeKind::ArrayLit) {
+                    long len = static_cast<long>(static_cast<ast::ArrayLitNode*>(d->initializer.get())->elements.size());
+                    auto it = locals.find(d->name);
+                    if (it != locals.end() && it->second != len) it->second = -1;
+                    else locals[d->name] = len;
+                }
+                break;
+            }
+            case ast::NodeKind::IfStmt: {
+                auto* i = static_cast<ast::IfStmtNode*>(n);
+                collect_array_returns(i->then_block.get(), locals, rets);
+                for (auto& ec : i->elif_chain) collect_array_returns(ec.second.get(), locals, rets);
+                collect_array_returns(i->else_block.get(), locals, rets);
+                break;
+            }
+            case ast::NodeKind::WhileStmt:
+                collect_array_returns(static_cast<ast::WhileStmtNode*>(n)->body.get(), locals, rets);
+                break;
+            case ast::NodeKind::ForStmt:
+                collect_array_returns(static_cast<ast::ForStmtNode*>(n)->body.get(), locals, rets);
+                break;
+            case ast::NodeKind::SwitchStmt:
+                for (auto& c : static_cast<ast::SwitchStmtNode*>(n)->cases) collect_array_returns(c.body.get(), locals, rets);
+                break;
+            case ast::NodeKind::ReturnStmt:
+                rets.push_back(static_cast<ast::ReturnStmtNode*>(n));
+                break;
+            default:
+                break;
+        }
+    }
+
+    // Độ dài sao chép của hàm trả về mảng: L > 0 nếu mọi lần return là mảng cục bộ literal cùng độ dài
+    // (hoặc lời gọi chuyển tiếp), 0 nếu trả về con trỏ tới mảng toàn cục (như trước).
+    long array_ret_len(const std::string& fname, ast::Node* at) {
+        auto cached = ret_len_cache_.find(fname);
+        if (cached != ret_len_cache_.end()) return cached->second;
+        auto it = funcs_.find(fname);
+        if (it == funcs_.end() || !it->second.body || norm_type(it->second.ret) != "array[origin_integer32]") return 0;
+        if (ret_len_busy_.count(fname)) fail(at, "hàm '" + fname + "' trả về mảng đệ quy chưa hỗ trợ khi biên dịch native");
+        ret_len_busy_.insert(fname);
+        std::map<std::string, long> locals;
+        std::vector<ast::ReturnStmtNode*> rets;
+        collect_array_returns(it->second.body, locals, rets);
+        std::set<std::string> params;
+        for (auto& pr : it->second.params) params.insert(pr.first);
+        long found = -1;
+        for (auto* r : rets) {
+            if (!r->value) continue;
+            long k = 0;
+            ast::Node* v = r->value.get();
+            if (v->kind == ast::NodeKind::Identifier) {
+                const std::string& nm = static_cast<ast::IdentifierNode*>(v)->name;
+                auto lt = locals.find(nm);
+                if (lt != locals.end() && !params.count(nm)) {
+                    if (lt->second < 0) fail(v, "mảng '" + nm + "' khai báo nhiều lần với độ dài khác nhau");
+                    k = lt->second;
+                }
+            } else if (v->kind == ast::NodeKind::FuncCall) {
+                auto* c = static_cast<ast::FuncCallNode*>(v);
+                if (!c->receiver) {
+                    std::string cn = c->qualified_name.empty() ? c->name : c->qualified_name;
+                    if (funcs_.count(cn) && norm_type(funcs_[cn].ret) == "array[origin_integer32]") k = array_ret_len(cn, v);
+                }
+            }
+            if (found == -1) found = k;
+            else if (found != k) {
+                fail(r, "các lần trả về mảng của hàm '" + fname + "' phải cùng là mảng cục bộ cùng độ dài, hoặc cùng là mảng toàn cục");
+            }
+        }
+        ret_len_busy_.erase(fname);
+        long res = found < 0 ? 0 : found;
+        ret_len_cache_[fname] = res;
+        return res;
+    }
+
     void add_func(const std::string& name, const std::vector<std::pair<std::string, std::string>>& params,
                   const std::string& ret, ast::Node* body, ast::Node* at) {
         (void)body;
@@ -540,6 +645,7 @@ private:
         f.label = a_.new_label();
         f.params = params;
         f.ret = ret.empty() ? std::string("nihility") : ret;
+        f.body = body;
         funcs_[name] = f;
     }
 
@@ -925,6 +1031,18 @@ private:
         max_slots_ = 0;
         loops_.clear();
         cur_ret_ = f.ret;
+        cur_ret_len_ = 0;
+        ret_save_disp_ = 0;
+        if (norm_type(f.ret) == "array[origin_integer32]") {
+            cur_ret_len_ = array_ret_len(func_name(s), s);
+            if (cur_ret_len_ > 0) {
+                slots_ += 1;
+                if (slots_ > max_slots_) max_slots_ = slots_;
+                ret_save_disp_ = -8L * slots_;
+                a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(ret_dst_bss()));  // mov rax, [rip+ret_dst]
+                store_local(ret_save_disp_);
+            }
+        }
         if (f.ret != "nihility" && norm_type(f.ret) != "array[origin_integer32]") check_type(s, f.ret);
 
         // Tham số: caller đẩy theo thứ tự, nên tham số i nằm ở rbp + 16 + 8*(n-1-i).
@@ -1075,26 +1193,43 @@ private:
         }
     }
 
-    // Trả về mảng: rax = con trỏ tới phần tử, rdx = độ dài. Chỉ trả về mảng toàn cục
-    // (mảng cục bộ và tham số sẽ thành treo sau khi hàm kết thúc) hoặc kết quả của lời gọi khác.
+    // Trả về mảng: rax = con trỏ tới phần tử, rdx = độ dài.
+    // Mảng cục bộ literal được sao chép vào đích của bên gọi (ô khung ret_save_disp_); mảng toàn cục trả về con trỏ.
     void array_return(ast::Node* v) {
         if (v->kind == ast::NodeKind::Identifier) {
             Local* l = find_local(static_cast<ast::IdentifierNode*>(v)->name);
             if (!l || l->type != "array[origin_integer32]") fail(v, "trả về mảng: '" + static_cast<ast::IdentifierNode*>(v)->name + "' không phải mảng");
-            if (!l->global) {
-                fail(v, "không được trả về mảng cục bộ hoặc tham số mảng khi biên dịch native (chỉ mảng toàn cục)");
+            if (l->global) {
+                if (cur_ret_len_ != 0) fail(v, "hàm trả về mảng cục bộ thì mọi lần return phải trả về mảng cục bộ cùng độ dài");
+                a_.rip_bss({0x48, 0x8D, 0x05}, static_cast<std::size_t>(l->disp));  // lea rax, [rip+arr]
+                bytes({0xBA});                                                      // mov edx, len
+                a_.imm32(static_cast<std::int32_t>(l->len));
+                return;
             }
-            a_.rip_bss({0x48, 0x8D, 0x05}, static_cast<std::size_t>(l->disp));  // lea rax, [rip+arr]
-            bytes({0xBA});                                                      // mov edx, len
+            if (l->dyn || l->len < 0) fail(v, "chỉ trả về mảng cục bộ khai báo bằng literal [..] khi biên dịch native");
+            if (cur_ret_len_ != l->len) {
+                fail(v, "mảng trả về có " + std::to_string(l->len) + " phần tử, khác độ dài các lần trả về khác của hàm (" + std::to_string(cur_ret_len_) + ")");
+            }
+            load_local(ret_save_disp_);  // rax = đích của bên gọi
+            for (long k = 0; k < l->len; ++k) {
+                bytes({0x8B, 0x8D});  // mov ecx, [rbp+disp32]
+                a_.imm32(static_cast<std::int32_t>(l->disp + 4 * k));
+                bytes({0x89, 0x88});  // mov [rax+disp32], ecx
+                a_.imm32(static_cast<std::int32_t>(4 * k));
+            }
+            bytes({0xBA});  // mov edx, len
             a_.imm32(static_cast<std::int32_t>(l->len));
             return;
         }
         if (v->kind == ast::NodeKind::FuncCall) {
+            // Chuyển tiếp: lời gọi nhận cùng đích của hàm này.
+            if (cur_ret_len_ > 0) pending_dst_ = PendingDst{true, true, ret_save_disp_};
             std::string t = expr(v);
+            pending_dst_ = PendingDst{};
             if (t != "array[origin_integer32]") fail(v, "trả về mảng cần lời gọi hàm trả về mảng, nhận '" + t + "'");
             return;
         }
-        fail(v, "trả về mảng khi biên dịch native chỉ nhận mảng toàn cục hoặc lời gọi hàm trả về mảng");
+        fail(v, "trả về mảng khi biên dịch native chỉ nhận mảng toàn cục, mảng cục bộ literal hoặc lời gọi hàm trả về mảng");
     }
 
     // Mô tả {lo = con trỏ phần tử, hi = lo + 4*len} cho mảng động (ô base và len_disp trong khung).
@@ -1113,7 +1248,21 @@ private:
 
     // let i32[] b = f(); với f trả về mảng: b là mảng động (ptr + len từ lời gọi).
     void declare_array_from_call(ast::Node* n, const std::string& name, ast::Node* init) {
+        // Hàm trả về mảng cục bộ theo giá trị: cấp L phần tử trong khung này làm đích.
+        PendingDst pd;
+        if (init->kind == ast::NodeKind::FuncCall) {
+            auto* fc = static_cast<ast::FuncCallNode*>(init);
+            std::string cn = fc->qualified_name.empty() ? fc->name : fc->qualified_name;
+            long L = (!fc->receiver && funcs_.count(cn)) ? array_ret_len(cn, init) : 0;
+            if (L > 0) {
+                slots_ += static_cast<int>((4 * L + 7) / 8);
+                if (slots_ > max_slots_) max_slots_ = slots_;
+                pd = PendingDst{true, false, -8L * slots_};
+            }
+        }
+        pending_dst_ = pd;
         std::string t = expr(init);  // rax = ptr, rdx = len
+        pending_dst_ = PendingDst{};
         if (t != "array[origin_integer32]") fail(n, "không gán được kiểu '" + t + "' cho mảng array[origin_integer32]");
         slots_ += 2;
         if (slots_ > max_slots_) max_slots_ = slots_;
@@ -2300,6 +2449,8 @@ private:
         }
         // Gọi mod::fn có receiver là tên module; method (receiver khác) chưa hỗ trợ native.
         if (c->receiver && c->qualified_name.empty()) return method_call(c);
+        PendingDst pd = pending_dst_;  // đích chờ của lời gọi này (không lan sang lời gọi lồng trong đối số)
+        pending_dst_ = PendingDst{};
         const std::string callee = c->qualified_name.empty() ? c->name : c->qualified_name;
         auto it = funcs_.find(callee);
         if (it == funcs_.end()) fail(c, "hàm '" + callee + "' chưa được hỗ trợ khi biên dịch native");
@@ -2327,6 +2478,14 @@ private:
             std::string t = expr(c->args[i].get());
             if (!assignable(pt, t)) fail(c, "đối số " + std::to_string(i + 1) + " của '" + callee + "' cần '" + pt + "', nhận '" + t + "'");
             push_val(t);
+        }
+        if (norm_type(f.ret) == "array[origin_integer32]" && array_ret_len(callee, c) > 0) {
+            if (!pd.set) {
+                fail(c, "lời gọi hàm trả về mảng cục bộ chỉ dùng được trong khai báo: establish origin_integer32[] x = " + callee + "(...);");
+            }
+            if (pd.slot) load_local(pd.disp);                                           // rax = đích (ô khung)
+            else { bytes({0x48, 0x8D, 0x85}); a_.imm32(static_cast<std::int32_t>(pd.disp)); }  // lea rax, [rbp+disp]
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(ret_dst_bss()));    // mov [rip+ret_dst], rax
         }
         a_.call(f.label);
         if (slots > 0) {
