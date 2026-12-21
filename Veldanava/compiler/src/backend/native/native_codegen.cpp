@@ -514,6 +514,10 @@ private:
     // Mảng cục bộ trả về theo giá trị: bên gọi cấp đích trong khung của nó, rồi đặt địa chỉ vào ô BSS ret_dst.
     struct PendingDst { bool set = false; bool slot = false; long disp = 0; };  // slot: đích lưu trong ô khung
     PendingDst pending_dst_;                 // đích cho lời gọi hàm kế tiếp (chỉ lời gọi hàm người dùng)
+    // Giới hạn bộ nhớ tĩnh của native (kiểm tra lúc biên dịch):
+    static constexpr long kMaxArrayElems = 4096;      // số phần tử tối đa của một literal mảng
+    static constexpr long kMaxFrameBytes = 65536;     // kích thước khung tối đa của một hàm
+    static constexpr long kMaxStaticBytes = 1L << 20; // tổng BSS (biến toàn cục, mảng toàn cục)
     long ret_dst_off_ = -1;                  // ô BSS, cấp khi cần
     long ret_save_disp_ = 0;                 // ô khung lưu đích của hàm đang sinh
     long cur_ret_len_ = 0;                   // độ dài sao chép của hàm đang sinh (0: con trỏ toàn cục)
@@ -540,6 +544,19 @@ private:
     // Lớp OS: mọi lệnh gọi hệ điều hành của backend đi qua đây (Asm::sys_insn). Số hiệu gọi do chỗ gọi đặt.
     void sys_insn(Sys s) { a_.sys_insn(s); }
     void sys_nr(Sys s) { a_.sys_nr(s); }
+
+    void check_array_len(ast::Node* at, long len) {
+        if (len > kMaxArrayElems) {
+            fail(at, "mảng có " + std::to_string(len) + " phần tử, vượt giới hạn " + std::to_string(kMaxArrayElems) +
+                         " phần tử khi biên dịch native");
+        }
+    }
+    void check_static_bytes(ast::Node* at) {
+        if (bss_next_ > kMaxStaticBytes) {
+            fail(at, "tổng biến toàn cục và mảng toàn cục vượt " + std::to_string(kMaxStaticBytes) +
+                         " byte khi biên dịch native");
+        }
+    }
 
     long ret_dst_bss() {
         if (ret_dst_off_ < 0) {
@@ -1090,6 +1107,10 @@ private:
         epilogue();
 
         long frame = (8L * max_slots_ + 15) & ~15L;
+        if (frame > kMaxFrameBytes) {
+            fail(s, "khung của hàm '" + func_name(s) + "' là " + std::to_string(frame) + " byte, vượt giới hạn " +
+                        std::to_string(kMaxFrameBytes) + " byte khi biên dịch native (giảm số biến cục bộ hoặc độ dài mảng)");
+        }
         a_.patch32(frame_at, static_cast<std::int32_t>(frame));
         scopes_.clear();
     }
@@ -1315,6 +1336,7 @@ private:
         }
         auto* lit = static_cast<ast::ArrayLitNode*>(init);
         long len = static_cast<long>(lit->elements.size());
+        check_array_len(n, len);
         slots_ += static_cast<int>(len);
         if (slots_ > max_slots_) max_slots_ = slots_;
         long disp = -8L * slots_;
@@ -1347,6 +1369,7 @@ private:
         }
         auto* lit = static_cast<ast::ArrayLitNode*>(init);
         long len = static_cast<long>(lit->elements.size());
+        check_array_len(n, len);
         long slots = (4 * len + 7) / 8;
         slots_ += static_cast<int>(slots);
         if (slots_ > max_slots_) max_slots_ = slots_;
@@ -1479,11 +1502,13 @@ private:
             if (!decl_type.empty() && decl_type != "array[origin_integer32]") fail(g, "mảng literal chỉ khởi tạo được array[origin_integer32]");
             auto* lit = static_cast<ast::ArrayLitNode*>(init);
             long len = static_cast<long>(lit->elements.size());
+            check_array_len(g, len);
             long off = bss_next_;
             bss_next_ += (4 * len + 7) & ~7L;
             long desc_off = bss_next_;
             bss_next_ += 16;
             bss_size_ = bss_next_;
+            check_static_bytes(g);
             Local arr{off, "array[origin_integer32]", true, len};
             arr.desc = desc_off;
             globals_[name] = arr;

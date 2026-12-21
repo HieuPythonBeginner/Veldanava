@@ -13,9 +13,10 @@ VELDANC = os.environ.get("VELDANC", "veldanc")
 GEN = sys.argv[1]
 CASES = sorted(f[:-len(".veldanava")] for f in os.listdir(os.path.join(ROOT, "tests/native")) if f.endswith(".veldanava"))
 only = sys.argv[2:]  # tùy chọn: lọc theo tên ca
-# Khoảng trống đã biết: bộ sinh mã selfhost chưa hỗ trợ trả về mảng cục bộ theo giá trị (copy_to_caller).
+# Khoảng trống đã biết: bộ sinh mã selfhost chưa hỗ trợ trả về mảng cục bộ theo giá trị (copy_to_caller)
+# và chưa có giới hạn bộ nhớ tĩnh (cap_*) của C++.
 # C++ đã có; port sang selfhost là việc riêng. Các ca này bị bỏ qua có chủ đích và được báo rõ khi chạy.
-KNOWN_GAPS = {"return_local_array", "return_local_len_mismatch", "return_local_stmt_call"}
+KNOWN_GAPS = {"return_local_array", "return_local_len_mismatch", "return_local_stmt_call", "cap_array_over", "cap_frame_bytes"}
 ok = bad = 0
 tmp = tempfile.mkdtemp(prefix="cgchk_")
 for name in CASES:
