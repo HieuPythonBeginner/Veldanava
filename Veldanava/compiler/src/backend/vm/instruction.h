@@ -94,7 +94,9 @@ inline long long wrap_i32(long long v) {
 inline Value cut(bool wide, long long v) { return Value(wide ? v : wrap_i32(v)); }
 // Kết quả số học: lệnh unsigned cắt về 32 bit không dấu (0..2^32-1), còn lại như cut.
 inline Value fin(const Instruction& in, long long v) {
-    return in.uns ? Value(v & 0xFFFFFFFFLL) : cut(in.wide, v);
+    // u64 (uns + wide): giữ nguyên 64 bit; u32 (uns, không wide): cắt 32 bit không dấu.
+    if (in.uns) return in.wide ? Value(v) : Value(v & 0xFFFFFFFFLL);
+    return cut(in.wide, v);
 }
 
 }

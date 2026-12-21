@@ -184,6 +184,16 @@ int main(int argc, char** argv) {
                 std::string msg = argc > 0 ? decode_str(v, argv[0]) : std::string("cataclysm_of_fatality");
                 throw std::runtime_error("panic: " + msg);
             }, 1);
+            // In số không dấu 64 bit (codegen đổi revelation(u64) thành tên này).
+            vm.register_function("__revelation_u64", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
+                (void)v;
+                for (int i = 0; i < argc; i++) {
+                    std::cout << static_cast<unsigned long long>(argv[i].n);
+                    if (i < argc - 1) std::cout << " ";
+                }
+                std::cout << "\n";
+                return 0;
+            }, 1);
             vm.register_function("revelation", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
 
                 for (int i = 0; i < argc; i++) {

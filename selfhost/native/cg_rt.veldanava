@@ -5,6 +5,7 @@
 
 establish origin_integer32 CG_HEAP_HEAD = 0;
 establish origin_integer32 L_print_int = 0;
+establish origin_integer32 L_print_uint = 0;
 establish origin_integer32 L_raw_alloc = 0;
 establish origin_integer32 L_raw_free = 0;
 establish origin_integer32 L_die = 0;
@@ -41,6 +42,7 @@ Omniversal_Providence invoke cg_test_rax(m: spatial_link_core_to origin_integer3
 // Cấp 11 nhãn runtime theo đúng thứ tự Gen::run(), rồi phát các routine theo thứ tự đó.
 Omniversal_Providence invoke cg_runtime(m: spatial_link_core_to origin_integer32):
     L_print_int = cg_new_label(m);
+    L_print_uint = cg_new_label(m);
     L_raw_alloc = cg_new_label(m);
     L_raw_free = cg_new_label(m);
     L_die = cg_new_label(m);
@@ -52,6 +54,7 @@ Omniversal_Providence invoke cg_runtime(m: spatial_link_core_to origin_integer32
     L_write_all = cg_new_label(m);
     L_read_line = cg_new_label(m);
     cg_emit_print_int(m);
+    cg_emit_print_uint(m);
     cg_emit_raw_alloc(m);
     cg_emit_raw_free(m);
     cg_emit_die(m);
@@ -99,6 +102,35 @@ Omniversal_Providence invoke cg_emit_print_int(m: spatial_link_core_to origin_in
     cg_b(m, 72); cg_b(m, 141); cg_b(m, 84); cg_b(m, 36); cg_b(m, 32); // lea rdx, [rsp+32]
     cg_b(m, 72); cg_b(m, 41); cg_b(m, 242); // sub rdx, rsi
     cg_b(m, 184); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov eax, 1
+    cg_b(m, 191); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov edi, 1
+    cg_b(m, 15); cg_b(m, 5); // syscall
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 196); // add rsp, 32
+    cg_imm32(m, 32);
+    cg_b(m, 195);
+;
+
+Omniversal_Providence invoke cg_emit_print_uint(m: spatial_link_core_to origin_integer32):
+    // Vào: rax = giá trị không dấu 64 bit. In số thập phân không dấu (không xuống dòng).
+    cg_bind(m, L_print_uint);
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 236); // sub rsp, 32
+    cg_imm32(m, 32);
+    cg_b(m, 69); cg_b(m, 49); cg_b(m, 201); // xor r9d, r9d (không dùng: không có dấu)
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 230); // mov rsi, rsp
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 198); cg_b(m, 32); // add rsi, 32
+    cg_b(m, 72); cg_b(m, 199); cg_b(m, 193); // mov rcx, 10
+    cg_imm32(m, 10);
+    establish origin_integer32 digit = cg_new_label(m);
+    cg_bind(m, digit);
+    cg_b(m, 49); cg_b(m, 210); // xor edx, edx
+    cg_b(m, 72); cg_b(m, 247); cg_b(m, 241); // div rcx
+    cg_b(m, 128); cg_b(m, 194); cg_b(m, 48); // add dl, '0'
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 206); // dec rsi
+    cg_b(m, 136); cg_b(m, 22); // mov [rsi], dl
+    cg_test_rax(m);
+    cg_jcc(m, 133, digit); // jnz
+    cg_b(m, 72); cg_b(m, 141); cg_b(m, 84); cg_b(m, 36); cg_b(m, 32); // lea rdx, [rsp+32]
+    cg_b(m, 72); cg_b(m, 41); cg_b(m, 242); // sub rdx, rsi
+    cg_b(m, 184); cg_imm32(m, 1); // mov eax, 1
     cg_b(m, 191); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov edi, 1
     cg_b(m, 15); cg_b(m, 5); // syscall
     cg_b(m, 72); cg_b(m, 129); cg_b(m, 196); // add rsp, 32

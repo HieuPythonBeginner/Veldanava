@@ -16,10 +16,10 @@ CPP = HERE.parent.parent / "Veldanava" / "compiler" / "src" / "backend" / "nativ
 OUT = HERE / "cg_rt.veldanava"
 
 # Thứ tự phát runtime, đúng theo Gen::run() (native_codegen.cpp).
-RUNTIME_ORDER = ["print_int", "raw_alloc", "raw_free", "die", "str_concat",
+RUNTIME_ORDER = ["print_int", "print_uint", "raw_alloc", "raw_free", "die", "str_concat",
                  "int_to_str", "str_index", "cstr", "pack", "write_all", "read_line"]
 # Nhãn runtime: chỉ số 0..10 theo đúng thứ tự cấp nhãn trong Gen::run().
-LABELS = ["print_int", "raw_alloc", "raw_free", "die", "str_concat",
+LABELS = ["print_int", "print_uint", "raw_alloc", "raw_free", "die", "str_concat",
           "int_to_str", "str_index", "cstr", "pack", "write_all", "read_line"]
 
 
@@ -92,6 +92,11 @@ def translate_stmt(code: str) -> str:
                 raise ValueError("khai báo int không hỗ trợ: " + c)
             parts.append(f"establish origin_integer32 {mm.group(1)} = cg_new_label(m);")
         return " ".join(parts)
+    # Gọi hệ thống Linux (C++: sys_nr/sys_insn với Sys::Write = 1): mov eax, 1; syscall.
+    if c == "sys_nr(Sys::Write);":
+        return "cg_b(m, 184); cg_imm32(m, 1);"
+    if c == "sys_insn(Sys::Write);":
+        return "cg_b(m, 15); cg_b(m, 5);"
     raise ValueError("câu lệnh không khớp mẫu: " + c)
 
 

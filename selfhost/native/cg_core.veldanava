@@ -124,7 +124,7 @@ Omniversal_Providence invoke cg_fail(m: spatial_link_core_to origin_integer32, m
 // ---------------------------------------------------------- kiểu ----
 
 Omniversal_Providence invoke cg_is_int(t: origin_integer32) -> origin_integer32:
-    verdict t == T_I32 alternity t == T_I64 alternity t == T_JUDG alternity t == T_U32:
+    verdict t == T_I32 alternity t == T_I64 alternity t == T_JUDG alternity t == T_U32 alternity t == T_U64:
         deliverance 1;
     ;
     deliverance 0;
@@ -206,6 +206,9 @@ Omniversal_Providence invoke cg_wide(lt: origin_integer32, rt: origin_integer32)
     verdict lt == T_I64 alternity rt == T_I64:
         deliverance T_I64;
     ;
+    verdict lt == T_U64 alternity rt == T_U64:
+        deliverance T_U64;
+    ;
     verdict lt == T_U32 alternity rt == T_U32:
         deliverance T_U32;
     ;
@@ -237,6 +240,35 @@ Omniversal_Providence invoke cg_lit_big32(m: spatial_link_core_to origin_integer
     deliverance 0;
 ;
 
+// 1 nếu literal thập phân src[s,e) lớn hơn 2^64-1 (C++: stoull thất bại, không vừa origin_unsigned64).
+// Bỏ số 0 đứng đầu; độ dài khác 20 chữ số thì quyết định ngay, còn 20 chữ số thì so từng chữ số.
+Omniversal_Providence invoke cg_lit_big64(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32, e: origin_integer32) -> origin_integer32:
+    establish origin_integer32 p = s;
+    endure p < e - 1 conjunction chain<->rune_at(src, p) == 48:
+        p = p + 1;
+    ;
+    establish origin_integer32 nd = e - p;
+    verdict nd > 20:
+        deliverance 1;
+    ;
+    verdict nd < 20:
+        deliverance 0;
+    ;
+    establish origin_integer32 k = 0;
+    endure k < 20:
+        establish origin_integer32 dg = chain<->rune_at(src, p + k) - 48;
+        establish origin_integer32 lg = chain<->rune_at("18446744073709551615", k) - 48;
+        verdict dg > lg:
+            deliverance 1;
+        ;
+        verdict dg < lg:
+            deliverance 0;
+        ;
+        k = k + 1;
+    ;
+    deliverance 0;
+;
+
 // Literal nguyên lớn hơn 2^32-1 không vừa origin_unsigned32 (C++: check_u32_lit).
 Omniversal_Providence invoke cg_check_u32_lit(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32, to: origin_integer32):
     verdict to == T_U32:
@@ -252,20 +284,32 @@ Omniversal_Providence invoke cg_check_u32_lit(m: spatial_link_core_to origin_int
 
 // Literal (i64 vì lớn hơn i32) đặt cạnh biến u32 thì nhận kiểu u32 (C++: arith, adjust).
 Omniversal_Providence invoke cg_adj_lt(m: spatial_link_core_to origin_integer32, src: inscription, node: origin_integer32, lt: origin_integer32, rt: origin_integer32) -> origin_integer32:
-    verdict lt == T_I64 conjunction rt == T_U32:
-        verdict nget(m, node, 0) == NK_Literal conjunction nget(m, node, 1) == LK_Int:
-            cg_check_u32_lit(m, src, node, T_U32);
-            deliverance T_U32;
+    verdict lt == T_I64 alternity lt == T_U64:
+        verdict rt == T_U32 alternity rt == T_U64:
+            verdict nget(m, node, 0) == NK_Literal conjunction nget(m, node, 1) == LK_Int:
+                establish origin_integer32 tg = T_U32;
+                verdict rt == T_U64:
+                    tg = T_U64;
+                ;
+                cg_check_u32_lit(m, src, node, tg);
+                deliverance tg;
+            ;
         ;
     ;
     deliverance lt;
 ;
 
 Omniversal_Providence invoke cg_adj_rt(m: spatial_link_core_to origin_integer32, src: inscription, node: origin_integer32, lt: origin_integer32, rt: origin_integer32) -> origin_integer32:
-    verdict rt == T_I64 conjunction lt == T_U32:
-        verdict nget(m, node, 0) == NK_Literal conjunction nget(m, node, 1) == LK_Int:
-            cg_check_u32_lit(m, src, node, T_U32);
-            deliverance T_U32;
+    verdict rt == T_I64 alternity rt == T_U64:
+        verdict lt == T_U32 alternity lt == T_U64:
+            verdict nget(m, node, 0) == NK_Literal conjunction nget(m, node, 1) == LK_Int:
+                establish origin_integer32 tg = T_U32;
+                verdict lt == T_U64:
+                    tg = T_U64;
+                ;
+                cg_check_u32_lit(m, src, node, tg);
+                deliverance tg;
+            ;
         ;
     ;
     deliverance rt;
@@ -371,9 +415,16 @@ Omniversal_Providence invoke cg_is_min_lit(m: spatial_link_core_to origin_intege
 Omniversal_Providence invoke cg_expr(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32) -> origin_integer32:
     verdict nget(m, n, 0) == NK_Literal:
         verdict nget(m, n, 1) == LK_Int:
-            // Hằng vừa i32 có kiểu i32; hằng lớn hơn có kiểu i64 (C++: trả về origin_integer64).
+            verdict cg_lit_big64(m, src, nget(m, n, 4), nget(m, n, 9)) == 1:
+                cg_fail(m, "literal vượt quá dải origin_unsigned64");
+                deliverance T_I32;
+            ;
+            // Hằng vừa i32 có kiểu i32; hằng lớn hơn có kiểu i64; trên 2^63-1 có kiểu u64 (C++: literal).
             verdict cg_mov_rax_lit(m, src, nget(m, n, 4), nget(m, n, 9)) == 1:
                 deliverance T_I32;
+            ;
+            verdict *(m + CG_SCR + 7) >= 128:
+                deliverance T_U64;
             ;
             deliverance T_I64;
         ;
@@ -556,6 +607,11 @@ Omniversal_Providence invoke cg_div_sequence(m: spatial_link_core_to origin_inte
 Omniversal_Providence invoke cg_div_u32(m: spatial_link_core_to origin_integer32, mod: origin_integer32):
     cg_zext_eax(m);
     cg_zext_ecx(m);
+    cg_div_u64(m, mod);
+;
+
+// Chia/lấy dư không dấu 64 bit (C++: div_u64_sequence): rax, rcx giữ nguyên 64 bit.
+Omniversal_Providence invoke cg_div_u64(m: spatial_link_core_to origin_integer32, mod: origin_integer32):
     cg_b(m, 72); cg_b(m, 133); cg_b(m, 201);             // test rcx, rcx
     establish origin_integer32 okd = cg_new_label(m);
     cg_jcc(m, 133, okd);                                 // jnz
@@ -1230,7 +1286,12 @@ Omniversal_Providence invoke cg_print_value(m: spatial_link_core_to origin_integ
             verdict t == T_U32:
                 cg_zext_eax(m);
             ;
-            cg_call(m, L_print_int);
+            verdict t == T_U64:
+                cg_call(m, L_print_uint);
+            ;
+            verdict t != T_U64:
+                cg_call(m, L_print_int);
+            ;
         ;
     ;
 ;
@@ -1661,6 +1722,7 @@ Omniversal_Providence invoke cg_program(m: spatial_link_core_to origin_integer32
 // Phần sau khi đã tìm thấy main: nhãn runtime, _start, thân hàm, runtime, ghép dữ liệu.
 Omniversal_Providence invoke cg_emit_all(m: spatial_link_core_to origin_integer32, src: inscription, mi: origin_integer32, root: origin_integer32, msrc: inscription):
     L_print_int = cg_new_label(m);
+    L_print_uint = cg_new_label(m);
     L_raw_alloc = cg_new_label(m);
     L_raw_free = cg_new_label(m);
     L_die = cg_new_label(m);
@@ -1683,6 +1745,7 @@ Omniversal_Providence invoke cg_emit_all(m: spatial_link_core_to origin_integer3
         i = i + 1;
     ;
     cg_emit_print_int(m);
+    cg_emit_print_uint(m);
     cg_emit_raw_alloc(m);
     cg_emit_raw_free(m);
     cg_emit_die(m);
@@ -1773,7 +1836,16 @@ Omniversal_Providence invoke cg_assignable(m: spatial_link_core_to origin_intege
     verdict cg_is_opt(m, to) == 1 alternity cg_is_opt(m, from) == 1:
         deliverance cg_opt_match(m, to, from);
     ;
+    verdict from == T_U64:
+        verdict to == T_U64:
+            deliverance 1;
+        ;
+        deliverance 0;
+    ;
     verdict to == T_I64:
+        deliverance cg_is_int(from);
+    ;
+    verdict to == T_U64:
         deliverance cg_is_int(from);
     ;
     verdict to == T_U32:
@@ -2070,6 +2142,8 @@ Omniversal_Providence invoke cg_compare_u(m: spatial_link_core_to origin_integer
     verdict uns == 1:
         cg_zext_eax(m);
         cg_zext_ecx(m);
+    ;
+    verdict uns >= 1:
         establish origin_integer32 ucc = 4;
         verdict op == BO_Lt:
             ucc = 2;
@@ -2119,6 +2193,11 @@ Omniversal_Providence invoke cg_arith(m: spatial_link_core_to origin_integer32, 
     verdict w == T_U32:
         uns = 1;
     ;
+    establish origin_integer32 u64 = 0;
+    verdict w == T_U64:
+        u64 = 1;
+    ;
+    establish origin_integer32 anyu = uns + u64;   // không dấu (u32 hoặc u64)
     verdict op == BO_Add:
         cg_b(m, 72); cg_b(m, 1); cg_b(m, 200);           // add rax, rcx
         verdict w == T_I32:
@@ -2158,6 +2237,10 @@ Omniversal_Providence invoke cg_arith(m: spatial_link_core_to origin_integer32, 
         verdict w == T_I64:
             is_wide = 1;
         ;
+        verdict u64 == 1:
+            cg_div_u64(m, is_mod);
+            deliverance w;
+        ;
         verdict uns == 1:
             cg_div_u32(m, is_mod);
             deliverance w;
@@ -2190,6 +2273,9 @@ Omniversal_Providence invoke cg_arith(m: spatial_link_core_to origin_integer32, 
         verdict uns == 1:
             cg_b(m, 131); cg_b(m, 225); cg_b(m, 31);     // and ecx, 31 (như VM cho u32)
         ;
+        verdict u64 == 1:
+            cg_b(m, 131); cg_b(m, 225); cg_b(m, 63);     // and ecx, 63 (u64)
+        ;
         cg_b(m, 72); cg_b(m, 211); cg_b(m, 224);         // shl rax, cl
         verdict w == T_I32:
             cg_movsxd_eax(m);
@@ -2200,9 +2286,16 @@ Omniversal_Providence invoke cg_arith(m: spatial_link_core_to origin_integer32, 
         deliverance w;
     ;
     verdict op == BO_Shr:
-        verdict uns == 1:
-            cg_zext_eax(m);
-            cg_b(m, 131); cg_b(m, 225); cg_b(m, 31);     // and ecx, 31
+        verdict anyu >= 1:
+            verdict uns == 1:
+                cg_zext_eax(m);
+            ;
+            verdict u64 == 1:
+                cg_b(m, 131); cg_b(m, 225); cg_b(m, 63);     // and ecx, 63 (u64)
+            ;
+            verdict u64 == 0:
+                cg_b(m, 131); cg_b(m, 225); cg_b(m, 31);     // and ecx, 31
+            ;
             cg_b(m, 72); cg_b(m, 211); cg_b(m, 232);     // shr rax, cl (logic)
             deliverance w;
         ;
@@ -2211,7 +2304,7 @@ Omniversal_Providence invoke cg_arith(m: spatial_link_core_to origin_integer32, 
     ;
     verdict op >= BO_Lt:
         verdict op <= BO_Ne:
-            cg_compare_u(m, op, uns);
+            cg_compare_u(m, op, uns + 2 * u64);
             deliverance T_JUDG;
         ;
     ;
@@ -2320,13 +2413,29 @@ Omniversal_Providence invoke cg_lit_limbs(m: spatial_link_core_to origin_integer
 // Phát mov rax, literal src[s,e) (C++: mov_rax_imm). Trả 1 nếu hằng vừa i32 (mov rax, simm32), 0 nếu dùng movabs.
 Omniversal_Providence invoke cg_mov_rax_lit(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32, e: origin_integer32) -> origin_integer32:
     cg_lit_limbs(m, src, s, e);
+    // C++ mov_rax_imm: giá trị có dấu trong [INT32_MIN, INT32_MAX] thì mov rax, simm32 (kể cả -1 của u64 max).
+    establish origin_integer32 neg = 0;
+    verdict *(m + CG_SCR + 7) >= 128:
+        neg = 1;
+    ;
+    establish origin_integer32 want_hi = 0;
+    verdict neg == 1:
+        want_hi = 255;
+    ;
     establish origin_integer32 fits = 1;
-    verdict *(m + CG_SCR + 3) >= 128:
-        fits = 0;
+    verdict neg == 1:
+        verdict *(m + CG_SCR + 3) < 128:
+            fits = 0;
+        ;
+    ;
+    verdict neg == 0:
+        verdict *(m + CG_SCR + 3) >= 128:
+            fits = 0;
+        ;
     ;
     establish origin_integer32 k = 4;
     endure k < 8:
-        verdict *(m + CG_SCR + k) != 0:
+        verdict *(m + CG_SCR + k) != want_hi:
             fits = 0;
         ;
         k = k + 1;

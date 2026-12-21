@@ -32,17 +32,22 @@ private:
     std::set<int> wide_regs_;     // biến kiểu i64: số học không cắt 32 bit
     std::set<int> narrow_regs_;   // biến kiểu i32: không nhận giá trị i64
     std::set<int> wide_arr_regs_; // biến mảng i64[]: phần tử là i64
-    std::set<int> uns_regs_;      // biến kiểu origin_unsigned32 (0..2^32-1)
+    std::set<int> uns_regs_;      // biến kiểu origin_unsigned32 (0..2^32-1) hoặc origin_unsigned64
+    std::set<int> uns64_regs_;    // biến kiểu origin_unsigned64 (cũng nằm trong uns_regs_ và wide_regs_)
     std::map<std::string, std::string> func_ret_type_;
     std::map<std::string, std::vector<std::string>> func_param_types_;
     int wide_ctx_ = 0;            // >0: đang sinh biểu thức i64 (literal ngoài dải i32 được phép)
-    int uns_ctx_ = 0;             // >0: đang sinh biểu thức u32 (literal tới 2^32-1 được phép)
+    int uns_ctx_ = 0;             // >0: đang sinh biểu thức không dấu (u32, hoặc u64 kèm wide_ctx_)
+    int uns64_ctx_ = 0;           // >0: đang sinh biểu thức u64 (literal tới 2^64-1 được phép)
     bool count_lit_ = true;       // false: is_wide bỏ qua literal (dùng để nhận diện u32 khi có literal lớn)
     bool cur_ret_uns_ = false;
+    bool cur_ret_u64_ = false;
     bool is_unsigned(ast::Node* n);
+    bool is_u64(ast::Node* n);
+    bool has_i64(ast::Node* n);
     bool is_wide_nolit(ast::Node* n);
     bool is_uns_op(ast::BinaryExprNode* b);
-    void mark_uns_consumers(size_t from);
+    void mark_uns_consumers(size_t from, bool wide);
     bool cur_ret_wide_ = false;
     bool cur_ret_narrow_ = false;
     bool is_wide(ast::Node* n);

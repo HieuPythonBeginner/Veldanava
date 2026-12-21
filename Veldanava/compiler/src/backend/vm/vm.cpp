@@ -297,7 +297,12 @@ void VirtualMachine::run(int max_instructions) {
                 registers_[instr.arg1] = fin(instr, static_cast<long long>(static_cast<unsigned long long>(num(registers_[instr.arg2])) * static_cast<unsigned long long>(num(registers_[instr.arg3]))));
                 break;
             case Opcode::CMP:
-                if (instr.uns) {
+                if (instr.uns && instr.wide) {
+                    // So sánh u64: 64 bit không dấu.
+                    unsigned long long ua64 = static_cast<unsigned long long>(num(registers_[instr.arg1]));
+                    unsigned long long ub64 = static_cast<unsigned long long>(num(registers_[instr.arg2]));
+                    cmp_result_ = ua64 < ub64 ? -1 : (ua64 > ub64 ? 1 : 0);
+                } else if (instr.uns) {
                     // So sánh không dấu: cả hai vế đã mask về 32 bit (luôn không âm).
                     cmp_result_ = cmp_values(Value(num(registers_[instr.arg1]) & 0xFFFFFFFFLL),
                                              Value(num(registers_[instr.arg2]) & 0xFFFFFFFFLL));
@@ -328,9 +333,9 @@ void VirtualMachine::run(int max_instructions) {
                 break;
             case Opcode::DIV: {
                 if (instr.uns) {
-                    unsigned long long ud = static_cast<unsigned long long>(num(registers_[instr.arg3])) & 0xFFFFFFFFULL;
+                    unsigned long long ud = static_cast<unsigned long long>(num(registers_[instr.arg3])) & (instr.wide ? ~0ULL : 0xFFFFFFFFULL);
                     if (ud == 0) throw std::runtime_error("runtime error: division by zero");
-                    unsigned long long ua = static_cast<unsigned long long>(num(registers_[instr.arg2])) & 0xFFFFFFFFULL;
+                    unsigned long long ua = static_cast<unsigned long long>(num(registers_[instr.arg2])) & (instr.wide ? ~0ULL : 0xFFFFFFFFULL);
                     registers_[instr.arg1] = static_cast<long long>(ua / ud);
                     break;
                 }
@@ -345,9 +350,9 @@ void VirtualMachine::run(int max_instructions) {
             }
              case Opcode::MOD: {
                  if (instr.uns) {
-                     unsigned long long ud = static_cast<unsigned long long>(num(registers_[instr.arg3])) & 0xFFFFFFFFULL;
+                     unsigned long long ud = static_cast<unsigned long long>(num(registers_[instr.arg3])) & (instr.wide ? ~0ULL : 0xFFFFFFFFULL);
                      if (ud == 0) throw std::runtime_error("runtime error: division by zero");
-                     unsigned long long ua = static_cast<unsigned long long>(num(registers_[instr.arg2])) & 0xFFFFFFFFULL;
+                     unsigned long long ua = static_cast<unsigned long long>(num(registers_[instr.arg2])) & (instr.wide ? ~0ULL : 0xFFFFFFFFULL);
                      registers_[instr.arg1] = static_cast<long long>(ua % ud);
                      break;
                  }
@@ -374,8 +379,8 @@ void VirtualMachine::run(int max_instructions) {
                  break;
              case Opcode::SHR:
                  if (instr.uns) {
-                     unsigned long long ua = static_cast<unsigned long long>(num(registers_[instr.arg2])) & 0xFFFFFFFFULL;
-                     registers_[instr.arg1] = static_cast<long long>(ua >> (num(registers_[instr.arg3]) & 31));
+                     unsigned long long ua = static_cast<unsigned long long>(num(registers_[instr.arg2])) & (instr.wide ? ~0ULL : 0xFFFFFFFFULL);
+                     registers_[instr.arg1] = static_cast<long long>(ua >> (num(registers_[instr.arg3]) & (instr.wide ? 63 : 31)));
                      break;
                  }
                  registers_[instr.arg1] = fin(instr, num(registers_[instr.arg2]) >> (num(registers_[instr.arg3]) & (instr.wide ? 63 : 31)));

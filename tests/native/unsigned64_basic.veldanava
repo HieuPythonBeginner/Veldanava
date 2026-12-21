@@ -1,0 +1,60 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Incorporate revelation;
+
+Sanction:
+    revelation();
+    Existential_Archetype;
+    Omniversal_Providence;
+    unification;
+    separation;
+    amplification;
+    fragmentation;
+    modulusesidue;
+    inverse_shift;
+    celestial_shift;
+    metatron_and;
+    uriel_or;
+    sariel_xor;
+    origin_unsigned32;
+    origin_unsigned64;
+    origin_integer32;
+    origin_integer64;
+    establish;
+    immutable;
+    vessel_of_creation;
+    Sanc_invoke half();
+;
+
+Genesis:
+    establish;
+    invoke;
+    deliverance;
+;
+
+Omniversal_Providence invoke half(x: origin_unsigned64) -> origin_unsigned64:
+    deliverance x / 2;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_unsigned64 a = 18446744073709551615;
+    revelation(a);
+    revelation(a + 2);
+    establish origin_unsigned64 b = 0;
+    revelation(b - 1);
+    establish origin_unsigned64 c = 9223372036854775808;
+    revelation(c);
+    revelation(c > 1);
+    revelation(b > c);
+    revelation(a / 3);
+    revelation(a % 1000);
+    revelation(c >> 60);
+    revelation(a >> 63);
+    revelation(c * 2);
+    establish origin_unsigned64 d = 5000000000;
+    revelation(d * 3);
+    revelation(d - 6000000000 > 0);
+    revelation(half(18446744073709551615));
+    revelation(a - 1 < a);
+;
