@@ -84,11 +84,6 @@ add_subdirectory(Velzard)
 add_subdirectory(Velgrynd)
 
 # ---- Kiểm thử ----------------------------------------------------------------
-# vm_unit_tests: đơn vị cho runtime VM (Initialize_Heaven, heap, Option/Result, FFI).
-add_executable(vm_unit_tests Veldanava/compiler/tests/vm_unit_tests.cpp)
-target_link_libraries(vm_unit_tests PRIVATE True_Dragon_Core)
-set_target_properties(vm_unit_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
-add_test(NAME vm_unit_tests COMMAND vm_unit_tests)
 
 # veldanava_suite: chạy toàn bộ tests/positive và tests/negative bằng veldanc vừa build.
 find_package(Python3 COMPONENTS Interpreter)

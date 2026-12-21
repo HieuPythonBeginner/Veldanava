@@ -308,14 +308,41 @@ public:
         a_.target_ = target;
     }
 
+    // Gọi trước run(): bật chế độ FFI nếu có extern (không áp dụng cho Windows, xem register_extern).
+    void enable_ffi_if_declared() {
+        if (target_ == Target::WindowsX64) return;
+        for (auto& stmt : prog_->statements) {
+            ast::Node* s = stmt.get();
+            if (s->kind == ast::NodeKind::FuncDef && static_cast<ast::FuncDefNode*>(s)->is_extern) ffi_ = true;
+        }
+    }
+
+    // Trước mọi điểm thoát (khi ffi_): fflush(NULL) rồi khôi phục rdi (mã thoát).
+    void emit_exit_flush() {
+        if (!ffi_) return;
+        bytes({0x57});                // push rdi
+        bytes({0x48, 0x89, 0xE3});    // mov rbx, rsp (thoát nên không cần giữ rbx)
+        bytes({0x48, 0x83, 0xE4, 0xF0});  // and rsp, -16
+        bytes({0x31, 0xFF});          // xor edi, edi (NULL: flush mọi stream)
+        bytes({0x31, 0xC0});          // xor eax, eax
+        a_.call_iat(kFflushSlot);     // call [GOT fflush]
+        bytes({0x48, 0x89, 0xDC});    // mov rsp, rbx
+        bytes({0x5F});                // pop rdi
+    }
+
     std::vector<std::uint8_t> run() {
+        if (ffi_) import_names_.push_back("fflush");  // slot kFflushSlot
         // 1. Thu thập hàm; kiểm tra cấu trúc top-level.
         std::vector<ast::Node*> funcs;
         for (auto& stmt : prog_->statements) {
             ast::Node* s = stmt.get();
             if (s->kind == ast::NodeKind::FuncDef) {
                 auto* f = static_cast<ast::FuncDefNode*>(s);
-                if (f->is_extern) continue;
+                // extern func cần liên kết động (dlsym) của VM, đã bỏ: native không hỗ trợ.
+                if (f->is_extern) {
+                    register_extern(f);  // FFI: gọi hàm C qua GOT của ELF động (libc/libm)
+                    continue;
+                }
                 add_func(f->name, f->params, f->return_type, f->body.get(), s);
                 funcs.push_back(s);
             } else if (s->kind == ast::NodeKind::GenesisDecl &&
@@ -430,6 +457,7 @@ public:
         } else {
             bytes({0x31, 0xFF});        // xor edi, edi
         }
+        emit_exit_flush();
         sys_nr(Sys::Exit);  // mov eax, 60 (exit)
         sys_insn(Sys::Exit);        // syscall
 
@@ -462,6 +490,8 @@ public:
 
     long bss_size() const { return bss_size_; }
     const std::vector<vel::native::PeExtRef>& ext_refs() const { return a_.ext_refs_; }
+    // Tên symbol C cần import (ELF động); chỉ các hàm extern thực sự được gọi.
+    const std::vector<std::string>& import_names() const { return import_names_; }
 
 private:
     struct Local {
@@ -511,6 +541,20 @@ private:
     long bss_next_ = static_cast<long>(kGlobalsBase);  // đầu vùng trống tiếp theo trong BSS
     int hidden_id_ = 0;
     std::string cur_ret_;
+    // FFI (extern/foreign): hàm C gọi qua GOT. slot = chỉ số GOT, cấp khi gọi lần đầu.
+    struct ExternFn {
+        std::string name;
+        std::vector<std::pair<std::string, std::string>> params;
+        std::string ret;
+        std::size_t slot = 0;
+        bool used = false;
+    };
+    std::map<std::string, ExternFn> externs_;
+    std::vector<std::string> import_names_;
+    // ffi_: chương trình có khai báo extern (Linux). Khi bật, slot 0 của GOT là fflush và mọi
+    // điểm thoát gọi fflush(NULL) để không mất đầu ra đệm của stdio (printf/putchar của libc).
+    bool ffi_ = false;
+    static constexpr std::size_t kFflushSlot = 0;
     // Mảng cục bộ trả về theo giá trị: bên gọi cấp đích trong khung của nó, rồi đặt địa chỉ vào ô BSS ret_dst.
     struct PendingDst { bool set = false; bool slot = false; long disp = 0; };  // slot: đích lưu trong ô khung
     PendingDst pending_dst_;                 // đích cho lời gọi hàm kế tiếp (chỉ lời gọi hàm người dùng)
@@ -545,6 +589,23 @@ private:
     void sys_insn(Sys s) { a_.sys_insn(s); }
     void sys_nr(Sys s) { a_.sys_nr(s); }
 
+    // Literal nguyên gán cho origin_integer64: phải nằm trong dải [.., 2^63-1] (VM: "vượt quá dải").
+    void check_i64_lit(ast::Node* e) {
+        // -<literal> cũng được kiểm tra như literal (VM từ chối cả -9223372036854775808).
+        if (e->kind == ast::NodeKind::UnaryExpr && static_cast<ast::UnaryExprNode*>(e)->op == ast::UnaryOp::Neg) {
+            e = static_cast<ast::UnaryExprNode*>(e)->operand.get();
+        }
+        if (e->kind != ast::NodeKind::Literal) return;
+        auto* lit = static_cast<ast::LiteralNode*>(e);
+        if (lit->kind != ast::LiteralKind::Int) return;
+        unsigned long long uv = 0;
+        try {
+            uv = std::stoull(lit->value);
+        } catch (...) {
+            fail(e, "literal '" + lit->value + "' vượt quá dải origin_integer64");
+        }
+        if (uv > 9223372036854775807ULL) fail(e, "literal '" + lit->value + "' vượt quá dải origin_integer64");
+    }
     void check_array_len(ast::Node* at, long len) {
         if (len > kMaxArrayElems) {
             fail(at, "mảng có " + std::to_string(len) + " phần tử, vượt giới hạn " + std::to_string(kMaxArrayElems) +
@@ -652,6 +713,82 @@ private:
         long res = found < 0 ? 0 : found;
         ret_len_cache_[fname] = res;
         return res;
+    }
+
+    static bool is_ffi_type(const std::string& t) {
+        return t == "origin_integer32" || t == "origin_integer64" || t == "origin_unsigned32" ||
+               t == "origin_unsigned64" || t == "judgment";
+    }
+
+    void register_extern(ast::FuncDefNode* f) {
+        if (target_ == Target::WindowsX64) {
+            fail(f, "extern '" + f->name + "' chưa hỗ trợ khi biên dịch native cho Windows (FFI chỉ có trên Linux)");
+        }
+        if (f->params.size() > 6) fail(f, "extern '" + f->name + "': tối đa 6 đối số khi biên dịch native");
+        ExternFn ex;
+        ex.name = f->name;
+        ex.params = f->params;
+        for (const auto& pr : f->params) {
+            if (!is_ffi_type(norm_type(pr.second))) {
+                fail(f, "extern '" + f->name + "': kiểu '" + pr.second + "' không hỗ trợ cho FFI");
+            }
+        }
+        ex.ret = f->return_type.empty() ? std::string("origin_integer32") : f->return_type;
+        if (ex.ret != "nihility" && !is_ffi_type(ex.ret)) {
+            fail(f, "extern '" + f->name + "': kiểu trả về '" + ex.ret + "' không hỗ trợ cho FFI");
+        }
+        externs_[f->name] = ex;
+    }
+
+    // Gọi hàm C theo SysV ABI: đối số ở rdi,rsi,rdx,rcx,r8,r9; rsp căn 16 tại lệnh call.
+    std::string extern_call(ast::FuncCallNode* c, const std::string& callee) {
+        ExternFn& ex = externs_[callee];
+        if (c->args.size() != ex.params.size()) {
+            fail(c, "hàm '" + callee + "' cần " + std::to_string(ex.params.size()) + " đối số, nhận " +
+                        std::to_string(c->args.size()));
+        }
+        if (!ex.used) {
+            ex.used = true;
+            ex.slot = import_names_.size();
+            import_names_.push_back(callee);
+        }
+        const std::size_t n = c->args.size();
+        for (std::size_t i = 0; i < n; ++i) {
+            std::string pt = norm_type(ex.params[i].second);
+            std::string t = expr(c->args[i].get());
+            if (!assignable(pt, t)) {
+                fail(c, "đối số " + std::to_string(i + 1) + " của '" + callee + "' cần '" + pt + "', nhận '" + t + "'");
+            }
+            push_val(t);
+        }
+        static const std::vector<std::vector<std::uint8_t>> kPop = {
+            {0x5F}, {0x5E}, {0x5A}, {0x59}, {0x41, 0x58}, {0x41, 0x59}};  // pop rdi/rsi/rdx/rcx/r8/r9
+        for (std::size_t i = n; i-- > 0;) {
+            for (std::uint8_t b : kPop[i]) bytes({b});
+        }
+        bytes({0x48, 0x89, 0xE0});        // mov rax, rsp
+        bytes({0x48, 0x83, 0xE4, 0xF0});  // and rsp, -16
+        bytes({0x48, 0x83, 0xEC, 0x08});  // sub rsp, 8
+        bytes({0x50});                    // push rax (rsp gốc, khôi phục sau call)
+        bytes({0x31, 0xC0});              // xor eax, eax
+        a_.call_iat(ex.slot);             // call [rip + GOT[slot]]
+        bytes({0x48, 0x8B, 0x24, 0x24});  // mov rsp, [rsp]
+        // fflush(NULL) sau mỗi lời gọi C: đầu ra stdio khớp thứ tự với revelation (ghi thẳng ra fd 1).
+        bytes({0x50});                    // push rax (kết quả)
+        bytes({0x48, 0x89, 0xE0});        // mov rax, rsp
+        bytes({0x48, 0x83, 0xE4, 0xF0});  // and rsp, -16
+        bytes({0x48, 0x83, 0xEC, 0x08});  // sub rsp, 8
+        bytes({0x50});                    // push rax (rsp gốc)
+        bytes({0x31, 0xFF});              // xor edi, edi
+        bytes({0x31, 0xC0});              // xor eax, eax
+        a_.call_iat(kFflushSlot);
+        bytes({0x48, 0x8B, 0x24, 0x24});  // mov rsp, [rsp]
+        bytes({0x58});                    // pop rax (kết quả)
+        const std::string& rt = ex.ret;
+        if (rt == "origin_integer32") bytes({0x48, 0x63, 0xC0});  // movsxd rax, eax
+        else if (rt == "origin_unsigned32") bytes({0x89, 0xC0});  // mov eax, eax
+        else if (rt == "judgment") bytes({0x0F, 0xB6, 0xC0});     // movzx eax, al
+        return rt;
     }
 
     void add_func(const std::string& name, const std::vector<std::pair<std::string, std::string>>& params,
@@ -1205,6 +1342,7 @@ private:
                 // Giống VM: in thông báo rồi dừng toàn bộ chương trình với mã 0.
                 write_text("[Initialize_Heaven] Runtime reset complete (dragonoid values preserved)\n");
                 bytes({0x31, 0xFF});        // xor edi, edi
+                emit_exit_flush();
                 sys_nr(Sys::Exit);  // mov eax, 60 (exit)
                 sys_insn(Sys::Exit);        // syscall
                 break;
@@ -1559,7 +1697,7 @@ private:
             if (t.empty()) {
                 t = it;
             } else if (!assignable(norm_type(t), it)) {
-                fail(g, "không gán được kiểu '" + it + "' cho '" + name + "' kiểu '" + t + "'");
+                fail(g, "không gán được kiểu " + it + " cho '" + name + "' kiểu " + t);
             }
         } else {
             mov_rax_imm(0);
@@ -1747,7 +1885,7 @@ private:
             if (it == "nihility") fail(n, "không thể gán kết quả của hàm không trả về");
             if (!assignable(outer->type, it)) {
                 std::string hint = (it == "origin_integer64" && outer->type == "origin_integer32") ? " (giá trị ngoài phạm vi origin_integer32)" : "";
-                fail(n, "không gán được kiểu '" + it + "' cho '" + name + "' kiểu '" + outer->type + "'" + hint);
+                fail(n, "không gán được kiểu " + it + " cho '" + name + "' kiểu " + outer->type + hint);
             }
             store_var(outer);
             return;
@@ -1776,6 +1914,7 @@ private:
         }
         int sd = init ? stack_depth(init) : -1;
         if (init) {
+            if (!t.empty() && norm_type(t) == "origin_integer64") check_i64_lit(init);
             std::string it = expr(init);
             check_u32_lit(init, t.empty() ? it : t);
             if (!t.empty() && norm_type(t) == "origin_integer32" && is_u32(it)) movsxd_eax();  // u32 → i32
@@ -1784,7 +1923,7 @@ private:
                 t = it;
             } else if (!assignable(norm_type(t), it)) {
                 std::string hint = (it == "origin_integer64" && norm_type(t) == "origin_integer32") ? " (giá trị ngoài phạm vi origin_integer32)" : "";
-                fail(n, "không gán được kiểu '" + it + "' cho '" + name + "' kiểu '" + t + "'" + hint);
+                fail(n, "không gán được kiểu " + it + " cho '" + name + "' kiểu " + t + hint);
             }
         } else {
             mov_rax_imm(0);
@@ -2257,7 +2396,7 @@ private:
             if (lt == "origin_integer32" && is_u32(rt)) movsxd_eax();  // u32 → i32
             if (!assignable(lt, rt)) {
                 std::string hint = (rt == "origin_integer64" && lt == "origin_integer32") ? " (giá trị ngoài phạm vi origin_integer32)" : "";
-                fail(b, "không gán được kiểu '" + rt + "' cho '" + id->name + "' kiểu '" + lt + "'" + hint);
+                fail(b, "không gán được kiểu " + rt + " cho '" + id->name + "' kiểu " + lt + hint);
             }
             if (rhs_depth >= 0) {
                 // Con trỏ tới bộ nhớ của phạm vi trong không được sống lâu hơn bộ nhớ đó.
@@ -2394,7 +2533,8 @@ private:
     // Gọi hàm / builtin. Kết quả ở rax.
     std::string call(ast::FuncCallNode* c) {
         cur_line_ = c->line;
-        if (c->name == "revelation") {
+        if (c->name == "revelation" || (c->name == "akashic_record" && c->qualified_name.empty())) {
+            // akashic_record: in như revelation nhưng không xuống dòng (VM: không in '\n').
             for (std::size_t i = 0; i < c->args.size(); ++i) {
                 if (i > 0) write_text(" ");
                 ast::Node* arg = c->args[i].get();
@@ -2405,8 +2545,36 @@ private:
                     print_value(arg);
                 }
             }
-            write_text("\n");
+            if (c->name == "revelation") write_text("\n");
             bytes({0x31, 0xC0});
+            return "nihility";
+        }
+        if (c->name == "cataclysm_of_fatality" && c->qualified_name.empty()) {
+            // panic: ghi "panic: <msg>\n" ra stderr rồi thoát mã 1 (VM: "panic: <msg>").
+            if (c->args.size() != 1) fail(c, "cataclysm_of_fatality cần đúng 1 đối số chuỗi");
+            std::string t = expr(c->args[0].get());  // rax = địa chỉ, rdx = độ dài
+            if (!is_str(t)) fail(c, "cataclysm_of_fatality cần đối số kiểu inscription");
+            bytes({0x52});  // push rdx (độ dài)
+            bytes({0x50});  // push rax (địa chỉ)
+            a_.lea_rsi_data(a_.data_string("panic: "));
+            bytes({0xBA}); a_.imm32(7);                         // mov edx, 7
+            bytes({0xBF}); a_.imm32(2);                         // mov edi, 2 (stderr)
+            sys_nr(Sys::Write);
+            sys_insn(Sys::Write);
+            bytes({0x5E});  // pop rsi (địa chỉ chuỗi)
+            bytes({0x5A});  // pop rdx (độ dài)
+            bytes({0xBF}); a_.imm32(2);
+            sys_nr(Sys::Write);
+            sys_insn(Sys::Write);
+            a_.lea_rsi_data(a_.data_string("\n"));
+            bytes({0xBA}); a_.imm32(1);
+            bytes({0xBF}); a_.imm32(2);
+            sys_nr(Sys::Write);
+            sys_insn(Sys::Write);
+            emit_exit_flush();
+            sys_nr(Sys::Exit);
+            bytes({0xBF}); a_.imm32(1);
+            sys_insn(Sys::Exit);
             return "nihility";
         }
         if (c->name == "rune_fusion" && c->qualified_name.empty()) {
@@ -2477,6 +2645,7 @@ private:
         PendingDst pd = pending_dst_;  // đích chờ của lời gọi này (không lan sang lời gọi lồng trong đối số)
         pending_dst_ = PendingDst{};
         const std::string callee = c->qualified_name.empty() ? c->name : c->qualified_name;
+        if (externs_.count(callee)) return extern_call(c, callee);
         auto it = funcs_.find(callee);
         if (it == funcs_.end()) fail(c, "hàm '" + callee + "' chưa được hỗ trợ khi biên dịch native");
         const Func& f = it->second;
@@ -2750,7 +2919,7 @@ private:
     // labs: C symbol trong VM; native có sẵn abs 64-bit tại chỗ vì không có libc.
     bool io_intrinsic(ast::FuncCallNode* c, std::string& out) {
         const std::string nm = c->qualified_name.empty() ? c->name : c->qualified_name;
-        if (c->qualified_name.empty() && funcs_.count(c->name)) return false;  // hàm người dùng
+        if (c->qualified_name.empty() && (funcs_.count(c->name) || externs_.count(c->name))) return false;  // hàm người dùng hoặc extern (FFI) ghi đè intrinsic
         static const std::set<std::string> names = {"invocation_count", "invocation_arguments", "labs", "revelation<->receive_line", "revelation<->read_archive", "revelation<->inscribe_archive", "revelation<->inscribe_bytes", "revelation<->inscribe_heap"};
         if (!names.count(nm)) return false;
         const bool argv_op = (nm == "invocation_count" || nm == "invocation_arguments");
@@ -3929,6 +4098,7 @@ private:
         bytes({0xBF});              // mov edi, 2 (stderr)
         a_.imm32(2);
         sys_insn(Sys::Write);
+        emit_exit_flush();
         sys_nr(Sys::Exit);              // mov eax, 60 (exit)
         bytes({0xBF});              // mov edi, 1
         a_.imm32(1);
@@ -3947,6 +4117,7 @@ bool parse_target(const std::string& name, Target& out) {
 
 void compile_to_elf(ast::ProgramNode* program, const std::filesystem::path& out_path, Target target) {
     Gen gen(program, target);
+    gen.enable_ffi_if_declared();
     std::vector<std::uint8_t> code = gen.run();
     if (target == Target::WindowsX64) {
         // Hàm lấy từ kernel32; thứ tự phải khớp với slot trong emit_win_io().
@@ -3957,6 +4128,15 @@ void compile_to_elf(ast::ProgramNode* program, const std::filesystem::path& out_
         std::vector<std::uint8_t> pe = vel::native::build_pe_x64(code, gen.ext_refs(), "kernel32.dll", kKernel32,
                                                                  0, static_cast<std::size_t>(gen.bss_size()));
         vel::native::write_executable(out_path, pe);
+        return;
+    }
+    if (!gen.import_names().empty()) {
+        std::vector<std::pair<std::size_t, std::size_t>> calls;
+        for (const auto& r : gen.ext_refs()) calls.push_back({r.at, r.slot});
+        std::vector<std::uint8_t> image = vel::native::build_elf_x64_dyn(
+            code, 0x400000, static_cast<std::size_t>(gen.bss_size()), calls, gen.import_names(),
+            {"libc.so.6", "libm.so.6"});
+        vel::native::write_executable(out_path, image);
         return;
     }
     std::vector<std::uint8_t> image = vel::native::build_elf_x64(code, 0x400000,

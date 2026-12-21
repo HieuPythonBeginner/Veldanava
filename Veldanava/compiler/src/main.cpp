@@ -1,23 +1,82 @@
 #include "frontend/parser/parser.h"
 #include "frontend/lexer/lexer.h"
-#include "backend/codegen/codegen.h"
-#include "backend/vm/vm.h"
-#include "backend/vm/natives.h"
 #include "backend/native/native_codegen.h"
 #include "middle/ownership/ownership.h"
 #include "middle/typechecker/typechecker.h"
 #include <cmath>
+#include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <fstream>
+#include <random>
 #include <sstream>
 #include <string>
+#include <vector>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <sys/wait.h>
+#endif
 
-// Nhận vm::Value (64-bit): tham chiếu chuỗi nằm ở bit cao, cắt xuống int sẽ mất nó.
-static std::string decode_str(vm::VirtualMachine* v, vm::Value val) {
-    const auto& pool = v->get_string_pool();
-    int idx = vm::string_ref_index(val, pool.size());
-    if (idx >= 0) return pool[idx];
-    return std::to_string(val.n);
+// Chế độ chạy mặc định: biên dịch native ra tệp tạm rồi chạy; trả về mã thoát của chương trình.
+// Chỉ Linux x86-64 và Windows x64 (đích của máy đang chạy).
+static native::Target host_target() {
+#ifdef _WIN32
+    return native::Target::WindowsX64;
+#else
+    return native::Target::LinuxX64;
+#endif
+}
+
+static std::string shell_quote(const std::string& s) {
+#ifdef _WIN32
+    return "\"" + s + "\"";
+#else
+    std::string out = "'";
+    for (char c : s) {
+        if (c == '\'') out += "'\\''";
+        else out += c;
+    }
+    return out + "'";
+#endif
+}
+
+static int run_native(ast::ProgramNode* program, const std::vector<std::string>& args, bool& completed) {
+    completed = false;
+#if !defined(_WIN32) && !defined(__linux__)
+    throw std::runtime_error("chế độ chạy trực tiếp chỉ hỗ trợ Linux x86-64 và Windows x64; dùng --native -o <tệp>");
+#endif
+    namespace fs = std::filesystem;
+    std::random_device rd;
+    std::string name = "veldanc_run_" + std::to_string(rd()) + std::to_string(rd());
+#ifdef _WIN32
+    name += ".exe";
+#endif
+    fs::path exe = fs::temp_directory_path() / name;
+    try {
+        native::compile_to_elf(program, exe.string(), host_target());
+    } catch (const std::exception& e) {
+        std::error_code ec;
+        fs::remove(exe, ec);
+        std::cerr << "[NATIVE ERROR] " << e.what() << "\n";
+        return 1;
+    }
+    std::string cmd = shell_quote(exe.string());
+    for (const auto& a : args) cmd += " " + shell_quote(a);
+    int status = std::system(cmd.c_str());
+    std::error_code ec;
+    fs::remove(exe, ec);
+#ifdef _WIN32
+    return status;
+#else
+    if (status == -1) return 1;
+    if (WIFEXITED(status)) {
+        completed = true;
+        return WEXITSTATUS(status);
+    }
+    if (WIFSIGNALED(status)) return 128 + WTERMSIG(status);
+    return 1;
+#endif
 }
 
 using namespace std;
@@ -172,269 +231,18 @@ int main(int argc, char** argv) {
                 return 0;
             }
 
-            codegen::CodeGenerator gen;
-            auto bytecode = gen.generate(program.get());
-            vm::VirtualMachine vm;
-            vm.set_strings(gen.get_string_pool());
-            for (size_t i = 0; i < gen.get_dragonoid_names().size(); i++) {
-                vm.mark_dragonoid(gen.get_dragonoid_regs()[i], gen.get_dragonoid_names()[i]);
+            bool completed = false;
+            int rc = run_native(program.get(), program_args, completed);
+            // Giữ hợp đồng CLI của chế độ chạy trực tiếp (như VM cũ): chương trình chạy xong thì in
+            // "[OK] Executed"; main -> origin_integer32 thì mã thoát là giá trị trả về nên không coi là lỗi.
+            bool main_returns_int = false;
+            for (const auto& stmt : program->statements) {
+                if (stmt->kind != ast::NodeKind::FuncDef) continue;
+                auto* fn = static_cast<ast::FuncDefNode*>(stmt.get());
+                if (fn->name == "main" && fn->return_type == "origin_integer32") main_returns_int = true;
             }
-            
-            vm.register_function("cataclysm_of_fatality", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                std::string msg = argc > 0 ? decode_str(v, argv[0]) : std::string("cataclysm_of_fatality");
-                throw std::runtime_error("panic: " + msg);
-            }, 1);
-            // In số không dấu 64 bit (codegen đổi revelation(u64) thành tên này).
-            vm.register_function("__revelation_u64", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                (void)v;
-                for (int i = 0; i < argc; i++) {
-                    std::cout << static_cast<unsigned long long>(argv[i].n);
-                    if (i < argc - 1) std::cout << " ";
-                }
-                std::cout << "\n";
-                return 0;
-            }, 1);
-            vm.register_function("revelation", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-
-                for (int i = 0; i < argc; i++) {
-                    vm::Value val = argv[i];
-                    if (vm::string_ref_index(val, v->get_string_pool().size()) >= 0) {
-                        std::cout << v->get_string_pool()[vm::string_ref_index(val, v->get_string_pool().size())];
-                    } else {
-                        std::cout << val.n;
-                    }
-                    if (i < argc - 1) std::cout << " ";
-                }
-                std::cout << "\n";
-                return 0;
-            }, 1);
-            
-            for (const char* name : {"bare_genesis", "primordial_release"}) {
-                vm.register_function(name, [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                    throw std::runtime_error("raw_alloc/raw_free chỉ chạy được khi biên dịch native (--native)");
-                }, 1);
-            }
-
-            vm.register_function("domain_span", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? argv[0] : 0;
-            }, 1);
-            
-            vm.register_function("math<->sqrt", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                // Khớp thân module: x <= 0 trả 0 (tránh sqrt âm -> NaN -> int không xác định).
-                return (argc > 0 && argv[0].n > 0) ? (int)std::sqrt(argv[0].n) : 0;
-            }, 1);
-            
-            vm.register_function("math<->abs", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? std::abs(argv[0].n) : 0;
-            }, 1);
-            
-            vm.register_function("math<->floor", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? (int)std::floor(argv[0].n) : 0;
-            }, 1);
-            
-            vm.register_function("math<->ceil", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return argc > 0 ? (int)std::ceil(argv[0].n) : 0;
-            }, 1);
-            
-            vm.register_function("math<->pow", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                // Khớp thân module: mũ âm trả 0.
-                if (argc >= 2) return argv[1].n < 0 ? 0 : (int)std::pow(argv[0].n, argv[1].n);
-                return 0;
-            }, 2);
-
-            vm.register_function("math<->min", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc >= 2) return argv[0].n < argv[1].n ? argv[0].n : argv[1].n;
-                return 0;
-            }, 2);
-
-            vm.register_function("math<->max", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc >= 2) return argv[0].n > argv[1].n ? argv[0].n : argv[1].n;
-                return 0;
-            }, 2);
-            
-            // String stdlib
-            vm.register_function("chain<->cardinality", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc < 1) return 0;
-                return (int)decode_str(v, argv[0]).size();
-            }, 1);
-
-            vm.register_function("chain<->rune_fusion", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc < 2) return 0;
-                std::string result = decode_str(v, argv[0]) + decode_str(v, argv[1]);
-                return vm::make_string_ref(v->add_string(result));
-            }, 2);
-
-            vm.register_function("chain<->concordance", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc < 2) return 0;
-                return decode_str(v, argv[0]) == decode_str(v, argv[1]) ? 1 : 0;
-            }, 2);
-
-            vm.register_function("chain<->fragment", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc < 2) return 0;
-                std::string s = decode_str(v, argv[0]);
-                int start = argv[1].n;
-                if (start < 0) start = 0;
-                if (start > (int)s.size()) start = (int)s.size();
-                vm::Value result = vm::make_string_ref(v->add_string(s.substr(start)));  // 64-bit: không ép int
-                return result;
-            }, 2);
-
-            vm.register_function("chain<->seek_rune", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc < 2) return -1;
-                std::string s = decode_str(v, argv[0]);
-                std::string sub = decode_str(v, argv[1]);
-                auto pos = s.find(sub);
-                return (pos == std::string::npos) ? -1 : (int)pos;
-            }, 2);
-
-            vm.register_function("chain<->rune_at", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc < 2) return 0;
-                std::string s = decode_str(v, argv[0]);
-                int idx = argv[1].n;
-                if (idx < 0 || idx >= (int)s.size()) return 0;
-                return (int)(unsigned char)s[idx];
-            }, 2);
-
-            vm.register_function("origin_integer<->to_inscription", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc < 1) return 0;
-                return vm::make_string_ref(v->add_string(std::to_string(argv[0].n)));
-            }, 1);
-
-            // I/O stdlib
-            vm.register_function("revelation<->receive_line", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                (void)argc; (void)argv;
-                std::string line;
-                std::getline(std::cin, line);
-                return vm::make_string_ref(v->add_string(line));
-            }, 0);
-
-            vm.register_function("revelation<->inscribe_archive", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc < 2) return 0;
-                std::string path = decode_str(v, argv[0]);
-                std::string content = decode_str(v, argv[1]);
-                std::ofstream f(path);
-                if (!f.is_open()) return 0;
-                f << content;
-                return f.good() ? 1 : 0;
-            }, 2);
-
-            vm.register_function("revelation<->read_archive", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc < 1) return 0;
-                std::string path = decode_str(v, argv[0]);
-                std::ifstream f(path);
-                if (!f.is_open()) return vm::make_string_ref(v->add_string(""));  // thiếu file: chuỗi rỗng, như native
-                std::stringstream ss;
-                ss << f.rdbuf();
-                return vm::make_string_ref(v->add_string(ss.str()));
-            }, 1);
-
-            vm.register_function("akashic_record", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                for (int i = 0; i < argc; i++) {
-                    vm::Value val = argv[i];
-                    if (vm::string_ref_index(val, v->get_string_pool().size()) >= 0) {
-                        std::cout << v->get_string_pool()[vm::string_ref_index(val, v->get_string_pool().size())];
-                    } else {
-                        std::cout << val.n;
-                    }
-                    if (i < argc - 1) std::cout << " ";
-                }
-                return 0;
-            }, 1);
-            
-             vm.register_function("rune_fusion", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                 std::string result;
-                 for (int i = 0; i < argc; i++) {
-                     vm::Value val = argv[i];
-                     if (vm::string_ref_index(val, v->get_string_pool().size()) >= 0) {
-                         result += v->get_string_pool()[vm::string_ref_index(val, v->get_string_pool().size())];
-                     } else {
-                         result += std::to_string(val.n);
-                     }
-                 }
-                 return vm::make_string_ref(v->add_string(result));
-             }, -1);
-             
-             vm.register_function("invocation_count", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                return (int)v->program_args().size();
-            }, 0);
-
-            vm.register_function("invocation_arguments", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                // Chỉ số ngoài phạm vi trả chuỗi rỗng (không trả 0 là số).
-                if (argc < 1) return vm::make_string_ref(v->add_string(""));
-                const auto& a = v->program_args();
-                long long i = argv[0].n;
-                if (i < 0 || i >= (long long)a.size()) return vm::make_string_ref(v->add_string(""));
-                return vm::make_string_ref(v->add_string(a[(size_t)i]));
-            }, 1);
-
-            vm.register_function("revelation<->inscribe_bytes", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc < 2) return 0;
-                std::string path = decode_str(v, argv[0]);
-                auto* data = v->array_data((int)argv[1].n);
-                if (!data) return 0;
-                std::string bytes;
-                bytes.reserve(data->size());
-                for (vm::Value b : *data) {
-                    // Không cắt ngầm: phần tử ngoài 0..255 là lỗi, không ghi gì.
-                    if (b.tag != vm::Tag::Int || b.n < 0 || b.n > 255) return 0;
-                    bytes.push_back((char)(unsigned char)b.n);
-                }
-                std::ofstream f(path, std::ios::binary);
-                if (!f.is_open()) return 0;
-                f.write(bytes.data(), (std::streamsize)bytes.size());
-                return f.good() ? 1 : 0;
-            }, 2);
-
-            // revelation<->inscribe_heap(path, h): ghi mọi phần tử của khối heap h làm byte.
-            // Mỗi phần tử phải nằm trong 0..255; nếu không, trả 0 và không ghi gì (giống inscribe_bytes).
-            vm.register_function("revelation<->inscribe_heap", [](vm::VirtualMachine* v, int argc, const vm::Value* argv) -> vm::Value {
-                if (argc < 2) return 0;
-                std::string path = decode_str(v, argv[0]);
-                auto* block = v->live_block((int)argv[1].n);
-                if (!block) return 0;
-                std::string bytes;
-                bytes.reserve(block->size());
-                for (vm::Value b : *block) {
-                    if (b.tag != vm::Tag::Int || b.n < 0 || b.n > 255) return 0;
-                    bytes.push_back((char)(unsigned char)b.n);
-                }
-                std::ofstream f(path, std::ios::binary);
-                if (!f.is_open()) return 0;
-                f.write(bytes.data(), (std::streamsize)bytes.size());
-                return f.good() ? 1 : 0;
-            }, 2);
-
-            vm::register_runtime_natives(vm);
-
-             // Hàm extern: đăng ký symbol C (dlsym) trước khi chạy.
-             for (const auto& stmt : program->statements) {
-                 if (stmt->kind != ast::NodeKind::FuncDef) continue;
-                 auto* fn = static_cast<ast::FuncDefNode*>(stmt.get());
-                 if (!fn->is_extern) continue;
-                 vm.register_extern(fn->name, fn->return_type.empty() ? "origin_integer32" : fn->return_type,
-                                    static_cast<int>(fn->params.size()));
-             }
-             
-              vm.load(bytecode);
-             vm.set_program_args(program_args);
-             vm.run(1000000);
-             // Hết ngân sách lệnh mà chưa kết thúc: báo lỗi, không coi là thành công.
-             if (!vm.halted()) throw std::runtime_error("runtime error: vượt quá 1000000 lệnh (có thể lặp vô hạn)");
-             if (vm.live_block_count() > 0) {
-                 // Cảnh báo rò rỉ: khối heap còn sống khi chương trình kết thúc.
-                 cerr << "[WARNING] " << vm.live_block_count() << " heap block(s) never freed (leak):";
-                 for (int id : vm.live_block_ids()) cerr << " " << id;
-                 cerr << "\n";
-             }
-             cout << "[OK] Executed " << argv[1] << "\n";
-             // main -> origin_integer32: mã thoát là giá trị trả về (8 bit thấp, như POSIX).
-             bool main_returns_int = false;
-             for (const auto& stmt : program->statements) {
-                 if (stmt->kind != ast::NodeKind::FuncDef) continue;
-                 auto* fn = static_cast<ast::FuncDefNode*>(stmt.get());
-                 if (fn->name == "main" && fn->return_type == "origin_integer32") main_returns_int = true;
-             }
-             return main_returns_int ? (int)(vm.halt_value().n & 0xFF) : 0;
+            if (completed && (rc == 0 || main_returns_int)) cout << "[OK] Executed " << argv[1] << "\n";
+            return rc;
          } catch (const exception& e) {
              cerr << "[ERROR] " << e.what() << " (file: " << argv[1] << ")\n";
              return 1;
