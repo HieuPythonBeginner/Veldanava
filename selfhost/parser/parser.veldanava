@@ -143,6 +143,8 @@ Sanction:
     Sanc_invoke sv_msg();
     Sanc_invoke sv_opname();
     Sanc_invoke sv_builtin();
+    Sanc_invoke sv_isop();
+    Sanc_invoke sv_langkw();
     Sanc_invoke sv_collect();
     Sanc_invoke sv_expr();
     Sanc_invoke sv_kids();
@@ -3184,13 +3186,12 @@ Omniversal_Providence invoke p_kwblock(src: inscription, m: spatial_link_core_to
         verdict tty(m) == TK_Eof:
             absolute_severance;
         ;
-        verdict kw_kind(src, *(m + 4 * tp + 2), *(m + 4 * tp + 3)) == 7:
-            verdict sv_builtin(thh(m)) == 1:
-                perr_setx(2, 10, tp);
-            ;
-            verdict sv_builtin(thh(m)) == 0:
-                perr_setx(2, 17, tp);
-            ;
+        verdict sv_isop(thh(m)) == 1:
+            perr_setx(2, 10, tp);
+            absolute_severance;
+        ;
+        verdict sv_langkw(thh(m)) == 0:
+            perr_setx(2, 17, tp);
             absolute_severance;
         ;
         kw_add(m, thh(m));
@@ -4602,6 +4603,178 @@ Omniversal_Providence invoke sv_builtin(h: origin_integer32) -> origin_integer32
         deliverance 1;
     ;
     verdict h == hlit("unseal_error"):
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Toán tử dựng sẵn (C++ get_builtin_operators): viết trần trong Genesis là lỗi builtin, phải dùng Sanction.
+Omniversal_Providence invoke sv_isop(h: origin_integer32) -> origin_integer32:
+    verdict h == hlit("revelation"):
+        deliverance 1;
+    ;
+    verdict h == hlit("println"):
+        deliverance 1;
+    ;
+    verdict h == hlit("unification"):
+        deliverance 1;
+    ;
+    verdict h == hlit("separation"):
+        deliverance 1;
+    ;
+    verdict h == hlit("amplification"):
+        deliverance 1;
+    ;
+    verdict h == hlit("fragmentation"):
+        deliverance 1;
+    ;
+    verdict h == hlit("modulusesidue"):
+        deliverance 1;
+    ;
+    verdict h == hlit("eq"):
+        deliverance 1;
+    ;
+    verdict h == hlit("ne"):
+        deliverance 1;
+    ;
+    verdict h == hlit("lt"):
+        deliverance 1;
+    ;
+    verdict h == hlit("gt"):
+        deliverance 1;
+    ;
+    verdict h == hlit("le"):
+        deliverance 1;
+    ;
+    verdict h == hlit("ge"):
+        deliverance 1;
+    ;
+    verdict h == hlit("conjunction"):
+        deliverance 1;
+    ;
+    verdict h == hlit("alternity"):
+        deliverance 1;
+    ;
+    verdict h == hlit("antithesis"):
+        deliverance 1;
+    ;
+    verdict h == hlit("sin"):
+        deliverance 1;
+    ;
+    verdict h == hlit("cos"):
+        deliverance 1;
+    ;
+    verdict h == hlit("tan"):
+        deliverance 1;
+    ;
+    verdict h == hlit("sqrt"):
+        deliverance 1;
+    ;
+    verdict h == hlit("pow"):
+        deliverance 1;
+    ;
+    verdict h == hlit("abs"):
+        deliverance 1;
+    ;
+    verdict h == hlit("floor"):
+        deliverance 1;
+    ;
+    verdict h == hlit("ceil"):
+        deliverance 1;
+    ;
+    verdict h == hlit("min"):
+        deliverance 1;
+    ;
+    verdict h == hlit("max"):
+        deliverance 1;
+    ;
+    verdict h == hlit("cardinality"):
+        deliverance 1;
+    ;
+    verdict h == hlit("domain_span"):
+        deliverance 1;
+    ;
+    verdict h == hlit("invocation_count"):
+        deliverance 1;
+    ;
+    verdict h == hlit("invocation_arguments"):
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Từ khóa ngôn ngữ được phép khai báo trong Genesis (C++ get_language_keywords).
+Omniversal_Providence invoke sv_langkw(h: origin_integer32) -> origin_integer32:
+    verdict h == hlit("verdict"):
+        deliverance 1;
+    ;
+    verdict h == hlit("otherwise"):
+        deliverance 1;
+    ;
+    verdict h == hlit("nextlaw"):
+        deliverance 1;
+    ;
+    verdict h == hlit("endure"):
+        deliverance 1;
+    ;
+    verdict h == hlit("traverse"):
+        deliverance 1;
+    ;
+    verdict h == hlit("belong"):
+        deliverance 1;
+    ;
+    verdict h == hlit("deliverance"):
+        deliverance 1;
+    ;
+    verdict h == hlit("absolute_severance"):
+        deliverance 1;
+    ;
+    verdict h == hlit("cycle_shift"):
+        deliverance 1;
+    ;
+    verdict h == hlit("establish"):
+        deliverance 1;
+    ;
+    verdict h == hlit("immutable"):
+        deliverance 1;
+    ;
+    verdict h == hlit("vessel_of_creation"):
+        deliverance 1;
+    ;
+    verdict h == hlit("invoke"):
+        deliverance 1;
+    ;
+    verdict h == hlit("genus"):
+        deliverance 1;
+    ;
+    verdict h == hlit("composaggregate"):
+        deliverance 1;
+    ;
+    verdict h == hlit("spatial_link_core_to"):
+        deliverance 1;
+    ;
+    verdict h == hlit("bond"):
+        deliverance 1;
+    ;
+    verdict h == hlit("fate"):
+        deliverance 1;
+    ;
+    verdict h == hlit("recognition"):
+        deliverance 1;
+    ;
+    verdict h == hlit("fatebound"):
+        deliverance 1;
+    ;
+    verdict h == hlit("baseline"):
+        deliverance 1;
+    ;
+    verdict h == hlit("Initialize_Heaven"):
+        deliverance 1;
+    ;
+    verdict h == hlit("Annotation"):
+        deliverance 1;
+    ;
+    verdict h == hlit("foreign"):
         deliverance 1;
     ;
     deliverance 0;
