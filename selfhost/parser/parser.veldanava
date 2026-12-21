@@ -3691,9 +3691,13 @@ Omniversal_Providence invoke p_statement(src: inscription, m: spatial_link_core_
         ;
         deliverance mk(m, NK_ContinueStmt, 0, 0);
     ;
-    // (10) khai báo
+    // (10) khai báo (C++ statement -> genesis_declaration: tên trước, rồi phạm vi)
     verdict need_vis_here(m) == 1:
-        perr_set(2);
+        verdict tty(m) == TK_Func conjunction tty_at(m, 1) != TK_Ident:
+            perr_setx(2, 35, tp);
+            deliverance 0;
+        ;
+        perr_setx(2, need_vis_id(m), need_vis_tok(m));
         deliverance 0;
     ;
     verdict vis_of_token(tty(m)) != VIS_NONE:
@@ -4043,17 +4047,17 @@ Omniversal_Providence invoke p_program(src: inscription, m: spatial_link_core_to
             cycle_shift;
         ;
         need_god(m);
-        // C++ genesis_declaration: 'invoke' không phạm vi vẫn kiểm tên trước (lỗi 35), rồi mới kiểm phạm vi.
-        verdict tty(m) == TK_Func conjunction tty_at(m, 1) != TK_Ident:
-            perr_setx(2, 35, tp);
-            absolute_severance;
-        ;
         verdict prefix_missing(m) == 1:
             establish origin_integer32 kt = tp;
             verdict vis_of_token(tty(m)) != VIS_NONE:
                 kt = tp + 1;
             ;
             perr_setx(2, 9, kt);
+            absolute_severance;
+        ;
+        // C++ genesis_declaration: 'invoke' không phạm vi vẫn kiểm tên trước (lỗi 35), rồi mới kiểm phạm vi.
+        verdict tty(m) == TK_Func conjunction tty_at(m, 1) != TK_Ident:
+            perr_setx(2, 35, tp);
             absolute_severance;
         ;
         verdict need_vis_here(m) == 1:
