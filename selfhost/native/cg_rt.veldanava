@@ -101,7 +101,7 @@ Omniversal_Providence invoke cg_emit_print_int(m: spatial_link_core_to origin_in
     cg_bind(m, nosign);
     cg_b(m, 72); cg_b(m, 141); cg_b(m, 84); cg_b(m, 36); cg_b(m, 32); // lea rdx, [rsp+32]
     cg_b(m, 72); cg_b(m, 41); cg_b(m, 242); // sub rdx, rsi
-    cg_b(m, 184); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov eax, 1
+    cg_b(m, 184); cg_imm32(m, 1); // mov eax, 1
     cg_b(m, 191); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov edi, 1
     cg_b(m, 15); cg_b(m, 5); // syscall
     cg_b(m, 72); cg_b(m, 129); cg_b(m, 196); // add rsp, 32
@@ -109,6 +109,7 @@ Omniversal_Providence invoke cg_emit_print_int(m: spatial_link_core_to origin_in
     cg_b(m, 195);
 ;
 
+// In số nguyên không dấu 64 bit (chỉ khác print_int: không xét dấu, không in '-').
 Omniversal_Providence invoke cg_emit_print_uint(m: spatial_link_core_to origin_integer32):
     // Vào: rax = giá trị không dấu 64 bit. In số thập phân không dấu (không xuống dòng).
     cg_bind(m, L_print_uint);
@@ -161,8 +162,7 @@ Omniversal_Providence invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_in
     cg_b(m, 73); cg_b(m, 199); cg_b(m, 192); // mov r8, -1
     cg_imm32(m, -1);
     cg_b(m, 69); cg_b(m, 49); cg_b(m, 201); // xor r9d, r9d
-    cg_b(m, 184); // mov eax, 9 (mmap); rsi giữ nguyên qua syscall
-    cg_imm32(m, 9);
+    cg_b(m, 184); cg_imm32(m, 9); // mov eax, 9 (mmap); rsi giữ nguyên qua syscall
     cg_b(m, 15); cg_b(m, 5); // syscall
     cg_b(m, 72); cg_b(m, 61); // cmp rax, -4095
     cg_imm32(m, -4095);
@@ -222,7 +222,7 @@ Omniversal_Providence invoke cg_emit_raw_free(m: spatial_link_core_to origin_int
     cg_bind(m, unmap);
     cg_b(m, 73); cg_b(m, 139); cg_b(m, 112); cg_b(m, 16); // mov rsi, [r8+16]  (tổng kích thước)
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 199); // mov rdi, r8       (địa chỉ header)
-    cg_b(m, 184); cg_b(m, 11); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov eax, 11 (munmap)
+    cg_b(m, 184); cg_imm32(m, 11); // mov eax, 11 (munmap)
     cg_b(m, 15); cg_b(m, 5); // syscall
     cg_bind(m, ret);
     cg_b(m, 195);
@@ -366,7 +366,7 @@ Omniversal_Providence invoke cg_emit_write_all(m: spatial_link_core_to origin_in
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 199); // mov rdi, r8
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 214); // mov rsi, r10
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 202); // mov rdx, r9
-    cg_b(m, 184); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov eax, 1 (write)
+    cg_b(m, 184); cg_imm32(m, 1); // mov eax, 1 (write)
     cg_b(m, 15); cg_b(m, 5);
     cg_b(m, 72); cg_b(m, 133); cg_b(m, 192); // test rax, rax
     cg_jcc(m, 142, bad); // jle
@@ -461,13 +461,11 @@ Omniversal_Providence invoke cg_emit_int_to_str(m: spatial_link_core_to origin_i
 Omniversal_Providence invoke cg_emit_die(m: spatial_link_core_to origin_integer32):
     // Vào: rsi = địa chỉ thông báo, rdx = độ dài. Ghi ra stderr rồi thoát mã 1.
     cg_bind(m, L_die);
-    cg_b(m, 184); // mov eax, 1 (write)
-    cg_imm32(m, 1);
+    cg_b(m, 184); cg_imm32(m, 1); // mov eax, 1 (write)
     cg_b(m, 191); // mov edi, 2 (stderr)
     cg_imm32(m, 2);
     cg_b(m, 15); cg_b(m, 5);
-    cg_b(m, 184); // mov eax, 60 (exit)
-    cg_imm32(m, 60);
+    cg_b(m, 184); cg_imm32(m, 60); // mov eax, 60 (exit)
     cg_b(m, 191); // mov edi, 1
     cg_imm32(m, 1);
     cg_b(m, 15); cg_b(m, 5);

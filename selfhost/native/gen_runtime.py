@@ -35,6 +35,57 @@ def dec(tok: str) -> str:
     raise ValueError("literal không hỗ trợ: " + tok)
 
 
+# Số hiệu Sys của Linux (native_codegen.cpp: enum class Sys).
+SYS_NR = {"Read": 0, "Write": 1, "Open": 2, "Close": 3, "Lseek": 8, "Mmap": 9, "Munmap": 11, "Exit": 60}
+# Routine chỉ dành cho đích khác (bare-metal, Windows): không sinh vào cg_rt của ELF Linux.
+ROUTINES_SKIPPED = {"bare_io", "win_io", "win_argv"}
+
+
+def select_linux(lines):
+    """Bỏ các khối `if (target_ == Target::X) {...}` theo đích Linux (đích sinh ra ELF ở đây là LinuxX64).
+
+    Với Linux, mọi điều kiện `target_ == Target::BareMetalX64/WindowsX64` đều sai, nên chọn nhánh `else`
+    (nếu có) và bỏ phần còn lại. Câu lệnh đơn `if (target_ == ...) stmt;` bị bỏ. Đệ quy cho khối lồng nhau.
+    """
+    out = []
+    i = 0
+    while i < len(lines):
+        raw = lines[i]
+        # Dòng điều kiện có thể kèm chú thích cuối dòng: so khớp phần mã, giữ nguyên dòng gốc khi không chọn.
+        code_of = lambda t: re.sub(r"\s*//.*$", "", t)
+        m = re.fullmatch(r"(\s*)if \(target_ == Target::(\w+)\) \{", code_of(raw))
+        if m:
+            ind = m.group(1)
+            branches = [(m.group(2), [])]  # (đích điều kiện | None cho else, nội dung)
+            j = i + 1
+            while True:
+                if j >= len(lines):
+                    raise ValueError("khối if đích không đóng: " + raw)
+                l = lines[j]
+                lc = code_of(l)
+                mm = re.fullmatch(re.escape(ind) + r"\} else if \(target_ == Target::(\w+)\) \{", lc)
+                if mm:
+                    branches.append((mm.group(1), []))
+                elif lc == ind + "} else {":
+                    branches.append((None, []))
+                elif lc == ind + "}":
+                    break
+                else:
+                    branches[-1][1].append(l)
+                j += 1
+            chosen = [b for cond, b in branches if cond is None]
+            if chosen:
+                out.extend(select_linux(chosen[0]))
+            i = j + 1
+            continue
+        if re.fullmatch(r"\s*if \(target_ == Target::\w+\) [^{]*;\s*", raw):
+            i += 1
+            continue
+        out.append(raw)
+        i += 1
+    return out
+
+
 def split_comment(line: str):
     i = line.find("//")
     if i < 0:
@@ -93,10 +144,14 @@ def translate_stmt(code: str) -> str:
             parts.append(f"establish origin_integer32 {mm.group(1)} = cg_new_label(m);")
         return " ".join(parts)
     # Gọi hệ thống Linux (C++: sys_nr/sys_insn với Sys::Write = 1): mov eax, 1; syscall.
-    if c == "sys_nr(Sys::Write);":
-        return "cg_b(m, 184); cg_imm32(m, 1);"
-    if c == "sys_insn(Sys::Write);":
-        return "cg_b(m, 15); cg_b(m, 5);"
+    m = re.fullmatch(r"sys_nr\(Sys::(\w+)\);", c)
+    if m and m.group(1) in SYS_NR:
+        if m.group(1) == "Read":  # Gen: Sys::Read -> xor eax, eax (31 C0)
+            return "cg_b(m, 49); cg_b(m, 192);"
+        return f"cg_b(m, 184); cg_imm32(m, {SYS_NR[m.group(1)]});"
+    m = re.fullmatch(r"sys_insn\(Sys::(\w+)\);", c)
+    if m and m.group(1) in SYS_NR:
+        return "cg_b(m, 15); cg_b(m, 5);"  # syscall (0F 05)
     raise ValueError("câu lệnh không khớp mẫu: " + c)
 
 
@@ -105,7 +160,7 @@ def main() -> None:
     # Tìm đúng các hàm emit_* trong vùng runtime.
     start = next(i for i, l in enumerate(lines) if l.strip() == "// ------------------------------------------------------- runtime ----")
     end = next(i for i in range(start, len(lines)) if lines[i].startswith("};"))
-    body = lines[start + 1:end]
+    body = select_linux(lines[start + 1:end])
 
     out = []
     out.append("// Các routine runtime, sinh tự động từ native_codegen.cpp (phần emit_*) bằng")
@@ -150,19 +205,38 @@ def main() -> None:
 
     i = 0
     cur_fn = None
+    pending = []  # chú thích cấp đầu chờ hàm kế tiếp; bị bỏ nếu hàm đó không được sinh
     while i < len(body):
         raw = body[i]
         s = raw.strip()
         if s.startswith("void emit_") and s.endswith("() {"):
             name = s[len("void emit_"):-len("() {")]
+            if name in ROUTINES_SKIPPED:
+                cur_fn = "__skip__"
+                pending = []
+                i += 1
+                continue
+            out.extend(pending)
+            pending = []
             out.append(f"Omniversal_Providence invoke cg_emit_{name}(m: spatial_link_core_to origin_integer32):")
             cur_fn = name
             i += 1
             continue
         if raw == "    }":
-            out.append(";")
-            out.append("")
+            if cur_fn != "__skip__":
+                out.append(";")
+                out.append("")
             cur_fn = None
+            i += 1
+            continue
+        if cur_fn == "__skip__":
+            i += 1
+            continue
+        if cur_fn is None and raw.startswith("    ") and not raw.startswith("     ") and s.endswith("{") \
+                and re.match(r"\w[\w:<>\* ]*\s+\w+\(.*\) \{$", s):
+            # Hàm trợ giúp khác của đích (ví dụ win_prologue): không thuộc runtime ELF Linux, bỏ qua.
+            cur_fn = "__skip__"
+            pending = []
             i += 1
             continue
         if cur_fn is None:
@@ -170,7 +244,7 @@ def main() -> None:
                 i += 1
                 continue
             if s.startswith("//"):
-                out.append(s)
+                pending.append(s)
                 i += 1
                 continue
             raise ValueError("dòng ngoài hàm: " + raw)
