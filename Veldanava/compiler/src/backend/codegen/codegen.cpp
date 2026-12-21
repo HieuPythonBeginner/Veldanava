@@ -2,6 +2,7 @@
 #include "frontend/module/module_loader.h"
 #include "vm/instruction.h"
 #include "vm/vm.h"
+#include "frontend/lexer/char_literal.h"
 #include <cstdlib>
 #include <cmath>
 #include <iostream>
@@ -1071,7 +1072,7 @@ int CodeGenerator::gen_expr(ast::Node* node) {
             } else if (lit->kind == ast::LiteralKind::Float) {
                 instructions_.emplace_back(vm::Opcode::IMM, reg, (int)std::stof(lit->value), 0);
             } else if (lit->kind == ast::LiteralKind::Char) {
-                instructions_.emplace_back(vm::Opcode::IMM, reg, lit->value.empty() ? 0 : static_cast<unsigned char>(lit->value[0]), 0);
+                instructions_.emplace_back(vm::Opcode::IMM, reg, static_cast<int>(decode_char_literal(lit->value)), 0);
             }
             return reg;
         }

@@ -130,6 +130,77 @@ Omniversal_Providence invoke cg_is_int(t: origin_integer32) -> origin_integer32:
     deliverance 0;
 ;
 
+// rune là số nguyên về mặt số học và so sánh (C++: is_scalar), nhưng không gán lẫn với i32/i64.
+Omniversal_Providence invoke cg_is_scalar(t: origin_integer32) -> origin_integer32:
+    verdict cg_is_int(t) == 1 alternity t == T_RUNE:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Giải mã ký tự '...' với src[s..e) là nội dung thô (không gồm dấu nháy).
+// Giống decode_char_literal bên C++: escape \n \t \r \0, escape khác lấy ký tự sau \,
+// UTF-8 nhiều byte thành một mã Unicode, byte không hợp lệ lấy giá trị byte.
+// Chỉ dùng số học (không dùng toán tử bit).
+Omniversal_Providence invoke cg_decode_char(src: inscription, s: origin_integer32, e: origin_integer32) -> origin_integer32:
+    verdict e <= s:
+        deliverance 0;
+    ;
+    establish origin_integer32 c0 = chain<->rune_at(src, s);
+    verdict c0 == 92:
+        verdict e - s < 2:
+            deliverance 92;
+        ;
+        establish origin_integer32 c1 = chain<->rune_at(src, s + 1);
+        verdict c1 == 110:
+            deliverance 10;
+        ;
+        verdict c1 == 116:
+            deliverance 9;
+        ;
+        verdict c1 == 114:
+            deliverance 13;
+        ;
+        verdict c1 == 48:
+            deliverance 0;
+        ;
+        deliverance c1;
+    ;
+    verdict c0 < 128:
+        deliverance c0;
+    ;
+    establish origin_integer32 extra = 0;
+    establish origin_integer32 cp = 0;
+    verdict c0 / 32 == 6:
+        extra = 1;
+        cp = c0 - 192;
+    ;
+    verdict c0 / 16 == 14:
+        extra = 2;
+        cp = c0 - 224;
+    ;
+    verdict c0 / 8 == 30:
+        extra = 3;
+        cp = c0 - 240;
+    ;
+    verdict extra == 0:
+        deliverance c0;
+    ;
+    verdict e - s < extra + 1:
+        deliverance c0;
+    ;
+    establish origin_integer32 k = 1;
+    endure k <= extra:
+        establish origin_integer32 ck = chain<->rune_at(src, s + k);
+        verdict ck / 64 != 2:
+            deliverance c0;
+        ;
+        cp = cp * 64 + (ck - 128);
+        k = k + 1;
+    ;
+    deliverance cp;
+;
+
 // Kết quả i64 nếu có một vế i64, ngược lại i32 (C++: wide).
 Omniversal_Providence invoke cg_wide(lt: origin_integer32, rt: origin_integer32) -> origin_integer32:
     verdict lt == T_I64 alternity rt == T_I64:
@@ -261,6 +332,10 @@ Omniversal_Providence invoke cg_expr(m: spatial_link_core_to origin_integer32, s
             ;
             deliverance T_JUDG;
         ;
+        verdict nget(m, n, 1) == LK_Char:
+            cg_mov_rax_imm(m, cg_decode_char(src, nget(m, n, 4) + 1, nget(m, n, 9) - 1));
+            deliverance T_RUNE;
+        ;
         cg_fail(m, "biểu thức literal này chưa được hỗ trợ khi biên dịch native");
         deliverance T_I32;
     ;
@@ -372,7 +447,7 @@ Omniversal_Providence invoke cg_binary(m: spatial_link_core_to origin_integer32,
     verdict cg_is_ptr(rt) == 1:
         deliverance cg_arith(m, op, lt, rt);
     ;
-    verdict cg_is_int(lt) == 0 alternity cg_is_int(rt) == 0:
+    verdict cg_is_scalar(lt) == 0 alternity cg_is_scalar(rt) == 0:
         cg_fail(m, "toán tử này cần số nguyên khi biên dịch native");
         deliverance T_I32;
     ;
@@ -1061,10 +1136,10 @@ Omniversal_Providence invoke cg_print_value(m: spatial_link_core_to origin_integ
         cg_b(m, 15); cg_b(m, 5);                         // syscall
     ;
     verdict t != T_INS:
-        verdict cg_is_int(t) == 0 conjunction cg_is_ptr(t) == 0:
+        verdict cg_is_scalar(t) == 0 conjunction cg_is_ptr(t) == 0:
             cg_fail(m, "print() không hỗ trợ kiểu này khi biên dịch native");
         ;
-        verdict cg_is_int(t) == 1 alternity cg_is_ptr(t) == 1:
+        verdict cg_is_scalar(t) == 1 alternity cg_is_ptr(t) == 1:
             cg_call(m, L_print_int);
         ;
     ;
@@ -1251,7 +1326,7 @@ Omniversal_Providence invoke cg_function(m: spatial_link_core_to origin_integer3
             before = before + 1;
         ;
         verdict arr == 0 conjunction ci0 < 0:
-            verdict cg_is_int(pt) == 0:
+            verdict cg_is_scalar(pt) == 0:
                 verdict pair == 0:
                     cg_fail(m, "tham số kiểu này chưa được hỗ trợ khi biên dịch native");
                 ;

@@ -16,6 +16,7 @@
 
 #include "vel/native/x64_elf.h"
 #include "frontend/module/module_loader.h"
+#include "frontend/lexer/char_literal.h"
 
 // Mô hình sinh mã (đơn giản, đúng trước, nhanh sau):
 //   - Mỗi biểu thức đưa kết quả vào rax. Toán hạng trung gian đẩy lên stack.
@@ -236,6 +237,8 @@ constexpr std::uint8_t CC_E = 0x4, CC_NE = 0x5, CC_L = 0xC, CC_GE = 0xD, CC_LE =
 
 std::string norm_type(const std::string& t) { return t.empty() ? std::string("origin_integer32") : t; }
 bool is_int(const std::string& t) { return t == "origin_integer32" || t == "origin_integer64" || t == "judgment"; }
+// rune là mã Unicode 32 bit: số học và so sánh như số nguyên, nhưng không gán lẫn với i32/i64.
+bool is_scalar(const std::string& t) { return is_int(t) || t == "rune"; }
 // Kiểu kết quả của phép số học: i64 nếu có một vế i64, ngược lại i32.
 std::string wide(const std::string& lt, const std::string& rt) {
     return (lt == "origin_integer64" || rt == "origin_integer64") ? std::string("origin_integer64") : std::string("origin_integer32");
@@ -526,7 +529,7 @@ private:
 
     void check_type(const ast::Node* n, const std::string& t) {
         if (is_cls(t)) return;
-        if (t == "origin_integer32" || t == "origin_integer64" || t == "judgment" || t == "spatial_link_core_to origin_integer32") return;
+        if (t == "origin_integer32" || t == "origin_integer64" || t == "judgment" || t == "rune" || t == "spatial_link_core_to origin_integer32") return;
         if (is_heap(t) || is_str(t)) return;
         if (is_opt(t)) {  // Option/Result chỉ mang payload nguyên
             bool ok = true;
@@ -1629,6 +1632,10 @@ private:
                     mov_rax_imm(lit->value == "veracious" ? 1 : 0);
                     return "judgment";
                 }
+                if (lit->kind == ast::LiteralKind::Char) {
+                    mov_rax_imm(decode_char_literal(lit->value));
+                    return "rune";
+                }
                 if (lit->kind == ast::LiteralKind::String) {
                     a_.lea_rax_data(a_.data_string(lit->value));
                     bytes({0xBA});  // mov edx, len
@@ -1841,7 +1848,7 @@ private:
                 div_sequence(op == Op::Mod, w == "origin_integer64");
                 return w;
             case Op::Lt: case Op::Gt: case Op::Le: case Op::Ge: case Op::Eq: case Op::Ne: {
-                bool ok = (is_int(lt) && is_int(rt)) || (is_ptr(lt) && lt == rt);
+                bool ok = (is_scalar(lt) && is_scalar(rt)) || (is_ptr(lt) && lt == rt);
                 if (!ok) fail(n, "so sánh giữa '" + lt + "' và '" + rt + "' không hợp lệ");
                 bytes({0x48, 0x39, 0xC8});  // cmp rax, rcx
                 std::uint8_t cc = op == Op::Lt ? CC_L : op == Op::Gt ? CC_G : op == Op::Le ? CC_LE
@@ -1877,7 +1884,7 @@ private:
     }
 
     void require_ints(ast::Node* n, const std::string& lt, const std::string& rt, const char* op) {
-        if (!is_int(lt) || !is_int(rt)) {
+        if (!is_scalar(lt) || !is_scalar(rt)) {
             fail(n, std::string("toán tử '") + op + "' cần số nguyên, nhận '" + lt + "' và '" + rt + "'");
         }
     }
@@ -2756,7 +2763,7 @@ private:
             sys_insn(Sys::Write);              // syscall
             return;
         }
-        if (!is_int(t) && !is_ptr(t)) fail(arg, "print() không hỗ trợ kiểu '" + t + "' khi biên dịch native");
+        if (!is_scalar(t) && !is_ptr(t)) fail(arg, "print() không hỗ trợ kiểu '" + t + "' khi biên dịch native");
         a_.call(L_print_int_);
     }
 
