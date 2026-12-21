@@ -133,6 +133,14 @@ Sanction:
     Sanc_invoke dump_incorporate();
     Sanc_invoke dump_sanction();
     Sanc_invoke sv_has();
+    Sanc_invoke sv_fail();
+    Sanc_invoke sv_cat();
+    Sanc_invoke sv_optext();
+    Sanc_invoke sv_tyname();
+    Sanc_invoke sv_vkname();
+    Sanc_invoke sv_visname();
+    Sanc_invoke sv_nametext();
+    Sanc_invoke sv_msg();
     Sanc_invoke sv_opname();
     Sanc_invoke sv_builtin();
     Sanc_invoke sv_collect();
@@ -1635,6 +1643,9 @@ Omniversal_Providence invoke pc_report(m: spatial_link_core_to origin_integer32,
         verdict perr_id == 21:
             revelation(pc_msg_vis(m, src, "composaggregate"));
         ;
+        verdict perr_id == 18:
+            revelation(pc_msg_vis(m, src, "establish"));
+        ;
         verdict perr_id == 24:
             revelation("[PARSE ERROR] [Veldanava] '#Pre_Descent' thiếu 'Primordial_Regalia': viết '#Pre_Descent Primordial_Regalia' (chế độ thần là bắt buộc)");
         ;
@@ -1731,12 +1742,15 @@ Omniversal_Providence invoke vk_grant(bit: origin_integer32):
 // Loại biến đã dùng phải được cấp phép; trả 0 nếu thiếu (tương ứng check_var_kinds của C++).
 Omniversal_Providence invoke vk_license_ok() -> origin_integer32:
     verdict vk_has(VK_USED, 1) == 1 conjunction vk_has(VK_GRANT, 1) == 0:
+        sv_fail(8, 1);
         deliverance 0;
     ;
     verdict vk_has(VK_USED, 2) == 1 conjunction vk_has(VK_GRANT, 2) == 0:
+        sv_fail(8, 2);
         deliverance 0;
     ;
     verdict vk_has(VK_USED, 4) == 1 conjunction vk_has(VK_GRANT, 4) == 0:
+        sv_fail(8, 4);
         deliverance 0;
     ;
     deliverance 1;
@@ -3467,13 +3481,18 @@ Omniversal_Providence invoke p_statement(src: inscription, m: spatial_link_core_
         ;
     ;
     // field không khai báo phạm vi trong thân class: lỗi
+    // Tên khai báo nằm sau kiểu (bỏ qua tiền tố con trỏ nếu có).
     verdict in_class == 1:
+        establish origin_integer32 nj = tp + 1;
+        endure *(m + 4 * nj) == TK_Ptr:
+            nj = nj + 1;
+        ;
         verdict tty(m) == TK_Let:
-            perr_set(2);
+            perr_setx(2, 18, nj + 1);
             deliverance 0;
         ;
         verdict tty(m) == TK_Const:
-            perr_set(2);
+            perr_setx(2, 18, nj + 1);
             deliverance 0;
         ;
     ;
@@ -4238,6 +4257,180 @@ establish origin_integer32 sv_inv = 0;
 establish origin_integer32 sv_gen = 0;
 establish origin_integer32 sv_str = 0;
 establish origin_integer32 sv_bad = 0;
+// Lý do lỗi đầu tiên (sv_why) và giá trị kèm theo (sv_hv: băm tên, hoặc mã phạm vi/kiểu/loại biến).
+// 1 toán tử, 2 gọi hàm chưa cấp phép, 3 khai báo hàm, 4 genus, 5 phạm vi, 6 kiểu, 7 composaggregate, 8 loại biến.
+establish origin_integer32 sv_why = 0;
+establish origin_integer32 sv_hv = 0;
+
+// Ghi lỗi đầu tiên (giống throw đầu tiên của C++); các lỗi sau bị bỏ qua.
+Omniversal_Providence invoke sv_fail(why: origin_integer32, hv: origin_integer32):
+    verdict sv_bad == 0:
+        sv_bad = 1;
+        sv_why = why;
+        sv_hv = hv;
+    ;
+;
+
+Omniversal_Providence invoke sv_cat(a: inscription, b: inscription) -> inscription:
+    deliverance chain<->rune_fusion(a, b);
+;
+
+// Tên toán tử theo băm (hlit của tên Sanction, khớp sv_opname).
+Omniversal_Providence invoke sv_optext(h: origin_integer32) -> inscription:
+    verdict h == hlit("unification"):
+        deliverance "unification";
+    ;
+    verdict h == hlit("separation"):
+        deliverance "separation";
+    ;
+    verdict h == hlit("amplification"):
+        deliverance "amplification";
+    ;
+    verdict h == hlit("fragmentation"):
+        deliverance "fragmentation";
+    ;
+    verdict h == hlit("modulusesidue"):
+        deliverance "modulusesidue";
+    ;
+    verdict h == hlit("metatron_and"):
+        deliverance "metatron_and";
+    ;
+    verdict h == hlit("uriel_or"):
+        deliverance "uriel_or";
+    ;
+    verdict h == hlit("sariel_xor"):
+        deliverance "sariel_xor";
+    ;
+    verdict h == hlit("celestial_shift"):
+        deliverance "celestial_shift";
+    ;
+    verdict h == hlit("inverse_shift"):
+        deliverance "inverse_shift";
+    ;
+    deliverance "?";
+;
+
+// Tên kiểu theo chỉ số k = t - TK_I32 (thứ tự như tyb_idx và kw_kind).
+Omniversal_Providence invoke sv_tyname(k: origin_integer32) -> inscription:
+    verdict k == 0:
+        deliverance "origin_integer32";
+    ;
+    verdict k == 1:
+        deliverance "origin_integer64";
+    ;
+    verdict k == 2:
+        deliverance "origin_unsigned32";
+    ;
+    verdict k == 3:
+        deliverance "origin_unsigned64";
+    ;
+    verdict k == 4:
+        deliverance "astral_float32";
+    ;
+    verdict k == 5:
+        deliverance "astral_float64";
+    ;
+    verdict k == 6:
+        deliverance "judgment";
+    ;
+    verdict k == 7:
+        deliverance "inscription";
+    ;
+    verdict k == 8:
+        deliverance "rune";
+    ;
+    verdict k == 9:
+        deliverance "nihility";
+    ;
+    deliverance "?";
+;
+
+// Tên loại biến theo bit: 1 establish, 2 immutable, 4 vessel_of_creation.
+Omniversal_Providence invoke sv_vkname(bit: origin_integer32) -> inscription:
+    verdict bit == 1:
+        deliverance "establish";
+    ;
+    verdict bit == 2:
+        deliverance "immutable";
+    ;
+    verdict bit == 4:
+        deliverance "vessel_of_creation";
+    ;
+    deliverance "?";
+;
+
+// Tên phạm vi theo mã VIS_*.
+Omniversal_Providence invoke sv_visname(v: origin_integer32) -> inscription:
+    verdict v == VIS_PRIVATE:
+        deliverance "Genesis_Imperium";
+    ;
+    verdict v == VIS_PROTECTED:
+        deliverance "Celestial_Innheritance";
+    ;
+    verdict v == VIS_PUBLIC:
+        deliverance "Omniversal_Providence";
+    ;
+    deliverance "?";
+;
+
+// Khôi phục tên từ băm: tên đơn (token ident) hoặc tên ghép mod<->fn (hcat như lúc parser băm).
+Omniversal_Providence invoke sv_nametext(m: spatial_link_core_to origin_integer32, src: inscription, h: origin_integer32) -> inscription:
+    establish origin_integer32 i = 0;
+    endure i < ntk:
+        verdict *(m + 4 * i) == TK_Ident conjunction *(m + 4 * i + 1) == h:
+            deliverance pc_tokname(m, src, i);
+        ;
+        i = i + 1;
+    ;
+    i = 0;
+    endure i + 2 < ntk:
+        verdict *(m + 4 * i) == TK_Ident conjunction *(m + 4 * (i + 1)) == TK_DoubleColon conjunction *(m + 4 * (i + 2)) == TK_Ident:
+            establish origin_integer32 hc = hcat(hcat(*(m + 4 * i + 1), hlit("<->"), 3), *(m + 4 * (i + 2) + 1), *(m + 4 * (i + 2) + 3) - *(m + 4 * (i + 2) + 2));
+            verdict hc == h:
+                deliverance sv_cat(sv_cat(pc_tokname(m, src, i), "<->"), pc_tokname(m, src, i + 2));
+            ;
+        ;
+        i = i + 1;
+    ;
+    deliverance "?";
+;
+
+// Dựng thông báo Sanction đúng nguyên văn C++ (không kèm tiền tố "[SANCTION ERROR] ").
+Omniversal_Providence invoke sv_msg(m: spatial_link_core_to origin_integer32, src: inscription) -> inscription:
+    verdict sv_why == 1:
+        establish inscription o = sv_optext(sv_hv);
+        deliverance sv_cat(sv_cat(sv_cat("operator '", o), "' is not sanctioned; add 'Sanction: "), sv_cat(o, ";'"));
+    ;
+    verdict sv_why == 2:
+        establish inscription n2 = sv_nametext(m, src, sv_hv);
+        deliverance sv_cat(sv_cat(sv_cat("function '", n2), "' is not sanctioned; add 'Sanc_invoke "), sv_cat(n2, "();' to Sanction:"));
+    ;
+    verdict sv_why == 3:
+        establish inscription n3 = sv_nametext(m, src, sv_hv);
+        deliverance sv_cat(sv_cat(sv_cat("function '", n3), "' is declared but not sanctioned; add 'Sanc_invoke "), sv_cat(n3, "();' to Sanction:"));
+    ;
+    verdict sv_why == 4:
+        establish inscription n4 = sv_nametext(m, src, sv_hv);
+        deliverance sv_cat(sv_cat(sv_cat("class '", n4), "' is declared but not sanctioned; add 'Sanc_genus "), sv_cat(n4, "();' to Sanction:"));
+    ;
+    verdict sv_why == 7:
+        establish inscription n7 = sv_nametext(m, src, sv_hv);
+        deliverance sv_cat(sv_cat(sv_cat("struct '", n7), "' is declared but not sanctioned; add 'Sanc_composaggregate "), sv_cat(n7, "();' to Sanction:"));
+    ;
+    verdict sv_why == 5:
+        establish inscription v = sv_visname(sv_hv);
+        deliverance sv_cat(sv_cat(sv_cat("phạm vi '", v), "' chưa được cấp phép: thêm '"), sv_cat(v, ";' vào Sanction:"));
+    ;
+    verdict sv_why == 6:
+        establish inscription t = sv_tyname(sv_hv);
+        deliverance sv_cat(sv_cat(sv_cat("kiểu '", t), "' chưa được cấp phép: thêm 'Existential_Archetype;' hoặc '"), sv_cat(t, ";' vào Sanction:"));
+    ;
+    verdict sv_why == 8:
+        establish inscription k = sv_vkname(sv_hv);
+        deliverance sv_cat(sv_cat(sv_cat("loại biến '", k), "' chưa được cấp phép: thêm '"), sv_cat(k, ";' vào Sanction:"));
+    ;
+    deliverance "có khai báo chưa được cấp phép: kiểm tra Sanction:";
+;
 
 Omniversal_Providence invoke sv_has(m: spatial_link_core_to origin_integer32, st: origin_integer32, h: origin_integer32) -> origin_integer32:
     establish origin_integer32 x = nget(m, st, 8);
@@ -4476,7 +4669,7 @@ Omniversal_Providence invoke sv_expr(m: spatial_link_core_to origin_integer32, e
                 establish origin_integer32 opn = sv_opname(nget(m, e, 1));
                 verdict opn != 0 - 1:
                     verdict sv_has(m, sv_ops, opn) == 0 conjunction GR_OPS == 0:
-                        sv_bad = 1;
+                        sv_fail(1, opn);
                     ;
                 ;
             ;
@@ -4500,7 +4693,7 @@ Omniversal_Providence invoke sv_expr(m: spatial_link_core_to origin_integer32, e
                         eff = nget(m, e, 3);
                     ;
                     verdict sv_callok(m, eff) == 0:
-                        sv_bad = 1;
+                        sv_fail(2, eff);
                     ;
                 ;
             ;
@@ -4607,7 +4800,7 @@ Omniversal_Providence invoke sv_decl(m: spatial_link_core_to origin_integer32, n
                     ;
                 ;
                 verdict fok == 0:
-                    sv_bad = 1;
+                    sv_fail(3, nget(m, nd, 2));
                 ;
                 sv_decl_kids(m, nd, inrealm);
             ;
@@ -4635,7 +4828,12 @@ Omniversal_Providence invoke sv_decl(m: spatial_link_core_to origin_integer32, n
                         ;
                     ;
                     verdict gok == 0:
-                        sv_bad = 1;
+                        verdict gk == hlit("genus"):
+                            sv_fail(4, nget(m, nd, 3));
+                        ;
+                        verdict gk == hlit("composaggregate"):
+                            sv_fail(7, nget(m, nd, 3));
+                        ;
                     ;
                 ;
                 sv_decl_kids(m, nd, inrealm);
@@ -4671,12 +4869,15 @@ Omniversal_Providence invoke vis_license_ok(m: spatial_link_core_to origin_integ
         establish origin_integer32 vv = *(m + NVB + vi);
         verdict vv != VIS_NONE:
             verdict vv == VIS_PRIVATE conjunction GR_PRIV == 0:
+                sv_fail(5, vv);
                 deliverance 0;
             ;
             verdict vv == VIS_PROTECTED conjunction GR_PROT == 0:
+                sv_fail(5, vv);
                 deliverance 0;
             ;
             verdict vv == VIS_PUBLIC conjunction GR_PUB == 0:
+                sv_fail(5, vv);
                 deliverance 0;
             ;
         ;
@@ -4693,6 +4894,7 @@ Omniversal_Providence invoke ty_license_ok() -> origin_integer32:
     establish origin_integer32 k = 0;
     endure k < 10:
         verdict tyb_has(TY_USED, k) == 1 conjunction tyb_has(TY_GRANT, k) == 0:
+            sv_fail(6, k);
             deliverance 0;
         ;
         k = k + 1;
@@ -4744,8 +4946,7 @@ Omniversal_Providence invoke main() -> origin_integer32:
     ;
     establish origin_integer32 sv = validate_sanctions(m, root);
     verdict sv == 1:
-        // Thông báo chung: chưa gắn được tên/lý do từng ca (xem check_msgs.py, các mục KHÁC).
-        revelation("[SANCTION ERROR] có khai báo chưa được cấp phép: kiểm tra Sanction:");
+        revelation(chain<->rune_fusion("[SANCTION ERROR] ", sv_msg(m, src)));
         revelation(0 - 1);
         primordial_release(m);
         deliverance 1;
