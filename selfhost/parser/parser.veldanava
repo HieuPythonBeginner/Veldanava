@@ -481,6 +481,7 @@ Omniversal_Providence invoke lex_all(src: inscription, n: origin_integer32, m: s
             deliverance 0 - 1;
         ;
         verdict ntk >= TMAX:
+            perr_set(4);
             deliverance 0 - 1;
         ;
         establish origin_integer32 hs0 = ts;
