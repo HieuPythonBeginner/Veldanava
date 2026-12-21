@@ -357,8 +357,12 @@ public:
                 funcs.push_back(s);
             }
         }
-        if (funcs_.find("main") == funcs_.end()) {
-            throw std::runtime_error("native: không có hàm main");
+        // Không có main: lệnh cấp cao nhất là thân của main ngầm (giống VM). Có main: lệnh cấp cao nhất bị bỏ qua.
+        const bool has_main = funcs_.find("main") != funcs_.end();
+        if (!has_main) {
+            add_func("main", {}, "nihility", nullptr, prog_);
+            toplevel_node_ = prog_;
+            funcs.push_back(prog_);
         }
 
         for (auto& stmt : prog_->statements) {
@@ -388,7 +392,11 @@ public:
                 case ast::NodeKind::InitializeHeavenStmt:
                     fail(s, "lệnh top-level này chưa được hỗ trợ khi biên dịch native");
                 default:
-                    // Giống VM: lệnh top-level nằm sau bước gọi main nên không bao giờ chạy.
+                    if (!has_main) {
+                        toplevel_stmts_.push_back(s);  // thân main ngầm
+                        break;
+                    }
+                    // Giống VM: có main thì lệnh top-level không chạy.
                     std::cerr << "[native] warning: lệnh top-level dòng " << s->line
                               << " bị bỏ qua (VM cũng không thực thi)\n";
                     break;
@@ -397,6 +405,7 @@ public:
 
         // Nhãn runtime cấp trước để mọi nơi (kể cả hàm người dùng) có thể nhảy tới.
         L_print_int_ = a_.new_label();
+        L_print_int_err_ = a_.new_label();
         L_print_uint_ = a_.new_label();
         L_raw_alloc_ = a_.new_label();
         L_raw_free_ = a_.new_label();
@@ -408,6 +417,13 @@ public:
         L_pack_ = a_.new_label();
         L_write_all_ = a_.new_label();
         L_read_line_ = a_.new_label();
+        if (target_ == Target::LinuxX64) {
+            for (long* v : {&linux_heap_ptr_, &linux_heap_end_, &linux_hdr_ptr_, &linux_hdr_base_, &linux_hdr_end_,
+                            &linux_free_head_}) {
+                *v = bss_next_;
+                bss_next_ += 8;
+            }
+        }
         if (target_ == Target::BareMetalX64) {
             bare_free_head_ = bss_next_;
             bss_next_ += 8;
@@ -517,6 +533,8 @@ private:
         std::vector<std::pair<std::string, std::string>> fields;  // theo thứ tự khai báo
         std::map<std::string, int> index;
     };
+    ast::Node* toplevel_node_ = nullptr;             // nút đại diện cho main ngầm (nếu không có main)
+    std::vector<ast::Node*> toplevel_stmts_;         // lệnh cấp cao nhất, là thân main ngầm
     struct Func {
         int label;
         std::vector<std::pair<std::string, std::string>> params;
@@ -538,6 +556,10 @@ private:
     int L_win_argv_ = -1;   // Windows: tách GetCommandLineA thành khối kiểu argv (lần gọi đầu)
     long argv_flag_ = 0;    // Windows: ô BSS đánh dấu đã tách đối số
     long bare_heap_ptr_ = 0, bare_heap_base_ = 0, bare_heap_end_ = 0, bare_stack_top_ = 0, bare_free_head_ = 0;
+    // Heap Linux (BSS): vùng dữ liệu (bump + danh sách trống cùng kích thước) và vùng header (bump, không dùng lại).
+    long linux_heap_ptr_ = 0, linux_heap_end_ = 0, linux_hdr_ptr_ = 0, linux_hdr_base_ = 0, linux_hdr_end_ = 0,
+         linux_free_head_ = 0;
+    int L_print_int_err_ = -1;                                             // in số ra stderr
     long bss_next_ = static_cast<long>(kGlobalsBase);  // đầu vùng trống tiếp theo trong BSS
     int hidden_id_ = 0;
     std::string cur_ret_;
@@ -941,7 +963,7 @@ private:
         bytes({0x50});                 // push rax
     }
     // Kiểm tra truy cập i32 qua con trỏ (rax = địa chỉ, rdx = mô tả). Không làm hỏng rcx, rdx, rax.
-    void check_access() {
+    void check_access(const char* op = nullptr) {
         int ok1 = a_.new_label();
         int ok2 = a_.new_label();
         int ok3 = a_.new_label();
@@ -952,12 +974,12 @@ private:
         bytes({0x4C, 0x8B, 0x02});  // mov r8, [rdx]        (lo)
         bytes({0x4C, 0x39, 0xC0});  // cmp rax, r8
         a_.jcc(0x83, ok2);          // jae: addr >= lo
-        die_with("runtime error: con trỏ truy cập ngoài vùng hợp lệ (out of bounds)");
+        emit_bounds_fail(op);
         a_.bind(ok2);
         bytes({0x4C, 0x8D, 0x40, 0x04});  // lea r8, [rax+4]
         bytes({0x4C, 0x3B, 0x42, 0x08});  // cmp r8, [rdx+8]      (hi)
         a_.jcc(0x86, ok3);                // jbe: addr+4 <= hi
-        die_with("runtime error: con trỏ truy cập ngoài vùng hợp lệ (out of bounds)");
+        emit_bounds_fail(op);
         a_.bind(ok3);
     }
 
@@ -996,6 +1018,51 @@ private:
         a_.write_stdout(a_.data_string(s), s.size());
     }
     // Lỗi runtime: ghi msg ra stderr và thoát mã 1. Không quay lại.
+    // Ghi chuỗi ra stderr. Hủy rax, rcx, rdx, rsi, rdi, r11.
+    void write_err(const std::string& s) {
+        if (s.empty()) return;
+        a_.lea_rsi_data(a_.data_string(s));
+        bytes({0xBA});  // mov edx, len
+        a_.imm32(static_cast<std::int32_t>(s.size()));
+        sys_nr(Sys::Write);
+        bytes({0xBF, 0x02, 0x00, 0x00, 0x00});  // mov edi, 2 (stderr)
+        sys_insn(Sys::Write);
+    }
+
+    // Thoát mã 1 với thông báo: prefix + rax + middle + rcx + "\n" (rax, rcx là số có dấu).
+    void die_index(const std::string& prefix, const std::string& middle) {
+        bytes({0x50, 0x51});                      // push rax (chỉ số); push rcx (độ dài)
+        write_err(prefix);
+        bytes({0x48, 0x8B, 0x44, 0x24, 0x08});    // mov rax, [rsp+8]
+        a_.call(L_print_int_err_);
+        write_err(middle);
+        bytes({0x48, 0x8B, 0x04, 0x24});          // mov rax, [rsp]
+        a_.call(L_print_int_err_);
+        write_err("\n");
+        sys_nr(Sys::Exit);
+        bytes({0xBF, 0x01, 0x00, 0x00, 0x00});    // mov edi, 1
+        sys_insn(Sys::Exit);
+    }
+
+    // Truy cập ngoài vùng (rdx = mô tả {lo, hi}, rcx = chỉ số nếu có op). Mô tả đã giải phóng có lo = 1, hi = 0.
+    void emit_bounds_fail(const char* op) {
+        int not_freed = a_.new_label();
+        bytes({0x48, 0x83, 0x3A, 0x01});          // cmp qword [rdx], 1
+        a_.jcc(0x85, not_freed);                  // jne
+        die_with(op ? "runtime error: " + std::string(op) + ": use after free of heap block"
+                    : std::string("runtime error: con trỏ dùng sau khi giải phóng (use after free)"));
+        a_.bind(not_freed);
+        if (!op) {
+            die_with("runtime error: con trỏ truy cập ngoài vùng hợp lệ (out of bounds)");
+            return;
+        }
+        bytes({0x48, 0x89, 0xC8});                // mov rax, rcx (chỉ số)
+        bytes({0x48, 0x8B, 0x4A, 0x08});          // mov rcx, [rdx+8] (hi)
+        bytes({0x48, 0x2B, 0x0A});                // sub rcx, [rdx]   (lo)
+        bytes({0x48, 0xC1, 0xE9, 0x02});          // shr rcx, 2 (độ dài tính theo phần tử i32)
+        die_index("runtime error: " + std::string(op) + " index ", " out of bounds for heap block of length ");
+    }
+
     void die_with(const std::string& msg) {
         std::string full = msg + "\n";
         a_.lea_rsi_data(a_.data_string(full));
@@ -1035,6 +1102,10 @@ private:
     }
 
     const std::string& func_name(const ast::Node* s) {
+        if (s == toplevel_node_) {
+            static const std::string kMain = "main";
+            return kMain;
+        }
         auto q = qual_names_.find(s);
         if (q != qual_names_.end()) return q->second;
         return s->kind == ast::NodeKind::FuncDef ? static_cast<const ast::FuncDefNode*>(s)->name
@@ -1170,8 +1241,13 @@ private:
 
     void gen_function(ast::Node* s) {
         const Func& f = funcs_[func_name(s)];
-        ast::Node* body = s->kind == ast::NodeKind::FuncDef ? static_cast<ast::FuncDefNode*>(s)->body.get()
-                                                            : static_cast<ast::GenesisDeclNode*>(s)->body.get();
+        ast::Node* body = nullptr;
+        if (s == toplevel_node_) {
+            body = nullptr;  // thân là toplevel_stmts_
+        } else {
+            body = s->kind == ast::NodeKind::FuncDef ? static_cast<ast::FuncDefNode*>(s)->body.get()
+                                                     : static_cast<ast::GenesisDeclNode*>(s)->body.get();
+        }
         cur_line_ = s->line;
         a_.bind(f.label);
         bytes({0x55});                    // push rbp
@@ -1237,7 +1313,11 @@ private:
             }
         }
 
-        if (body) stmt(body);
+        if (s == toplevel_node_) {
+            for (ast::Node* t : toplevel_stmts_) stmt(t);
+        } else if (body) {
+            stmt(body);
+        }
 
         bytes({0x31, 0xC0});  // xor eax, eax (trả 0 nếu không return)
         bytes({0x31, 0xD2});  // xor edx, edx (mô tả con trỏ = 0)
@@ -1591,7 +1671,12 @@ private:
         }
         int ok = a_.new_label();
         a_.jcc(0x82, ok);                                // jb: chỉ số không âm và < len
-        die_with("runtime error: array index out of bounds");
+        if (!l->dyn) {
+            bytes({0x48, 0xC7, 0xC1});                   // mov rcx, len
+            a_.imm32(static_cast<std::int32_t>(l->len));
+        }
+        bytes({0x48, 0x89, 0xD0});                       // mov rax, rdx (chỉ số)
+        die_index("runtime error: index ", " out of bounds for array of length ");
         a_.bind(ok);
         if (l->global) {
             a_.rip_bss({0x48, 0x8D, 0x05}, static_cast<std::size_t>(l->disp));  // lea rax, [rip+bss]
@@ -3208,7 +3293,7 @@ private:
             bytes({0x58});                            // pop rax (địa chỉ gốc)
             bytes({0x5A});                            // pop rdx (mô tả)
             bytes({0x48, 0x8D, 0x04, 0x88});          // lea rax, [rax+rcx*4]
-            check_access();
+            check_access("akashic_read");
             bytes({0x48, 0x63, 0x00});                // movsxd rax, dword [rax]
             out = "origin_integer32";
             return true;
@@ -3229,7 +3314,7 @@ private:
         bytes({0x58});                                            // pop rax (địa chỉ gốc)
         bytes({0x5A});                                            // pop rdx (mô tả)
         bytes({0x48, 0x8D, 0x04, 0x88});                          // lea rax, [rax+rcx*4]
-        check_access();
+        check_access("mem_set");
         bytes({0x89, 0x30});                                      // mov [rax], esi
         bytes({0x31, 0xC0});                                      // xor eax, eax (kết quả 0)
         out = "nihility";
@@ -3280,8 +3365,13 @@ private:
     // ------------------------------------------------------- runtime ----
 
     void emit_print_int() {
-        // Vào: rax = giá trị. In số thập phân (không xuống dòng).
-        a_.bind(L_print_int_);
+        emit_print_int_fd(L_print_int_, 1);
+        emit_print_int_fd(L_print_int_err_, 2);
+    }
+
+    // In số có dấu (không xuống dòng) ra fd 1 hoặc 2. Vào: rax = giá trị.
+    void emit_print_int_fd(int label, std::uint8_t fd) {
+        a_.bind(label);
         bytes({0x48, 0x81, 0xEC});  // sub rsp, 32
         a_.imm32(32);
         bytes({0x45, 0x31, 0xC9});  // xor r9d, r9d (cờ dấu)
@@ -3314,7 +3404,7 @@ private:
         bytes({0x48, 0x8D, 0x54, 0x24, 0x20});  // lea rdx, [rsp+32]
         bytes({0x48, 0x29, 0xF2});              // sub rdx, rsi
         sys_nr(Sys::Write);  // mov eax, 1
-        bytes({0xBF, 0x01, 0x00, 0x00, 0x00});  // mov edi, 1
+        bytes({0xBF, fd, 0x00, 0x00, 0x00});  // mov edi, fd
         sys_insn(Sys::Write);                    // syscall
         bytes({0x48, 0x81, 0xC4});              // add rsp, 32
         a_.imm32(32);
@@ -3416,24 +3506,97 @@ private:
             test_rax();
             a_.jcc(0x84, oom);                          // jz: VirtualAlloc lỗi trả NULL
         } else {
+            // Linux: dữ liệu lấy từ danh sách trống cùng kích thước, nếu không có thì bump từ vùng dữ liệu.
+            // Header luôn lấy mới từ vùng header (không dùng lại) nên con trỏ tới khối đã giải phóng
+            // luôn trỏ tới header có lo = 1: phát hiện được use-after-free.
             bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax
-            bytes({0x48, 0x81, 0xC6});                  // add rsi, 4127 (= 4095 + 32, làm tròn trang)
-            a_.imm32(4127);
-            bytes({0x48, 0x81, 0xE6});                  // and rsi, -4096
-            a_.imm32(-4096);
-            bytes({0x31, 0xFF});                        // xor edi, edi
-            bytes({0xBA});                              // mov edx, 3 (PROT_READ|PROT_WRITE)
-            a_.imm32(3);
-            bytes({0x41, 0xBA});                        // mov r10d, 0x22 (MAP_PRIVATE|MAP_ANONYMOUS)
-            a_.imm32(0x22);
-            bytes({0x49, 0xC7, 0xC0});                  // mov r8, -1
-            a_.imm32(-1);
-            bytes({0x45, 0x31, 0xC9});                  // xor r9d, r9d
-            sys_nr(Sys::Mmap);                              // mov eax, 9 (mmap); rsi giữ nguyên qua syscall
-            sys_insn(Sys::Mmap);                        // syscall
-            bytes({0x48, 0x3D});                        // cmp rax, -4095
-            a_.imm32(-4095);
-            a_.jcc(0x83, oom);                          // jae: lỗi mmap
+            bytes({0x48, 0x81, 0xC6});                  // add rsi, 15
+            a_.imm32(15);
+            bytes({0x48, 0x81, 0xE6});                  // and rsi, -16 (kích thước dữ liệu)
+            a_.imm32(-16);
+            int scan = a_.new_label(), found = a_.new_label(), mid = a_.new_label(), gotd = a_.new_label();
+            int bump = a_.new_label(), have = a_.new_label(), hdr = a_.new_label();
+            a_.rip_bss({0x4C, 0x8B, 0x05}, static_cast<std::size_t>(linux_free_head_));  // mov r8, [free_head]
+            bytes({0x31, 0xFF});                        // xor edi, edi (node trước)
+            a_.bind(scan);
+            bytes({0x4D, 0x85, 0xC0});                  // test r8, r8
+            a_.jcc(0x84, bump);                         // jz: không có khối đủ cỡ
+            bytes({0x49, 0x8B, 0x40, 0x08});            // mov rax, [r8+8] (kích thước)
+            bytes({0x48, 0x39, 0xF0});                  // cmp rax, rsi
+            a_.jcc(0x84, found);                        // je
+            bytes({0x4C, 0x89, 0xC7});                  // mov rdi, r8
+            bytes({0x4D, 0x8B, 0x00});                  // mov r8, [r8] (kế tiếp)
+            a_.jmp(scan);
+            a_.bind(found);
+            bytes({0x49, 0x8B, 0x00});                  // mov rax, [r8] (kế tiếp)
+            bytes({0x48, 0x85, 0xFF});                  // test rdi, rdi
+            a_.jcc(0x85, mid);                          // jnz
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_free_head_));  // mov [free_head], rax
+            a_.jmp(gotd);
+            a_.bind(mid);
+            bytes({0x48, 0x89, 0x07});                  // mov [rdi], rax
+            a_.bind(gotd);
+            bytes({0x4C, 0x89, 0xC0});                  // mov rax, r8 (địa chỉ dữ liệu)
+            a_.jmp(hdr);
+            a_.bind(bump);
+            a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(linux_heap_ptr_));  // mov rax, [ptr]
+            bytes({0x48, 0x85, 0xC0});                  // test rax, rax
+            a_.jcc(0x85, have);                         // jnz: đã có vùng
+            // Lần đầu: vùng dữ liệu 3 GiB và vùng header 1 GiB (NORESERVE).
+            bytes({0x56});                              // push rsi
+            for (int k = 0; k < 2; ++k) {
+                const std::uint64_t size = k == 0 ? (3ull << 30) : (1ull << 30);
+                bytes({0x48, 0xBE});                    // mov rsi, size (imm64)
+                for (int b = 0; b < 8; ++b) bytes({static_cast<std::uint8_t>(size >> (8 * b))});
+                bytes({0x31, 0xFF});                    // xor edi, edi
+                bytes({0xBA});                          // mov edx, 3 (PROT_READ|PROT_WRITE)
+                a_.imm32(3);
+                bytes({0x41, 0xBA});                    // mov r10d, MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE
+                a_.imm32(0x4022);
+                bytes({0x49, 0xC7, 0xC0});              // mov r8, -1
+                a_.imm32(-1);
+                bytes({0x45, 0x31, 0xC9});              // xor r9d, r9d
+                sys_nr(Sys::Mmap);
+                sys_insn(Sys::Mmap);
+                bytes({0x48, 0x3D});                    // cmp rax, -4095
+                a_.imm32(-4095);
+                a_.jcc(0x83, oom);                      // jae: lỗi mmap
+                if (k == 0) {
+                    a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_heap_ptr_));  // mov [ptr], rax
+                    bytes({0x48, 0xB9});                // mov rcx, size
+                    for (int b = 0; b < 8; ++b) bytes({static_cast<std::uint8_t>(size >> (8 * b))});
+                    bytes({0x48, 0x01, 0xC1});          // add rcx, rax
+                    a_.rip_bss({0x48, 0x89, 0x0D}, static_cast<std::size_t>(linux_heap_end_));  // mov [end], rcx
+                } else {
+                    a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_hdr_ptr_));   // mov [hdr_ptr], rax
+                    a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_hdr_base_));  // mov [hdr_base], rax
+                    bytes({0x48, 0xB9});                // mov rcx, size
+                    for (int b = 0; b < 8; ++b) bytes({static_cast<std::uint8_t>(size >> (8 * b))});
+                    bytes({0x48, 0x01, 0xC1});          // add rcx, rax
+                    a_.rip_bss({0x48, 0x89, 0x0D}, static_cast<std::size_t>(linux_hdr_end_));   // mov [hdr_end], rcx
+                }
+            }
+            bytes({0x5E});                              // pop rsi
+            a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(linux_heap_ptr_));  // mov rax, [ptr]
+            a_.bind(have);
+            bytes({0x48, 0x8D, 0x14, 0x30});            // lea rdx, [rax+rsi]
+            a_.rip_bss({0x48, 0x3B, 0x15}, static_cast<std::size_t>(linux_heap_end_));  // cmp rdx, [end]
+            a_.jcc(0x87, oom);                          // ja: hết vùng dữ liệu
+            a_.rip_bss({0x48, 0x89, 0x15}, static_cast<std::size_t>(linux_heap_ptr_));  // mov [ptr], rdx
+            a_.bind(hdr);
+            a_.rip_bss({0x48, 0x8B, 0x15}, static_cast<std::size_t>(linux_hdr_ptr_));   // mov rdx, [hdr_ptr]
+            bytes({0x4C, 0x8D, 0x52, 0x20});            // lea r10, [rdx+32]
+            a_.rip_bss({0x4C, 0x3B, 0x15}, static_cast<std::size_t>(linux_hdr_end_));   // cmp r10, [hdr_end]
+            a_.jcc(0x87, oom);                          // ja: hết vùng header
+            a_.rip_bss({0x4C, 0x89, 0x15}, static_cast<std::size_t>(linux_hdr_ptr_));   // mov [hdr_ptr], r10
+            bytes({0x48, 0x89, 0x02});                  // mov [rdx], rax        (lo = dữ liệu)
+            bytes({0x48, 0x8B, 0x0C, 0x24});            // mov rcx, [rsp]        (số byte yêu cầu)
+            bytes({0x4C, 0x8D, 0x0C, 0x08});            // lea r9, [rax+rcx]
+            bytes({0x4C, 0x89, 0x4A, 0x08});            // mov [rdx+8], r9       (hi)
+            bytes({0x4C, 0x8D, 0x4E, 0x20});            // lea r9, [rsi+32]
+            bytes({0x4C, 0x89, 0x4A, 0x10});            // mov [rdx+16], r9      (tổng = dữ liệu + 32)
+            bytes({0x59});                              // pop rcx (bỏ số byte yêu cầu)
+            bytes({0xC3});                              // ret: rax = dữ liệu, rdx = header
         }
         bytes({0x59});                              // pop rcx (số byte yêu cầu)
         bytes({0x4C, 0x8D, 0x48, 0x20});            // lea r9, [rax+32]
@@ -3466,6 +3629,28 @@ private:
         int unmap = a_.new_label();
         test_rax();
         a_.jcc(0x84, ret);                          // jz
+        if (target_ == Target::LinuxX64) {
+            // Linux: header nằm trong vùng header (không dùng lại). Kiểm tra header hợp lệ và còn sống
+            // (lo == địa chỉ), đánh dấu đã giải phóng (lo = 1, hi = 0) rồi đưa khối dữ liệu vào danh sách trống.
+            bytes({0x49, 0x89, 0xD0});              // mov r8, rdx (header)
+            a_.rip_bss({0x48, 0x3B, 0x15}, static_cast<std::size_t>(linux_hdr_base_));  // cmp rdx, [hdr_base]
+            a_.jcc(0x82, bad);                      // jb
+            a_.rip_bss({0x48, 0x3B, 0x15}, static_cast<std::size_t>(linux_hdr_ptr_));   // cmp rdx, [hdr_ptr]
+            a_.jcc(0x83, bad);                      // jae
+            bytes({0x49, 0x3B, 0x00});              // cmp rax, [r8] (đã giải phóng thì lo = 1 ≠ rax)
+            a_.jcc(0x85, bad);                      // jne
+            bytes({0x49, 0xC7, 0x00});              // mov qword [r8], 1
+            a_.imm32(1);
+            bytes({0x49, 0xC7, 0x40, 0x08});        // mov qword [r8+8], 0
+            a_.imm32(0);
+            bytes({0x49, 0x8B, 0x48, 0x10});        // mov rcx, [r8+16] (tổng)
+            bytes({0x48, 0x83, 0xE9, 0x20});        // sub rcx, 32 (kích thước dữ liệu)
+            bytes({0x48, 0x89, 0x48, 0x08});        // mov [rax+8], rcx (kích thước khối trống)
+            a_.rip_bss({0x48, 0x8B, 0x0D}, static_cast<std::size_t>(linux_free_head_));  // mov rcx, [free_head]
+            bytes({0x48, 0x89, 0x08});              // mov [rax], rcx (kế tiếp)
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_free_head_));  // mov [free_head], rax
+            a_.jmp(ret);
+        } else {
         bytes({0x49, 0x89, 0xD0});                  // mov r8, rdx       (header)
         bytes({0x31, 0xD2});                        // xor edx, edx      (prev)
         a_.rip_bss({0x48, 0x8B, 0x3D}, kHeapHead);  // mov rdi, [heap_head]
@@ -3498,6 +3683,7 @@ private:
         } else {
             sys_nr(Sys::Munmap);      // mov eax, 11 (munmap)
             sys_insn(Sys::Munmap);                        // syscall
+        }
         }
         a_.bind(ret);
         bytes({0xC3});
