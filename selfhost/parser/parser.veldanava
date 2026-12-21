@@ -5171,12 +5171,13 @@ Omniversal_Providence invoke validate_sanctions(m: spatial_link_core_to origin_i
     sv_str = mk(m, KSTR, 0, 0);
     sv_bad = 0;
     sv_collect(m, root);
-    sv_decl(m, root, 0);
-    sv_stmt(m, root);
-    // Mỗi hàm *_license_ok đã tự ghi lý do qua sv_fail khi thất bại.
+    // Thứ tự như C++ validate_sanctions: phạm vi, kiểu, loại biến, rồi hàm/genus, rồi câu lệnh.
+    // Mỗi hàm *_license_ok đã tự ghi lý do qua sv_fail khi thất bại (giữ lỗi đầu tiên).
     vis_license_ok(m);
     ty_license_ok();
     vk_license_ok();
+    sv_decl(m, root, 0);
+    sv_stmt(m, root);
     deliverance sv_bad;
 ;
 
@@ -5208,21 +5209,18 @@ Omniversal_Providence invoke main() -> origin_integer32:
     establish origin_integer32 lx = lex_all(src, n, m);
     verdict lx < 0:
         pc_report(m, src);
-        revelation(0 - 1);
         primordial_release(m);
         deliverance 2;
     ;
     establish origin_integer32 root = p_program(src, m);
     verdict perr != 0:
         pc_report(m, src);
-        revelation(0 - 1);
         primordial_release(m);
         deliverance 2;
     ;
     establish origin_integer32 sv = validate_sanctions(m, root);
     verdict sv == 1:
         revelation(chain<->rune_fusion("[SANCTION ERROR] ", sv_msg(m, src)));
-        revelation(0 - 1);
         primordial_release(m);
         deliverance 1;
     ;
