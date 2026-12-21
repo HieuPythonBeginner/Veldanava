@@ -6,7 +6,7 @@
 
 - Parser accepts uppercase `Sanction`.
 - Parser accepts flat `Sanction` entries:
-  ```veldanava
+  ```text
   Sanction:
       plus;
       myfunc();
@@ -14,7 +14,7 @@
   ;
   ```
 - Parser rejects sectioned `Sanction` syntax:
-  ```veldanava
+  ```text
   Sanction:
       operators:
           plus;

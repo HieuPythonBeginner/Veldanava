@@ -10,11 +10,11 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 1 | Bộ phân tích từ vựng (`lexer.cpp`) | Xong: `selfhost/lexer/lexer.veldanava` |
-| 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction) |
-| 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (đối chiếu 154/155 ca với C++; ca lệch `test_ref_mutation` do C++ dừng ở pass ownership trước), ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava` (158/158 khớp, kèm ca tự viết) |
-| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Xong theo bộ đối chiếu: `check_gen` 25/25; `errcmp.py` 176/176 khớp (mã thoát và, khi thành công, ELF từng byte). Driver `cg_main` đủ chuỗi: lex → parse → sanction → ownership thường → heap → typecheck → sinh mã → ELF |
-| 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Xong: `selfhost/native/bootstrap.sh` (G1 == G2, G2 == G3 từng byte; G2 đạt 25/25 `check_gen` và 176/176 `errcmp`). Xem mục giai đoạn 5 |
+| 1 | Bộ phân tích từ vựng (`lexer.cpp`) | Xong: `selfhost/lexer/lexer.veldanava`. `lexer/check.py` khớp 265/265 |
+| 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction). `parser/check.py` khớp 146/146 (mã thoát và cây AST); `parser/check_msgs.py` khớp 34/34 thông báo lỗi |
+| 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (`tc_infer.veldanava`, `tc_check.veldanava`) chưa có bộ đối chiếu riêng, được kiểm gián tiếp qua `errcmp` 203/203. Ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava`: `ownership/check.py` khớp 185/185. Ca `test_ref_mutation` nay khớp: cả hai báo `[OWNERSHIP ERROR] Cannot dereference immutable reference as mutable` |
+| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Xong theo bộ đối chiếu: `check_gen` 25/25; `errcmp.py` 203/203 khớp (mã thoát và, khi thành công, ELF từng byte). Driver `cg_main` đủ chuỗi: lex → parse → sanction → ownership thường → heap → typecheck → sinh mã → ELF |
+| 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Xong: `selfhost/native/bootstrap.sh` (G1 == G2, G2 == G3 từng byte; G2 đạt 25/25 `check_gen` và 203/203 `errcmp`). Xem mục giai đoạn 5 |
 
 ## Giai đoạn 2: bộ phân tích cú pháp và AST
 
@@ -81,7 +81,7 @@ Các bước:
 3. Kiểm điểm cố định: G1 == G2 và G2 == G3 từng byte.
 4. `check_gen.py` và `errcmp.py` chạy với G2 thay cho bản C++.
 
-Kết quả đo: G1 == G2, G2 == G3 (từng byte). G2 khớp 25/25 `check_gen` và 176/176 `errcmp`.
+Kết quả đo: G1 == G2, G2 == G3 (từng byte). G2 khớp 25/25 `check_gen` và 203/203 `errcmp`.
 
 Ghi chú:
 - `veldanc` (C++) vẫn cần để dựng G1 từ đầu. Sau đó, việc biên dịch trình biên dịch không còn cần C++.
@@ -95,7 +95,7 @@ Kiểm chứng (từ gốc repo, cần `VELDANC`):
 - `build_gen.py /tmp/gen/cg.veldanava` rồi `check_gen.py /tmp/gen/cg.veldanava.bin`: 25/25 ca
   `tests/native` khớp ELF C++ từng byte và đầu ra với `.expected`.
 - `make_elf_case.py`, `check_blocks.py`: khối `Asm`, runtime và bộ ghi ELF khớp từng byte.
-- `errcmp.py` (`VELDANC=… GEN=cg.veldanava.bin`): 176/176 ca khớp mã thoát và, khi cả hai thành công,
+- `errcmp.py` (`VELDANC=… GEN=cg.veldanava.bin`): 203/203 ca khớp mã thoát và, khi cả hai thành công,
   khớp ELF từng byte (trên `tests/negative`, `tests/ownership`, `tests/native_errors`, `tests/positive`,
   `tests/native`).
 
@@ -119,10 +119,11 @@ Các dạng C++ từ chối mà bản tự host cũng từ chối (khớp mã th
 
 Mảng `array[origin_integer64]` làm tham số đã được port (ca `tests/native/i64_array_param`).
 
-Khác biệt chỉ ở thông điệp: bản tự host không in thông điệp cho lỗi cú pháp (`PARSE ERROR`).
-Chỉ mã thoát được đối chiếu cho các ca này.
+Thông điệp: parser tự host (`parser/parser.veldanava`) in đúng thông báo của C++ (`check_msgs.py` 34/34). Driver native `cg_main` (G2) thì không in thông báo lỗi, chỉ trả mã thoát; `errcmp` chỉ đối chiếu mã thoát cho các ca này.
 
-Trạng thái: giai đoạn 4 hoàn thành theo bộ đối chiếu trên (`check_gen` 25/25, `errcmp` 176/176).
+Số liệu trên đo lại khi cập nhật tài liệu (2026-12-17) với `build/veldanc` của repo và G2 từ `bootstrap.sh`.
+
+Trạng thái: giai đoạn 4 hoàn thành theo bộ đối chiếu trên (`check_gen` 25/25, `errcmp` 203/203).
 Phạm vi chưa được đối chiếu là các đường C++ không có trong `tests/` và không nằm trong các probe đã kiểm.
 
 Ghi chú:

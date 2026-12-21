@@ -218,6 +218,7 @@ Genesis:
 ;
 
 Sanction:
+    domain_span();
     revelation();
     Omniversal_Providence;
 ;

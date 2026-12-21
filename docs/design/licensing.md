@@ -47,11 +47,10 @@ Thiếu bên nào thì báo lỗi tương ứng: `PARSE ERROR` cho thiếu từ 
 
 Trong một câu lệnh, mỗi thành phần thuộc một bên:
 
-- **Genesis:** từ khóa và tên. Ví dụ `verdict`, `i`.
-- **Sanction:** toán tử, kiểu, loại biến, phạm vi. Ví dụ `+`, `var`, `i32`.
+- **Genesis:** từ khóa. Ví dụ `verdict`, `establish`. Tên biến (như `i`) không thuộc Genesis.
+- **Sanction:** toán tử, kiểu, loại biến, phạm vi. Ví dụ `unification` (cho `+`), `origin_integer32` (kiểu), `establish` (loại biến).
 
-Ví dụ: `verdict i + 1 == 2:` có `verdict` và `i` thuộc Genesis, `+` thuộc Sanction.
-`verdict var i32 i + 1` có thêm `var` và `i32` thuộc Sanction.
+Ví dụ: `verdict i + 1 == 2:` cần `verdict` trong `Genesis:` và `unification;` trong `Sanction:` (cho `+`). Biến `i` được khai báo bằng `establish`: cần `establish;` trong `Genesis:` (từ khóa) và `establish;` trong `Sanction:` (loại biến).
 
 **Kiểu tiền tố và loại biến.** Con trỏ (`spatial_link_core_to`) và tham chiếu (`bond`) là tiền tố kiểu, không phải từ khóa khai báo. Khai báo chúng vẫn là khai báo biến nên phải có loại biến tương ứng trong `Sanction:` (`establish`, `immutable` hoặc `vessel_of_creation`). Đã kiểm: thiếu `establish;` báo lỗi với `establish bond ...`; thiếu `immutable;` báo lỗi với `immutable bond ...`. Không thêm loại biến riêng cho `bond`.
 

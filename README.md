@@ -52,6 +52,7 @@ Genesis:
 Incorporate math;
 
 Sanction:
+    domain_span();
     Sanc_invoke math<->max();
     establish;
     origin_integer32;
@@ -101,6 +102,7 @@ and `#Beginning_Eden`.
 #Beginning_Eden
 
 Sanction:
+    revelation();
     origin_integer32;
     Omniversal_Providence;
 ;
@@ -121,9 +123,14 @@ Omniversal_Providence invoke main() -> origin_integer32:
 `Sanction:` lists the operators and functions a file may use. Each entry ends
 with `;`.
 
-*Fragment (not a complete file; it does not compile on its own):*
+*Complete file (compiles as is; `@star_king` skips the Genesis declaration in this example):*
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+@star_king
+
 Sanction:
     unification;      // allows +
     revelation();     // allows the revelation(...) builtin
@@ -138,9 +145,14 @@ Functions, classes and structs you write yourself must be listed too, with
 functions, so a method needs `Sanc_invoke <name>();` as well. A method must take
 `self` as its first parameter, for example `Omniversal_Providence invoke get(self: Box) -> origin_integer32:`.
 
-*Fragment (not a complete file; it does not compile on its own):*
+*Complete file (compiles as is; `@star_king` skips the Genesis declaration in this example):*
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+@star_king
+
 Sanction:
     Sanc_invoke helper();        // allows helper()
     Sanc_genus Box();            // allows the class Box
@@ -149,16 +161,22 @@ Sanction:
 ```
 
 A declaration without its `Sanc_*` entry is a compile error at the declaration.
-`main` does not need one. Functions and classes cannot be declared inside a
-`realm`, because their names there (`ns<->f`) can never match a `Sanc_*` entry.
+`main` does not need one. Functions and classes declared inside a `realm` are
+licensed by their qualified name, for example `Sanc_invoke foo<->bar();` or
+`Sanc_genus foo<->Box();`.
 
 ## Incorporate (modules)
 
 `Incorporate` imports a module. Calls use the `module<->name` form.
 
-*Fragment (not a complete file; it does not compile on its own):*
+*Complete file (compiles as is; `@star_king` skips the Genesis declaration in this example):*
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+@star_king
+
 Incorporate math;                                   // every symbol
 Incorporate math sanctioned_only abs, max, min;     // only the listed symbols
 ```
@@ -188,6 +206,7 @@ export VELDANC=$PWD/build/veldanc
 python3 tests/test_runner.py      # VM tests (positive and negative)
 python3 tests/native_test.py      # native backend tests
 python3 tests/ownership_test.py   # ownership / move checks
+python3 tests/docs_examples_test.py # every ```veldanava example in the docs compiles and runs
 ```
 
 A positive test may have companion files next to it:
@@ -199,14 +218,17 @@ A positive test may have companion files next to it:
 ## Known limitations
 
 - The native backend supports only part of the language. Known gaps:
-  the `rune` type, unsigned literals (for example `origin_unsigned32 u = 7;`
-  is rejected natively), and some module functions (for example `math<->tan`).
+  the `rune` type and unsigned literals (for example `origin_unsigned32 u = 7;`
+  is rejected natively).
   The native compiler reports these with a clear error instead of producing
   wrong code.
 - Program arguments (`invocation_count`, `invocation_arguments`) work on the VM
   and in native executables. Pass them after `--` on the VM, or on the command
   line of the native executable.
 - Veldora is frozen; it is not built by default.
-- Self-hosting (compiling Veldanava with Veldanava) is done for the native backend:
+- Self-hosting (compiling Veldanava with Veldanava) covers the native backend:
   `selfhost/native/bootstrap.sh` rebuilds the compiler with itself and reaches a fixed
-  point (G1 == G2 == G3 byte-for-byte). Stages 1–5 are in `selfhost/README.md`.
+  point (G1 == G2 == G3 byte-for-byte). It is not yet a full replacement for the C++
+  compiler: the self-hosted driver has only the native path (no VM), it does not print
+  error messages (only exit codes are compared), and the typechecker has no separate
+  check. Details and measured numbers are in `selfhost/README.md`.

@@ -21,9 +21,14 @@ Không có khai báo ngầm. Mọi thứ file dùng phải được khai báo t�
 - **`Genesis:`** liệt kê từ khóa được dùng trong file. Từ khóa viết trần, không có tiền tố. Thiếu khai báo thì báo lỗi `keyword '…' chưa được khai báo`.
 - **`Sanction:`** cấp phép toán tử, hàm dựng sẵn, hàm/class/struct do bạn viết, kiểu, loại biến và phạm vi.
 
-*Đoạn trích (không phải file đầy đủ, không biên dịch độc lập):*
+*Ví dụ đầy đủ (biên dịch được):*
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+@star_king
+
 Genesis:
     invoke;
     establish;
@@ -57,15 +62,25 @@ Ngoại lệ duy nhất: **`@star_king`** (chế độ tối cao, cần `#Pre_De
 
 ## 3. Phạm vi truy cập
 
-Hàm, class, struct và thành viên bắt buộc có phạm vi, đặt ngay trước khai báo. Đoạn trích (cần kèm `Genesis:` và `Sanction:` như mục 2):
+Hàm, class, struct và thành viên bắt buộc có phạm vi, đặt ngay trước khai báo. Ví dụ dưới đây dùng `Sanction:` như mục 2 (`@star_king` bỏ qua `Genesis:`):
 
 - `Omniversal_Providence` (public)
 - `Celestial_Innheritance` (protected)
 - `Genesis_Imperium` (private)
 
-*Đoạn trích (không phải file đầy đủ, không biên dịch độc lập):*
+*Ví dụ đầy đủ (biên dịch được):*
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    revelation();
+    Omniversal_Providence;
+;
+
+@star_king
+
 Omniversal_Providence invoke main():
     revelation(1);
 ;
