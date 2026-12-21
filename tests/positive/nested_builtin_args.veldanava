@@ -7,6 +7,10 @@ Genesis:
 ;
 
 Sanction:
+    is_void();
+    has_essence();
+    existent();
+    void();
     Existential_Archetype;
     Omniversal_Providence;
     revelation();

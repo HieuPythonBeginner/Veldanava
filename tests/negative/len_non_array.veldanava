@@ -6,6 +6,8 @@ Genesis:
 ;
 
 Sanction:
+    cardinality();
+    revelation();
     Omniversal_Providence;
     unification;
 ;

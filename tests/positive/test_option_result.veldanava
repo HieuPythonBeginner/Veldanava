@@ -7,6 +7,17 @@ Genesis:
 ;
 
 Sanction:
+    unseal_error();
+    is_breached();
+    breached();
+    unseal_virtue();
+    fulfilled();
+    fallback_extract();
+    is_void();
+    void();
+    unseal();
+    has_essence();
+    existent();
     Existential_Archetype;
     Omniversal_Providence;
     revelation();

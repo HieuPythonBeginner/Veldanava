@@ -20,7 +20,7 @@ Bật các từ khóa cấu trúc và kiểm soát luồng (`establish`, `invoke
 
 ### Gate 3: `@star_king` — Sovereign (file-level annotation)
 
-Cho phép gọi `Initialize_Heaven` runtime statement. Phải đứng **sau** 2 gates trên.
+Cho phép gọi `Initialize_Heaven`. Phải đứng **sau** 2 gates trên. Ngoài ra `Initialize_Heaven` cần `Initialize_Heaven;` trong `Sanction:` (không trong `Genesis:`) và ít nhất một biến `@dragonoid` được khai báo trước đó.
 
 ---
 
@@ -31,7 +31,7 @@ Cho phép gọi `Initialize_Heaven` runtime statement. Phải đứng **sau** 2 
     ↓ unlocks annotation tồn tại
   @star_king                        (Gate 3: Sovereign)
     ↓ unlocks statement
-  Initialize_Heaven                 ← cần thêm #Beginning_Eden
+  Initialize_Heaven                 ← cần thêm #Beginning_Eden, @dragonoid đã khai báo, Initialize_Heaven; trong Sanction
     ↓ requires
   #Beginning_Eden                   (Gate 2: Basic Features)
     ↓ unlocks annotation
@@ -44,7 +44,7 @@ Cho phép gọi `Initialize_Heaven` runtime statement. Phải đứng **sau** 2 
 |--------|---------|-----------------|
 | `@star_king` (file-level) | `#Pre_Descent Primordial_Regalia` | `Permission denied: '@star_king' requires god mode` |
 | `@dragonoid` (var-level) | `#Beginning_Eden` | `Permission denied: '@dragonoid' requires #Beginning_Eden` |
-| `Initialize_Heaven;` (statement) | `@star_king` + `#Beginning_Eden` | `Permission denied: 'Initialize_Heaven' requires @star_king` HOẶC `requires #Beginning_Eden` |
+| `Initialize_Heaven;` (statement) | `@star_king` + `#Beginning_Eden` + `@dragonoid` đã khai báo + `Initialize_Heaven;` trong `Sanction:` (không trong `Genesis:`) | `'Initialize_Heaven' cần chế độ tối cao` / `cần '#Beginning_Eden'` / `cần ít nhất một biến '@dragonoid'` / `chưa được cấp phép` |
 
 ---
 
@@ -102,7 +102,6 @@ Genesis:
     invoke;
     establish;
     deliverance;
-    Initialize_Heaven;
 ;
 
 Sanction:
@@ -132,7 +131,6 @@ Genesis:
     invoke;
     establish;
     deliverance;
-    Initialize_Heaven;
 ;
 
 Sanction:
@@ -140,6 +138,7 @@ Sanction:
     Omniversal_Providence;
     revelation();
     establish;
+    Initialize_Heaven;
 ;
 
 Omniversal_Providence invoke main() -> origin_integer32:
@@ -242,6 +241,11 @@ Danh sách đầy đủ nằm trong `tests/negative/` (mỗi ca có `.errmsg`). 
 |------|----------|----------|
 | `test_star_king_no_god_mode.veldanava` | Dùng `@star_king` không có `#Pre_Descent Primordial_Regalia` | throw |
 | `test_initialize_heaven_no_sovereign.veldanava` | Gọi `Initialize_Heaven` không có `@star_king` | throw |
+| `test_initialize_heaven_no_sanction.veldanava` | Gọi `Initialize_Heaven` không có `Initialize_Heaven;` trong `Sanction:` | throw |
+| `test_initialize_heaven_no_dragonoid.veldanava` | Gọi `Initialize_Heaven` khi chưa khai báo `@dragonoid` | throw |
+| `test_initialize_heaven_in_genesis.veldanava` | Khai báo `Initialize_Heaven` trong `Genesis:` | throw |
+| `builtin_no_sanction.veldanava` | Gọi `revelation(...)` không có trong `Sanction:` | throw |
+| `builtin_qualified_no_sanction.veldanava` | Gọi `chain<->rune_fusion(...)` không có trong `Sanction:` | throw |
 | `test_initialize_heaven_no_eden.veldanava` | Gọi `Initialize_Heaven` thiếu `#Beginning_Eden` | throw |
 | `test_dragonoid_no_eden.veldanava` | Dùng `@dragonoid` thiếu `#Beginning_Eden` | throw |
 

@@ -624,6 +624,8 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
             } else if (auto kw = peek().lexeme; !kw.empty() && get_language_keywords().count(kw)) {
                 name = kw;
                 advance();
+            } else if (check(lexer::TokenType::Initialize_Heaven)) {
+                name = advance().lexeme;   // Initialize_Heaven: cấp phép bằng 'Initialize_Heaven;' (không phải Genesis)
             } else {
                 throw std::runtime_error("expected identifier in Sanction block");
             }
@@ -696,6 +698,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         advance();
         lexer::TokenType keyword = prev().type;
         note_var_kind(keyword);  // biến có chú thích vẫn là biến: phải được cấp loại trong Sanction
+        if (is_dragonoid) has_dragonoid_ = true;
         auto decl = std::make_unique<ast::VarDeclNode>();
         decl->is_mutable = keyword == lexer::TokenType::Let;
         decl->is_dragonoid = is_dragonoid;
@@ -744,6 +747,9 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         }
         if (!has_basic_features_) {
             throw std::runtime_error("'Initialize_Heaven' cần '#Beginning_Eden' trong header");
+        }
+        if (!has_dragonoid_) {
+            throw std::runtime_error("'Initialize_Heaven' cần ít nhất một biến '@dragonoid' được khai báo trước đó");
         }
         if (!match(lexer::TokenType::Semi)) {
             unexpected();
@@ -1381,19 +1387,6 @@ static std::string operator_sanction_name(ast::BinaryOp op) {
     }
 }
 
-static bool is_enum_builtin_name(const std::string& name) {
-    return name == "existent" || name == "void" || name == "has_essence" || name == "is_void" ||
-           name == "unseal" || name == "fallback_extract" || name == "fulfilled" || name == "breached" ||
-           name == "is_sanctioned" || name == "is_breached" || name == "unseal_virtue" || name == "unseal_error";
-}
-
-static bool is_builtin_function(const std::string& name) {
-    return name == "revelation" || name == "domain_span" || name == "akashic_record" || name == "rune_fusion" ||
-           name == "genesis_memory" || name == "manifest" || name == "cardinality" || name == "cataclysm_of_fatality" ||
-           name == "akashic_read" || name == "akashic_write" || name == "spatial_measure" ||
-           is_enum_builtin_name(name);
-}
-
 struct SanctionContext {
     std::unordered_set<std::string> operators;
     bool ops_all = false;                            // Primordial_Actuation: mọi toán tử được cấp phép
@@ -1582,9 +1575,12 @@ static void validate_expression(ast::Node* node, const SanctionContext& ctx) {
             if (!call->qualified_name.empty()) {
                 effective_name = call->qualified_name;
             }
-            if (!is_builtin_function(call->name) && !call_is_sanctioned(effective_name, ctx)) {
+            // Hàm dựng sẵn (revelation, cardinality, existent, ...) cũng phải được cấp phép bằng 'name();' trong Sanction.
+            // Không vào Genesis: không phải từ khóa cấu trúc.
+            if (!call_is_sanctioned(effective_name, ctx)) {
                 throw std::runtime_error("function '" + effective_name + "' is not sanctioned; add 'Sanc_invoke " +
-                                         effective_name + "();' to Sanction:");
+                                         effective_name + "();' (hàm người dùng khai báo) hoặc '" +
+                                         effective_name + "();' (hàm dựng sẵn) to Sanction:");
             }
             for (auto& arg : call->args) validate_expression(arg.get(), ctx);
             break;
@@ -1662,6 +1658,10 @@ static void validate_statement(ast::Node* node, const SanctionContext& ctx) {
             validate_statement(static_cast<ast::ExportDeclNode*>(node)->declaration.get(), ctx);
             break;
         case ast::NodeKind::InitializeHeavenStmt:
+            if (!ctx.operators.count("Initialize_Heaven")) {
+                throw std::runtime_error("'Initialize_Heaven' chưa được cấp phép: thêm 'Initialize_Heaven;' vào Sanction:");
+            }
+            break;
         case ast::NodeKind::BreakStmt:
         case ast::NodeKind::ContinueStmt:
         case ast::NodeKind::IncorporateStmt:

@@ -2,6 +2,8 @@
 #Beginning_Eden
 
 Sanction:
+    breached();
+    fulfilled();
     Existential_Archetype;
     Omniversal_Providence;
     revelation();

@@ -24,6 +24,8 @@ Genesis:
 
 // ---------- SANCTION: whitelist phép toán & hàm được phép dùng ----------
 Sanction:
+    domain_span();
+    rune_fusion();
     unification;
     separation;
     amplification;
@@ -54,6 +56,7 @@ Sanction:
     judgment;
     inscription;
     establish;
+    Initialize_Heaven;
 ;
 
 // ---------- MODULE: chỉ nhập đúng symbol cần ----------

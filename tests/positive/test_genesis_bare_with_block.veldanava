@@ -15,6 +15,7 @@ Genesis:
 ;
 
 Sanction:
+    domain_span();
     Existential_Archetype;
     Omniversal_Providence;
     unification;

@@ -6,6 +6,7 @@ Genesis:
 ;
 
 Sanction:
+    cataclysm_of_fatality();
     Omniversal_Providence;
     revelation();
 ;

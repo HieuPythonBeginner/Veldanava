@@ -7,6 +7,9 @@ Genesis:
 ;
 
 Sanction:
+    akashic_read();
+    manifest();
+    genesis_memory();
     Omniversal_Providence;
     revelation();
     unification;

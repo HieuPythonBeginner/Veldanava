@@ -7,10 +7,11 @@ Genesis:
 ;
 
 Sanction:
+    revelation();
     Existential_Archetype;
     Omniversal_Providence;
     unification;
-    rune_fusion;
+    rune_fusion();
     establish;
 ;
 

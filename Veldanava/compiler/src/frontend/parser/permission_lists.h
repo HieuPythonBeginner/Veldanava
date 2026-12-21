@@ -11,7 +11,7 @@ inline const std::unordered_set<std::string>& get_language_keywords() {
         "establish", "immutable", "vessel_of_creation",
         "invoke", "genus", "composaggregate", "spatial_link_core_to", "bond",
         "fate", "recognition", "fatebound", "baseline",
-        "Initialize_Heaven", "Annotation", "foreign",
+        "Annotation", "foreign",
     };
     return kws;
 }

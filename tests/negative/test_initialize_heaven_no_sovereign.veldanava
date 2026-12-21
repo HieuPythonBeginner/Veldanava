@@ -2,7 +2,6 @@
 #Beginning_Eden
 
 Genesis:
-    Initialize_Heaven;
     invoke;
 ;
 
@@ -10,6 +9,7 @@ Sanction:
     Omniversal_Providence;
     unification;
     revelation();
+    Initialize_Heaven;
 ;
 
 Omniversal_Providence invoke main():

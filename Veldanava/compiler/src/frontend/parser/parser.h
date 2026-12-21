@@ -20,6 +20,7 @@ private:
     bool has_god_mode_ = false;
     bool has_basic_features_ = false;
     bool is_sovereign_ = false;
+    bool has_dragonoid_ = false;   // đã khai báo ít nhất một biến @dragonoid (điều kiện của Initialize_Heaven)
     // Đang đọc trực tiếp thân genus/composaggregate (field và method cần phạm vi).
     bool in_class_body_ = false;
     // Phạm vi đã đọc cho field, chờ genesis_statement áp vào VarDecl.

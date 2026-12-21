@@ -143,7 +143,6 @@ Sanction:
     Sanc_invoke sv_nametext();
     Sanc_invoke sv_msg();
     Sanc_invoke sv_opname();
-    Sanc_invoke sv_builtin();
     Sanc_invoke sv_isop();
     Sanc_invoke sv_langkw();
     Sanc_invoke sv_collect();
@@ -211,6 +210,7 @@ establish origin_integer32 perr_id = 0;
 establish origin_integer32 god = 0;
 establish origin_integer32 basic = 0;
 establish origin_integer32 sovereign = 0;
+establish origin_integer32 has_dragon = 0;   // đã khai báo @dragonoid (điều kiện của Initialize_Heaven)
 // Phạm vi truy cập: 0 = chưa có, 1 = Genesis_Imperium (private), 2 = Celestial_Innheritance (protected), 3 = Omniversal_Providence (public).
 establish origin_integer32 in_class = 0;
 establish origin_integer32 VIS_NONE = 0;
@@ -1624,6 +1624,9 @@ Omniversal_Providence invoke pc_report(m: spatial_link_core_to origin_integer32,
         ;
         verdict perr_id == 4:
             revelation("[PARSE ERROR] 'Initialize_Heaven' cần chế độ tối cao: viết '@star_king' trước khai báo hàm");
+        ;
+        verdict perr_id == 37:
+            revelation("[PARSE ERROR] 'Initialize_Heaven' cần ít nhất một biến '@dragonoid' được khai báo trước đó");
         ;
         verdict perr_id == 5:
             revelation(pc_msg_miss(m, src, "invoke"));
@@ -3145,11 +3148,13 @@ Omniversal_Providence invoke p_sanction(src: inscription, m: spatial_link_core_t
             // Từ khóa đứng đầu chỉ lỗi (perr 11) sau khi xét 'module<->' như C++ (kiểm trên tên đầy đủ).
             establish origin_integer32 nkw = 0;
             verdict is_tname(m) == 0:
-                verdict sv_langkw(thh(m)) == 0:
-                    perr_setx(2, 29, tp);
-                    absolute_severance;
+                verdict tty(m) != TK_Initialize_Heaven:
+                    verdict sv_langkw(thh(m)) == 0:
+                        perr_setx(2, 29, tp);
+                        absolute_severance;
+                    ;
+                    nkw = 1;
                 ;
-                nkw = 1;
             ;
             establish origin_integer32 nt0 = tp;
             establish origin_integer32 nh = thh(m);
@@ -3530,6 +3535,9 @@ Omniversal_Providence invoke p_statement(src: inscription, m: spatial_link_core_
             perr_setx(2, 4, tp - 1);
         ;
         need_basic(m);
+        verdict has_dragon == 0:
+            perr_setx(2, 37, tp - 1);
+        ;
         verdict accept(m, TK_Semi) == 0:
             perr_set(2);
         ;
@@ -3763,6 +3771,7 @@ Omniversal_Providence invoke ann_flags(m: spatial_link_core_to origin_integer32,
         verdict nget(m, cur, 2) == hlit("@dragonoid"):
             need_basic(m);
             dragon = 1;
+            has_dragon = 1;
         ;
         cur = nget(m, cur, 7);
     ;
@@ -4505,7 +4514,7 @@ Omniversal_Providence invoke sv_msg(m: spatial_link_core_to origin_integer32, sr
     ;
     verdict sv_why == 2:
         establish inscription n2 = sv_nametext(m, src, sv_hv);
-        deliverance sv_cat(sv_cat(sv_cat("function '", n2), "' is not sanctioned; add 'Sanc_invoke "), sv_cat(n2, "();' to Sanction:"));
+        deliverance sv_cat(sv_cat(sv_cat(sv_cat(sv_cat("function '", n2), "' is not sanctioned; add 'Sanc_invoke "), n2), "();' (hàm người dùng khai báo) hoặc '"), sv_cat(n2, "();' (hàm dựng sẵn) to Sanction:"));
     ;
     verdict sv_why == 3:
         establish inscription n3 = sv_nametext(m, src, sv_hv);
@@ -4526,6 +4535,9 @@ Omniversal_Providence invoke sv_msg(m: spatial_link_core_to origin_integer32, sr
     verdict sv_why == 6:
         establish inscription t = sv_tyname(sv_hv);
         deliverance sv_cat(sv_cat(sv_cat("kiểu '", t), "' chưa được cấp phép: thêm 'Existential_Archetype;' hoặc '"), sv_cat(t, ";' vào Sanction:"));
+    ;
+    verdict sv_why == 9:
+        deliverance "'Initialize_Heaven' chưa được cấp phép: thêm 'Initialize_Heaven;' vào Sanction:";
     ;
     verdict sv_why == 8:
         establish inscription k = sv_vkname(sv_hv);
@@ -4593,80 +4605,6 @@ Omniversal_Providence invoke sv_opname(op: origin_integer32) -> origin_integer32
         deliverance hlit("inverse_shift");
     ;
     deliverance 0 - 1;
-;
-
-// Hàm dựng sẵn không cần Sanction (is_builtin_function trong C++).
-Omniversal_Providence invoke sv_builtin(h: origin_integer32) -> origin_integer32:
-    verdict h == hlit("revelation"):
-        deliverance 1;
-    ;
-    verdict h == hlit("domain_span"):
-        deliverance 1;
-    ;
-    verdict h == hlit("akashic_record"):
-        deliverance 1;
-    ;
-    verdict h == hlit("rune_fusion"):
-        deliverance 1;
-    ;
-    verdict h == hlit("genesis_memory"):
-        deliverance 1;
-    ;
-    verdict h == hlit("manifest"):
-        deliverance 1;
-    ;
-    verdict h == hlit("cardinality"):
-        deliverance 1;
-    ;
-    verdict h == hlit("cataclysm_of_fatality"):
-        deliverance 1;
-    ;
-    verdict h == hlit("akashic_read"):
-        deliverance 1;
-    ;
-    verdict h == hlit("akashic_write"):
-        deliverance 1;
-    ;
-    verdict h == hlit("spatial_measure"):
-        deliverance 1;
-    ;
-    verdict h == hlit("existent"):
-        deliverance 1;
-    ;
-    verdict h == hlit("void"):
-        deliverance 1;
-    ;
-    verdict h == hlit("has_essence"):
-        deliverance 1;
-    ;
-    verdict h == hlit("is_void"):
-        deliverance 1;
-    ;
-    verdict h == hlit("unseal"):
-        deliverance 1;
-    ;
-    verdict h == hlit("fallback_extract"):
-        deliverance 1;
-    ;
-    verdict h == hlit("fulfilled"):
-        deliverance 1;
-    ;
-    verdict h == hlit("breached"):
-        deliverance 1;
-    ;
-    verdict h == hlit("is_sanctioned"):
-        deliverance 1;
-    ;
-    verdict h == hlit("is_breached"):
-        deliverance 1;
-    ;
-    verdict h == hlit("unseal_virtue"):
-        deliverance 1;
-    ;
-    verdict h == hlit("unseal_error"):
-        deliverance 1;
-    ;
-    deliverance 0;
 ;
 
 // Toán tử dựng sẵn (C++ get_builtin_operators): viết trần trong Genesis là lỗi builtin, phải dùng Sanction.
@@ -4829,9 +4767,6 @@ Omniversal_Providence invoke sv_langkw(h: origin_integer32) -> origin_integer32:
     verdict h == hlit("baseline"):
         deliverance 1;
     ;
-    verdict h == hlit("Initialize_Heaven"):
-        deliverance 1;
-    ;
     verdict h == hlit("Annotation"):
         deliverance 1;
     ;
@@ -4961,14 +4896,13 @@ Omniversal_Providence invoke sv_expr(m: spatial_link_core_to origin_integer32, e
             ;
             verdict k == NK_FuncCall:
                 sv_kids_expr(m, e);
-                verdict sv_builtin(nget(m, e, 2)) == 0:
-                    establish origin_integer32 eff = nget(m, e, 2);
-                    verdict nget(m, e, 3) != 0:
-                        eff = nget(m, e, 3);
-                    ;
-                    verdict sv_callok(m, eff) == 0:
-                        sv_fail(2, eff);
-                    ;
+                // Hàm dựng sẵn cũng phải được cấp phép bằng 'name();' trong Sanction (không bypass).
+                establish origin_integer32 eff = nget(m, e, 2);
+                verdict nget(m, e, 3) != 0:
+                    eff = nget(m, e, 3);
+                ;
+                verdict sv_callok(m, eff) == 0:
+                    sv_fail(2, eff);
                 ;
             ;
         ;
@@ -4989,6 +4923,11 @@ Omniversal_Providence invoke sv_stmt(m: spatial_link_core_to origin_integer32, s
     verdict s != 0 - 1:
         verdict sv_bad == 0:
             establish origin_integer32 k = nget(m, s, 0);
+            verdict k == NK_InitializeHeavenStmt:
+                verdict sv_has(m, sv_ops, hlit("Initialize_Heaven")) == 0:
+                    sv_fail(9, 0);
+                ;
+            ;
             establish origin_integer32 isst = 0;
             verdict k == NK_Program:
                 isst = 1;

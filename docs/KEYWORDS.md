@@ -266,12 +266,24 @@ Ngoại lệ: hàm `main` không cần cấp phép.
 
 ### `Initialize_Heaven`: dừng chương trình, giữ giá trị `@dragonoid`
 
-Lệnh này chỉ dùng được khi có **cả** `#Beginning_Eden` **và** chế độ sovereign (`@star_king`). Khi chạy, nó in thông báo rồi dừng chương trình với mã 0:
+Lệnh này cần **đủ bốn điều kiện**: `#Beginning_Eden`, chế độ sovereign (`@star_king`), ít nhất một biến `@dragonoid` được khai báo trước đó, và `Initialize_Heaven;` trong `Sanction:` (không khai báo trong `Genesis:`; `Primordial_Actuation` không cấp phép ngầm nó). Khi chạy, nó in thông báo rồi dừng chương trình với mã 0:
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
 @star_king
-...
-invoke main():
+
+Sanction:
+    Omniversal_Providence;
+    Existential_Archetype;
+    Initialize_Heaven;
+    revelation();
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    @dragonoid establish origin_integer32 lives = 3;
     revelation(1);
     Initialize_Heaven;          // in "[Initialize_Heaven] Runtime reset complete ..." rồi dừng
     revelation(2);              // dòng này không chạy
@@ -589,7 +601,7 @@ FFI chỉ hỗ trợ các kiểu: `origin_integer32`, `origin_integer64`, `origi
 
 ## 12. Hàm dựng sẵn (builtin)
 
-Hàm dựng sẵn không cần `Incorporate`, nhưng vẫn phải cấp phép trong `Sanction:` nếu dùng (ví dụ `revelation();`).
+Hàm dựng sẵn không cần `Incorporate`, nhưng **bắt buộc** phải cấp phép trong `Sanction:` bằng `tên();` trước khi dùng (ví dụ `revelation();`). Không khai báo trong `Genesis:` vì không phải từ khóa. Điều này áp dụng cả khi gọi đủ tên module, như `chain<->rune_fusion();`.
 
 | Hàm | Nghĩa |
 |---|---|
@@ -683,6 +695,9 @@ Native sẽ báo lỗi rõ ràng thay vì sinh mã sai. Khi không chắc, chạ
 | `'#Beginning_Eden' cần chế độ thần` | Thiếu `#Pre_Descent` trước `#Beginning_Eden` | Viết `#Pre_Descent Primordial_Regalia` trước `#Beginning_Eden` |
 | `'#Pre_Descent' thiếu 'Primordial_Regalia'` | `#Pre_Descent` không kèm `Primordial_Regalia` | Viết `#Pre_Descent Primordial_Regalia` (bắt buộc) |
 | `'Initialize_Heaven' cần chế độ tối cao` | Dùng `Initialize_Heaven` khi chưa có `@star_king` | Thêm `@star_king` trước khai báo hàm |
+| `'Initialize_Heaven' cần ít nhất một biến '@dragonoid'` | Dùng `Initialize_Heaven` khi chưa khai báo biến `@dragonoid` nào trước đó | Khai báo `@dragonoid establish ...` trước lệnh này |
+| `'Initialize_Heaven' chưa được cấp phép` | Dùng `Initialize_Heaven` khi chưa có trong `Sanction:` | Thêm `Initialize_Heaven;` vào `Sanction:` |
+| `function 'revelation' is not sanctioned; ... 'revelation();' (hàm dựng sẵn)` | Gọi hàm dựng sẵn khi chưa có trong `Sanction:` | Thêm `revelation();` vào `Sanction:` |
 
 ---
 

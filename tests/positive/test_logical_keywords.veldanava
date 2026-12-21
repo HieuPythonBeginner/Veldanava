@@ -8,6 +8,7 @@ Genesis:
 ;
 
 Sanction:
+    revelation();
     Existential_Archetype;
     Omniversal_Providence;
     establish;

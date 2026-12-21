@@ -30,7 +30,8 @@ Genesis:
 | Hàm | `Sanc_invoke f();` | **Cả loại lẫn tên** |
 | Class | `Sanc_genus Foo();` | **Cả loại lẫn tên** |
 | Struct | `Sanc_composaggregate Bar();` | **Cả loại lẫn tên** |
-| Hàm dựng sẵn | `revelation();` | Tên hàm builtin hoặc hàm module |
+| Hàm dựng sẵn | `revelation();` | Tên hàm builtin: bắt buộc, không vào Genesis. Hàm module đủ tên (ví dụ `chain<->rune_fusion();`) cũng bắt buộc |
+| Lệnh runtime có cấp phép | `Initialize_Heaven;` | Không vào Genesis. Cần thêm `@star_king`, `#Beginning_Eden` và một biến `@dragonoid` khai báo trước |
 
 **Tiền tố `genesis` đã bỏ.** `genesis verdict ...` bị từ chối: `[PARSE ERROR] tiền tố 'genesis' đã bỏ tại dòng N: viết trần 'verdict' và khai báo nó trong khối Genesis:`. Từ khóa viết trần, khai báo trong khối `Genesis:`.
 
@@ -67,7 +68,7 @@ Ngoại lệ duy nhất cho khai báo: **`@star_king`** (chế độ tối cao) 
 
 Đã kiểm (`math<->tan`, không trùng builtin): `Sanction:` có `math<->tan();` trần hoặc `Sanc_invoke math<->tan();` đều được chấp nhận; thiếu cả hai thì báo `function 'math<->tan' is not sanctioned`. C++ và bộ tự biên dịch khớp.
 
-**Lỗ hổng đã biết (chờ quyết định):** kiểm Sanction bỏ qua lời gọi có tên trần trùng hàm builtin (`is_builtin_function(call->name)`, C++ ~1585). Với hàm module như `chain<->cardinality` thì tên trần là `cardinality`, trùng builtin, nên không cần cấp phép. Bộ tự biên dịch làm giống vậy. Cần quyết định: kiểm builtin chỉ khi tên không có `<->`.
+**Đã sửa:** kiểm Sanction không còn bỏ qua lời gọi có tên trùng hàm dựng sẵn. Mọi lời gọi, kể cả `chain<->cardinality`, phải có `tên();` (hàm dựng sẵn) hoặc `Sanc_invoke tên();` (hàm người dùng) trong `Sanction:`. Có test `tests/negative/builtin_qualified_no_sanction`.
 
 ## 5. Đã bỏ lỗi "xung đột quyền năng"
 
