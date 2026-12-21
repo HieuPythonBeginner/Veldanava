@@ -81,6 +81,7 @@ std::vector<vm::Instruction> CodeGenerator::generate(ast::ProgramNode* program) 
         wide_regs_.clear();
         narrow_regs_.clear();
         wide_arr_regs_.clear();
+        uns_regs_.clear();
         break_patches_.clear();
         continue_patches_.clear();
         loop_depth_ = 0;
@@ -300,30 +301,33 @@ int CodeGenerator::emit_condition_jump(ast::Node* condition) {
     if (condition->kind == ast::NodeKind::BinaryExpr &&
         is_comparison(static_cast<ast::BinaryExprNode*>(condition)->op)) {
         auto* bin = static_cast<ast::BinaryExprNode*>(condition);
-        bool wide_cond = is_wide(bin->left.get()) || is_wide(bin->right.get());
+        bool uns_cond = is_uns_op(bin);
+        bool wide_cond = !uns_cond && (is_wide(bin->left.get()) || is_wide(bin->right.get()));
         if (wide_cond) ++wide_ctx_;
+        if (uns_cond) ++uns_ctx_;
         int left_reg = gen_expr(bin->left.get());
         int right_reg = gen_expr(bin->right.get());
         if (wide_cond) --wide_ctx_;
+        if (uns_cond) --uns_ctx_;
 
         switch (bin->op) {
             case ast::BinaryOp::Lt:
-                emit(vm::Opcode::CMP, left_reg, right_reg, 0);
+                emit(vm::Opcode::CMP, left_reg, right_reg, 0); instructions_.back().uns = uns_cond;
                 return emit_jmp(vm::Opcode::JGE, 0);
             case ast::BinaryOp::Gt:
-                emit(vm::Opcode::CMP, left_reg, right_reg, 0);
+                emit(vm::Opcode::CMP, left_reg, right_reg, 0); instructions_.back().uns = uns_cond;
                 return emit_jmp(vm::Opcode::JLE, 0);
             case ast::BinaryOp::Le:
-                emit(vm::Opcode::CMP, left_reg, right_reg, 0);
+                emit(vm::Opcode::CMP, left_reg, right_reg, 0); instructions_.back().uns = uns_cond;
                 return emit_jmp(vm::Opcode::JGT, 0);
             case ast::BinaryOp::Ge:
-                emit(vm::Opcode::CMP, left_reg, right_reg, 0);
+                emit(vm::Opcode::CMP, left_reg, right_reg, 0); instructions_.back().uns = uns_cond;
                 return emit_jmp(vm::Opcode::JLT, 0);
             case ast::BinaryOp::Eq:
-                emit(vm::Opcode::CMP, left_reg, right_reg, 0);
+                emit(vm::Opcode::CMP, left_reg, right_reg, 0); instructions_.back().uns = uns_cond;
                 return emit_jmp(vm::Opcode::JNE, 0);
             case ast::BinaryOp::Ne:
-                emit(vm::Opcode::CMP, left_reg, right_reg, 0);
+                emit(vm::Opcode::CMP, left_reg, right_reg, 0); instructions_.back().uns = uns_cond;
                 return emit_jmp(vm::Opcode::JEQ, 0);
             default:
                 break;  // không xảy ra: đã lọc toán tử so sánh ở trên
@@ -353,11 +357,82 @@ static std::string plain_type(const std::string& t) {
 
 // Biểu thức có độ rộng i64 không? Dựa trên: literal ngoài dải i32, biến kiểu i64,
 // kết quả hàm kiểu i64, và số học có toán hạng i64. So sánh và && || luôn cho bool.
+bool CodeGenerator::is_wide_nolit(ast::Node* n) {
+    bool saved = count_lit_;
+    count_lit_ = false;
+    bool r = is_wide(n);
+    count_lit_ = saved;
+    return r;
+}
+
+// origin_unsigned32: biến/hàm/số học kiểu u32. Literal không tự là u32 (nó nhận kiểu từ vế kia).
+bool CodeGenerator::is_unsigned(ast::Node* n) {
+    if (!n) return false;
+    switch (n->kind) {
+        case ast::NodeKind::Identifier: {
+            int r = get_var_reg(static_cast<ast::IdentifierNode*>(n)->name);
+            return r >= 0 && uns_regs_.count(r) > 0;
+        }
+        case ast::NodeKind::UnaryExpr: {
+            auto* u = static_cast<ast::UnaryExprNode*>(n);
+            if (u->op == ast::UnaryOp::Neg || u->op == ast::UnaryOp::BitNot) return is_unsigned(u->operand.get());
+            return false;
+        }
+        case ast::NodeKind::BinaryExpr: {
+            auto* b = static_cast<ast::BinaryExprNode*>(n);
+            switch (b->op) {
+                case ast::BinaryOp::Add: case ast::BinaryOp::Sub: case ast::BinaryOp::Mul:
+                case ast::BinaryOp::Div: case ast::BinaryOp::Mod: case ast::BinaryOp::BitAnd:
+                case ast::BinaryOp::BitOr: case ast::BinaryOp::BitXor:
+                case ast::BinaryOp::Shl: case ast::BinaryOp::Shr:
+                    return !is_wide_nolit(n) && (is_unsigned(b->left.get()) || is_unsigned(b->right.get()));
+                default:
+                    return false;
+            }
+        }
+        case ast::NodeKind::FuncCall: {
+            auto* c = static_cast<ast::FuncCallNode*>(n);
+            auto it = func_ret_type_.find(c->name);
+            return it != func_ret_type_.end() && it->second == "origin_unsigned32";
+        }
+        default:
+            return false;
+    }
+}
+
+// Phép so sánh/số học có toán hạng u32 (và không có toán hạng i64 thật sự) được sinh theo u32.
+bool CodeGenerator::is_uns_op(ast::BinaryExprNode* b) {
+    switch (b->op) {
+        case ast::BinaryOp::Add: case ast::BinaryOp::Sub: case ast::BinaryOp::Mul:
+        case ast::BinaryOp::Div: case ast::BinaryOp::Mod: case ast::BinaryOp::BitAnd:
+        case ast::BinaryOp::BitOr: case ast::BinaryOp::BitXor:
+        case ast::BinaryOp::Shl: case ast::BinaryOp::Shr:
+        case ast::BinaryOp::Lt: case ast::BinaryOp::Gt: case ast::BinaryOp::Le:
+        case ast::BinaryOp::Ge: case ast::BinaryOp::Eq: case ast::BinaryOp::Ne:
+            break;
+        default:
+            return false;
+    }
+    if (is_wide_nolit(b->left.get()) || is_wide_nolit(b->right.get())) return false;
+    return is_unsigned(b->left.get()) || is_unsigned(b->right.get());
+}
+
+// Các lệnh tiêu thụ (CMP, DIV, MOD, SHR) sinh từ một biểu thức u32 đọc giá trị theo 32 bit không dấu.
+void CodeGenerator::mark_uns_consumers(size_t from) {
+    for (size_t i = from; i < instructions_.size(); i++) {
+        auto op = instructions_[i].opcode;
+        if (op == vm::Opcode::CMP || op == vm::Opcode::DIV || op == vm::Opcode::MOD || op == vm::Opcode::SHR) {
+            instructions_[i].uns = true;
+        }
+    }
+}
+
 bool CodeGenerator::is_wide(ast::Node* n) {
     if (!n) return false;
     switch (n->kind) {
         case ast::NodeKind::Literal: {
             auto* lit = static_cast<ast::LiteralNode*>(n);
+            if (!count_lit_) return false;
             if (lit->kind != ast::LiteralKind::Int) return false;
             long long v = 0;
             try { v = std::stoll(lit->value); } catch (...) { return false; }
@@ -389,6 +464,8 @@ bool CodeGenerator::is_wide(ast::Node* n) {
                 case ast::BinaryOp::Assign:
                     return is_wide(b->right.get());
                 default:
+                    // u32 có literal lớn (3000000000 - u) không phải i64: nhận diện trước.
+                    if (count_lit_ && is_unsigned(n)) return false;
                     return is_wide(b->left.get()) || is_wide(b->right.get());
             }
         }
@@ -569,6 +646,7 @@ void CodeGenerator::generate_function(ast::Node* node) {
     var_high_water_ = frame_base_;
     cur_ret_wide_ = plain_type(ret_type) == "origin_integer64";
     cur_ret_narrow_ = plain_type(ret_type) == "origin_integer32";
+    cur_ret_uns_ = plain_type(ret_type) == "origin_unsigned32";
     std::vector<int> param_regs;
     for (size_t i = 0; i < params.size(); i++) {
         int preg = declare_var(params[i].first);
@@ -576,6 +654,7 @@ void CodeGenerator::generate_function(ast::Node* node) {
         if (is_i64_array(plain_type(params[i].second))) wide_arr_regs_.insert(preg);
         if (plain_type(params[i].second) == "origin_integer64") wide_regs_.insert(preg);
         else if (plain_type(params[i].second) == "origin_integer32") narrow_regs_.insert(preg);
+        if (plain_type(params[i].second) == "origin_unsigned32") uns_regs_.insert(preg); else uns_regs_.erase(preg);
         if (params[i].second.compare(0, 5, "bond ") == 0) ref_regs_.insert(preg);
     }
     function_param_regs_[name] = param_regs;
@@ -622,6 +701,8 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
                 throw std::runtime_error("không gán được kiểu origin_integer64 cho '" + decl->name + "' kiểu origin_integer32");
             }
             if (decl_wide) wide_regs_.insert(reg); else wide_regs_.erase(reg);
+            bool decl_uns = vt == "origin_unsigned32";
+            if (decl_uns) uns_regs_.insert(reg); else uns_regs_.erase(reg);
             bool decl_wide_arr = is_i64_array(vt);
             if (decl_wide_arr) wide_arr_regs_.insert(reg); else wide_arr_regs_.erase(reg);
             if (vt == "origin_integer32") narrow_regs_.insert(reg); else narrow_regs_.erase(reg);
@@ -638,8 +719,18 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
                 } else {
                     bool init_ctx = decl_wide || decl_wide_arr;
                     if (init_ctx) ++wide_ctx_;
+                    if (decl_uns) ++uns_ctx_;
                     init_reg = gen_expr(decl->initializer.get());
                     if (init_ctx) --wide_ctx_;
+                    if (decl_uns) --uns_ctx_;
+                    if (vt == "origin_integer32" && is_unsigned(decl->initializer.get())) {
+                        // u32 → i32: cắt về 32 bit có dấu (ADD với 0 trong ngữ cảnh i32).
+                        int zr = next_reg_++;
+                        instructions_.emplace_back(vm::Opcode::IMM, zr, 0, 0);
+                        int tr = next_reg_++;
+                        instructions_.emplace_back(vm::Opcode::ADD, tr, init_reg, zr);
+                        init_reg = tr;
+                    }
                 }
                 instructions_.emplace_back(vm::Opcode::MOV, reg, init_reg, 0);
             }
@@ -668,8 +759,10 @@ void CodeGenerator::gen_stmt(ast::Node* node) {
                 throw std::runtime_error("không trả về giá trị origin_integer64 từ hàm kiểu origin_integer32");
             }
             if (cur_ret_wide_) ++wide_ctx_;
+            if (cur_ret_uns_) ++uns_ctx_;
             int reg = gen_expr(ret->value.get());
             if (cur_ret_wide_) --wide_ctx_;
+            if (cur_ret_uns_) --uns_ctx_;
             instructions_.emplace_back(vm::Opcode::MOV, 0, reg, 0);
             instructions_.emplace_back(vm::Opcode::RET);
             break;
@@ -1054,10 +1147,13 @@ int CodeGenerator::gen_expr(ast::Node* node) {
             if (lit->kind == ast::LiteralKind::Int) {
                 // Literal i32: 2147483648 chỉ hợp lệ ngay dưới dấu trừ (INT_MIN), như backend native.
                 long long v = std::stoll(lit->value);
-                if (v > 2147483648LL && wide_ctx_ == 0) {
+                if (v > 2147483648LL && wide_ctx_ == 0 && uns_ctx_ == 0) {
                     throw std::runtime_error("literal '" + lit->value + "' vượt quá dải origin_integer32");
                 }
-                if (v > 2147483647LL && (v != 2147483648LL || wide_ctx_ > 0)) {
+                if (v > 4294967295LL && wide_ctx_ == 0) {
+                    throw std::runtime_error("literal '" + lit->value + "' vượt quá dải origin_unsigned32");
+                }
+                if (v > 2147483647LL && (v != 2147483648LL || wide_ctx_ > 0 || uns_ctx_ > 0)) {
                     // Hằng 64 bit: nửa cao (có dấu) và nửa thấp (32 bit không dấu).
                     instructions_.emplace_back(vm::Opcode::IMM64, reg, static_cast<int>(v >> 32),
                                                static_cast<int>(static_cast<unsigned int>(v & 0xFFFFFFFFLL)));
@@ -1088,9 +1184,20 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                     throw std::runtime_error("không gán được kiểu origin_integer64 cho biến origin_integer32");
                 }
                 bool dst_wide = (dst_reg >= 0 && wide_regs_.count(dst_reg) > 0) || dst_reg == -2;
+                bool dst_uns = dst_reg >= 0 && uns_regs_.count(dst_reg) > 0;
                 if (dst_wide) ++wide_ctx_;
+                if (dst_uns) ++uns_ctx_;
                 int right_reg = gen_expr(bin->right.get());
                 if (dst_wide) --wide_ctx_;
+                if (dst_uns) --uns_ctx_;
+                if (dst_reg >= 0 && narrow_regs_.count(dst_reg) && is_unsigned(bin->right.get())) {
+                    // u32 → i32: cắt về 32 bit có dấu.
+                    int zr = next_reg_++;
+                    instructions_.emplace_back(vm::Opcode::IMM, zr, 0, 0);
+                    int tr = next_reg_++;
+                    instructions_.emplace_back(vm::Opcode::ADD, tr, right_reg, zr);
+                    right_reg = tr;
+                }
                 if (bin->left->kind == ast::NodeKind::Identifier) {
                     auto* left = static_cast<ast::IdentifierNode*>(bin->left.get());
                     int left_reg = get_var_reg(left->name);
@@ -1133,13 +1240,22 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 }
                 throw std::runtime_error("Invalid assignment target");
             }
-            bool wide_bin = is_wide(node);
+            // u32 (không có i64 thật sự): toán hạng vào ngữ cảnh u32; literal trong đó tới 2^32-1.
+            bool uns_op = is_uns_op(bin);
+            bool wide_bin = !uns_op && is_wide(node);
             // Toán hạng vào ngữ cảnh i64 nếu một bên là i64 (kể cả so sánh: `a == 3000000000`).
-            bool wide_ops = wide_bin || is_wide(bin->left.get()) || is_wide(bin->right.get());
+            bool wide_ops = !uns_op && (wide_bin || is_wide(bin->left.get()) || is_wide(bin->right.get()));
             if (wide_ops) ++wide_ctx_;
+            if (uns_op) ++uns_ctx_;
             int left_reg = gen_expr(bin->left.get());
             int right_reg = gen_expr(bin->right.get());
             if (wide_ops) --wide_ctx_;
+            if (uns_op) --uns_ctx_;
+            // Khi thoát khối (mọi return bên dưới), đánh dấu các lệnh tiêu thụ sinh ra là u32.
+            struct UnsMarkGuard {
+                CodeGenerator* g; size_t from; bool on;
+                ~UnsMarkGuard() { if (on) g->mark_uns_consumers(from); }
+            } uns_guard{this, instructions_.size(), uns_op};
             int result_reg = next_reg_++;
             switch (bin->op) {
                 case ast::BinaryOp::Add:
@@ -1722,7 +1838,13 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 // Hai pha: đối số lồng nhau (lời gọi con) không được ghi đè param đã xếp.
                 std::vector<int> arg_regs;
                 for (size_t i = 0; i < call->args.size(); i++) {
+                    // Tham số origin_unsigned32 nhận literal tới 2^32-1 (như gán vào biến u32).
+                    auto ptit = func_param_types_.find(call->name);
+                    bool u32_param = ptit != func_param_types_.end() && i < ptit->second.size() &&
+                                     plain_type(ptit->second[i]) == "origin_unsigned32";
+                    if (u32_param) ++uns_ctx_;
                     arg_regs.push_back(gen_expr(call->args[i].get()));
+                    if (u32_param) --uns_ctx_;
                 }
                 for (size_t i = 0; i < arg_regs.size(); i++) {
                     int dst = (pit != function_param_regs_.end() && i < pit->second.size())
@@ -1737,7 +1859,15 @@ int CodeGenerator::gen_expr(ast::Node* node) {
                 // Hai pha: đối số lồng nhau như akashic_read(h, spatial_measure(h)) không được ghi đè r1..
                 std::vector<int> arg_regs;
                 for (size_t i = 0; i < call->args.size() && i < 15; i++) {
-                    arg_regs.push_back(gen_expr(call->args[i].get()));
+                    int ar = gen_expr(call->args[i].get());
+                    if (is_unsigned(call->args[i].get())) {
+                        // u32 truyền cho hàm native: mask 32 bit không dấu (BITAND r, r với cờ uns).
+                        int masked = next_reg_++;
+                        instructions_.emplace_back(vm::Opcode::BITAND, masked, ar, ar);
+                        instructions_.back().uns = true;
+                        ar = masked;
+                    }
+                    arg_regs.push_back(ar);
                 }
                 for (size_t i = 0; i < arg_regs.size(); i++) {
                     instructions_.emplace_back(vm::Opcode::MOV, static_cast<int>(i + 1), arg_regs[i], 0);

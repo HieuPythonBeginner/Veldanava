@@ -35,6 +35,9 @@ struct Instruction {
     int arg3;
     // Số học i64: không cắt về 32 bit. Mặc định (false) là i32 như trước.
     bool wide = false;
+    // origin_unsigned32: giá trị được coi là 0..2^32-1 (mask 32 bit). Chỉ các lệnh tiêu thụ
+    // (CMP, DIV, MOD, SHR) đọc cờ này; số học khác đúng modulo 2^32 nên không cần.
+    bool uns = false;
 
     Instruction(Opcode op, int a1 = 0, int a2 = 0, int a3 = 0)
         : opcode(op), arg1(a1), arg2(a2), arg3(a3) {}
@@ -89,5 +92,9 @@ inline long long wrap_i32(long long v) {
 }
 // i32 thì cắt về 32 bit; i64 (wide) giữ nguyên 64 bit.
 inline Value cut(bool wide, long long v) { return Value(wide ? v : wrap_i32(v)); }
+// Kết quả số học: lệnh unsigned cắt về 32 bit không dấu (0..2^32-1), còn lại như cut.
+inline Value fin(const Instruction& in, long long v) {
+    return in.uns ? Value(v & 0xFFFFFFFFLL) : cut(in.wide, v);
+}
 
 }

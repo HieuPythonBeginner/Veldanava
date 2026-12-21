@@ -232,16 +232,26 @@ constexpr std::size_t kBareStackSize = 64u << 10;
 
 // Mã điều kiện cho setcc/jcc (second opcode byte = 0x80 | cc, setcc = 0x90 | cc).
 constexpr std::uint8_t CC_E = 0x4, CC_NE = 0x5, CC_L = 0xC, CC_GE = 0xD, CC_LE = 0xE, CC_G = 0xF;
+// Điều kiện không dấu (so sánh u32).
+constexpr std::uint8_t CC_B = 0x2, CC_AE = 0x3, CC_BE = 0x6, CC_A = 0x7;
 
 // ------------------------------------------------------------ sinh mã ----------
 
 std::string norm_type(const std::string& t) { return t.empty() ? std::string("origin_integer32") : t; }
-bool is_int(const std::string& t) { return t == "origin_integer32" || t == "origin_integer64" || t == "judgment"; }
+bool is_int(const std::string& t) { return t == "origin_integer32" || t == "origin_integer64" || t == "judgment" || t == "origin_unsigned32"; }
+// origin_unsigned32: giá trị 0..2^32-1 (zero-extend). Số học/so sánh/chia/dịch theo không dấu.
+bool is_u32(const std::string& t) { return t == "origin_unsigned32"; }
+// Literal nguyên (không âm) lớn hơn 2^32-1 không vừa origin_unsigned32.
+bool is_int_lit(const ast::Node* n) {
+    return n && n->kind == ast::NodeKind::Literal && static_cast<const ast::LiteralNode*>(n)->kind == ast::LiteralKind::Int;
+}
 // rune là mã Unicode 32 bit: số học và so sánh như số nguyên, nhưng không gán lẫn với i32/i64.
 bool is_scalar(const std::string& t) { return is_int(t) || t == "rune"; }
 // Kiểu kết quả của phép số học: i64 nếu có một vế i64, ngược lại i32.
 std::string wide(const std::string& lt, const std::string& rt) {
-    return (lt == "origin_integer64" || rt == "origin_integer64") ? std::string("origin_integer64") : std::string("origin_integer32");
+    if (lt == "origin_integer64" || rt == "origin_integer64") return std::string("origin_integer64");
+    if (is_u32(lt) || is_u32(rt)) return std::string("origin_unsigned32");
+    return std::string("origin_integer32");
 }
 bool is_ptr(const std::string& t) { return t.rfind("spatial_link_core_to ", 0) == 0; }
 // Option/Result: uncertainty<T> (tag 0 = void, 1 = existent) và causality<T,E> (tag 1 = fulfilled, 2 = breached).
@@ -529,7 +539,7 @@ private:
 
     void check_type(const ast::Node* n, const std::string& t) {
         if (is_cls(t)) return;
-        if (t == "origin_integer32" || t == "origin_integer64" || t == "judgment" || t == "rune" || t == "spatial_link_core_to origin_integer32") return;
+        if (t == "origin_integer32" || t == "origin_integer64" || t == "judgment" || t == "rune" || t == "origin_unsigned32" || t == "spatial_link_core_to origin_integer32") return;
         if (is_heap(t) || is_str(t)) return;
         if (is_opt(t)) {  // Option/Result chỉ mang payload nguyên
             bool ok = true;
@@ -544,6 +554,8 @@ private:
         if (to == from) return true;
         if (is_opt(to) || is_opt(from)) return opt_match(to, from);
         if (to == "origin_integer64") return is_int(from);
+        // u32 nhận mọi số nguyên (như VM: số thường tương thích; giá trị âm được hiểu theo mod 2^32 khi dùng).
+        if (to == "origin_unsigned32") return is_int(from);
         if (from == "origin_integer64") return false;
         return is_int(to) && is_int(from);
     }
@@ -695,6 +707,16 @@ private:
     }
     void test_rax() { bytes({0x48, 0x85, 0xC0}); }
     void movsxd_eax() { bytes({0x48, 0x63, 0xC0}); }  // rax = sign_extend(eax)
+    void zext_eax() { bytes({0x89, 0xC0}); }          // mov eax, eax: rax = zero_extend(eax)
+    void zext_ecx() { bytes({0x89, 0xC9}); }          // mov ecx, ecx
+
+    // Literal lớn hơn 2^32-1 không thể gán cho origin_unsigned32.
+    void check_u32_lit(ast::Node* src, const std::string& to) {
+        if (!is_u32(norm_type(to)) || !is_int_lit(src)) return;
+        long long v = 0;
+        try { v = std::stoll(static_cast<ast::LiteralNode*>(src)->value); } catch (...) { return; }
+        if (v > 4294967295LL) fail(src, "literal '" + static_cast<ast::LiteralNode*>(src)->value + "' vượt quá dải origin_unsigned32");
+    }
     void epilogue() {
         bytes({0x48, 0x89, 0xEC});  // mov rsp, rbp
         bytes({0x5D});              // pop rbp
@@ -1339,6 +1361,8 @@ private:
         std::string t = decl_type;
         if (init) {
             std::string it = expr(init);
+            check_u32_lit(init, t.empty() ? it : t);
+            if (!t.empty() && norm_type(t) == "origin_integer32" && is_u32(it)) movsxd_eax();  // u32 → i32
             if (it == "nihility") fail(g, "không thể gán kết quả của hàm không trả về");
             if (is_ptr(it)) fail(g, "biến toàn cục kiểu con trỏ chưa hỗ trợ khi biên dịch native");
             if (t.empty()) {
@@ -1551,6 +1575,8 @@ private:
         int sd = init ? stack_depth(init) : -1;
         if (init) {
             std::string it = expr(init);
+            check_u32_lit(init, t.empty() ? it : t);
+            if (!t.empty() && norm_type(t) == "origin_integer32" && is_u32(it)) movsxd_eax();  // u32 → i32
             if (it == "nihility") fail(n, "không thể gán kết quả của hàm không trả về");
             if (t.empty()) {
                 t = it;
@@ -1702,6 +1728,7 @@ private:
                 if (!is_int(t)) fail(n, "toán tử '-' cần số nguyên");
                 bytes({0x48, 0xF7, 0xD8});  // neg rax
                 if (t == "origin_integer32") movsxd_eax();
+                if (is_u32(t)) { zext_eax(); return t; }
                 return t == "origin_integer64" ? std::string("origin_integer64") : std::string("origin_integer32");
             }
             case ast::UnaryOp::Not: {
@@ -1716,6 +1743,7 @@ private:
                 std::string t = expr(operand);
                 if (!is_int(t)) fail(n, "toán tử '~' cần số nguyên");
                 bytes({0x48, 0xF7, 0xD0});  // not rax (giữ nguyên dải của kiểu)
+                if (is_u32(t)) { zext_eax(); return t; }
                 return t == "origin_integer64" ? std::string("origin_integer64") : std::string("origin_integer32");
             }
             case ast::UnaryOp::AddressOf:
@@ -1801,11 +1829,28 @@ private:
     }
 
     // rax = lhs, rcx = rhs. Kết quả vào rax.
-    std::string arith(ast::Node* n, ast::BinaryOp op, const std::string& lt, const std::string& rt) {
+    std::string arith(ast::Node* n, ast::BinaryOp op, const std::string& lt_in, const std::string& rt_in) {
         using Op = ast::BinaryOp;
-        // Kết quả i32 được cắt về 32 bit (sign-extend); kết quả i64 giữ nguyên 64 bit.
+        std::string lt = lt_in, rt = rt_in;
+        // Literal (kiểu i64 vì lớn hơn i32) đặt cạnh biến u32 thì nhận kiểu u32, như VM.
+        if (n && n->kind == ast::NodeKind::BinaryExpr) {
+            auto* bn = static_cast<ast::BinaryExprNode*>(n);
+            if (lt == "origin_integer64" && is_u32(rt) && is_int_lit(bn->left.get())) {
+                check_u32_lit(bn->left.get(), "origin_unsigned32");
+                lt = "origin_unsigned32";
+            }
+            if (rt == "origin_integer64" && is_u32(lt) && is_int_lit(bn->right.get())) {
+                check_u32_lit(bn->right.get(), "origin_unsigned32");
+                rt = "origin_unsigned32";
+            }
+        }
+        // Kết quả i32 được cắt về 32 bit (sign-extend); u32 cắt về 32 bit không dấu; i64 giữ nguyên.
         std::string w = wide(lt, rt);
-        auto narrow_if_i32 = [&]() { if (w == "origin_integer32") movsxd_eax(); };
+        const bool uns = is_u32(w);
+        auto narrow_if_i32 = [&]() {
+            if (w == "origin_integer32") movsxd_eax();
+            else if (uns) zext_eax();
+        };
         switch (op) {
             case Op::Add:
                 if (is_ptr(lt) && is_int(rt)) {
@@ -1845,14 +1890,22 @@ private:
             case Op::Div:
             case Op::Mod:
                 require_ints(n, lt, rt, op == Op::Div ? "/" : "%");
+                if (uns) {
+                    div_u32_sequence(op == Op::Mod);
+                    return w;
+                }
                 div_sequence(op == Op::Mod, w == "origin_integer64");
                 return w;
             case Op::Lt: case Op::Gt: case Op::Le: case Op::Ge: case Op::Eq: case Op::Ne: {
                 bool ok = (is_scalar(lt) && is_scalar(rt)) || (is_ptr(lt) && lt == rt);
                 if (!ok) fail(n, "so sánh giữa '" + lt + "' và '" + rt + "' không hợp lệ");
+                if (uns) { zext_eax(); zext_ecx(); }  // so sánh không dấu trên 32 bit
                 bytes({0x48, 0x39, 0xC8});  // cmp rax, rcx
-                std::uint8_t cc = op == Op::Lt ? CC_L : op == Op::Gt ? CC_G : op == Op::Le ? CC_LE
-                                : op == Op::Ge ? CC_GE : op == Op::Eq ? CC_E : CC_NE;
+                std::uint8_t cc = uns
+                    ? (op == Op::Lt ? CC_B : op == Op::Gt ? CC_A : op == Op::Le ? CC_BE
+                       : op == Op::Ge ? CC_AE : op == Op::Eq ? CC_E : CC_NE)
+                    : (op == Op::Lt ? CC_L : op == Op::Gt ? CC_G : op == Op::Le ? CC_LE
+                       : op == Op::Ge ? CC_GE : op == Op::Eq ? CC_E : CC_NE);
                 bytes({0x0F, static_cast<std::uint8_t>(0x90 | cc), 0xC0});  // setcc al
                 bytes({0x0F, 0xB6, 0xC0});                                    // movzx eax, al
                 return "judgment";
@@ -1860,22 +1913,32 @@ private:
             case Op::BitAnd:
                 require_ints(n, lt, rt, "&");
                 bytes({0x48, 0x21, 0xC8});  // and rax, rcx (không làm lệch dải i32)
+                if (uns) zext_eax();
                 return w;
             case Op::BitOr:
                 require_ints(n, lt, rt, "|");
                 bytes({0x48, 0x09, 0xC8});  // or rax, rcx
+                if (uns) zext_eax();
                 return w;
             case Op::BitXor:
                 require_ints(n, lt, rt, "^");
                 bytes({0x48, 0x31, 0xC8});  // xor rax, rcx
+                if (uns) zext_eax();
                 return w;
             case Op::Shl:
                 require_ints(n, lt, rt, "<<");
+                if (uns) bytes({0x83, 0xE1, 0x1F});  // and ecx, 31 (như VM cho u32)
                 bytes({0x48, 0xD3, 0xE0});  // shl rax, cl
                 narrow_if_i32();
                 return w;
             case Op::Shr:
                 require_ints(n, lt, rt, ">>");
+                if (uns) {
+                    zext_eax();
+                    bytes({0x83, 0xE1, 0x1F});  // and ecx, 31
+                    bytes({0x48, 0xD3, 0xE8});  // shr rax, cl (logic, không dấu)
+                    return w;
+                }
                 bytes({0x48, 0xD3, 0xF8});  // sar rax, cl
                 return w;
             default:
@@ -1924,6 +1987,20 @@ private:
         if (!wide_result) movsxd_eax();
     }
 
+    // Chia/lấy dư không dấu 32 bit: rax, rcx được zero-extend trước khi div.
+    void div_u32_sequence(bool mod) {
+        zext_eax();
+        zext_ecx();
+        bytes({0x48, 0x85, 0xC9});  // test rcx, rcx
+        int ok = a_.new_label();
+        a_.jcc(0x85, ok);           // jnz
+        die_with("runtime error: division by zero");
+        a_.bind(ok);
+        bytes({0x31, 0xD2});        // xor edx, edx
+        bytes({0x48, 0xF7, 0xF1});  // div rcx
+        if (mod) bytes({0x48, 0x89, 0xD0});  // mov rax, rdx
+    }
+
     std::string assign(ast::BinaryExprNode* b) {
         ast::Node* lhs = b->left.get();
         if (lhs->kind == ast::NodeKind::MemberExpr) return field_write(b, static_cast<ast::MemberExprNode*>(lhs));
@@ -1951,6 +2028,8 @@ private:
             }
             int rhs_depth = stack_depth(b->right.get());
             std::string rt = expr(b->right.get());
+            check_u32_lit(b->right.get(), lt);
+            if (lt == "origin_integer32" && is_u32(rt)) movsxd_eax();  // u32 → i32
             if (!assignable(lt, rt)) {
                 std::string hint = (rt == "origin_integer64" && lt == "origin_integer32") ? " (giá trị ngoài phạm vi origin_integer32)" : "";
                 fail(b, "không gán được kiểu '" + rt + "' cho '" + id->name + "' kiểu '" + lt + "'" + hint);
@@ -2193,6 +2272,7 @@ private:
                 push_array_arg(c, i);
                 continue;
             }
+            check_u32_lit(c->args[i].get(), pt);
             std::string t = expr(c->args[i].get());
             if (!assignable(pt, t)) fail(c, "đối số " + std::to_string(i + 1) + " của '" + callee + "' cần '" + pt + "', nhận '" + t + "'");
             push_val(t);
@@ -2764,6 +2844,7 @@ private:
             return;
         }
         if (!is_scalar(t) && !is_ptr(t)) fail(arg, "print() không hỗ trợ kiểu '" + t + "' khi biên dịch native");
+        if (is_u32(t)) zext_eax();  // in như số không dấu (giá trị đã 0..2^32-1)
         a_.call(L_print_int_);
     }
 
