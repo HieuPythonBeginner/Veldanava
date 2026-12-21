@@ -348,7 +348,6 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
         func->is_exported = exported;
         func->is_extern = is_extern;
         if (!check(lexer::TokenType::Ident)) {
-            std::cerr << "genesis_declaration fail: expected Ident after func, got " << (int)peek().type << "\n";
             throw std::runtime_error("genesis_declaration(func): expected ident");
         }
         func->name = advance().lexeme;

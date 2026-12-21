@@ -1646,6 +1646,39 @@ Omniversal_Providence invoke pc_report(m: spatial_link_core_to origin_integer32,
         verdict perr_id == 18:
             revelation(pc_msg_vis(m, src, "establish"));
         ;
+        verdict perr_id == 25:
+            revelation("[PARSE ERROR] parse_incorporate: expected module identifier");
+        ;
+        verdict perr_id == 26:
+            revelation("[PARSE ERROR] parse_incorporate: expected symbol after 'only'");
+        ;
+        verdict perr_id == 27:
+            revelation("[PARSE ERROR] parse_incorporate: expected symbol after ','");
+        ;
+        verdict perr_id == 28:
+            revelation("[PARSE ERROR] parse_incorporate: expected ';'");
+        ;
+        verdict perr_id == 29:
+            revelation("[PARSE ERROR] expected identifier in Sanction block");
+        ;
+        verdict perr_id == 30:
+            revelation(chain<->rune_fusion("[PARSE ERROR] recognition: mẫu '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' không hợp lệ (dùng existent, void, fulfilled, breached hoặc baseline)")));
+        ;
+        verdict perr_id == 31:
+            revelation("[PARSE ERROR] parse_namespace: expected ident");
+        ;
+        verdict perr_id == 32:
+            revelation("[PARSE ERROR] parse_namespace: expected colon");
+        ;
+        verdict perr_id == 33:
+            revelation("[PARSE ERROR] parse_namespace: expected indent");
+        ;
+        verdict perr_id == 34:
+            revelation("[PARSE ERROR] parse_namespace: expected semi");
+        ;
+        verdict perr_id == 35:
+            revelation("[PARSE ERROR] genesis_declaration(func): expected ident");
+        ;
         verdict perr_id == 24:
             revelation("[PARSE ERROR] [Veldanava] '#Pre_Descent' thiếu 'Primordial_Regalia': viết '#Pre_Descent Primordial_Regalia' (chế độ thần là bắt buộc)");
         ;
@@ -2822,7 +2855,7 @@ Omniversal_Providence invoke p_incorporate(m: spatial_link_core_to origin_intege
     establish origin_integer32 inc = mk(m, NK_IncorporateStmt, 0, 0);
     establish origin_integer32 item = mk(m, KITEM, 0, 0);
     verdict is_tname(m) == 0:
-        perr_set(2);
+        perr_setx(2, 25, tp);
     ;
     nset(m, item, 2, thh(m));
     nset(m, item, 4, tstart(m));
@@ -2830,11 +2863,18 @@ Omniversal_Providence invoke p_incorporate(m: spatial_link_core_to origin_intege
     verdict accept(m, TK_Only) == 1:
         nset(m, item, 1, 1);
         establish origin_integer32 more = 1;
+        establish origin_integer32 first_s = 1;
         endure more == 1:
             verdict is_tname(m) == 0:
-                perr_set(2);
+                verdict first_s == 1:
+                    perr_setx(2, 26, tp);
+                ;
+                verdict first_s == 0:
+                    perr_setx(2, 27, tp);
+                ;
                 absolute_severance;
             ;
+            first_s = 0;
             addaux(m, item, mk(m, KSTR, 0, thh(m)));
             tp = tp + 1;
             verdict accept(m, TK_Comma) == 0:
@@ -2844,7 +2884,7 @@ Omniversal_Providence invoke p_incorporate(m: spatial_link_core_to origin_intege
     ;
     addaux(m, inc, item);
     verdict accept(m, TK_Semi) == 0:
-        perr_set(2);
+        perr_setx(2, 28, tp);
     ;
     deliverance inc;
 ;
@@ -2852,16 +2892,16 @@ Omniversal_Providence invoke p_incorporate(m: spatial_link_core_to origin_intege
 Omniversal_Providence invoke p_namespace(src: inscription, m: spatial_link_core_to origin_integer32) -> origin_integer32:
     need_god(m);
     verdict is_tname(m) == 0:
-        perr_set(2);
+        perr_setx(2, 31, tp);
     ;
     establish origin_integer32 ns = mk(m, NK_NamespaceDecl, 0, thh(m));
     nset(m, ns, 4, tstart(m));
     tp = tp + 1;
     verdict accept(m, TK_Colon) == 0:
-        perr_set(2);
+        perr_setx(2, 32, tp);
     ;
     verdict accept(m, TK_Indent) == 0:
-        perr_set(2);
+        perr_setx(2, 33, tp);
     ;
     endure 1 == 1:
         verdict tty(m) == TK_Dedent:
@@ -2889,7 +2929,7 @@ Omniversal_Providence invoke p_namespace(src: inscription, m: spatial_link_core_
         tp = tp + 1;
     ;
     verdict accept(m, TK_Semi) == 0:
-        perr_set(2);
+        perr_setx(2, 34, tp);
     ;
     deliverance ns;
 ;
@@ -3073,7 +3113,7 @@ Omniversal_Providence invoke p_sanction(src: inscription, m: spatial_link_core_t
                 verdict kw_kind(src, *(m + 4 * tp + 2), *(m + 4 * tp + 3)) != 7:
                     perr_setx(2, 11, tp);
                 ;
-                perr_set(2);
+                perr_setx(2, 29, tp);
                 absolute_severance;
             ;
             establish origin_integer32 nt0 = tp;
@@ -3180,7 +3220,7 @@ Omniversal_Providence invoke p_decl(src: inscription, m: spatial_link_core_to or
     verdict accept(m, TK_Func) == 1:
         establish origin_integer32 f = mk(m, NK_FuncDef, expo * 2 + isx, 0);
         verdict tty(m) != TK_Ident:
-            perr_set(2);
+            perr_setx(2, 35, tp);
         ;
         nset(m, f, 2, thh(m));
         nset(m, f, 4, tstart(m));
@@ -3831,7 +3871,7 @@ Omniversal_Providence invoke p_recognition(src: inscription, m: spatial_link_cor
                 okc = 1;
             ;
             verdict okc == 0:
-                perr_set(2);
+                perr_setx(2, 30, tp - 1);
                 absolute_severance;
             ;
             nset(m, cl, 2, ctor);
