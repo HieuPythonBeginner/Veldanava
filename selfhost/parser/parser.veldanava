@@ -1652,6 +1652,9 @@ Omniversal_Providence invoke pc_report(m: spatial_link_core_to origin_integer32,
         verdict perr_id == 8:
             revelation("[PARSE ERROR] missing ';' to close this fate/recognition branch: every branch must end with ';' at the same indentation as its header");
         ;
+        verdict perr_id == 36:
+            revelation(chain<->rune_fusion("[PARSE ERROR] tiền tố 'genesis' đã bỏ tại dòng ", chain<->rune_fusion(pc_num(*(m + TLB + perr_tok)), chain<->rune_fusion(": viết trần '", chain<->rune_fusion(pc_tokname(m, src, perr_tok + 1), "' và khai báo nó trong khối Genesis:")))));
+        ;
         verdict perr_id == 9:
             establish inscription k9 = pc_tokname(m, src, perr_tok);
             revelation(chain<->rune_fusion("[PARSE ERROR] keyword '", chain<->rune_fusion(k9, chain<->rune_fusion("' chưa được khai báo: thêm '", chain<->rune_fusion(k9, ";' vào khối Genesis: (hoặc @star_king)")))));
@@ -3406,9 +3409,9 @@ Omniversal_Providence invoke p_block(src: inscription, m: spatial_link_core_to o
         verdict tty(m) == TK_Eof:
             absolute_severance;
         ;
-        verdict accept(m, TK_Genesis) == 1:
-            addchild(m, blk, p_statement(src, m));
-            cycle_shift;
+        verdict tty(m) == TK_Genesis:
+            perr_setx(2, 36, tp);
+            absolute_severance;
         ;
         verdict prefix_missing(m) == 1:
             establish origin_integer32 kt = tp;
@@ -3784,7 +3787,10 @@ Omniversal_Providence invoke p_case_body(src: inscription, m: spatial_link_core_
         verdict tty(m) == TK_Default:
             absolute_severance;
         ;
-        establish origin_integer32 gg = accept(m, TK_Genesis);
+        verdict tty(m) == TK_Genesis:
+            perr_setx(2, 36, tp);
+            absolute_severance;
+        ;
         verdict prefix_missing(m) == 1:
             establish origin_integer32 kt = tp;
             verdict vis_of_token(tty(m)) != VIS_NONE:
@@ -4021,10 +4027,11 @@ Omniversal_Providence invoke p_program(src: inscription, m: spatial_link_core_to
             ;
             cycle_shift;
         ;
-        establish origin_integer32 gen = accept(m, TK_Genesis);
-        verdict gen == 0:
-            gen = accept(m, TK_GenesisBlock);
+        verdict tty(m) == TK_Genesis:
+            perr_setx(2, 36, tp);
+            absolute_severance;
         ;
+        establish origin_integer32 gen = accept(m, TK_GenesisBlock);
         verdict gen == 1:
             verdict accept(m, TK_Colon) == 1:
                 p_kwblock(src, m);
