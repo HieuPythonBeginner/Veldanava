@@ -65,6 +65,10 @@ Từ khóa không còn tiền tố `genesis`: viết trần, nhưng phải có t
 
 Ngoại lệ duy nhất cho khai báo: **`@star_king`** (chế độ tối cao) miễn khai báo.
 
+Đã kiểm (`math<->tan`, không trùng builtin): `Sanction:` có `math<->tan();` trần hoặc `Sanc_invoke math<->tan();` đều được chấp nhận; thiếu cả hai thì báo `function 'math<->tan' is not sanctioned`. C++ và bộ tự biên dịch khớp.
+
+**Lỗ hổng đã biết (chờ quyết định):** kiểm Sanction bỏ qua lời gọi có tên trần trùng hàm builtin (`is_builtin_function(call->name)`, C++ ~1585). Với hàm module như `chain<->cardinality` thì tên trần là `cardinality`, trùng builtin, nên không cần cấp phép. Bộ tự biên dịch làm giống vậy. Cần quyết định: kiểm builtin chỉ khi tên không có `<->`.
+
 ## 5. Đã bỏ lỗi "xung đột quyền năng"
 
 Lỗi `[POWER CONFLICT]` không còn vì không còn cầu nối để nối `sanction` với `genesis`.

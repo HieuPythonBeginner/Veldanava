@@ -15,8 +15,8 @@ Named after **Veldanava** (ヴェルダナーヴァ), the Star King Dragon and C
 ## Features
 
 - Syntax highlighting for `.veldanava` files
-- Support for keywords: `genesis`, `Sanction`, `Incorporate`, `func`, `class`, `struct`, `let`, `const`, `if`, `else`, `elif`, `while`, `for`
-- Support for type keywords: `i32`, `i64`, `u32`, `u64`, `f32`, `f64`, `bool`, `string`, `char`, `void`
+- Support for keywords: `Genesis`, `Sanction`, `Incorporate`, `Primordial_Regalia`, `Beginning_Eden`, `invoke`, `genus`, `composaggregate`, `establish`, `immutable`, `vessel_of_creation`, `verdict`, `otherwise`, `nextlaw`, `endure`, `traverse`, `deliverance`
+- Support for type keywords: `origin_integer32`, `origin_integer64`, `origin_unsigned32`, `origin_unsigned64`, `astral_float32`, `astral_float64`, `judgment`, `inscription`, `rune`, `nihility`
 - String literals, f-strings, integers and floats
 - Comment toggling with `//`
 

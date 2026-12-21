@@ -25,7 +25,6 @@
     },
     "keywords": {
       "patterns": [
-        { "name": "keyword.control.genesis", "match": "\\bgenesis\\b" },
         { "name": "entity.name.permission.primordial", "match": "\\bPrimordial_Regalia\\b" },
         { "name": "keyword.permission.sanction", "match": "\\bSanction\\b" },
         { "name": "keyword.permission.incorporate", "match": "\\bIncorporate\\b" },

@@ -21,6 +21,8 @@ Không có khai báo ngầm. Mọi thứ file dùng phải được khai báo t�
 - **`Genesis:`** liệt kê từ khóa được dùng trong file. Từ khóa viết trần, không có tiền tố. Thiếu khai báo thì báo lỗi `keyword '…' chưa được khai báo`.
 - **`Sanction:`** cấp phép toán tử, hàm dựng sẵn, hàm/class/struct do bạn viết, kiểu, loại biến và phạm vi.
 
+*Đoạn trích (không phải file đầy đủ, không biên dịch độc lập):*
+
 ```veldanava
 Genesis:
     invoke;
@@ -60,6 +62,8 @@ Hàm, class, struct và thành viên bắt buộc có phạm vi, đặt ngay tr�
 - `Omniversal_Providence` (public)
 - `Celestial_Innheritance` (protected)
 - `Genesis_Imperium` (private)
+
+*Đoạn trích (không phải file đầy đủ, không biên dịch độc lập):*
 
 ```veldanava
 Omniversal_Providence invoke main():

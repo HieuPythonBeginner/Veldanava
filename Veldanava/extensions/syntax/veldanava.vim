@@ -2,14 +2,14 @@ if exists("b:current_syntax")
     finish
 endif
 
-syntax keyword veldanavaKeyword genesis Sanction Incorporate Primordial_Regalia
-syntax keyword veldanavaKeywordControl flow if else elif while for break continue return in
-syntax keyword veldanavaKeywordVariable let const var
-syntax keyword veldanavaKeywordFunction func class struct
-syntax keyword veldanavaType i32 i64 u32 u64 f32 f64 bool string char void
-syntax keyword veldanavaOperatorWord and or not
+syntax keyword veldanavaKeyword Genesis Sanction Incorporate Primordial_Regalia Beginning_Eden
+syntax keyword veldanavaKeywordControl verdict otherwise nextlaw endure traverse absolute_severance cycle_shift deliverance belong
+syntax keyword veldanavaKeywordVariable establish immutable vessel_of_creation
+syntax keyword veldanavaKeywordFunction invoke genus composaggregate
+syntax keyword veldanavaType origin_integer32 origin_integer64 origin_unsigned32 origin_unsigned64 astral_float32 astral_float64 judgment inscription rune nihility
+syntax keyword veldanavaOperatorWord conjunction alternity antithesis
 
-syntax keyword veldanavaBuiltin print range strcat
+syntax keyword veldanavaBuiltin revelation domain_span rune_fusion
 
 syntax match veldanavaComment "//.*$"
 syntax match veldanavaDirective "#Pre_Descent\|#Beginning_Eden"

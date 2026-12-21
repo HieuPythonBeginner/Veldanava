@@ -121,6 +121,8 @@ Omniversal_Providence invoke main() -> origin_integer32:
 `Sanction:` lists the operators and functions a file may use. Each entry ends
 with `;`.
 
+*Fragment (not a complete file; it does not compile on its own):*
+
 ```veldanava
 Sanction:
     unification;      // allows +
@@ -135,6 +137,8 @@ Functions, classes and structs you write yourself must be listed too, with
 `Sanc_invoke`, `Sanc_genus` and `Sanc_composaggregate`. Methods count as
 functions, so a method needs `Sanc_invoke <name>();` as well. A method must take
 `self` as its first parameter, for example `Omniversal_Providence invoke get(self: Box) -> origin_integer32:`.
+
+*Fragment (not a complete file; it does not compile on its own):*
 
 ```veldanava
 Sanction:
@@ -151,6 +155,8 @@ A declaration without its `Sanc_*` entry is a compile error at the declaration.
 ## Incorporate (modules)
 
 `Incorporate` imports a module. Calls use the `module<->name` form.
+
+*Fragment (not a complete file; it does not compile on its own):*
 
 ```veldanava
 Incorporate math;                                   // every symbol
