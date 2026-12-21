@@ -27,8 +27,6 @@ Không có khai báo ngầm. Mọi thứ file dùng phải được khai báo t�
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-@star_king
-
 Genesis:
     invoke;
     establish;
@@ -58,7 +56,7 @@ Quy tắc của `Sanction:`:
 | `Sanc_composaggregate Name();` | Struct do bạn viết |
 | `module<->name();` | Hàm của module, ví dụ `math<->sqrt();` |
 
-Ngoại lệ duy nhất: **`@star_king`** (chế độ tối cao, cần `#Pre_Descent Primordial_Regalia`) miễn khai báo.
+Ngoại lệ duy nhất: **`@star_king`** (chế độ tối cao, cần `#Pre_Descent Primordial_Regalia`) miễn khai báo `Genesis:`. Chỉ dùng khi thật cần, ví dụ cho `Initialize_Heaven`.
 
 ## 3. Phạm vi truy cập
 
@@ -74,12 +72,14 @@ Hàm, class, struct và thành viên bắt buộc có phạm vi, đặt ngay tr�
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    invoke;
+;
+
 Sanction:
     revelation();
     Omniversal_Providence;
 ;
-
-@star_king
 
 Omniversal_Providence invoke main():
     revelation(1);

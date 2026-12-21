@@ -85,7 +85,8 @@ and `#Beginning_Eden`.
 - **Keywords:** write them without a prefix, but every keyword a file uses must be
   declared in a `Genesis:` block (for example `verdict;`). Missing declarations are
   a compile error. The only exception is `@star_king` (sovereign mode), which
-  exempts the file from declarations.
+  exempts the file from `Genesis:`. Use it only when a feature needs it (for example
+  `Initialize_Heaven`); the examples in this README declare `Genesis:` explicitly.
 - **Functions:** `Omniversal_Providence invoke name(params) -> type:` ... `;`. Without `->`,
   the function returns nothing. The visibility keyword is required.
 - **Variables:** `establish origin_integer32 x = 1;`
@@ -123,13 +124,11 @@ Omniversal_Providence invoke main() -> origin_integer32:
 `Sanction:` lists the operators and functions a file may use. Each entry ends
 with `;`.
 
-*Complete file (compiles as is; `@star_king` skips the Genesis declaration in this example):*
+*Complete file (compiles as is):*
 
 ```veldanava
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
-
-@star_king
 
 Sanction:
     unification;      // allows +
@@ -145,13 +144,11 @@ Functions, classes and structs you write yourself must be listed too, with
 functions, so a method needs `Sanc_invoke <name>();` as well. A method must take
 `self` as its first parameter, for example `Omniversal_Providence invoke get(self: Box) -> origin_integer32:`.
 
-*Complete file (compiles as is; `@star_king` skips the Genesis declaration in this example):*
+*Complete file (compiles as is):*
 
 ```veldanava
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
-
-@star_king
 
 Sanction:
     Sanc_invoke helper();        // allows helper()
@@ -169,13 +166,11 @@ licensed by their qualified name, for example `Sanc_invoke foo<->bar();` or
 
 `Incorporate` imports a module. Calls use the `module<->name` form.
 
-*Complete file (compiles as is; `@star_king` skips the Genesis declaration in this example):*
+*Complete file (compiles as is):*
 
 ```veldanava
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
-
-@star_king
 
 Incorporate math;                                   // every symbol
 Incorporate math sanctioned_only abs, max, min;     // only the listed symbols
@@ -206,7 +201,7 @@ export VELDANC=$PWD/build/veldanc
 python3 tests/test_runner.py      # VM tests (positive and negative)
 python3 tests/native_test.py      # native backend tests
 python3 tests/ownership_test.py   # ownership / move checks
-python3 tests/docs_examples_test.py # every ```veldanava example in the docs compiles and runs
+python3 tests/docs_examples_test.py # every Veldanava code example in the docs compiles and runs
 ```
 
 A positive test may have companion files next to it:

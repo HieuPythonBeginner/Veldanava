@@ -96,7 +96,7 @@ Omniversal_Providence invoke main():
 
 `Genesis:` và `Sanction:` đứng sau `Incorporate` và trước mọi khai báo hàm, class hay struct. Thứ tự giữa hai khối không quan trọng.
 
-Ngoại lệ duy nhất: **`@star_king`** (chế độ tối cao, cần `#Pre_Descent Primordial_Regalia`) miễn khai báo, mọi từ khóa được dùng trực tiếp.
+Ngoại lệ duy nhất: **`@star_king`** (chế độ tối cao, cần `#Pre_Descent Primordial_Regalia`) miễn khai báo `Genesis:`, mọi từ khóa được dùng trực tiếp. Chỉ dùng khi thật cần, ví dụ cho `Initialize_Heaven`. Các ví dụ khác trong tài liệu khai báo `Genesis:` tường minh.
 
 ```veldanava
 #Pre_Descent Primordial_Regalia
@@ -127,7 +127,10 @@ Bản cũ dùng `::`. Từ nay chỉ dùng **`<->`** để gọi hàm trong mộ
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-@star_king
+Genesis:
+    establish;
+    invoke;
+;
 
 Incorporate chain;
 Incorporate math;
@@ -172,14 +175,18 @@ Omniversal_Providence invoke main():
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    verdict;
+    establish;
+    invoke;
+;
+
 Sanction:
     revelation();
     establish;
     origin_integer32;
     Omniversal_Providence;
 ;
-
-@star_king
 
 Omniversal_Providence invoke main():
     establish origin_integer32 grade = 85;
@@ -201,6 +208,12 @@ Omniversal_Providence invoke main():
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    endure;
+    establish;
+    invoke;
+;
+
 Sanction:
     revelation();
     unification;
@@ -208,8 +221,6 @@ Sanction:
     origin_integer32;
     Omniversal_Providence;
 ;
-
-@star_king
 
 Omniversal_Providence invoke main():
     establish origin_integer32 i = 0;
@@ -228,6 +239,12 @@ Omniversal_Providence invoke main():
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    traverse;
+    establish;
+    invoke;
+;
+
 Sanction:
     revelation();
     unification;
@@ -236,8 +253,6 @@ Sanction:
     origin_integer32;
     Omniversal_Providence;
 ;
-
-@star_king
 
 Omniversal_Providence invoke main():
     establish origin_integer32 total = 0;
@@ -256,11 +271,14 @@ Omniversal_Providence invoke main():
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    verdict;
+    traverse;
+;
+
 Sanction:
     domain_span();
 ;
-
-@star_king
 
 traverse i belong domain_span(10):
     verdict i == 4:
@@ -275,6 +293,13 @@ traverse i belong domain_span(10):
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    verdict;
+    traverse;
+    establish;
+    invoke;
+;
+
 Sanction:
     revelation();
     unification;
@@ -283,8 +308,6 @@ Sanction:
     origin_integer32;
     Omniversal_Providence;
 ;
-
-@star_king
 
 Omniversal_Providence invoke main():
     establish origin_integer32 total = 0;
@@ -308,14 +331,18 @@ Dùng khi một biến có nhiều giá trị cần xử lý riêng:
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    fate;
+    establish;
+    invoke;
+;
+
 Sanction:
     revelation();
     establish;
     origin_integer32;
     Omniversal_Providence;
 ;
-
-@star_king
 
 Omniversal_Providence invoke main():
     establish origin_integer32 code = 2;
@@ -347,13 +374,15 @@ Omniversal_Providence invoke main():
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    establish;
+;
+
 Sanction:
     unification;
     establish;
     origin_integer32;
 ;
-
-@star_king
 
 establish origin_integer32 total = 0;
 total += 5;             // được phép: biến có thể gán lại
@@ -365,12 +394,14 @@ total += 5;             // được phép: biến có thể gán lại
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    immutable;
+;
+
 Sanction:
     immutable;
     origin_integer32;
 ;
-
-@star_king
 
 immutable origin_integer32 limit = 3;
 // limit = 4;   // lỗi: Cannot assign to const variable 'limit' (bỏ dấu // để thử)
@@ -384,13 +415,15 @@ Cú pháp giống `establish`. Dùng khi muốn viết tường minh rằng bi�
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    vessel_of_creation;
+;
+
 Sanction:
     unification;
     vessel_of_creation;
     origin_integer32;
 ;
-
-@star_king
 
 vessel_of_creation origin_integer32 v = 1;
 v = v + 8;              // v == 9
@@ -402,14 +435,17 @@ v = v + 8;              // v == 9
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    deliverance;
+    invoke;
+;
+
 Sanction:
     unification;
     Sanc_invoke add();
     origin_integer32;
     Omniversal_Providence;
 ;
-
-@star_king
 
 Omniversal_Providence invoke add(a: origin_integer32, b: origin_integer32) -> origin_integer32:
     deliverance a + b;
@@ -426,14 +462,17 @@ Omniversal_Providence invoke add(a: origin_integer32, b: origin_integer32) -> or
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    deliverance;
+    invoke;
+;
+
 Sanction:
     unification;
     Sanc_invoke add();
     origin_integer32;
     Omniversal_Providence;
 ;
-
-@star_king
 
 Omniversal_Providence invoke add(a: origin_integer32, b: origin_integer32) -> origin_integer32:
     deliverance a + b;      // trả về a + b và thoát khỏi hàm
@@ -447,8 +486,6 @@ Mọi hàm (và method) do bạn viết phải được liệt kê trong `Sancti
 ```veldanava
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
-
-@star_king
 
 Sanction:
     revelation();
@@ -492,12 +529,14 @@ Omniversal_Providence invoke main():
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    establish;
+;
+
 Sanction:
     establish;
     origin_integer32;
 ;
-
-@star_king
 
 @dragonoid establish origin_integer32 persistent = 0;
 ```
@@ -565,8 +604,6 @@ Toán tử logic không cần khai báo trong `Sanction:`.
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-@star_king
-
 Sanction:
     revelation();          // cho phép hàm dựng sẵn revelation(...)
     unification;           // cho phép phép cộng +
@@ -610,7 +647,12 @@ Quy tắc:
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-@star_king
+Genesis:
+    deliverance;
+    invoke;
+    establish;
+    genus;
+;
 
 Sanction:
     establish;
@@ -643,7 +685,12 @@ Omniversal_Providence genus Box:
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-@star_king
+Genesis:
+    deliverance;
+    invoke;
+    establish;
+    genus;
+;
 
 Sanction:
     unification;
@@ -681,7 +728,11 @@ Viết giống class nhưng chỉ có trường, không có method:
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-@star_king
+Genesis:
+    invoke;
+    establish;
+    composaggregate;
+;
 
 Sanction:
     unification;
@@ -711,13 +762,15 @@ Cần `Sanc_composaggregate Pair();` trong `Sanction:`.
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    establish;
+;
+
 Sanction:
     revelation();
     establish;
     origin_integer32;
 ;
-
-@star_king
 
 establish origin_integer32 x = 11;
 establish spatial_link_core_to origin_integer32 p = &x;   // p trỏ tới x
@@ -736,13 +789,15 @@ revelation(*p);                                           // 11
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    establish;
+;
+
 Sanction:
     revelation();
     establish;
     origin_integer32;
 ;
-
-@star_king
 
 establish origin_integer32 x = 1;
 establish bond origin_integer32 r = &x;
@@ -774,6 +829,10 @@ Hai kiểu bọc giá trị để buộc bạn xử lý cả trường hợp "kh
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    establish;
+;
+
 Sanction:
     fallback_extract();
     revelation();
@@ -781,8 +840,6 @@ Sanction:
     establish;
     origin_integer32;
 ;
-
-@star_king
 
 establish uncertainty<origin_integer32> n = void();
 revelation(fallback_extract(n, 99));     // 99
@@ -806,14 +863,17 @@ revelation(fallback_extract(n, 99));     // 99
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    recognition;
+    establish;
+;
+
 Sanction:
     revelation();
     breached();
     establish;
     origin_integer32;
 ;
-
-@star_king
 
 establish causality<origin_integer32, origin_integer32> r = breached(3);
 recognition r:
@@ -840,8 +900,6 @@ recognition r:
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-@star_king
-
 Incorporate math;                              // nhập mọi hàm của math
 Incorporate math sanctioned_only abs, max;     // chỉ nhập hai hàm này
 ```
@@ -865,7 +923,10 @@ Ví dụ:
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-@star_king
+Genesis:
+    establish;
+    invoke;
+;
 
 Incorporate chain;
 Incorporate origin_integer;
@@ -972,7 +1033,9 @@ Chạy chương trình với tham số:
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-@star_king
+Genesis:
+    invoke;
+;
 
 Sanction:
     Omniversal_Providence;

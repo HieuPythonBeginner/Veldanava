@@ -17,7 +17,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ["README.md", "TEMP_RELEASE_INSTRUCTIONS.md", "TODO.md", "selfhost/README.md",
-        "docs/KEYWORDS.md", "docs/LANGUAGE_RULES.md", "docs/QUICKSTART.md", "docs/annotations.md"]
+        "docs/KEYWORDS.md", "docs/LANGUAGE_RULES.md", "docs/QUICKSTART.md", "docs/annotations.md",
+        "docs/design/licensing.md", "docs/design/platforms.md", "docs/design/veldora.md",
+        "docs/design/velgrynd.md", "docs/design/velzard.md",
+        ".kilo/plans/permission-system.md", ".kilo/plans/keywords-permission-system.md"]
 BLOCK = re.compile(r"```veldanava[^\n]*\n(.*?)```", re.S)
 
 

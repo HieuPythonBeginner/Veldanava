@@ -52,6 +52,34 @@ Trong một câu lệnh, mỗi thành phần thuộc một bên:
 
 Ví dụ: `verdict i + 1 == 2:` cần `verdict` trong `Genesis:` và `unification;` trong `Sanction:` (cho `+`). Biến `i` được khai báo bằng `establish`: cần `establish;` trong `Genesis:` (từ khóa) và `establish;` trong `Sanction:` (loại biến).
 
+Chương trình đầy đủ (biên dịch và chạy được, in `1`):
+
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    verdict;
+    establish;
+    invoke;
+;
+
+Sanction:
+    revelation();
+    unification;
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 i = 1;
+    verdict i + 1 == 2:
+        revelation(i);
+    ;
+;
+```
+
 **Kiểu tiền tố và loại biến.** Con trỏ (`spatial_link_core_to`) và tham chiếu (`bond`) là tiền tố kiểu, không phải từ khóa khai báo. Khai báo chúng vẫn là khai báo biến nên phải có loại biến tương ứng trong `Sanction:` (`establish`, `immutable` hoặc `vessel_of_creation`). Đã kiểm: thiếu `establish;` báo lỗi với `establish bond ...`; thiếu `immutable;` báo lỗi với `immutable bond ...`. Không thêm loại biến riêng cho `bond`.
 
 ## 4. Đã bỏ cầu nối `->+<-` và tiền tố `genesis`
