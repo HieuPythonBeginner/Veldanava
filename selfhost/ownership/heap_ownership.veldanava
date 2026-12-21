@@ -16,7 +16,6 @@
 
 // ---------- bố cục khối nhớ kiểm tra (ô i32, nối sau vùng của parser) ----------
 //@sanction-begin
-//@sanction     chain<->rune_fusion();
 //@sanction     Sanc_invoke ho_eqlit();
 //@sanction     Sanc_invoke ho_wlen();
 //@sanction     Sanc_invoke ho_neq();
