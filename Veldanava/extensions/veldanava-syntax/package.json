@@ -2,7 +2,7 @@
   "name": "veldanava-star-king-dragon",
   "displayName": "Veldanava Star King Dragon",
   "description": "Syntax highlighting, theme and LSP features for the Veldanava programming language",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "publisher": "Veldanava",
   "icon": "icon.png",
   "license": "MIT",
@@ -48,12 +48,36 @@
       "[veldanava]": {
         "editor.semanticHighlighting.enabled": true
       }
+    },
+    "commands": [
+      {
+        "command": "veldanava.toggleDynamicColors",
+        "title": "Veldanava: Bật/tắt màu động"
+      }
+    ],
+    "configuration": {
+      "title": "Veldanava",
+      "properties": {
+        "veldanava.dynamicColors.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Bật màu động cho từ khóa theo cấp: god (7 màu chảy + phát sáng), danger (đỏ/vàng luân phiên), nihility (tím phát sáng). Tắt thì dùng màu tĩnh trong theme."
+        },
+        "veldanava.dynamicColors.fps": {
+          "type": "number",
+          "default": 12,
+          "minimum": 2,
+          "maximum": 30,
+          "description": "Số khung hình mỗi giây cho màu động. Giảm nếu máy chậm."
+        }
+      }
     }
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./"
+    "watch": "tsc -watch -p ./",
+    "test": "tsc -p ./ && node test/run.js"
   },
   "dependencies": {
     "vscode-languageclient": "^9.0.1",

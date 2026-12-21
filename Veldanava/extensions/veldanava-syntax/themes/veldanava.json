@@ -72,21 +72,100 @@
     "problemsInfo.foreground": "#48C9FF"
   },
   "tokenColors": [
-    { "scope": "comment.line.double-slash", "settings": { "foreground": "#6B7D95", "fontStyle": "italic" } },
-    { "scope": ["keyword.control", "keyword.control.genesis", "keyword.variable", "keyword.function", "keyword.type", "keyword.operator.word"], "settings": { "foreground": "#48C9FF" } },
-    { "scope": "keyword.control.genesis", "settings": { "foreground": "#48C9FF", "fontStyle": "bold" } },
-    { "scope": "keyword.function", "settings": { "foreground": "#AEEBFF" } },
-    { "scope": "keyword.type", "settings": { "foreground": "#FFFFFF" } },
-    { "scope": ["string.quoted.double", "string.quoted.single", "string.quoted.fstring"], "settings": { "foreground": "#8EF7D3" } },
-    { "scope": "constant.character.escape", "settings": { "foreground": "#6FE7FF" } },
-    { "scope": ["constant.numeric.integer", "constant.numeric.float"], "settings": { "foreground": "#FFD56A" } },
-    { "scope": ["keyword.operator.comparison", "keyword.operator.arithmetic", "keyword.operator.assignment", "keyword.operator.arrow", "keyword.operator.not"], "settings": { "foreground": "#D9F4FF" } },
-    { "scope": ["punctuation.separator", "punctuation.definition.parameters", "punctuation.definition.array", "punctuation.definition.braces"], "settings": { "foreground": "#8AA0BC" } },
-    { "scope": "support.function.builtin", "settings": { "foreground": "#AEEBFF" } },
-    { "scope": "keyword.permission.pre-descent", "settings": { "foreground": "#48C9FF", "fontStyle": "bold" } },
-    { "scope": "keyword.permission.primordial", "settings": { "foreground": "#48C9FF", "fontStyle": "bold" } },
-    { "scope": "keyword.permission.beginning-eden", "settings": { "foreground": "#6FE7FF", "fontStyle": "bold" } },
-    { "scope": "keyword.permission.sanction", "settings": { "foreground": "#FF6B6B", "fontStyle": "bold" } },
-    { "scope": "keyword.permission.incorporate", "settings": { "foreground": "#6FE7FF", "fontStyle": "bold" } }
+    {
+      "scope": "comment.line.double-slash",
+      "settings": {
+        "foreground": "#6B7D95",
+        "fontStyle": "italic"
+      }
+    },
+    {
+      "scope": "keyword.tier.safe",
+      "settings": {
+        "foreground": "#48C9FF"
+      }
+    },
+    {
+      "scope": "keyword.tier.danger",
+      "settings": {
+        "foreground": "#FF6B6B",
+        "fontStyle": "bold"
+      }
+    },
+    {
+      "scope": "keyword.tier.god",
+      "settings": {
+        "foreground": "#FFD56A",
+        "fontStyle": "bold"
+      }
+    },
+    {
+      "scope": "keyword.tier.nihility",
+      "settings": {
+        "foreground": "#C77DFF",
+        "fontStyle": "bold"
+      }
+    },
+    {
+      "scope": "storage.type.veldanava",
+      "settings": {
+        "foreground": "#AEEBFF"
+      }
+    },
+    {
+      "scope": "constant.language.bool.veldanava",
+      "settings": {
+        "foreground": "#FFB86B"
+      }
+    },
+    {
+      "scope": "keyword.operator.word",
+      "settings": {
+        "foreground": "#48C9FF"
+      }
+    },
+    {
+      "scope": "string.quoted",
+      "settings": {
+        "foreground": "#8EF7D3"
+      }
+    },
+    {
+      "scope": "constant.character.escape",
+      "settings": {
+        "foreground": "#6FE7FF"
+      }
+    },
+    {
+      "scope": "constant.numeric",
+      "settings": {
+        "foreground": "#FFB86B"
+      }
+    },
+    {
+      "scope": "support.function.builtin",
+      "settings": {
+        "foreground": "#AEEBFF"
+      }
+    },
+    {
+      "scope": "entity.name.tag.annotation",
+      "settings": {
+        "foreground": "#6FE7FF",
+        "fontStyle": "italic"
+      }
+    },
+    {
+      "scope": "keyword.operator",
+      "settings": {
+        "foreground": "#D9F4FF"
+      }
+    },
+    {
+      "scope": "punctuation",
+      "settings": {
+        "foreground": "#8AA0BC"
+      }
+    }
   ]
 }

@@ -1,17 +1,11 @@
-import { tokenize, TokenType } from "./parser.js";
+import { parseSource } from "./parser.js";
 
 const TYPE_KEYWORDS: string[] = ["origin_integer32", "origin_integer64", "origin_unsigned32", "origin_unsigned64", "astral_float32", "astral_float64", "judgment", "nihility", "rune", "inscription"];
-const BUILTIN_IDENTS: string[] = ["revelation", "domain_span", "sqrt", "cardinality", "push", "pop", "input", "parse", "format"];
+const BUILTIN_IDENTS: string[] = ["revelation", "println", "domain_span", "sqrt", "cardinality", "invocation_count", "invocation_arguments", "abs", "floor", "ceil", "min", "max", "sin", "cos", "tan", "pow"];
 
+// Lỗi cú pháp lấy từ parser (kèm lỗi của tokenizer: ký tự lạ, thụt lề sai, chuỗi chưa đóng).
 export function getDiagnostics(src: string): { message: string; line: number; col: number; severity: number }[] {
-  const diagnostics: { message: string; line: number; col: number; severity: number }[] = [];
-  const tokens = tokenize(src);
-  for (const t of tokens) {
-    if (t.type === TokenType.Error) {
-      diagnostics.push({ message: `Unexpected character '${t.lexeme}'`, line: t.line, col: t.col, severity: 1 });
-    }
-  }
-  return diagnostics;
+  return parseSource(src).errors.map((e) => ({ message: e.message, line: e.line, col: e.col, severity: e.warning ? 2 : 1 }));
 }
 
 export function getBuiltins(): string[] {
