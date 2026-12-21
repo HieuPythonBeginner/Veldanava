@@ -38,6 +38,7 @@ Sanction:
     Sanc_invoke isword();
     Sanc_invoke is_ws();
     Sanc_invoke kw_is();
+    Sanc_invoke pd_header();
     Sanc_invoke kw_kind();
     Sanc_invoke emit_fill();
     Sanc_invoke skip_line();
@@ -1032,6 +1033,7 @@ Omniversal_Providence invoke scan(src: inscription, n: origin_integer32) -> orig
                 ;
                 verdict depth > 0:
                     verdict ci != ind[depth - 1]:
+                        perr_setx(5, 0, line);
                         deliverance 0 - 1;
                     ;
                 ;
@@ -1583,6 +1585,9 @@ Omniversal_Providence invoke pc_msg_vis(m: spatial_link_core_to origin_integer32
 Omniversal_Providence invoke pc_report(m: spatial_link_core_to origin_integer32, src: inscription):
     verdict perr == 4:
         revelation("[PARSE ERROR] vượt giới hạn kích thước parser");
+    ;
+    verdict perr == 5:
+        revelation(chain<->rune_fusion("[PARSE ERROR] Inconsistent indentation at line ", pc_num(perr_tok)));
     ;
     verdict perr == 2:
         verdict perr_id == 0:
@@ -5126,26 +5131,41 @@ Omniversal_Providence invoke validate_sanctions(m: spatial_link_core_to origin_i
     sv_collect(m, root);
     sv_decl(m, root, 0);
     sv_stmt(m, root);
-    verdict vis_license_ok(m) == 0:
-        sv_bad = 1;
-    ;
-    verdict ty_license_ok() == 0:
-        sv_bad = 1;
-    ;
-    verdict vk_license_ok() == 0:
-        sv_bad = 1;
-    ;
+    // Mỗi hàm *_license_ok đã tự ghi lý do qua sv_fail khi thất bại.
+    vis_license_ok(m);
+    ty_license_ok();
+    vk_license_ok();
     deliverance sv_bad;
 ;
 
 // ---------- main ----------
+// Dòng đầu có '#Pre_Descent' (khớp main.cpp: first_line.find("#Pre_Descent")).
+Omniversal_Providence invoke pd_header(src: inscription, n: origin_integer32) -> origin_integer32:
+    establish origin_integer32 i = 0;
+    endure i + 12 <= n:
+        verdict chain<->rune_at(src, i) == 10:
+            absolute_severance;
+        ;
+        verdict kw_is(src, i, i + 12, "#Pre_Descent") == 1:
+            deliverance 1;
+        ;
+        i = i + 1;
+    ;
+    deliverance 0;
+;
+
 Omniversal_Providence invoke main() -> origin_integer32:
     establish inscription src = revelation<->read_archive(invocation_arguments(0));
     establish origin_integer32 n = chain<->cardinality(src);
+    verdict pd_header(src, n) == 0:
+        revelation("[ERROR] #Pre_Descent header is required");
+        deliverance 1;
+    ;
     // Cấp theo BYTE: vùng i32 cần tới TA + TAMAX ô (xem bố cục ở trên).
     establish spatial_link_core_to origin_integer32 m = bare_genesis((TLB + TMAX + 64) * 4);  // = (TC_END + 64) * 4 của cg_main; TLB/NIB/NVB nằm trên TA+TAMAX
     establish origin_integer32 lx = lex_all(src, n, m);
     verdict lx < 0:
+        pc_report(m, src);
         revelation(0 - 1);
         primordial_release(m);
         deliverance 2;
