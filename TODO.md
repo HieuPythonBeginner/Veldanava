@@ -42,7 +42,7 @@
   - duplicate sanction rejection
   - sectioned sanction rejection
   - `if` / `while` parentheses rejection
-  - current `genesis` prefix rules
+  - quy tắc Genesis/Sanction hiện tại (tiền tố `genesis` đã bỏ; từ khóa viết trần, khai báo trong `Genesis:`)
 
 ## System language foundation gaps
 
@@ -63,7 +63,7 @@ Implement these missing basics before treating Veldanava as a real system langua
    - Lexer token support (`LBracket`/`RBracket`) and parser support for array literals and index expressions in `Veldanava/compiler/src/frontend/parser/parser.cpp`.
    - Codegen emits `ARR_NEW`, `ARR_GET`, `ARR_SET`, `ARR_LEN` opcodes in `Veldanava/compiler/src/backend/codegen/codegen.cpp`.
    - VM runtime handles array allocation, get/set, and length in `Veldanava/compiler/src/backend/vm/vm.cpp`.
-   - Type syntax `T[]` (e.g. `genesis let i32[] arr = [1, 2, 3];`), index assignment `arr[i] = v`, builtin `len(arr)`.
+   - Type syntax `T[]` (cú pháp cũ: `genesis let i32[] arr = [1, 2, 3];`; nay viết `establish` trần và khai báo quyền trong `Sanction:`), index assignment `arr[i] = v`, builtin `len(arr)`.
    - Out-of-bounds reads/writes are runtime errors (no silent 0 / ignored write). Array length is read from the size register (`ARR_NEW`).
    - Tests: `tests/positive/test_array_basic.veldanava`, `tests/negative/array_*.veldanava`, `index_non_array`, `len_non_array`.
 
@@ -126,7 +126,7 @@ Implement these missing basics before treating Veldanava as a real system langua
     - Main files: `Veldanava/compiler/src/backend/vm/vm.h`, `Veldanava/compiler/src/backend/vm/vm.cpp`, `Veldanava/compiler/src/main.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`.
 
 15. FFI / `extern` / C ABI — partially implemented (Linux x86-64)
-    - `genesis extern func f(a: i32, ...) -> i32;` không có thân; symbol được tra bằng `dlsym`.
+    - `extern func f(a: i32, ...) -> i32;` (cú pháp cũ, có tiền tố `genesis`) không có thân; symbol được tra bằng `dlsym`. Nay từ khóa là `foreign`, viết trần và khai báo trong `Genesis:`.
     - Giới hạn: tối đa 6 tham số; kiểu `i32`/`i64`/`u32`/`u64`/`bool`; trả về kiểu nguyên hoặc `void`. Windows chưa hỗ trợ.
     - Ownership: extern không nhận và không trả `ptr`, nên không tham gia kiểm tra ownership (không rò rỉ, không double free qua FFI).
     - Test: `tests/positive/test_extern_labs.veldanava`, `tests/negative/test_extern_bad_type.veldanava`.
@@ -143,7 +143,7 @@ Implement these missing basics before treating Veldanava as a real system langua
 
 Đã có:
 - i32, bool, phép toán số học, so sánh, bit, dịch bit, `and`/`or`/`not` (có short-circuit).
-- `let`/`genesis let`, gán, gán ghép (`+=`...), `if`/`elif`/`else`, `while`, `break`, `continue`, `return`.
+- `establish` (cú pháp cũ: `let`/`genesis let`), gán, gán ghép (`+=`...), `if`/`elif`/`else`, `while`, `break`, `continue`, `return`.
 - Hàm người dùng có tham số, đệ quy, gọi chéo (đã kiểm tra độ sâu 100000).
 - `print(...)` với số và chuỗi literal (cùng định dạng với VM).
 - Con trỏ `ptr i32`: `&x` (biến cục bộ), `*p` đọc/ghi, số học `p + i` / `p - i` (đơn vị là i32).
@@ -152,7 +152,7 @@ Implement these missing basics before treating Veldanava as a real system langua
 - `-2147483648` là literal hợp lệ (chỉ ngay sau dấu trừ). `INT_MIN / -1` wrap về `INT_MIN`, không crash.
 - `i64` 64 bit: `let i64 x = 5;` (i32 → i64 là mở rộng), hằng ngoài dải i32 có kiểu i64, phép số học i64 không bị cắt. i64 → i32 bị từ chối lúc biên dịch (không mất dữ liệu ngầm).
 - Gọi hàm định nghĩa sau (forward call) hoạt động cho cả VM và native.
-- Biến toàn cục (top-level `let`/`genesis let`) đọc và ghi được từ mọi hàm, cả VM và native. VM: 16 thanh ghi cuối (`kGlobalBase`), không bị RET khôi phục. Tối đa 16 biến toàn cục (VM), native dùng BSS.
+- Biến toàn cục (top-level `establish`; cú pháp cũ: `let`/`genesis let`) đọc và ghi được từ mọi hàm, cả VM và native. VM: 16 thanh ghi cuối (`kGlobalBase`), không bị RET khôi phục. Tối đa 16 biến toàn cục (VM), native dùng BSS.
 - `for x in range(n)` và `switch`/`case`/`default` (không fallthrough, `break` thoát switch, `continue` vào vòng lặp bao ngoài) cho cả VM và native.
 - Mảng `array[i32]` cục bộ khởi tạo bằng literal (độ dài cố định): `a[i]` đọc/ghi, `len(a)`, kiểm tra biên lúc chạy. Native hỗ trợ mảng cục bộ; mảng toàn cục/tham số/trả về chưa có.
 - Không được trả về `&x` với `x` là biến cục bộ (VM bắt dạng trực tiếp; native bắt cả dạng gián tiếp qua biến con trỏ).

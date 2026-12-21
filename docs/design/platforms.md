@@ -171,7 +171,7 @@ Kiểm chứng:
 Không thuộc nền tảng nhưng đổi cú pháp chung, nên ghi ở đây để đối chiếu với bộ tự biên dịch.
 
 - Phạm vi truy cập bắt buộc: `Genesis_Imperium` (private), `Celestial_Innheritance` (protected), `Omniversal_Providence` (public). Áp dụng cho `invoke`, `genus`, `composaggregate`, `proclaim` và thành viên trong class/struct. Thiếu phạm vi là lỗi cú pháp, không có mặc định. `proclaim` giữ nguyên, không thay thế.
-- Kiểm truy cập (cả C++ và bộ tự biên dịch): `private` thành viên chỉ dùng được trong class sở hữu; `protected` dùng được trong class sở hữu hoặc cùng realm. Hàm, genus và composaggregate cấp cao nhất không bị kiểm phạm vi (người dùng chọn).
+- Kiểm truy cập (cả C++ và bộ tự biên dịch): `private` thành viên chỉ dùng được trong class sở hữu; `protected` dùng được trong class sở hữu hoặc cùng realm. Hàm, genus và composaggregate cấp cao nhất cũng phải ghi phạm vi (đã kiểm: `invoke helper()` không có phạm vi báo `thiếu phạm vi truy cập cho invoke 'helper'`, cả C++ và bộ tự biên dịch).
 - `#Beginning_Eden` là bắt buộc: thiếu thì không dùng được gì (Sanction, genesis, toán tử, từ khóa). Cổng này có ở cả C++ và bộ tự biên dịch.
 - Cầu nối `sanction ->+<- genesis` đã bỏ: không còn khai báo ngầm, mọi khai báo nằm trong `Genesis:`/`Sanction:`.
 - Ba từ khóa nhóm trong khối `Sanction:` (cấp phép cả nhóm):
@@ -179,7 +179,7 @@ Không thuộc nền tảng nhưng đổi cú pháp chung, nên ghi ở đây đ
   - `Ontological_Dominion;`: mọi phạm vi (`Genesis_Imperium`, `Celestial_Innheritance`, `Omniversal_Providence`).
   - `Existential_Archetype;`: mọi kiểu nguyên thủy (`origin_integer32`, `judgment`, `inscription`, `nihility`…). Có thể cấp phép từng kiểu, ví dụ `origin_integer32;`.
 - Kiểu nguyên thủy là mặc định cấm: dùng kiểu mà `Sanction:` không cấp phép thì báo `SANCTION ERROR kiểu '…' chưa được cấp phép`. Kiểm này không có ngoại lệ `->+<-`.
-- Cấp phép phạm vi (mặc định cấm): phạm vi dùng ở đâu cũng phải được một khối `Sanction:` cấp phép bằng dòng `Genesis_Imperium;`, `Celestial_Innheritance;` hoặc `Omniversal_Providence;`. Thiếu thì SANCTION ERROR `phạm vi '…' chưa được cấp phép`. Ngoại lệ: phạm vi trên dòng `->+<-` (cầu nối). Cấp phép có hiệu lực toàn tệp, kể cả khối `Sanction:` lồng trong thân hàm; khai báo lặp lại không bị lỗi. Module cũng được kiểm (C++ `check_visibility_licenses`; bộ tự biên dịch `vis_license_ok`).
+- Cấp phép phạm vi (mặc định cấm): phạm vi dùng ở đâu cũng phải được một khối `Sanction:` cấp phép bằng dòng `Genesis_Imperium;`, `Celestial_Innheritance;` hoặc `Omniversal_Providence;`. Thiếu thì SANCTION ERROR `phạm vi '…' chưa được cấp phép`. Không còn ngoại lệ: cầu nối `->+<-` đã bỏ, mọi phạm vi phải được `Sanction:` cấp phép. Module cũng được kiểm (C++ `check_visibility_licenses`; bộ tự biên dịch `vis_license_ok`).
 
 Bộ tự biên dịch (`selfhost/`) đã port đủ:
 
@@ -189,6 +189,8 @@ Bộ tự biên dịch (`selfhost/`) đã port đủ:
 
 Kiểm chứng:
 
+- Cập nhật gần nhất (sau `a0b9ff0`): `test_runner` 141/141; `selfhost/parser/check.py` 141/141; `check_msgs.py` 29/29 (mọi điểm ném thông điệp C++ có thể tới được đều khớp); `selfhost/ownership/check.py` 180/180; `selfhost/lexer/check.py` 257/257; `ownership_test` 13/13; `native_test` 44/44; `check_blocks` rc=0. Fuzz (9 seed × 300): mọi lệch còn lại là lỗi kiểu chỉ C++ kiểm, nằm ngoài phạm vi parser.
+- Các số liệu bên dưới là của mốc trước đó.
 - `test_runner` 142/142 sau `fdd444a` (C++ `veldanc`; `native_test` 44/0; `ownership_test` 13/0; `windows_test` 36; `baremetal_test` 27). Trước đó 138/138 khi chốt giai đoạn cấp phép (mới: `keyword_license_stmt_ok`, `keyword_license_nested`; `keyword_groups_ok`, `type_individual_ok`, `type_unlicensed`, `sanction_capital_inline`, `ops_not_granted`; trước đó:  `visibility_tour`, `visibility_access_ok`, `visibility_license_ok`; từ chối: `vis_missing_on_func`, `vis_missing_on_genus`, `vis_missing_on_member`, `inline_sanction_no_vis`, `no_beginning_eden`, `private_field_outside_class`, `private_method_outside_class`, `vis_unlicensed_func`, `vis_inline_next_only`).
 - `windows_test` 36/36, `baremetal_test` 27/27, `native_test` 44/44, `ownership_test` 13/13.
 - So ELF Linux với baseline `9346c32` trên 176 ca cũ: 112 giống từng byte, rc không đổi. Phần codegen không đổi trong vòng cấp phép này.

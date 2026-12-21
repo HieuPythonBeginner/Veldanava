@@ -12,11 +12,11 @@ Veldanava hỗ trợ **2 loại gate ở đầu file** (`#`) và **annotation ge
 
 ### Gate 1: `#Pre_Descent Primordial_Regalia` — God Mode
 
-Bật mọi quyền nặng (genesis, top-level statement, Sanction, switch, Incorporate, ...). Phải có mặt **trước** `#Beginning_Eden` và `@star_king`.
+Bật mọi quyền nặng (khai báo từ khóa không cần liệt kê trong `Genesis:`, top-level statement, Sanction, switch, Incorporate, ...). Phải có mặt **trước** `#Beginning_Eden` và `@star_king`.
 
 ### Gate 2: `#Beginning_Eden` — Basic Features
 
-Bật `let`, `func`, control flow (`if`/`while`/`for`), print, ... Phải đứng **sau** God Mode.
+Bật các từ khóa cấu trúc và kiểm soát luồng (`establish`, `invoke`, `verdict`, `endure`, `traverse`, ...) khi được khai báo trong `Genesis:`. Phải đứng **sau** God Mode.
 
 ### Gate 3: `@star_king` — Sovereign (file-level annotation)
 
@@ -62,73 +62,130 @@ Cho phép gọi `Initialize_Heaven` runtime statement. Phải đứng **sau** 2 
 
 ## Code mẫu
 
-### 1. Minimum file — chỉ cần print, không dùng annotation
+Các ví dụ dưới đây đã biên dịch và chạy đúng với `veldanc` hiện tại.
+
+### 1. Tệp tối thiểu — chỉ cần khai báo quyền, không dùng annotation
 
 ```veldanava
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
-Sanction: print(); ;
 
-func main():
-    print(42);
+Genesis:
+    invoke;
+    establish;
+    deliverance;
+;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    establish;
+;
+
+Omniversal_Providence invoke main() -> origin_integer32:
+    revelation(42);
+    deliverance 0;
 ;
 ```
+
+Đầu ra: `42`.
 
 ### 2. `@star_king` — mở quyền gọi `Initialize_Heaven`
 
 ```veldanava
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
-@star_king
-Sanction: print(); ;
 
-func main():
-    print(1);
-    print(2);
+@star_king
+Genesis:
+    invoke;
+    establish;
+    deliverance;
     Initialize_Heaven;
 ;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    establish;
+;
+
+Omniversal_Providence invoke main() -> origin_integer32:
+    revelation(1);
+    revelation(2);
+    deliverance 0;
+;
 ```
+
+Đầu ra: `1`, `2`.
 
 ### 3. `@dragonoid` — biến sống sót qua reset
 
 ```veldanava
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
+
 @star_king
-Sanction: print(); plus; minus; ;
+Genesis:
+    invoke;
+    establish;
+    deliverance;
+    Initialize_Heaven;
+;
 
-func main():
-    @dragonoid let i32 lives = 3;
-    let i32 score = 0;
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    establish;
+;
 
-    print(lives);     // 3
-    print(score);     // 0
-
+Omniversal_Providence invoke main() -> origin_integer32:
+    @dragonoid establish origin_integer32 lives = 3;
+    establish origin_integer32 score = 0;
+    revelation(lives);
+    revelation(score);
     lives = 2;
     score = 100;
-
-    print(lives);     // 2
-    print(score);     // 100
-
-    Initialize_Heaven;   // reset: lives giữ = 2, score wipe = 0
+    revelation(lives);
+    revelation(score);
+    Initialize_Heaven;
+    deliverance 0;
 ;
 ```
+
+Đầu ra: `3`, `0`, `2`, `100`, rồi `Initialize_Heaven` reset runtime nhưng giữ `dragonoid` (`lives` vẫn là 2, `score` không được giữ).
 
 ### 4. Annotation custom — không có effect
 
 ```veldanava
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
-@my_custom_annotation
-@another_one
-Sanction: print(); ;
 
-func main():
-    print(1);
+Genesis:
+    invoke;
+    establish;
+    deliverance;
+;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    establish;
+;
+
+Omniversal_Providence invoke main() -> origin_integer32:
+    @my_custom_annotation
+    establish origin_integer32 x = 1;
+    revelation(x);
+    deliverance 0;
 ;
 ```
 
-`@my_custom_annotation` và `@another_one` được lexer scan thành `Annotation` token, parser silently ignore. Không throw, không warning.
+`@my_custom_annotation` được lexer scan thành token `Annotation` và parser bỏ qua. Không báo lỗi, không cảnh báo. Đầu ra: `1`.
 
 ---
 
@@ -165,7 +222,7 @@ if (match(lexer::TokenType::Annotation)) {
 ### CodeGen (`backend/codegen/codegen.cpp`)
 
 Chỉ emit opcode cho built-in:
-- `@dragonoid` → emit `MARK_DRAGONOID` sau `let`
+- `@dragonoid` → emit `MARK_DRAGONOID` sau `establish`
 - `Initialize_Heaven` → emit `INIT_HEAVEN`
 
 Annotation khác → ignored tại codegen, không emit gì.
@@ -177,7 +234,9 @@ Annotation khác → ignored tại codegen, không emit gì.
 
 ---
 
-## Negative Tests (11 cases)
+## Negative tests
+
+Danh sách đầy đủ nằm trong `tests/negative/` (mỗi ca có `.errmsg`). Các ca liên quan đến annotation:
 
 | Test | Scenario | Expected |
 |------|----------|----------|
@@ -185,7 +244,6 @@ Annotation khác → ignored tại codegen, không emit gì.
 | `test_initialize_heaven_no_sovereign.veldanava` | Gọi `Initialize_Heaven` không có `@star_king` | throw |
 | `test_initialize_heaven_no_eden.veldanava` | Gọi `Initialize_Heaven` thiếu `#Beginning_Eden` | throw |
 | `test_dragonoid_no_eden.veldanava` | Dùng `@dragonoid` thiếu `#Beginning_Eden` | throw |
-| 7 negative khác | Various permission/parse errors | throw |
 
 ---
 

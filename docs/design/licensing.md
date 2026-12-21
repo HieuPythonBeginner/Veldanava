@@ -71,29 +71,25 @@ Lỗi `[POWER CONFLICT]` không còn vì không còn cầu nối để nối `sa
 
 ## 6. Module và test
 
-- **Module** (`modules/*.veldanava`) nay có khối `Genesis:` và `Sanction:` tường minh, gồm cả khai báo hàm của chính module (ví dụ `Sanc_invoke chain<->cardinality();`). Khi biên dịch trực tiếp, module phải tự khai báo đủ (đã kiểm: các module compile được).
-- **Tệp `tests/negative/`** không được migrate tự động; cần duyệt riêng từng tệp, vì nhiều tệp cố ý thiếu khai báo hoặc cố ý sai. Ca `sanction_bridge_removed.veldanava` kiểm rằng `sanction ->+<- genesis` bị từ chối.
+- **Module** (`modules/*.veldanava`) có khối `Genesis:` và `Sanction:` tường minh, gồm cả khai báo hàm của chính module (ví dụ `Sanc_invoke chain<->cardinality();`). Biên dịch trực tiếp thì module phải tự khai báo đủ.
+- **Tệp `tests/negative/`**: mỗi ca có `.errmsg` (60/60) để kiểm đúng lý do lỗi, không chỉ mã thoát. Ca `sanction_bridge_removed.veldanava` (cố ý dùng `->+<-`) kiểm rằng cầu nối bị từ chối bằng `unexpected '->'`. Ca `genesis_prefix_in_block`, `genesis_prefix_toplevel`, `sanction_keyword_bare` kiểm lỗi tiền tố `genesis` và từ khóa trần trong `Sanction:`.
+- **Bộ ca ownership** (`selfhost/ownership/cases/`): kiểm bằng `selfhost/ownership/check.py` (so thông báo với C++), không dùng `.errmsg`.
 
 ## 7. Trạng thái migrate
 
 Đã làm trên nhánh:
 
-- Bỏ tiền tố `genesis` ở đầu dòng trong 168 tệp `.veldanava` (1294 chỗ). Khối `genesis:` viết thường đổi thành `Genesis:` (8 tệp).
-- Thêm khai báo tường minh (`Genesis:`/`Sanction:`) do trình biên dịch yêu cầu, lặp theo thông báo lỗi. Gồm cả module và các tệp `tests/positive`, `tests/native`, `showcase`.
-- Đổi dạng `Sanc_* tên;` sang `Sanc_* tên();`.
+- Bỏ tiền tố `genesis` ở đầu dòng trong các tệp `.veldanava` (khối `genesis:` đổi thành `Genesis:`).
+- Thêm khai báo tường minh (`Genesis:`/`Sanction:`) do trình biên dịch yêu cầu. Gồm module, `tests/positive`, `tests/native`, `showcase`.
+- Đổi dạng `Sanc_* tên;` sang `Sanc_* tên();`. Dạng không ngoặc không còn hợp lệ.
 - Selfhost parser nhận `Sanc_*` với tên đủ điều kiện (`module<->hàm()`), khớp C++.
-
-Kết quả kiểm tra (trên đĩa, chưa commit):
-
-- `tests/test_runner.py`: 138/138.
-- `selfhost/parser/check.py`: 138/138 khớp.
-- `selfhost/ownership/check.py`: 177/177 khớp.
-- `selfhost/native/bootstrap.sh`: BOOTSTRAP OK, errcmp 195 ok, 0 bad.
-- `ctest`: 7/8. `selfhost_lexer_suite` đỏ từ trước, không liên quan.
+- Selfhost parser: `module<->từ_khóa` không bị coi là từ khóa; `genesis` ở thân khối và top-level báo perr 36 (tiền tố đã bỏ), khớp C++.
+- Migrate cấp phép: 109 tệp giữ nguyên; 31 tệp NOLIC đã khôi phục `establish;`; 5 tệp NOLIC còn chờ quyết định người dùng.
 
 Còn mở:
 
-- Tệp selfhost lexer `selfhost/lexer/lexer.veldanava` chưa migrate: lỗi runtime cũ `thiếu phạm vi truy cập cho invoke 'peek'`.
-- 25 tệp mảnh ghép selfhost (`header is required`) và các ca `ownership/cases` cố ý lỗi không được migrate tự động.
-- Tài liệu ví dụ trong `README.md`, `docs/QUICKSTART.md`, `docs/LANGUAGE_RULES.md` vẫn còn tiền tố `genesis`, chưa được kiểm bằng trình biên dịch.
-- Lộ trình sau: C++, selfhost, bootstrap, test (đã xong ở trên).
+- 5 tệp NOLIC chờ quyết định (không dùng `establish`).
+- Lỗi kiểu (`[TYPE ERROR]`) chỉ C++ kiểm; bộ tự biên dịch không kiểm kiểu nên các ca fuzz chỉ bị C++ từ chối là ngoài phạm vi parser.
+- Selfhost lexer có mã thoát 2 khi thụt lề sai (xem `selfhost/README.md`), khác `veldanc` (1); chỉ đối chiếu lỗi, không đối chiếu mã.
+- Tài liệu ví dụ trong `README.md`, `docs/QUICKSTART.md`, `docs/LANGUAGE_RULES.md`: xem mục tương ứng bên dưới.
+

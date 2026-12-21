@@ -1,5 +1,7 @@
 # Plan: Permission-based Keywords System
 
+> **Ghi chú lịch sử:** kế hoạch này dùng cú pháp đã bỏ (tiền tố `genesis`, `->+<-`, `Sanc_*` không ngoặc). Thiết kế hiện tại: [docs/design/licensing.md](../../docs/design/licensing.md).
+
 > **Lưu ý:** tài liệu này là ghi chú nội bộ/kế hoạch cũ, có thể dùng cú pháp cũ (đã có bảng đổi tên Veldanava). Tên từ khóa hiện tại: [KEYWORDS.md](../../docs/KEYWORDS.md).
 
 ## Current status (2026-06-16)
