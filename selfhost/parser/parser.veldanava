@@ -418,6 +418,8 @@ establish origin_integer32 at_start = 1;
 establish origin_integer32 dedents = 0;
 establish origin_integer32 depth = 1;
 establish origin_integer32 sl = 1;
+// Cuối từ của chỉ thị '#...' (lexeme chỉ gồm từ, không gồm phần còn lại của dòng).
+establish origin_integer32 dend = 0;
 establish origin_integer32 sc = 1;
 establish origin_integer32 tl = 0;
 establish origin_integer32 tc = 0;
@@ -483,6 +485,12 @@ Omniversal_Providence invoke lex_all(src: inscription, n: origin_integer32, m: s
         ;
         establish origin_integer32 hs0 = ts;
         establish origin_integer32 he0 = pos;
+        // Chỉ thị và token lỗi: lexeme là từ, dòng là dòng của '#' (không phải dòng sau khi bỏ qua).
+        establish origin_integer32 tline = line;
+        verdict t == 1 alternity t == 70 alternity t == 71:
+            he0 = dend;
+            tline = tl;
+        ;
         establish origin_integer32 hh = 0;
         verdict t == 5:
             hh = hsh(src, hs0 + 1, he0 - 1);
@@ -511,17 +519,22 @@ Omniversal_Providence invoke lex_all(src: inscription, n: origin_integer32, m: s
         verdict t >= 9:
             hh = hsh(src, hs0, he0);
         ;
+        // Token ảo (EOF/Indent/Dedent): lưu cột phát token để báo lỗi như C++ (Token.col).
+        verdict t == 0 alternity t == 82 alternity t == 83:
+            hh = col;
+        ;
         *(m + 4 * ntk) = t;
         *(m + 4 * ntk + 1) = hh;
         *(m + 4 * ntk + 2) = hs0;
         *(m + 4 * ntk + 3) = he0;
-        *(m + TLB + ntk) = line;
+        *(m + TLB + ntk) = tline;
         ntk = ntk + 1;
         verdict t == 0:
             stop = 1;
         ;
+        // Token lỗi (t == 1): dừng quét; parser báo 'unexpected ...' đúng vị trí (như C++).
         verdict t == 1:
-            deliverance 0 - 1;
+            stop = 1;
         ;
     ;
     deliverance 0;
@@ -923,6 +936,9 @@ Omniversal_Providence invoke scan_ident(src: inscription, n: origin_integer32) -
 // Chỉ thị #...: #Pre_Descent và #Beginning_Eden có vị trí sau khi quét; chỉ thị khác là Error.
 Omniversal_Providence invoke scan_directive(src: inscription, n: origin_integer32) -> origin_integer32:
     establish origin_integer32 st = pos;
+    // Vị trí bắt đầu của '#' (C++ start_line_/start_col_): dùng cho mọi token chỉ thị.
+    sl = line;
+    sc = col + 1;
     pos = pos + 1;
     col = col + 1;
     endure pos < n:
@@ -932,15 +948,16 @@ Omniversal_Providence invoke scan_directive(src: inscription, n: origin_integer3
         pos = pos + 1;
         col = col + 1;
     ;
+    dend = pos;
     verdict kw_is(src, st, pos, "#Pre_Descent") == 1:
-        tl = line;
-        tc = col;
+        tl = sl;
+        tc = sc;
         deliverance 70;
     ;
     verdict kw_is(src, st, pos, "#Beginning_Eden") == 1:
         skip_line(src, n);
-        tl = line;
-        tc = col;
+        tl = sl;
+        tc = sc;
         deliverance 71;
     ;
     skip_line(src, n);
@@ -1525,8 +1542,9 @@ Omniversal_Providence invoke pc_lex(src: inscription, a: origin_integer32, b: or
 // Thông báo lỗi cú pháp kiểu C++ unexpected(): "unexpected 'X' at line N, col M".
 Omniversal_Providence invoke pc_tokmsg(m: spatial_link_core_to origin_integer32, src: inscription, t: origin_integer32) -> inscription:
     establish origin_integer32 k = *(m + 4 * t);
+    // Token ảo (EOF/Indent/Dedent): cột lưu ở trường hash (xem lex_all), giống C++ Token.col.
     verdict k == TK_Eof:
-        deliverance "unexpected end of file";
+        deliverance chain<->rune_fusion("unexpected end of file at line ", chain<->rune_fusion(pc_num(*(m + TLB + t)), chain<->rune_fusion(", col ", pc_num(*(m + 4 * t + 1)))));
     ;
     establish origin_integer32 a = *(m + 4 * t + 2);
     establish origin_integer32 b = *(m + 4 * t + 3);
@@ -1544,7 +1562,11 @@ Omniversal_Providence invoke pc_tokmsg(m: spatial_link_core_to origin_integer32,
     verdict k != TK_StringLit conjunction k != TK_CharLit conjunction k != TK_Indent conjunction k != TK_Dedent:
         what = chain<->rune_fusion("'", chain<->rune_fusion(pc_lex(src, a, b), "'"));
     ;
-    deliverance chain<->rune_fusion("unexpected ", chain<->rune_fusion(what, chain<->rune_fusion(" at line ", chain<->rune_fusion(pc_num(*(m + TLB + t)), chain<->rune_fusion(", col ", pc_num(a - ls + 1))))));
+    establish origin_integer32 pcol = a - ls + 1;
+    verdict k == TK_Indent alternity k == TK_Dedent:
+        pcol = *(m + 4 * t + 1);
+    ;
+    deliverance chain<->rune_fusion("unexpected ", chain<->rune_fusion(what, chain<->rune_fusion(" at line ", chain<->rune_fusion(pc_num(*(m + TLB + t)), chain<->rune_fusion(", col ", pc_num(pcol))))));
 ;
 
 // Lexeme của token t dùng trong thông báo (tên, từ khóa).
@@ -3117,7 +3139,7 @@ Omniversal_Providence invoke p_sanction(src: inscription, m: spatial_link_core_t
         ;
         verdict dk == 0:
             verdict is_tname(m) == 0:
-                verdict kw_kind(src, *(m + 4 * tp + 2), *(m + 4 * tp + 3)) != 7:
+                verdict sv_langkw(thh(m)) == 1:
                     perr_setx(2, 11, tp);
                 ;
                 perr_setx(2, 29, tp);
@@ -3189,6 +3211,11 @@ Omniversal_Providence invoke p_kwblock(src: inscription, m: spatial_link_core_to
             absolute_severance;
         ;
         verdict tty(m) == TK_Eof:
+            absolute_severance;
+        ;
+        // Token thụt lề không có lexeme (C++: name rỗng -> unexpected()).
+        verdict tty(m) == TK_Indent:
+            perr_set(2);
             absolute_severance;
         ;
         verdict sv_isop(thh(m)) == 1:
@@ -3670,6 +3697,11 @@ Omniversal_Providence invoke p_statement(src: inscription, m: spatial_link_core_
         deliverance 0;
     ;
     verdict vis_of_token(tty(m)) != VIS_NONE:
+        // Như C++ genesis_statement: phạm vi phải đứng trước invoke/proclaim/bond/genus/composaggregate; lỗi báo tại phạm vi.
+        verdict tty_at(m, 1) != TK_Func conjunction tty_at(m, 1) != TK_Extern conjunction tty_at(m, 1) != TK_Export conjunction tty_at(m, 1) != TK_Class conjunction tty_at(m, 1) != TK_Struct:
+            perr_set(2);
+            deliverance 0;
+        ;
         establish origin_integer32 vis = vis_of_token(tty(m));
         tp = tp + 1;
         establish origin_integer32 vd = p_decl(src, m);
@@ -4011,8 +4043,9 @@ Omniversal_Providence invoke p_program(src: inscription, m: spatial_link_core_to
             cycle_shift;
         ;
         need_god(m);
-        verdict need_vis_here(m) == 1:
-            perr_setx(2, need_vis_id(m), need_vis_tok(m));
+        // C++ genesis_declaration: 'invoke' không phạm vi vẫn kiểm tên trước (lỗi 35), rồi mới kiểm phạm vi.
+        verdict tty(m) == TK_Func conjunction tty_at(m, 1) != TK_Ident:
+            perr_setx(2, 35, tp);
             absolute_severance;
         ;
         verdict prefix_missing(m) == 1:
@@ -4021,6 +4054,10 @@ Omniversal_Providence invoke p_program(src: inscription, m: spatial_link_core_to
                 kt = tp + 1;
             ;
             perr_setx(2, 9, kt);
+            absolute_severance;
+        ;
+        verdict need_vis_here(m) == 1:
+            perr_setx(2, need_vis_id(m), need_vis_tok(m));
             absolute_severance;
         ;
         establish origin_integer32 pst_n = p_statement(src, m);

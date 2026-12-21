@@ -212,7 +212,7 @@ private:
             pos_++; col_++;
         }
         TokenType type = is_float ? TokenType::FloatLit : TokenType::IntLit;
-        return Token(type, src_.substr(start, pos_ - start), line_, col_);
+        return Token(type, src_.substr(start, pos_ - start), start_line_, start_col_);
     }
 
     Token scan_identifier() {
@@ -226,7 +226,7 @@ private:
         auto keywords = get_keywords();
         auto it = keywords.find(text);
         TokenType type = (it != keywords.end()) ? it->second : TokenType::Ident;
-        return Token(type, text, line_, col_);
+        return Token(type, text, start_line_, start_col_);
     }
 
     Token scan_eq() {
@@ -284,7 +284,7 @@ private:
         std::string val = src_.substr(start, pos_ - start);
         if (pos_ < src_.size()) { pos_++; col_++; }
         TokenType type = (quote == '\'') ? TokenType::CharLit : TokenType::StringLit;
-        return Token(type, val, line_, col_);
+        return Token(type, val, start_line_, start_col_);
     }
 
     Token scan_fstring(char quote) {
@@ -306,7 +306,7 @@ private:
         }
         std::string val = src_.substr(start, pos_ - start);
         if (pos_ < src_.size()) { pos_++; col_++; }
-        return Token(TokenType::FStringLit, val, line_, col_);
+        return Token(TokenType::FStringLit, val, start_line_, start_col_);
     }
 
     void skip_line_comment() {
@@ -322,6 +322,9 @@ private:
     }
 
     Token scan_directive() {
+        // Vị trí của chính chỉ thị (không phải của token trước đó): dùng cho thông báo lỗi.
+        start_line_ = line_;
+        start_col_ = col_ + 1;
         size_t start = pos_;
         pos_++; col_++;
         while (pos_ < src_.size() && (std::isalnum(static_cast<unsigned char>(src_[pos_])) || src_[pos_] == '_')) {
@@ -329,11 +332,11 @@ private:
         }
         std::string directive = src_.substr(start, pos_ - start);
         if (directive == "#Pre_Descent") {
-            return Token(TokenType::Pre_Descent, directive, line_, col_);
+            return Token(TokenType::Pre_Descent, directive, start_line_, start_col_);
         }
         if (directive == "#Beginning_Eden") {
             skip_line_comment();
-            return Token(TokenType::Beginning_Eden, directive, line_, col_);
+            return Token(TokenType::Beginning_Eden, directive, start_line_, start_col_);
         }
         skip_line_comment();
         return Token(TokenType::Error, directive);
@@ -346,7 +349,7 @@ private:
             pos_++; col_++;
         }
         std::string annotation = src_.substr(start, pos_ - start);
-        return Token(TokenType::Annotation, annotation, line_, col_);
+        return Token(TokenType::Annotation, annotation, start_line_, start_col_);
     }
 };
 

@@ -347,8 +347,8 @@ Omniversal_Providence invoke scan_str(src: inscription, n: origin_integer32, q: 
         pos = pos + 1;
         col = col + 1;
     ;
-    tl = line;
-    tc = col;
+    tl = sl;
+    tc = sc;
     verdict q == 39:
         deliverance 6;
     ;
@@ -394,8 +394,8 @@ Omniversal_Providence invoke scan_fstr(src: inscription, n: origin_integer32, q:
         pos = pos + 1;
         col = col + 1;
     ;
-    tl = line;
-    tc = col;
+    tl = sl;
+    tc = sc;
     deliverance 8;
 ;
 
@@ -415,8 +415,8 @@ Omniversal_Providence invoke scan_number(src: inscription, n: origin_integer32) 
         pos = pos + 1;
         col = col + 1;
     ;
-    tl = line;
-    tc = col;
+    tl = sl;
+    tc = sc;
     verdict isf == 1:
         deliverance 3;
     ;
@@ -432,14 +432,17 @@ Omniversal_Providence invoke scan_ident(src: inscription, n: origin_integer32) -
         pos = pos + 1;
         col = col + 1;
     ;
-    tl = line;
-    tc = col;
+    tl = sl;
+    tc = sc;
     deliverance kw_kind(src, st, pos);
 ;
 
 // Chỉ thị #...: #Pre_Descent và #Beginning_Eden có vị trí sau khi quét; chỉ thị khác là Error.
 Omniversal_Providence invoke scan_directive(src: inscription, n: origin_integer32) -> origin_integer32:
     establish origin_integer32 st = pos;
+    // Vị trí của '#' (C++ start_line_/start_col_): đặt trước khi quét từ.
+    sl = line;
+    sc = col + 1;
     pos = pos + 1;
     col = col + 1;
     endure pos < n:
@@ -450,14 +453,14 @@ Omniversal_Providence invoke scan_directive(src: inscription, n: origin_integer3
         col = col + 1;
     ;
     verdict kw_is(src, st, pos, "#Pre_Descent") == 1:
-        tl = line;
-        tc = col;
+        tl = sl;
+        tc = sc;
         deliverance 70;
     ;
     verdict kw_is(src, st, pos, "#Beginning_Eden") == 1:
         skip_line(src, n);
-        tl = line;
-        tc = col;
+        tl = sl;
+        tc = sc;
         deliverance 71;
     ;
     skip_line(src, n);
@@ -476,8 +479,8 @@ Omniversal_Providence invoke scan_annot(src: inscription, n: origin_integer32) -
         pos = pos + 1;
         col = col + 1;
     ;
-    tl = line;
-    tc = col;
+    tl = sl;
+    tc = sc;
     deliverance 94;
 ;
 
