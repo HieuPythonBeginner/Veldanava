@@ -4,7 +4,14 @@
 // Cần tệp cg_layout.veldanava, cg_asm.veldanava và tc_text.veldanava (tx_*) được ghép trước.
 
 establish origin_integer32 CG_HEAP_HEAD = 0;
+establish origin_integer32 CG_LINUX_HEAP_PTR = 8;
+establish origin_integer32 CG_LINUX_HEAP_END = 16;
+establish origin_integer32 CG_LINUX_HDR_PTR = 24;
+establish origin_integer32 CG_LINUX_HDR_BASE = 32;
+establish origin_integer32 CG_LINUX_HDR_END = 40;
+establish origin_integer32 CG_LINUX_FREE_HEAD = 48;
 establish origin_integer32 L_print_int = 0;
+establish origin_integer32 L_print_int_err = 0;
 establish origin_integer32 L_print_uint = 0;
 establish origin_integer32 L_raw_alloc = 0;
 establish origin_integer32 L_raw_free = 0;
@@ -40,8 +47,9 @@ Omniversal_Providence invoke cg_test_rax(m: spatial_link_core_to origin_integer3
 ;
 
 // Cấp 11 nhãn runtime theo đúng thứ tự Gen::run(), rồi phát các routine theo thứ tự đó.
-Omniversal_Providence invoke cg_runtime(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_runtime_labels(m: spatial_link_core_to origin_integer32):
     L_print_int = cg_new_label(m);
+    L_print_int_err = cg_new_label(m);
     L_print_uint = cg_new_label(m);
     L_raw_alloc = cg_new_label(m);
     L_raw_free = cg_new_label(m);
@@ -53,6 +61,9 @@ Omniversal_Providence invoke cg_runtime(m: spatial_link_core_to origin_integer32
     L_pack = cg_new_label(m);
     L_write_all = cg_new_label(m);
     L_read_line = cg_new_label(m);
+;
+
+Omniversal_Providence invoke cg_runtime_emit(m: spatial_link_core_to origin_integer32):
     cg_emit_print_int(m);
     cg_emit_print_uint(m);
     cg_emit_raw_alloc(m);
@@ -67,38 +78,39 @@ Omniversal_Providence invoke cg_runtime(m: spatial_link_core_to origin_integer32
     cg_emit_read_line(m);
 ;
 
+// Helper (không phải routine): gen_runtime.py mở rộng inl_* tại chỗ gọi; imm64 ghi 8 byte little-endian.
+// mmap ẩn danh NORESERVE: vào không có gì; ra rax = địa chỉ vùng (nhảy tới oom nếu lỗi).
 Omniversal_Providence invoke cg_emit_print_int(m: spatial_link_core_to origin_integer32):
-    // Vào: rax = giá trị. In số thập phân (không xuống dòng).
     cg_bind(m, L_print_int);
     cg_b(m, 72); cg_b(m, 129); cg_b(m, 236); // sub rsp, 32
     cg_imm32(m, 32);
     cg_b(m, 69); cg_b(m, 49); cg_b(m, 201); // xor r9d, r9d (cờ dấu)
     cg_test_rax(m);
-    establish origin_integer32 pos = cg_new_label(m);
-    cg_jcc(m, 137, pos); // jns
+    establish origin_integer32 pos_i1 = cg_new_label(m);
+    cg_jcc(m, 137, pos_i1); // jns
     cg_b(m, 72); cg_b(m, 247); cg_b(m, 216); // neg rax
     cg_b(m, 65); cg_b(m, 185); // mov r9d, 1
     cg_imm32(m, 1);
-    cg_bind(m, pos);
+    cg_bind(m, pos_i1);
     cg_b(m, 72); cg_b(m, 137); cg_b(m, 230); // mov rsi, rsp
     cg_b(m, 72); cg_b(m, 131); cg_b(m, 198); cg_b(m, 32); // add rsi, 32
     cg_b(m, 72); cg_b(m, 199); cg_b(m, 193); // mov rcx, 10
     cg_imm32(m, 10);
-    establish origin_integer32 digit = cg_new_label(m);
-    cg_bind(m, digit);
+    establish origin_integer32 digit_i1 = cg_new_label(m);
+    cg_bind(m, digit_i1);
     cg_b(m, 49); cg_b(m, 210); // xor edx, edx
     cg_b(m, 72); cg_b(m, 247); cg_b(m, 241); // div rcx
     cg_b(m, 128); cg_b(m, 194); cg_b(m, 48); // add dl, '0'
     cg_b(m, 72); cg_b(m, 255); cg_b(m, 206); // dec rsi
     cg_b(m, 136); cg_b(m, 22); // mov [rsi], dl
     cg_test_rax(m);
-    cg_jcc(m, 133, digit); // jnz
-    establish origin_integer32 nosign = cg_new_label(m);
+    cg_jcc(m, 133, digit_i1); // jnz
+    establish origin_integer32 nosign_i1 = cg_new_label(m);
     cg_b(m, 77); cg_b(m, 133); cg_b(m, 201); // test r9, r9
-    cg_jcc(m, 132, nosign); // jz
+    cg_jcc(m, 132, nosign_i1); // jz
     cg_b(m, 72); cg_b(m, 255); cg_b(m, 206); // dec rsi
     cg_b(m, 198); cg_b(m, 6); cg_b(m, 45); // mov byte [rsi], '-'
-    cg_bind(m, nosign);
+    cg_bind(m, nosign_i1);
     cg_b(m, 72); cg_b(m, 141); cg_b(m, 84); cg_b(m, 36); cg_b(m, 32); // lea rdx, [rsp+32]
     cg_b(m, 72); cg_b(m, 41); cg_b(m, 242); // sub rdx, rsi
     cg_b(m, 184); cg_imm32(m, 1); // mov eax, 1
@@ -107,8 +119,47 @@ Omniversal_Providence invoke cg_emit_print_int(m: spatial_link_core_to origin_in
     cg_b(m, 72); cg_b(m, 129); cg_b(m, 196); // add rsp, 32
     cg_imm32(m, 32);
     cg_b(m, 195);
+    cg_bind(m, L_print_int_err);
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 236); // sub rsp, 32
+    cg_imm32(m, 32);
+    cg_b(m, 69); cg_b(m, 49); cg_b(m, 201); // xor r9d, r9d (cờ dấu)
+    cg_test_rax(m);
+    establish origin_integer32 pos_i2 = cg_new_label(m);
+    cg_jcc(m, 137, pos_i2); // jns
+    cg_b(m, 72); cg_b(m, 247); cg_b(m, 216); // neg rax
+    cg_b(m, 65); cg_b(m, 185); // mov r9d, 1
+    cg_imm32(m, 1);
+    cg_bind(m, pos_i2);
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 230); // mov rsi, rsp
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 198); cg_b(m, 32); // add rsi, 32
+    cg_b(m, 72); cg_b(m, 199); cg_b(m, 193); // mov rcx, 10
+    cg_imm32(m, 10);
+    establish origin_integer32 digit_i2 = cg_new_label(m);
+    cg_bind(m, digit_i2);
+    cg_b(m, 49); cg_b(m, 210); // xor edx, edx
+    cg_b(m, 72); cg_b(m, 247); cg_b(m, 241); // div rcx
+    cg_b(m, 128); cg_b(m, 194); cg_b(m, 48); // add dl, '0'
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 206); // dec rsi
+    cg_b(m, 136); cg_b(m, 22); // mov [rsi], dl
+    cg_test_rax(m);
+    cg_jcc(m, 133, digit_i2); // jnz
+    establish origin_integer32 nosign_i2 = cg_new_label(m);
+    cg_b(m, 77); cg_b(m, 133); cg_b(m, 201); // test r9, r9
+    cg_jcc(m, 132, nosign_i2); // jz
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 206); // dec rsi
+    cg_b(m, 198); cg_b(m, 6); cg_b(m, 45); // mov byte [rsi], '-'
+    cg_bind(m, nosign_i2);
+    cg_b(m, 72); cg_b(m, 141); cg_b(m, 84); cg_b(m, 36); cg_b(m, 32); // lea rdx, [rsp+32]
+    cg_b(m, 72); cg_b(m, 41); cg_b(m, 242); // sub rdx, rsi
+    cg_b(m, 184); cg_imm32(m, 1); // mov eax, 1
+    cg_b(m, 191); cg_b(m, 2); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov edi, 2
+    cg_b(m, 15); cg_b(m, 5); // syscall
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 196); // add rsp, 32
+    cg_imm32(m, 32);
+    cg_b(m, 195);
 ;
 
+// In số có dấu (không xuống dòng) ra fd 1 hoặc 2. Vào: rax = giá trị.
 // In số nguyên không dấu 64 bit (chỉ khác print_int: không xét dấu, không in '-').
 Omniversal_Providence invoke cg_emit_print_uint(m: spatial_link_core_to origin_integer32):
     // Vào: rax = giá trị không dấu 64 bit. In số thập phân không dấu (không xuống dòng).
@@ -149,24 +200,106 @@ Omniversal_Providence invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_in
     establish origin_integer32 oom = cg_new_label(m);
     cg_jcc(m, 142, bad); // jle
     cg_b(m, 80); // push rax (số byte yêu cầu, lấy lại sau syscall)
+    // Linux: dữ liệu lấy từ danh sách trống cùng kích thước, nếu không có thì bump từ vùng dữ liệu.
+    // Header luôn lấy mới từ vùng header (không dùng lại) nên con trỏ tới khối đã giải phóng
+    // luôn trỏ tới header có lo = 1: phát hiện được use-after-free.
     cg_b(m, 72); cg_b(m, 137); cg_b(m, 198); // mov rsi, rax
-    cg_b(m, 72); cg_b(m, 129); cg_b(m, 198); // add rsi, 4127 (= 4095 + 32, làm tròn trang)
-    cg_imm32(m, 4127);
-    cg_b(m, 72); cg_b(m, 129); cg_b(m, 230); // and rsi, -4096
-    cg_imm32(m, -4096);
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 198); // add rsi, 15
+    cg_imm32(m, 15);
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 230); // and rsi, -16 (kích thước dữ liệu)
+    cg_imm32(m, -16);
+    establish origin_integer32 scan = cg_new_label(m); establish origin_integer32 found = cg_new_label(m); establish origin_integer32 mid = cg_new_label(m); establish origin_integer32 gotd = cg_new_label(m);
+    establish origin_integer32 bump = cg_new_label(m); establish origin_integer32 have = cg_new_label(m); establish origin_integer32 hdr = cg_new_label(m);
+    cg_b(m, 76); cg_b(m, 139); cg_b(m, 5); cg_bss_ref(m, CG_LINUX_FREE_HEAD); // mov r8, [free_head]
+    cg_b(m, 49); cg_b(m, 255); // xor edi, edi (node trước)
+    cg_bind(m, scan);
+    cg_b(m, 77); cg_b(m, 133); cg_b(m, 192); // test r8, r8
+    cg_jcc(m, 132, bump); // jz: không có khối đủ cỡ
+    cg_b(m, 73); cg_b(m, 139); cg_b(m, 64); cg_b(m, 8); // mov rax, [r8+8] (kích thước)
+    cg_b(m, 72); cg_b(m, 57); cg_b(m, 240); // cmp rax, rsi
+    cg_jcc(m, 132, found); // je
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 199); // mov rdi, r8
+    cg_b(m, 77); cg_b(m, 139); cg_b(m, 0); // mov r8, [r8] (kế tiếp)
+    cg_jmp(m, scan);
+    cg_bind(m, found);
+    cg_b(m, 73); cg_b(m, 139); cg_b(m, 0); // mov rax, [r8] (kế tiếp)
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 255); // test rdi, rdi
+    cg_jcc(m, 133, mid); // jnz
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 5); cg_bss_ref(m, CG_LINUX_FREE_HEAD); // mov [free_head], rax
+    cg_jmp(m, gotd);
+    cg_bind(m, mid);
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 7); // mov [rdi], rax
+    cg_bind(m, gotd);
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 192); // mov rax, r8 (địa chỉ dữ liệu)
+    cg_jmp(m, hdr);
+    cg_bind(m, bump);
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 5); cg_bss_ref(m, CG_LINUX_HEAP_PTR); // mov rax, [ptr]
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 192); // test rax, rax
+    cg_jcc(m, 133, have); // jnz: đã có vùng
+    // Lần đầu: vùng dữ liệu 3 GiB và vùng header 1 GiB (NORESERVE).
+    cg_b(m, 86); // push rsi
+    cg_b(m, 72); cg_b(m, 190); // mov rsi, 0xC0000000 (imm64)
+    cg_imm64(m, -1073741824, 0);
     cg_b(m, 49); cg_b(m, 255); // xor edi, edi
     cg_b(m, 186); // mov edx, 3 (PROT_READ|PROT_WRITE)
     cg_imm32(m, 3);
-    cg_b(m, 65); cg_b(m, 186); // mov r10d, 0x22 (MAP_PRIVATE|MAP_ANONYMOUS)
-    cg_imm32(m, 34);
+    cg_b(m, 65); cg_b(m, 186); // mov r10d, MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE
+    cg_imm32(m, 16418);
     cg_b(m, 73); cg_b(m, 199); cg_b(m, 192); // mov r8, -1
     cg_imm32(m, -1);
     cg_b(m, 69); cg_b(m, 49); cg_b(m, 201); // xor r9d, r9d
-    cg_b(m, 184); cg_imm32(m, 9); // mov eax, 9 (mmap); rsi giữ nguyên qua syscall
-    cg_b(m, 15); cg_b(m, 5); // syscall
+    cg_b(m, 184); cg_imm32(m, 9);
+    cg_b(m, 15); cg_b(m, 5);
     cg_b(m, 72); cg_b(m, 61); // cmp rax, -4095
     cg_imm32(m, -4095);
     cg_jcc(m, 131, oom); // jae: lỗi mmap
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 5); cg_bss_ref(m, CG_LINUX_HEAP_PTR); // mov [ptr], rax
+    cg_b(m, 72); cg_b(m, 185); // mov rcx, size
+    cg_imm64(m, -1073741824, 0);
+    cg_b(m, 72); cg_b(m, 1); cg_b(m, 193); // add rcx, rax
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 13); cg_bss_ref(m, CG_LINUX_HEAP_END); // mov [end], rcx
+    cg_b(m, 72); cg_b(m, 190); // mov rsi, 0x40000000 (imm64)
+    cg_imm64(m, 1073741824, 0);
+    cg_b(m, 49); cg_b(m, 255); // xor edi, edi
+    cg_b(m, 186); // mov edx, 3 (PROT_READ|PROT_WRITE)
+    cg_imm32(m, 3);
+    cg_b(m, 65); cg_b(m, 186); // mov r10d, MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE
+    cg_imm32(m, 16418);
+    cg_b(m, 73); cg_b(m, 199); cg_b(m, 192); // mov r8, -1
+    cg_imm32(m, -1);
+    cg_b(m, 69); cg_b(m, 49); cg_b(m, 201); // xor r9d, r9d
+    cg_b(m, 184); cg_imm32(m, 9);
+    cg_b(m, 15); cg_b(m, 5);
+    cg_b(m, 72); cg_b(m, 61); // cmp rax, -4095
+    cg_imm32(m, -4095);
+    cg_jcc(m, 131, oom); // jae: lỗi mmap
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 5); cg_bss_ref(m, CG_LINUX_HDR_PTR); // mov [hdr_ptr], rax
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 5); cg_bss_ref(m, CG_LINUX_HDR_BASE); // mov [hdr_base], rax
+    cg_b(m, 72); cg_b(m, 185); // mov rcx, size
+    cg_imm64(m, 1073741824, 0);
+    cg_b(m, 72); cg_b(m, 1); cg_b(m, 193); // add rcx, rax
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 13); cg_bss_ref(m, CG_LINUX_HDR_END); // mov [hdr_end], rcx
+    cg_b(m, 94); // pop rsi
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 5); cg_bss_ref(m, CG_LINUX_HEAP_PTR); // mov rax, [ptr]
+    cg_bind(m, have);
+    cg_b(m, 72); cg_b(m, 141); cg_b(m, 20); cg_b(m, 48); // lea rdx, [rax+rsi]
+    cg_b(m, 72); cg_b(m, 59); cg_b(m, 21); cg_bss_ref(m, CG_LINUX_HEAP_END); // cmp rdx, [end]
+    cg_jcc(m, 135, oom); // ja: hết vùng dữ liệu
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 21); cg_bss_ref(m, CG_LINUX_HEAP_PTR); // mov [ptr], rdx
+    cg_bind(m, hdr);
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 21); cg_bss_ref(m, CG_LINUX_HDR_PTR); // mov rdx, [hdr_ptr]
+    cg_b(m, 76); cg_b(m, 141); cg_b(m, 82); cg_b(m, 32); // lea r10, [rdx+32]
+    cg_b(m, 76); cg_b(m, 59); cg_b(m, 21); cg_bss_ref(m, CG_LINUX_HDR_END); // cmp r10, [hdr_end]
+    cg_jcc(m, 135, oom); // ja: hết vùng header
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 21); cg_bss_ref(m, CG_LINUX_HDR_PTR); // mov [hdr_ptr], r10
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 2); // mov [rdx], rax        (lo = dữ liệu)
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 12); cg_b(m, 36); // mov rcx, [rsp]        (số byte yêu cầu)
+    cg_b(m, 76); cg_b(m, 141); cg_b(m, 12); cg_b(m, 8); // lea r9, [rax+rcx]
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 74); cg_b(m, 8); // mov [rdx+8], r9       (hi)
+    cg_b(m, 76); cg_b(m, 141); cg_b(m, 78); cg_b(m, 32); // lea r9, [rsi+32]
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 74); cg_b(m, 16); // mov [rdx+16], r9      (tổng = dữ liệu + 32)
+    cg_b(m, 89); // pop rcx (bỏ số byte yêu cầu)
+    cg_b(m, 195); // ret: rax = dữ liệu, rdx = header
     cg_b(m, 89); // pop rcx (số byte yêu cầu)
     cg_b(m, 76); cg_b(m, 141); cg_b(m, 72); cg_b(m, 32); // lea r9, [rax+32]
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 8); // mov [rax], r9        (lo)
@@ -198,32 +331,26 @@ Omniversal_Providence invoke cg_emit_raw_free(m: spatial_link_core_to origin_int
     establish origin_integer32 unmap = cg_new_label(m);
     cg_test_rax(m);
     cg_jcc(m, 132, ret); // jz
-    cg_b(m, 73); cg_b(m, 137); cg_b(m, 208); // mov r8, rdx       (header)
-    cg_b(m, 49); cg_b(m, 210); // xor edx, edx      (prev)
-    cg_b(m, 72); cg_b(m, 139); cg_b(m, 61); cg_bss_ref(m, CG_HEAP_HEAD); // mov rdi, [heap_head]
-    cg_bind(m, loop);
-    cg_b(m, 72); cg_b(m, 133); cg_b(m, 255); // test rdi, rdi
-    cg_jcc(m, 132, bad);
-    cg_b(m, 76); cg_b(m, 57); cg_b(m, 199); // cmp rdi, r8
-    cg_jcc(m, 132, found); // je
-    cg_b(m, 72); cg_b(m, 137); cg_b(m, 250); // mov rdx, rdi
-    cg_b(m, 72); cg_b(m, 139); cg_b(m, 127); cg_b(m, 24); // mov rdi, [rdi+24]
-    cg_jmp(m, loop);
-    cg_bind(m, found);
-    cg_b(m, 73); cg_b(m, 59); cg_b(m, 0); // cmp rax, [r8]    (lo phải bằng địa chỉ)
+    // Linux: header nằm trong vùng header (không dùng lại). Kiểm tra header hợp lệ và còn sống
+    // (lo == địa chỉ), đánh dấu đã giải phóng (lo = 1, hi = 0) rồi đưa khối dữ liệu vào danh sách trống.
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 208); // mov r8, rdx (header)
+    cg_b(m, 72); cg_b(m, 59); cg_b(m, 21); cg_bss_ref(m, CG_LINUX_HDR_BASE); // cmp rdx, [hdr_base]
+    cg_jcc(m, 130, bad); // jb
+    cg_b(m, 72); cg_b(m, 59); cg_b(m, 21); cg_bss_ref(m, CG_LINUX_HDR_PTR); // cmp rdx, [hdr_ptr]
+    cg_jcc(m, 131, bad); // jae
+    cg_b(m, 73); cg_b(m, 59); cg_b(m, 0); // cmp rax, [r8] (đã giải phóng thì lo = 1 ≠ rax)
     cg_jcc(m, 133, bad); // jne
-    cg_b(m, 72); cg_b(m, 139); cg_b(m, 79); cg_b(m, 24); // mov rcx, [rdi+24]  (kế tiếp)
-    cg_b(m, 72); cg_b(m, 133); cg_b(m, 210); // test rdx, rdx
-    cg_jcc(m, 133, mid);
-    cg_b(m, 72); cg_b(m, 137); cg_b(m, 13); cg_bss_ref(m, CG_HEAP_HEAD); // mov [heap_head], rcx
-    cg_jmp(m, unmap);
-    cg_bind(m, mid);
-    cg_b(m, 72); cg_b(m, 137); cg_b(m, 74); cg_b(m, 24); // mov [rdx+24], rcx
-    cg_bind(m, unmap);
-    cg_b(m, 73); cg_b(m, 139); cg_b(m, 112); cg_b(m, 16); // mov rsi, [r8+16]  (tổng kích thước)
-    cg_b(m, 76); cg_b(m, 137); cg_b(m, 199); // mov rdi, r8       (địa chỉ header)
-    cg_b(m, 184); cg_imm32(m, 11); // mov eax, 11 (munmap)
-    cg_b(m, 15); cg_b(m, 5); // syscall
+    cg_b(m, 73); cg_b(m, 199); cg_b(m, 0); // mov qword [r8], 1
+    cg_imm32(m, 1);
+    cg_b(m, 73); cg_b(m, 199); cg_b(m, 64); cg_b(m, 8); // mov qword [r8+8], 0
+    cg_imm32(m, 0);
+    cg_b(m, 73); cg_b(m, 139); cg_b(m, 72); cg_b(m, 16); // mov rcx, [r8+16] (tổng)
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 233); cg_b(m, 32); // sub rcx, 32 (kích thước dữ liệu)
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 72); cg_b(m, 8); // mov [rax+8], rcx (kích thước khối trống)
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 13); cg_bss_ref(m, CG_LINUX_FREE_HEAD); // mov rcx, [free_head]
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 8); // mov [rax], rcx (kế tiếp)
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 5); cg_bss_ref(m, CG_LINUX_FREE_HEAD); // mov [free_head], rax
+    cg_jmp(m, ret);
     cg_bind(m, ret);
     cg_b(m, 195);
     cg_bind(m, bad);
@@ -465,6 +592,7 @@ Omniversal_Providence invoke cg_emit_die(m: spatial_link_core_to origin_integer3
     cg_b(m, 191); // mov edi, 2 (stderr)
     cg_imm32(m, 2);
     cg_b(m, 15); cg_b(m, 5);
+    cg_exit_flush(m);
     cg_b(m, 184); cg_imm32(m, 60); // mov eax, 60 (exit)
     cg_b(m, 191); // mov edi, 1
     cg_imm32(m, 1);

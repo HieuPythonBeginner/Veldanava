@@ -19,8 +19,22 @@ OUT = HERE / "cg_rt.veldanava"
 RUNTIME_ORDER = ["print_int", "print_uint", "raw_alloc", "raw_free", "die", "str_concat",
                  "int_to_str", "str_index", "cstr", "pack", "write_all", "read_line"]
 # Nhãn runtime: chỉ số 0..10 theo đúng thứ tự cấp nhãn trong Gen::run().
-LABELS = ["print_int", "print_uint", "raw_alloc", "raw_free", "die", "str_concat",
+LABELS = ["print_int", "print_int_err", "print_uint", "raw_alloc", "raw_free", "die", "str_concat",
           "int_to_str", "str_index", "cstr", "pack", "write_all", "read_line"]
+
+
+# Ô BSS của runtime Linux: cấp ngay sau kHeapHead (0), theo đúng thứ tự trong Gen::run().
+LINUX_BSS = ["linux_heap_ptr", "linux_heap_end", "linux_hdr_ptr", "linux_hdr_base", "linux_hdr_end",
+             "linux_free_head"]
+
+
+def bss_const(name: str) -> str:
+    """Tên hằng cg_core cho ô BSS: kHeapHead -> CG_HEAP_HEAD, linux_x -> CG_LINUX_X."""
+    if name == "kHeapHead":
+        return "CG_HEAP_HEAD"
+    if name in LINUX_BSS:
+        return "CG_" + name.upper()
+    raise ValueError("ô BSS không biết: " + name)
 
 
 def dec(tok: str) -> str:
@@ -73,7 +87,9 @@ def select_linux(lines):
                 else:
                     branches[-1][1].append(l)
                 j += 1
-            chosen = [b for cond, b in branches if cond is None]
+            # Nhánh đúng cho Linux: nhánh có điều kiện LinuxX64 nếu có, không thì nhánh else.
+            linux = [b for cond, b in branches if cond == "LinuxX64"]
+            chosen = linux or [b for cond, b in branches if cond is None]
             if chosen:
                 out.extend(select_linux(chosen[0]))
             i = j + 1
@@ -121,15 +137,30 @@ def translate_stmt(code: str) -> str:
     m = re.fullmatch(r"a_\.imm32\((-?\w+)\);", c)
     if m:
         return f"cg_imm32(m, {dec(m.group(1))});"
-    m = re.fullmatch(r"a_\.rip_bss\(\{(.*)\},\s*kHeapHead\);", c)
+    m = re.fullmatch(r"a_\.rip_bss\(\{(.*)\},\s*(?:static_cast<std::size_t>\((\w+)\)|(kHeapHead))\);", c)
     if m:
         pre = translate_bytes(m.group(1))
-        return pre + " cg_bss_ref(m, CG_HEAP_HEAD);"
+        slot = m.group(3) or m.group(2).rstrip("_")
+        return pre + f" cg_bss_ref(m, {bss_const(slot)});"
+    # imm64(v): 8 byte little-endian (C++ Gen::imm64)
+    m = re.fullmatch(r"imm64\((.*)\);", c)
+    if m:
+        v = int(dec(m.group(1)))
+        if not 0 <= v < 2 ** 64:
+            raise ValueError("imm64 ngoài dải u64: " + c)
+        lo, hi = v & 0xFFFFFFFF, v >> 32
+        # cg_imm32 nhận i32: đổi nửa thấp >= 2^31 sang số âm (byte thấp như nhau nhờ & 255)
+        lo = lo - 2 ** 32 if lo >= 2 ** 31 else lo
+        hi = hi - 2 ** 32 if hi >= 2 ** 31 else hi
+        return f"cg_imm64(m, {lo}, {hi});"
     m = re.fullmatch(r"die_with\(\"(.*)\"\);", c)
     if m:
         return f"cg_die_with(m, \"{m.group(1)}\");"
     if c == "test_rax();":
         return "cg_test_rax(m);"
+    # fflush trước khi thoát: C++ chỉ sinh byte khi có FFI (ffi_); selfhost chưa có FFI nên là no-op.
+    if c == "emit_exit_flush();":
+        return "cg_exit_flush(m);"
     m = re.fullmatch(r"int (\w+) = a_\.new_label\(\);", c)
     if m:
         return f"establish origin_integer32 {m.group(1)} = cg_new_label(m);"
@@ -155,12 +186,74 @@ def translate_stmt(code: str) -> str:
     raise ValueError("câu lệnh không khớp mẫu: " + c)
 
 
+_INL_HEAD = re.compile(r"^    void (inl_\w+|imm64)\((.*)\) \{$")
+_INL_CALL = re.compile(r"^(\s*)(inl_\w+)\((.*)\);(\s*//.*)?$")
+_LOCAL = re.compile(r"\bint (\w+) = a_\.new_label\(\);")
+_inl_counter = [0]
+
+
+def take_inline_defs(body):
+    """Tách các định nghĩa helper (inl_*, imm64) khỏi thân runtime. Trả về (còn lại, {tên: (tham số, dòng thân)})."""
+    rest, defs = [], {}
+    i = 0
+    while i < len(body):
+        m = _INL_HEAD.match(body[i])
+        if m:
+            name = m.group(1)
+            params = [x.strip().split()[-1] for x in m.group(2).split(",") if x.strip()]
+            j = i + 1
+            inner = []
+            while body[j] != "    }":
+                inner.append(body[j])
+                j += 1
+            defs[name] = (params, inner)
+            i = j + 1
+            continue
+        rest.append(body[i])
+        i += 1
+    return rest, defs
+
+
+def expand_inline(lines, defs, depth=0):
+    """Thay mỗi lời gọi inl_X(args); bằng thân của X: thế tham số và đổi tên biến cục bộ (tránh trùng)."""
+    if depth > 8:
+        raise ValueError("inline lồng quá sâu")
+    out = []
+    for raw in lines:
+        m = _INL_CALL.match(raw)
+        if not m:
+            out.append(raw)
+            continue
+        ind, name, argstr, cmt = m.group(1), m.group(2), m.group(3), m.group(4) or ""
+        if name not in defs:
+            raise ValueError("inline không có định nghĩa: " + name)
+        params, inner = defs[name]
+        args = [a.strip() for a in argstr.split(",") if a.strip()]
+        if len(args) != len(params):
+            raise ValueError("sai số đối số cho " + name)
+        _inl_counter[0] += 1
+        k = _inl_counter[0]
+        locals_ = set(_LOCAL.findall("\n".join(inner)))
+        body = []
+        for line in inner:
+            t = line
+            for pname, arg in zip(params, args):
+                t = re.sub(r"\b" + re.escape(pname) + r"\b", arg, t)
+            for lname in locals_:
+                t = re.sub(r"\b" + re.escape(lname) + r"\b", f"{lname}_i{k}", t)
+            body.append(t)
+        out.extend(expand_inline([ind + x[4:] if x.startswith("        ") else x for x in body], defs, depth + 1))
+    return out
+
+
 def main() -> None:
     lines = CPP.read_text(encoding="utf-8").split("\n")
     # Tìm đúng các hàm emit_* trong vùng runtime.
     start = next(i for i, l in enumerate(lines) if l.strip() == "// ------------------------------------------------------- runtime ----")
     end = next(i for i in range(start, len(lines)) if lines[i].startswith("};"))
-    body = select_linux(lines[start + 1:end])
+    body, inl_defs = take_inline_defs(lines[start + 1:end])
+    body = select_linux(body)
+    body = expand_inline(body, inl_defs)
 
     out = []
     out.append("// Các routine runtime, sinh tự động từ native_codegen.cpp (phần emit_*) bằng")
@@ -169,6 +262,8 @@ def main() -> None:
     out.append("// Cần tệp cg_layout.veldanava, cg_asm.veldanava và tc_text.veldanava (tx_*) được ghép trước.")
     out.append("")
     out.append("establish origin_integer32 CG_HEAP_HEAD = 0;")
+    for idx, name in enumerate(LINUX_BSS):
+        out.append(f"establish origin_integer32 CG_{name.upper()} = {8 + 8 * idx};")
     for name in LABELS:
         out.append(f"establish origin_integer32 L_{name} = 0;")
     out.append("")
@@ -195,9 +290,13 @@ def main() -> None:
     out.append(";")
     out.append("")
     out.append("// Cấp 11 nhãn runtime theo đúng thứ tự Gen::run(), rồi phát các routine theo thứ tự đó.")
-    out.append("Omniversal_Providence invoke cg_runtime(m: spatial_link_core_to origin_integer32):")
+    # Tách hai pha như C++ Gen::run(): nhãn cấp TRƯỚC hàm người dùng, còn routine phát SAU hàm người dùng.
+    out.append("Omniversal_Providence invoke cg_runtime_labels(m: spatial_link_core_to origin_integer32):")
     for name in LABELS:
         out.append(f"    L_{name} = cg_new_label(m);")
+    out.append(";")
+    out.append("")
+    out.append("Omniversal_Providence invoke cg_runtime_emit(m: spatial_link_core_to origin_integer32):")
     for name in RUNTIME_ORDER:
         out.append(f"    cg_emit_{name}(m);")
     out.append(";")

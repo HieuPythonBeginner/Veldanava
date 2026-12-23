@@ -110,9 +110,16 @@ Omniversal_Providence invoke cg_init(m: spatial_link_core_to origin_integer32):
     cg_hid_n = 0;
     cg_failed = 0;
     cg_fn_n = 0;
+    // C++ cấp 6 ô runtime Linux (8..48: linux_heap_ptr..linux_free_head) trước ô entry (56).
+    cg_bss_next = 56;
     cg_entry_off = cg_bss_next;
     cg_bss_next = cg_bss_next + 8;
     cg_bss_size = cg_bss_next;
+;
+
+// C++ emit_exit_flush chỉ sinh byte khi có FFI. Tự host chưa có FFI nên không làm gì ở đây.
+Omniversal_Providence invoke cg_exit_flush(m: spatial_link_core_to origin_integer32):
+    cg_failed = cg_failed;
 ;
 
 // Báo lỗi biên dịch (C++: fail). Ghi ra stderr và đánh dấu; driver thoát mã 1.
@@ -1721,18 +1728,7 @@ Omniversal_Providence invoke cg_program(m: spatial_link_core_to origin_integer32
 
 // Phần sau khi đã tìm thấy main: nhãn runtime, _start, thân hàm, runtime, ghép dữ liệu.
 Omniversal_Providence invoke cg_emit_all(m: spatial_link_core_to origin_integer32, src: inscription, mi: origin_integer32, root: origin_integer32, msrc: inscription):
-    L_print_int = cg_new_label(m);
-    L_print_uint = cg_new_label(m);
-    L_raw_alloc = cg_new_label(m);
-    L_raw_free = cg_new_label(m);
-    L_die = cg_new_label(m);
-    L_str_concat = cg_new_label(m);
-    L_int_to_str = cg_new_label(m);
-    L_str_index = cg_new_label(m);
-    L_cstr = cg_new_label(m);
-    L_pack = cg_new_label(m);
-    L_write_all = cg_new_label(m);
-    L_read_line = cg_new_label(m);
+    cg_runtime_labels(m);   // 13 nhãn runtime (C++: Gen::run, trước hàm người dùng)
     cg_start(m, src, root, *(m + CG_FN + 5 * mi + 1), *(m + CG_FN + 5 * mi + 2));
     establish origin_integer32 i = 0;
     endure i < cg_fn_n:
@@ -1744,18 +1740,7 @@ Omniversal_Providence invoke cg_emit_all(m: spatial_link_core_to origin_integer3
         ;
         i = i + 1;
     ;
-    cg_emit_print_int(m);
-    cg_emit_print_uint(m);
-    cg_emit_raw_alloc(m);
-    cg_emit_raw_free(m);
-    cg_emit_die(m);
-    cg_emit_str_concat(m);
-    cg_emit_int_to_str(m);
-    cg_emit_str_index(m);
-    cg_emit_cstr(m);
-    cg_emit_pack(m);
-    cg_emit_write_all(m);
-    cg_emit_read_line(m);
+    cg_runtime_emit(m);     // routine runtime (C++: Gen::run, sau hàm người dùng)
     cg_finish(m);
 ;
 

@@ -3363,14 +3363,39 @@ private:
     }
 
     // ------------------------------------------------------- runtime ----
+    // Helper (không phải routine): gen_runtime.py mở rộng inl_* tại chỗ gọi; imm64 ghi 8 byte little-endian.
+    void imm64(std::uint64_t v) {
+        bytes({static_cast<std::uint8_t>(v), static_cast<std::uint8_t>(v >> 8), static_cast<std::uint8_t>(v >> 16),
+               static_cast<std::uint8_t>(v >> 24), static_cast<std::uint8_t>(v >> 32), static_cast<std::uint8_t>(v >> 40),
+               static_cast<std::uint8_t>(v >> 48), static_cast<std::uint8_t>(v >> 56)});
+    }
+
+    // mmap ẩn danh NORESERVE: vào không có gì; ra rax = địa chỉ vùng (nhảy tới oom nếu lỗi).
+    void inl_mmap_anon(std::uint64_t size, int oom) {
+        bytes({0x48, 0xBE});                    // mov rsi, size (imm64)
+        imm64(size);
+        bytes({0x31, 0xFF});                    // xor edi, edi
+        bytes({0xBA});                          // mov edx, 3 (PROT_READ|PROT_WRITE)
+        a_.imm32(3);
+        bytes({0x41, 0xBA});                    // mov r10d, MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE
+        a_.imm32(0x4022);
+        bytes({0x49, 0xC7, 0xC0});              // mov r8, -1
+        a_.imm32(-1);
+        bytes({0x45, 0x31, 0xC9});              // xor r9d, r9d
+        sys_nr(Sys::Mmap);
+        sys_insn(Sys::Mmap);
+        bytes({0x48, 0x3D});                    // cmp rax, -4095
+        a_.imm32(-4095);
+        a_.jcc(0x83, oom);                      // jae: lỗi mmap
+    }
 
     void emit_print_int() {
-        emit_print_int_fd(L_print_int_, 1);
-        emit_print_int_fd(L_print_int_err_, 2);
+        inl_print_int_fd(L_print_int_, 1);
+        inl_print_int_fd(L_print_int_err_, 2);
     }
 
     // In số có dấu (không xuống dòng) ra fd 1 hoặc 2. Vào: rax = giá trị.
-    void emit_print_int_fd(int label, std::uint8_t fd) {
+    void inl_print_int_fd(int label, std::uint8_t fd) {
         a_.bind(label);
         bytes({0x48, 0x81, 0xEC});  // sub rsp, 32
         a_.imm32(32);
@@ -3544,38 +3569,19 @@ private:
             a_.jcc(0x85, have);                         // jnz: đã có vùng
             // Lần đầu: vùng dữ liệu 3 GiB và vùng header 1 GiB (NORESERVE).
             bytes({0x56});                              // push rsi
-            for (int k = 0; k < 2; ++k) {
-                const std::uint64_t size = k == 0 ? (3ull << 30) : (1ull << 30);
-                bytes({0x48, 0xBE});                    // mov rsi, size (imm64)
-                for (int b = 0; b < 8; ++b) bytes({static_cast<std::uint8_t>(size >> (8 * b))});
-                bytes({0x31, 0xFF});                    // xor edi, edi
-                bytes({0xBA});                          // mov edx, 3 (PROT_READ|PROT_WRITE)
-                a_.imm32(3);
-                bytes({0x41, 0xBA});                    // mov r10d, MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE
-                a_.imm32(0x4022);
-                bytes({0x49, 0xC7, 0xC0});              // mov r8, -1
-                a_.imm32(-1);
-                bytes({0x45, 0x31, 0xC9});              // xor r9d, r9d
-                sys_nr(Sys::Mmap);
-                sys_insn(Sys::Mmap);
-                bytes({0x48, 0x3D});                    // cmp rax, -4095
-                a_.imm32(-4095);
-                a_.jcc(0x83, oom);                      // jae: lỗi mmap
-                if (k == 0) {
-                    a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_heap_ptr_));  // mov [ptr], rax
-                    bytes({0x48, 0xB9});                // mov rcx, size
-                    for (int b = 0; b < 8; ++b) bytes({static_cast<std::uint8_t>(size >> (8 * b))});
-                    bytes({0x48, 0x01, 0xC1});          // add rcx, rax
-                    a_.rip_bss({0x48, 0x89, 0x0D}, static_cast<std::size_t>(linux_heap_end_));  // mov [end], rcx
-                } else {
-                    a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_hdr_ptr_));   // mov [hdr_ptr], rax
-                    a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_hdr_base_));  // mov [hdr_base], rax
-                    bytes({0x48, 0xB9});                // mov rcx, size
-                    for (int b = 0; b < 8; ++b) bytes({static_cast<std::uint8_t>(size >> (8 * b))});
-                    bytes({0x48, 0x01, 0xC1});          // add rcx, rax
-                    a_.rip_bss({0x48, 0x89, 0x0D}, static_cast<std::size_t>(linux_hdr_end_));   // mov [hdr_end], rcx
-                }
-            }
+            inl_mmap_anon(0xC0000000, oom);             // vùng dữ liệu 3 GiB
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_heap_ptr_));  // mov [ptr], rax
+            bytes({0x48, 0xB9});                        // mov rcx, size
+            imm64(0xC0000000);
+            bytes({0x48, 0x01, 0xC1});                  // add rcx, rax
+            a_.rip_bss({0x48, 0x89, 0x0D}, static_cast<std::size_t>(linux_heap_end_));  // mov [end], rcx
+            inl_mmap_anon(0x40000000, oom);             // vùng header 1 GiB
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_hdr_ptr_));   // mov [hdr_ptr], rax
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_hdr_base_));  // mov [hdr_base], rax
+            bytes({0x48, 0xB9});                        // mov rcx, size
+            imm64(0x40000000);
+            bytes({0x48, 0x01, 0xC1});                  // add rcx, rax
+            a_.rip_bss({0x48, 0x89, 0x0D}, static_cast<std::size_t>(linux_hdr_end_));   // mov [hdr_end], rcx
             bytes({0x5E});                              // pop rsi
             a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(linux_heap_ptr_));  // mov rax, [ptr]
             a_.bind(have);
@@ -3651,39 +3657,39 @@ private:
             a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_free_head_));  // mov [free_head], rax
             a_.jmp(ret);
         } else {
-        bytes({0x49, 0x89, 0xD0});                  // mov r8, rdx       (header)
-        bytes({0x31, 0xD2});                        // xor edx, edx      (prev)
-        a_.rip_bss({0x48, 0x8B, 0x3D}, kHeapHead);  // mov rdi, [heap_head]
-        a_.bind(loop);
-        bytes({0x48, 0x85, 0xFF});                  // test rdi, rdi
-        a_.jcc(0x84, bad);
-        bytes({0x4C, 0x39, 0xC7});                  // cmp rdi, r8
-        a_.jcc(0x84, found);                        // je
-        bytes({0x48, 0x89, 0xFA});                  // mov rdx, rdi
-        bytes({0x48, 0x8B, 0x7F, 0x18});            // mov rdi, [rdi+24]
-        a_.jmp(loop);
-        a_.bind(found);
-        bytes({0x49, 0x3B, 0x00});                  // cmp rax, [r8]    (lo phải bằng địa chỉ)
-        a_.jcc(0x85, bad);                          // jne
-        bytes({0x48, 0x8B, 0x4F, 0x18});            // mov rcx, [rdi+24]  (kế tiếp)
-        bytes({0x48, 0x85, 0xD2});                  // test rdx, rdx
-        a_.jcc(0x85, mid);
-        a_.rip_bss({0x48, 0x89, 0x0D}, kHeapHead);  // mov [heap_head], rcx
-        a_.jmp(unmap);
-        a_.bind(mid);
-        bytes({0x48, 0x89, 0x4A, 0x18});            // mov [rdx+24], rcx
-        a_.bind(unmap);
-        bytes({0x49, 0x8B, 0x70, 0x10});            // mov rsi, [r8+16]  (tổng kích thước)
-        bytes({0x4C, 0x89, 0xC7});                  // mov rdi, r8       (địa chỉ header)
-        if (target_ == Target::BareMetalX64) {
-            // Không có munmap: khối được đưa vào free list để raw_alloc dùng lại.
-            a_.rip_bss({0x48, 0x8B, 0x0D}, static_cast<std::size_t>(bare_free_head_));  // mov rcx, [free_head]
-            bytes({0x49, 0x89, 0x48, 0x18});            // mov [r8+24], rcx
-            a_.rip_bss({0x4C, 0x89, 0x05}, static_cast<std::size_t>(bare_free_head_));  // mov [free_head], r8
-        } else {
-            sys_nr(Sys::Munmap);      // mov eax, 11 (munmap)
-            sys_insn(Sys::Munmap);                        // syscall
-        }
+            bytes({0x49, 0x89, 0xD0});                  // mov r8, rdx       (header)
+            bytes({0x31, 0xD2});                        // xor edx, edx      (prev)
+            a_.rip_bss({0x48, 0x8B, 0x3D}, kHeapHead);  // mov rdi, [heap_head]
+            a_.bind(loop);
+            bytes({0x48, 0x85, 0xFF});                  // test rdi, rdi
+            a_.jcc(0x84, bad);
+            bytes({0x4C, 0x39, 0xC7});                  // cmp rdi, r8
+            a_.jcc(0x84, found);                        // je
+            bytes({0x48, 0x89, 0xFA});                  // mov rdx, rdi
+            bytes({0x48, 0x8B, 0x7F, 0x18});            // mov rdi, [rdi+24]
+            a_.jmp(loop);
+            a_.bind(found);
+            bytes({0x49, 0x3B, 0x00});                  // cmp rax, [r8]    (lo phải bằng địa chỉ)
+            a_.jcc(0x85, bad);                          // jne
+            bytes({0x48, 0x8B, 0x4F, 0x18});            // mov rcx, [rdi+24]  (kế tiếp)
+            bytes({0x48, 0x85, 0xD2});                  // test rdx, rdx
+            a_.jcc(0x85, mid);
+            a_.rip_bss({0x48, 0x89, 0x0D}, kHeapHead);  // mov [heap_head], rcx
+            a_.jmp(unmap);
+            a_.bind(mid);
+            bytes({0x48, 0x89, 0x4A, 0x18});            // mov [rdx+24], rcx
+            a_.bind(unmap);
+            bytes({0x49, 0x8B, 0x70, 0x10});            // mov rsi, [r8+16]  (tổng kích thước)
+            bytes({0x4C, 0x89, 0xC7});                  // mov rdi, r8       (địa chỉ header)
+            if (target_ == Target::BareMetalX64) {
+                // Không có munmap: khối được đưa vào free list để raw_alloc dùng lại.
+                a_.rip_bss({0x48, 0x8B, 0x0D}, static_cast<std::size_t>(bare_free_head_));  // mov rcx, [free_head]
+                bytes({0x49, 0x89, 0x48, 0x18});            // mov [r8+24], rcx
+                a_.rip_bss({0x4C, 0x89, 0x05}, static_cast<std::size_t>(bare_free_head_));  // mov [free_head], r8
+            } else {
+                sys_nr(Sys::Munmap);      // mov eax, 11 (munmap)
+                sys_insn(Sys::Munmap);                        // syscall
+            }
         }
         a_.bind(ret);
         bytes({0xC3});
