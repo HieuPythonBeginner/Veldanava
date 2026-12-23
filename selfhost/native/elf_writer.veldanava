@@ -68,3 +68,134 @@ Omniversal_Providence invoke elf_build(h: heap, code: origin_integer32[], base: 
         i = i + 1;
     ;
 ;
+
+// ---------------------------------------------------------------- ELF động (FFI) ----
+// Port của build_elf_x64_dyn (x64_elf.h): ELF động có libc/libm, GOT điền bởi ld.so.
+// Bố cục (một PT_LOAD RWX): header | phdr (INTERP, LOAD, DYNAMIC, GNU_STACK) | interp | .dynsym |
+// .dynstr | .hash | .rela.dyn | .dynamic | GOT | code (gồm dữ liệu) | BSS (memsz).
+// Các bảng cg_dy_* do cg_dy_layout tính (cần cg_im_n >= 1). Tên import lấy từ CG_IM (ID văn bản).
+
+// Ghi chuỗi văn bản id vào h tại off (không ghi byte NUL cuối: ô đã là 0).
+Omniversal_Providence invoke elf_put_str(h: heap, m: spatial_link_core_to origin_integer32, off: origin_integer32, id: origin_integer32):
+    establish origin_integer32 k = 0;
+    endure k < tx_slen(m, id):
+        akashic_write(h, off + k, tx_ch(m, id, k));
+        k = k + 1;
+    ;
+;
+
+// Ghi một mục động (tag, giá trị) tại off (16 byte).
+Omniversal_Providence invoke elf_dent(h: heap, off: origin_integer32, tag: origin_integer32, val: origin_integer32):
+    elf_put(h, off, tag, 8);
+    elf_put(h, off + 8, val, 8);
+;
+
+// Ghi một program header tại 64 + 56 * i (C++: phdr).
+Omniversal_Providence invoke elf_phdr(h: heap, base: origin_integer32, i: origin_integer32, ptype: origin_integer32, flags: origin_integer32, off: origin_integer32, filesz: origin_integer32, memsz: origin_integer32, align: origin_integer32):
+    establish origin_integer32 p0 = 64 + 56 * i;
+    elf_put(h, p0, ptype, 4);
+    elf_put(h, p0 + 4, flags, 4);
+    elf_put(h, p0 + 8, off, 8);
+    elf_put(h, p0 + 16, base + off, 8);
+    elf_put(h, p0 + 24, base + off, 8);
+    elf_put(h, p0 + 32, filesz, 8);
+    elf_put(h, p0 + 40, memsz, 8);
+    elf_put(h, p0 + 48, align, 8);
+;
+
+// Tính bố cục ELF động (C++: build_elf_x64_dyn, phần tính offset). Kết quả vào cg_dy_*.
+Omniversal_Providence invoke cg_dy_layout(m: spatial_link_core_to origin_integer32):
+    establish origin_integer32 nimp = cg_im_n;
+    establish origin_integer32 nsym = nimp + 1;
+    // dynstr: "\0" + "libc.so.6\0" + "libm.so.6\0" + tên import, mỗi tên kèm NUL
+    establish origin_integer32 dsz = 21;
+    establish origin_integer32 i = 0;
+    endure i < nimp:
+        dsz = dsz + tx_slen(m, *(m + CG_IM + i)) + 1;
+        i = i + 1;
+    ;
+    cg_dy_dsz = dsz;
+    establish origin_integer32 isz = tx_slen(m, tx_lit(m, "/lib64/ld-linux-x86-64.so.2")) + 1;
+    cg_dy_dynsym = ((288 + isz + 7) / 8) * 8;
+    cg_dy_dynstr = cg_dy_dynsym + 24 * nsym;
+    cg_dy_hash = ((cg_dy_dynstr + dsz + 7) / 8) * 8;
+    cg_dy_rela = ((cg_dy_hash + 4 * (3 + nsym) + 7) / 8) * 8;
+    cg_dy_dyn = ((cg_dy_rela + 24 * nimp + 7) / 8) * 8;
+    cg_dy_got = ((cg_dy_dyn + 176 + 7) / 8) * 8;
+    cg_dy_code = ((cg_dy_got + 8 * nimp + 15) / 16) * 16;
+;
+
+// Ghi toàn bộ ELF động vào h (h phải có cg_dy_code + cg_cb_n ô). C++: build_elf_x64_dyn.
+Omniversal_Providence invoke elf_dyn_build(h: heap, m: spatial_link_core_to origin_integer32, bss: origin_integer32):
+    establish origin_integer32 base = 4194304;
+    establish origin_integer32 nimp = cg_im_n;
+    establish origin_integer32 total = cg_dy_code + cg_cb_n;
+    establish origin_integer32 isz = tx_slen(m, tx_lit(m, "/lib64/ld-linux-x86-64.so.2")) + 1;
+    akashic_write(h, 0, 127);
+    akashic_write(h, 1, 69);
+    akashic_write(h, 2, 76);
+    akashic_write(h, 3, 70);
+    elf_put(h, 4, 2, 1);
+    elf_put(h, 5, 1, 1);
+    elf_put(h, 6, 1, 1);
+    elf_put(h, 16, 2, 2);
+    elf_put(h, 18, 62, 2);
+    elf_put(h, 20, 1, 4);
+    elf_put(h, 24, base + cg_dy_code, 8);
+    elf_put(h, 32, 64, 8);
+    elf_put(h, 52, 64, 2);
+    elf_put(h, 54, 56, 2);
+    elf_put(h, 56, 4, 2);
+    elf_put(h, 58, 64, 2);
+    elf_phdr(h, base, 0, 3, 4, 288, isz, isz, 1);                   // PT_INTERP
+    elf_phdr(h, base, 1, 1, 7, 0, total, total + bss, 4096);        // PT_LOAD RWX
+    elf_phdr(h, base, 2, 2, 6, cg_dy_dyn, 176, 176, 8);             // PT_DYNAMIC
+    elf_phdr(h, base, 3, 1685382481, 6, 0, 0, 0, 16);               // PT_GNU_STACK
+    elf_put_str(h, m, 288, tx_lit(m, "/lib64/ld-linux-x86-64.so.2"));
+    establish origin_integer32 libc = tx_lit(m, "libc.so.6");
+    establish origin_integer32 libm = tx_lit(m, "libm.so.6");
+    elf_put_str(h, m, cg_dy_dynstr + 1, libc);
+    elf_put_str(h, m, cg_dy_dynstr + 11, libm);
+    // .dynsym (mục 0 là null, đã là 0) và .dynstr của tên import (offset tích lũy từ 21)
+    establish origin_integer32 noff = 21;
+    establish origin_integer32 i = 0;
+    endure i < nimp:
+        establish origin_integer32 nid = *(m + CG_IM + i);
+        establish origin_integer32 e = cg_dy_dynsym + 24 * (i + 1);
+        elf_put(h, e, noff, 4);
+        akashic_write(h, e + 4, 18);                                // STB_GLOBAL | STT_FUNC
+        elf_put_str(h, m, cg_dy_dynstr + noff, nid);
+        noff = noff + tx_slen(m, nid) + 1;
+        i = i + 1;
+    ;
+    // .hash: 1 bucket rỗng, nchain = nsym
+    elf_put(h, cg_dy_hash, 1, 4);
+    elf_put(h, cg_dy_hash + 4, nimp + 1, 4);
+    // .rela.dyn: GOT[i] = địa chỉ symbol i+1 (R_X86_64_GLOB_DAT = 6)
+    i = 0;
+    endure i < nimp:
+        establish origin_integer32 r = cg_dy_rela + 24 * i;
+        elf_put(h, r, base + cg_dy_got + 8 * i, 8);
+        elf_put(h, r + 8, 6, 4);
+        elf_put(h, r + 12, i + 1, 4);
+        i = i + 1;
+    ;
+    // .dynamic: DT_NEEDED libc, libm, rồi các mục tiêu chuẩn (DT_NULL là ô 0)
+    establish origin_integer32 d = cg_dy_dyn;
+    elf_dent(h, d, 1, 1);
+    elf_dent(h, d + 16, 1, 11);
+    elf_dent(h, d + 32, 4, base + cg_dy_hash);
+    elf_dent(h, d + 48, 5, base + cg_dy_dynstr);
+    elf_dent(h, d + 64, 6, base + cg_dy_dynsym);
+    elf_dent(h, d + 80, 10, cg_dy_dsz);
+    elf_dent(h, d + 96, 11, 24);
+    elf_dent(h, d + 112, 7, base + cg_dy_rela);
+    elf_dent(h, d + 128, 8, 24 * nimp);
+    elf_dent(h, d + 144, 9, 24);
+    // Mã và dữ liệu (đã vá tham chiếu GOT trong cg_finish)
+    i = 0;
+    endure i < cg_cb_n:
+        akashic_write(h, cg_dy_code + i, *(m + CG_CB + i));
+        i = i + 1;
+    ;
+;

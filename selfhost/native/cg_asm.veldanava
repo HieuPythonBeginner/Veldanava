@@ -64,6 +64,16 @@ Omniversal_Providence invoke cg_call(m: spatial_link_core_to origin_integer32, l
     cg_label_ref(m, l);
 ;
 
+// call [rip+GOT[slot]] (C++: call_iat): ghi FF 15, rồi vị trí disp32 vào CG_EX để cg_finish vá.
+Omniversal_Providence invoke cg_call_ext(m: spatial_link_core_to origin_integer32, slot: origin_integer32):
+    cg_b(m, 255);
+    cg_b(m, 21);
+    *(m + CG_EX + 2 * cg_ex_n) = cg_cb_n;
+    *(m + CG_EX + 2 * cg_ex_n + 1) = slot;
+    cg_ex_n = cg_ex_n + 1;
+    cg_imm32(m, 0);
+;
+
 // Đưa chuỗi (ID văn bản t) vào DB, trả về offset. Trùng nội dung thì dùng lại offset cũ
 // (C++: data_string, tra str_off_).
 Omniversal_Providence invoke cg_data_string(m: spatial_link_core_to origin_integer32, t: origin_integer32) -> origin_integer32:
@@ -146,6 +156,16 @@ Omniversal_Providence invoke cg_patch32(m: spatial_link_core_to origin_integer32
 Omniversal_Providence invoke cg_finish(m: spatial_link_core_to origin_integer32):
     establish origin_integer32 data_base = cg_cb_n;
     establish origin_integer32 bss_base = data_base + cg_db_n;
+    verdict cg_im_n > 0:
+        cg_dy_layout(m);
+    ;
+    establish origin_integer32 gi = 0;
+    endure gi < cg_ex_n:
+        establish origin_integer32 atx = *(m + CG_EX + 2 * gi);
+        establish origin_integer32 gslot = *(m + CG_EX + 2 * gi + 1);
+        cg_patch32(m, atx, cg_dy_got + 8 * gslot - (cg_dy_code + atx + 4));
+        gi = gi + 1;
+    ;
     establish origin_integer32 i = 0;
     endure i < cg_fx_n:
         establish origin_integer32 at = *(m + CG_FX + 2 * i);

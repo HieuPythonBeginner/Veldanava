@@ -119,6 +119,10 @@ Omniversal_Providence invoke cg_init(m: spatial_link_core_to origin_integer32):
     cg_hid_n = 0;
     cg_failed = 0;
     cg_fn_n = 0;
+    cg_ex_n = 0;
+    cg_xt_n = 0;
+    cg_im_n = 0;
+    cg_ffi = 0;
     // C++ cấp 6 ô runtime Linux (8..48: linux_heap_ptr..linux_free_head) trước ô entry (56).
     cg_bss_next = 56;
     cg_entry_off = cg_bss_next;
@@ -126,9 +130,18 @@ Omniversal_Providence invoke cg_init(m: spatial_link_core_to origin_integer32):
     cg_bss_size = cg_bss_next;
 ;
 
-// C++ emit_exit_flush chỉ sinh byte khi có FFI. Tự host chưa có FFI nên không làm gì ở đây.
+// C++ emit_exit_flush: khi có FFI, fflush(NULL) trước mọi điểm thoát (giữ rdi là mã thoát).
 Omniversal_Providence invoke cg_exit_flush(m: spatial_link_core_to origin_integer32):
-    cg_failed = cg_failed;
+    verdict cg_ffi == 1:
+        cg_b(m, 87);                                              // push rdi
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 227);                  // mov rbx, rsp
+        cg_b(m, 72); cg_b(m, 131); cg_b(m, 228); cg_b(m, 240);    // and rsp, -16
+        cg_b(m, 49); cg_b(m, 255);                                // xor edi, edi
+        cg_b(m, 49); cg_b(m, 192);                                // xor eax, eax
+        cg_call_ext(m, 0);                                        // call [GOT fflush]
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 220);                  // mov rsp, rbx
+        cg_b(m, 95);                                              // pop rdi
+    ;
 ;
 
 // Báo lỗi biên dịch (C++: fail). Ghi ra stderr và đánh dấu; driver thoát mã 1.
@@ -1201,8 +1214,19 @@ Omniversal_Providence invoke cg_call_expr(m: spatial_link_core_to origin_integer
             deliverance cg_method_call(m, src, c);
         ;
     ;
-    verdict cg_io_call(m, src, c) == 1:
-        deliverance cg_call_t;
+    // C++ io_intrinsic: hàm người dùng hoặc extern cùng tên ghi đè intrinsic io (labs, invocation_*).
+    establish origin_integer32 xo = 0;
+    verdict nget(m, c, 1) != 1:
+        verdict name == CT_LABS alternity name == CT_INVC alternity name == CT_INVA:
+            verdict cg_xt_find(m, name) >= 0 alternity cg_fn_find(m, name) >= 0:
+                xo = 1;
+            ;
+        ;
+    ;
+    verdict xo == 0:
+        verdict cg_io_call(m, src, c) == 1:
+            deliverance cg_call_t;
+        ;
     ;
     verdict cg_option_builtin(m, src, c) == 1:
         deliverance cg_call_t;
@@ -1233,8 +1257,10 @@ Omniversal_Providence invoke cg_call_expr(m: spatial_link_core_to origin_integer
             deliverance T_I32;
         ;
     ;
-    verdict cg_plain_intrinsic(m, src, c, name) == 1:
-        deliverance cg_call_t;
+    verdict xo == 0:
+        verdict cg_plain_intrinsic(m, src, c, name) == 1:
+            deliverance cg_call_t;
+        ;
     ;
     verdict cg_heap_call(m, src, c, name) == 1:
         deliverance cg_call_t;
@@ -1244,6 +1270,13 @@ Omniversal_Providence invoke cg_call_expr(m: spatial_link_core_to origin_integer
     establish origin_integer32 pd_slot = cg_pd_slot;
     establish origin_integer32 pd_disp = cg_pd_disp;
     cg_pd_set = 0;
+    // Extern (FFI): C++ externs_ được tra trước funcs_, chỉ với tên không đủ điều kiện.
+    verdict nget(m, c, 1) != 1:
+        establish origin_integer32 xi = cg_xt_find(m, name);
+        verdict xi >= 0:
+            deliverance cg_extern_call(m, src, c, xi);
+        ;
+    ;
     establish origin_integer32 fkey = name;
     verdict nget(m, c, 1) == 1:
         fkey = nget(m, c, 3);                              // băm 'mod<->tên' (C++: qualified_name)
@@ -1354,6 +1387,7 @@ Omniversal_Providence invoke cg_stmt(m: spatial_link_core_to origin_integer32, s
         establish origin_integer32 hid = tx_cat(m, tx_lit(m, "[Initialize_Heaven] Runtime reset complete (dragonoid values preserved)"), cg_newline_text(m));
         cg_write_stdout(m, cg_data_string(m, hid), tx_slen(m, hid));   // một lần ghi, gồm cả xuống dòng (như C++)
         cg_b(m, 49); cg_b(m, 255);                          // xor edi, edi
+        cg_exit_flush(m);
         cg_b(m, 184); cg_imm32(m, 60);                      // mov eax, 60
         cg_b(m, 15); cg_b(m, 5);                            // syscall
     ;
@@ -1636,6 +1670,7 @@ Omniversal_Providence invoke cg_start(m: spatial_link_core_to origin_integer32, 
     verdict main_ret != T_I32:
         cg_b(m, 49); cg_b(m, 255);                       // xor edi, edi
     ;
+    cg_exit_flush(m);
     cg_b(m, 184); cg_imm32(m, 60);                       // mov eax, 60
     cg_b(m, 15); cg_b(m, 5);                             // syscall
 ;
@@ -1788,6 +1823,140 @@ Omniversal_Providence invoke cg_math_module_text(raw: inscription) -> inscriptio
     deliverance chain<->rune_fusion(pre, chain<->fragment(raw, eden + 16));
 ;
 
+// Tìm extern theo tên (C++: externs_.count). -1 nếu không có.
+Omniversal_Providence invoke cg_xt_find(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+    establish origin_integer32 i = 0;
+    endure i < cg_xt_n:
+        verdict *(m + CG_XT + 6 * i) == name:
+            deliverance i;
+        ;
+        i = i + 1;
+    ;
+    deliverance 0 - 1;
+;
+
+// Đăng ký extern cấp cao nhất (C++: enable_ffi_if_declared, register_extern) và import 'fflush' ở slot 0.
+// Kiểu trả về rỗng là origin_integer32 (C++: ex.ret). Chỉ Linux: không có cổng Windows trong tự host.
+Omniversal_Providence invoke cg_ffi_register(m: spatial_link_core_to origin_integer32, src: inscription, root: origin_integer32):
+    establish origin_integer32 s = nget(m, root, 5);
+    endure s >= 0:
+        verdict nget(m, s, 0) == NK_FuncDef conjunction nget(m, s, 1) % 2 == 1:
+            cg_ffi = 1;
+            establish origin_integer32 fname = cg_nname(m, src, s);
+            establish origin_integer32 xi = cg_xt_find(m, fname);
+            verdict xi < 0:
+                xi = cg_xt_n;
+                cg_xt_n = cg_xt_n + 1;
+            ;
+            establish origin_integer32 xb = CG_XT + 6 * xi;
+            establish origin_integer32 xret = tc_ntype(m, s);
+            verdict xret == T_EMPTY:
+                xret = T_I32;
+            ;
+            *(m + xb) = fname;
+            *(m + xb + 1) = xret;
+            *(m + xb + 2) = nget(m, s, 9);
+            *(m + xb + 3) = 0;
+            *(m + xb + 4) = 0;
+            *(m + xb + 5) = s;
+        ;
+        s = nget(m, s, 7);
+    ;
+    verdict cg_ffi == 1:
+        *(m + CG_IM) = tx_lit(m, "fflush");
+        cg_im_n = 1;
+    ;
+;
+
+// Lời gọi hàm C theo SysV (C++: extern_call): đối số vào rdi,rsi,rdx,rcx,r8,r9; call [GOT]; fflush(NULL) sau đó.
+Omniversal_Providence invoke cg_extern_call(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32, xi: origin_integer32) -> origin_integer32:
+    establish origin_integer32 xb = CG_XT + 6 * xi;
+    establish origin_integer32 xname = *(m + xb);
+    establish origin_integer32 xret = *(m + xb + 1);
+    establish origin_integer32 np = *(m + xb + 2);
+    establish origin_integer32 xnode = *(m + xb + 5);
+    establish origin_integer32 na = 0;
+    establish origin_integer32 a2 = cg_first_arg(m, c);
+    endure a2 >= 0:
+        na = na + 1;
+        a2 = nget(m, a2, 7);
+    ;
+    verdict na != np:
+        cg_fail(m, "số đối số của hàm extern không khớp khi biên dịch native");
+        deliverance xret;
+    ;
+    verdict *(m + xb + 3) == 0:
+        *(m + xb + 3) = 1;
+        *(m + xb + 4) = cg_im_n;
+        *(m + CG_IM + cg_im_n) = xname;
+        cg_im_n = cg_im_n + 1;
+    ;
+    establish origin_integer32 xslot = *(m + xb + 4);
+    a2 = cg_first_arg(m, c);
+    establish origin_integer32 p2 = nget(m, xnode, 8);
+    establish origin_integer32 j = 0;
+    endure j < np:
+        establish origin_integer32 pt = tc_ntype(m, p2);
+        establish origin_integer32 t = cg_expr(m, src, a2);
+        verdict cg_assignable(m, pt, t) == 0:
+            cg_fail(m, "đối số sai kiểu khi biên dịch native");
+        ;
+        cg_push_val(m, t);
+        a2 = nget(m, a2, 7);
+        p2 = nget(m, p2, 7);
+        j = j + 1;
+    ;
+    j = np - 1;
+    endure j >= 0:
+        verdict j == 0:
+            cg_b(m, 95);                                          // pop rdi
+        ;
+        verdict j == 1:
+            cg_b(m, 94);                                          // pop rsi
+        ;
+        verdict j == 2:
+            cg_b(m, 90);                                          // pop rdx
+        ;
+        verdict j == 3:
+            cg_b(m, 89);                                          // pop rcx
+        ;
+        verdict j == 4:
+            cg_b(m, 65); cg_b(m, 88);                             // pop r8
+        ;
+        verdict j == 5:
+            cg_b(m, 65); cg_b(m, 89);                             // pop r9
+        ;
+        j = j - 1;
+    ;
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 224);                      // mov rax, rsp
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 228); cg_b(m, 240);        // and rsp, -16
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 236); cg_b(m, 8);          // sub rsp, 8
+    cg_b(m, 80);                                                  // push rax (rsp gốc)
+    cg_b(m, 49); cg_b(m, 192);                                    // xor eax, eax
+    cg_call_ext(m, xslot);                                        // call [rip+GOT[slot]]
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 36); cg_b(m, 36);          // mov rsp, [rsp]
+    cg_b(m, 80);                                                  // push rax (kết quả)
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 224);                      // mov rax, rsp
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 228); cg_b(m, 240);        // and rsp, -16
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 236); cg_b(m, 8);          // sub rsp, 8
+    cg_b(m, 80);                                                  // push rax (rsp gốc)
+    cg_b(m, 49); cg_b(m, 255);                                    // xor edi, edi
+    cg_b(m, 49); cg_b(m, 192);                                    // xor eax, eax
+    cg_call_ext(m, 0);                                            // fflush(NULL)
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 36); cg_b(m, 36);          // mov rsp, [rsp]
+    cg_b(m, 88);                                                  // pop rax (kết quả)
+    verdict xret == T_I32:
+        cg_b(m, 72); cg_b(m, 99); cg_b(m, 192);                   // movsxd rax, eax
+    ;
+    verdict xret == T_U32:
+        cg_b(m, 137); cg_b(m, 192);                               // mov eax, eax
+    ;
+    verdict xret == T_JUDG:
+        cg_b(m, 15); cg_b(m, 182); cg_b(m, 192);                  // movzx eax, al
+    ;
+    deliverance xret;
+;
+
 // Khóa băm 'ns<->f' của hàm trong realm cùng file (C++: add_func(ns<->f)); cùng công thức với cg_mod_key.
 Omniversal_Providence invoke cg_realm_key(m: spatial_link_core_to origin_integer32, src: inscription, ns: origin_integer32, c: origin_integer32) -> origin_integer32:
     establish origin_integer32 p = nget(m, c, 4);
@@ -1799,6 +1968,7 @@ Omniversal_Providence invoke cg_realm_key(m: spatial_link_core_to origin_integer
 ;
 
 Omniversal_Providence invoke cg_program(m: spatial_link_core_to origin_integer32, src: inscription, root: origin_integer32, msrc: inscription, mroot: origin_integer32):
+    cg_ffi_register(m, src, root);
     establish origin_integer32 s = nget(m, root, 5);
     endure s >= 0:
         verdict nget(m, s, 0) == NK_IncorporateStmt:
