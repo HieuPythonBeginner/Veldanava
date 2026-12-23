@@ -2942,7 +2942,9 @@ Omniversal_Providence invoke cg_index_addr(m: spatial_link_core_to origin_intege
         cg_b(m, 72); cg_b(m, 129); cg_b(m, 250);                  // cmp rdx, len
         cg_imm32(m, *(m + base + 4));
         cg_jcc(m, 130, ok_l);                                     // jb
-        cg_die_with(m, "runtime error: array index out of bounds");
+        cg_b(m, 72); cg_b(m, 199); cg_b(m, 193); cg_imm32(m, *(m + base + 4));   // mov rcx, len
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 208);                  // mov rax, rdx (chỉ số)
+        cg_die_index(m, tx_lit(m, "runtime error: index "), tx_lit(m, " out of bounds for array of length "));
         cg_bind(m, ok_l);
         cg_b(m, 72); cg_b(m, 141); cg_b(m, 5);                    // lea rax, [rip+bss]
         cg_bss_ref(m, *(m + base + 2));
@@ -2961,7 +2963,11 @@ Omniversal_Providence invoke cg_index_addr(m: spatial_link_core_to origin_intege
             cg_imm32(m, *(m + base + 4));
         ;
         cg_jcc(m, 130, ok_l);                                     // jb
-        cg_die_with(m, "runtime error: array index out of bounds");
+        verdict *(m + base + 7) != 1 conjunction *(m + base + 7) != 3:
+            cg_b(m, 72); cg_b(m, 199); cg_b(m, 193); cg_imm32(m, *(m + base + 4));   // mov rcx, len
+        ;
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 208);                  // mov rax, rdx (chỉ số)
+        cg_die_index(m, tx_lit(m, "runtime error: index "), tx_lit(m, " out of bounds for array of length "));
         cg_bind(m, ok_l);
         verdict *(m + base + 7) == 1 alternity *(m + base + 7) == 3:
             cg_b(m, 72); cg_b(m, 139); cg_b(m, 133);              // mov rax, [rbp+base]
