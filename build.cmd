@@ -121,8 +121,6 @@ if errorlevel 1 exit /b %errorlevel%
 
 echo [+] Build complete. Artifacts:
 if exist "%BUILD_DIR%\veldanc.exe" echo   %BUILD_DIR%\veldanc.exe
-if exist "%BUILD_DIR%\velrun.exe"  echo   %BUILD_DIR%\velrun.exe
-if exist "%BUILD_DIR%\running_true_dragon_core.exe" echo   %BUILD_DIR%\running_true_dragon_core.exe
 
 if not "%RUN_FILE%"=="" (
     echo [*] Running %RUN_FILE%

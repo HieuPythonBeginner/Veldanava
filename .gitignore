@@ -8,7 +8,6 @@ build-*/
 *.vsix
 node_modules/
 out/
-velrun
 *.tmp
 test_io.tmp
 *.exe

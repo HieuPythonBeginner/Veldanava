@@ -2,10 +2,9 @@
 
 A low-level / mid-level hybrid language for systems programming and scripting.
 
-Current state: **experimental**. The compiler (`veldanc`) runs programs on a
-virtual machine (VM) and can build a native x86-64 Linux executable for a
-subset of the language. The native backend does not yet support everything the
-VM supports; see [Known limitations](#known-limitations).
+Current state: **experimental**. The compiler (`veldanc`) builds a native
+x86-64 Linux executable (ELF). Native is the only backend; the virtual machine
+has been removed. See [Known limitations](#known-limitations).
 
 Keyword names are listed in [docs/KEYWORDS.md](docs/KEYWORDS.md).
 
@@ -18,10 +17,16 @@ cmake --build build --target veldanc
 
 ## Run
 
-Run a program on the VM:
+Compile to a native executable and run it:
 
 ```bash
 ./build/veldanc program.veldanava
+```
+
+To keep the executable instead:
+
+```bash
+./build/veldanc program.veldanava --native -o program
 ```
 
 Pass program arguments after `--`:
@@ -198,7 +203,7 @@ Call a module function with `<->`, for example `chain<->cardinality(s)`.
 
 ```bash
 export VELDANC=$PWD/build/veldanc
-python3 tests/test_runner.py      # VM tests (positive and negative)
+python3 tests/test_runner.py      # runtime tests (positive and negative), native backend
 python3 tests/native_test.py      # native backend tests
 python3 tests/ownership_test.py   # ownership / move checks
 python3 tests/docs_examples_test.py # every Veldanava code example in the docs compiles and runs
@@ -217,13 +222,13 @@ A positive test may have companion files next to it:
   is rejected natively).
   The native compiler reports these with a clear error instead of producing
   wrong code.
-- Program arguments (`invocation_count`, `invocation_arguments`) work on the VM
-  and in native executables. Pass them after `--` on the VM, or on the command
-  line of the native executable.
+- Program arguments (`invocation_count`, `invocation_arguments`) work in native
+  executables. Pass them after `--` to `veldanc`, or on the command line of the
+  executable.
 - Veldora is frozen; it is not built by default.
 - Self-hosting (compiling Veldanava with Veldanava) covers the native backend:
   `selfhost/native/bootstrap.sh` rebuilds the compiler with itself and reaches a fixed
   point (G1 == G2 == G3 byte-for-byte). It is not yet a full replacement for the C++
-  compiler: the self-hosted driver has only the native path (no VM), it does not print
+  compiler: the self-hosted driver has only the native path, it does not print
   error messages (only exit codes are compared), and the typechecker has no separate
   check. Details and measured numbers are in `selfhost/README.md`.

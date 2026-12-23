@@ -15,21 +15,13 @@ cmake --build build --target veldanc
 # Cách 1: System-wide (cần sudo)
 sudo cmake --build build --target install
 
-# Cách 2: Auto-detect
-./install.sh
 ```
 
 ## 3. Run file
 
 ```bash
-# Direct (chỉ compiler mode)
+# Biên dịch và chạy (native, không còn VM)
 ./build/veldanc hello.veldanava
-
-# Hoặc dùng unified driver (tự động theo extension)
-./build/velrun hello.veldanava
-./build/velrun hello.veldora
-./build/velrun hello.velzard
-./build/velrun hello.velgrynd
 ```
 
 ## 4. Cú pháp cơ bản
@@ -428,7 +420,7 @@ Kết quả: ```
 | `.veldanava` | Ngôn ngữ chính, được hỗ trợ đầy đủ. |
 | `.veldora`, `.velzard`, `.velgrynd` | Chưa dùng được với file Veldanava. Đây là các ngôn ngữ khác, có trình biên dịch riêng. |
 
-Chạy file Veldanava bằng `./build/velrun <file>.veldanava` hoặc `./build/veldanc <file>.veldanava`.
+Chạy file Veldanava bằng `./build/veldanc <file>.veldanava`.
 
 ## 7. Limitations (alpha)
 

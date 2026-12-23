@@ -13,7 +13,7 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
 | 1 | Bộ phân tích từ vựng (`lexer.cpp`) | Xong: `selfhost/lexer/lexer.veldanava`. `lexer/check.py` khớp 265/265 |
 | 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction). `parser/check.py` khớp 146/146 (mã thoát và cây AST); `parser/check_msgs.py` khớp 34/34 thông báo lỗi |
 | 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (`tc_infer.veldanava`, `tc_check.veldanava`) chưa có bộ đối chiếu riêng, được kiểm gián tiếp qua `errcmp` 203/203. Ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava`: `ownership/check.py` khớp 185/185. Ca `test_ref_mutation` nay khớp: cả hai báo `[OWNERSHIP ERROR] Cannot dereference immutable reference as mutable` |
-| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Xong theo bộ đối chiếu: `check_gen` 25/25; `errcmp.py` 203/203 khớp (mã thoát và, khi thành công, ELF từng byte). Driver `cg_main` đủ chuỗi: lex → parse → sanction → ownership thường → heap → typecheck → sinh mã → ELF |
+| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Xong theo bộ đối chiếu: `check_gen` 40/40; `errcmp.py` 235/235 khớp (mã thoát và, khi thành công, ELF từng byte). Driver `cg_main` đủ chuỗi: lex → parse → sanction → ownership thường → heap → typecheck → sinh mã → ELF |
 | 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Xong: `selfhost/native/bootstrap.sh` (G1 == G2, G2 == G3 từng byte; G2 đạt 25/25 `check_gen` và 203/203 `errcmp`). Xem mục giai đoạn 5 |
 
 ## Giai đoạn 2: bộ phân tích cú pháp và AST
@@ -81,7 +81,7 @@ Các bước:
 3. Kiểm điểm cố định: G1 == G2 và G2 == G3 từng byte.
 4. `check_gen.py` và `errcmp.py` chạy với G2 thay cho bản C++.
 
-Kết quả đo: G1 == G2, G2 == G3 (từng byte). G2 khớp 25/25 `check_gen` và 203/203 `errcmp`.
+Kết quả đo: G1 == G2, G2 == G3 (từng byte). G2 khớp 40/40 `check_gen` (không còn ca bỏ qua) và 235/235 `errcmp` (bad 0).
 
 Ghi chú:
 - `veldanc` (C++) vẫn cần để dựng G1 từ đầu. Sau đó, việc biên dịch trình biên dịch không còn cần C++.
@@ -95,7 +95,7 @@ Kiểm chứng (từ gốc repo, cần `VELDANC`):
 - `build_gen.py /tmp/gen/cg.veldanava` rồi `check_gen.py /tmp/gen/cg.veldanava.bin`: 25/25 ca
   `tests/native` khớp ELF C++ từng byte và đầu ra với `.expected`.
 - `make_elf_case.py`, `check_blocks.py`: khối `Asm`, runtime và bộ ghi ELF khớp từng byte.
-- `errcmp.py` (`VELDANC=… GEN=cg.veldanava.bin`): 203/203 ca khớp mã thoát và, khi cả hai thành công,
+- `errcmp.py` (`VELDANC=… GEN=cg.veldanava.bin`): 235/235 ca khớp mã thoát và, khi cả hai thành công,
   khớp ELF từng byte (trên `tests/negative`, `tests/ownership`, `tests/native_errors`, `tests/positive`,
   `tests/native`).
 

@@ -6,10 +6,9 @@ import tempfile; tmp=tempfile.mkdtemp(prefix='errcmp_'); os.makedirs(tmp, exist_
 files=[]
 for d in ['tests/negative','tests/ownership','tests/native_errors','tests/positive','tests/native']:
     files+=sorted(glob.glob(os.path.join(ROOT,d,'*.veldanava')))
-# Khoảng trống đã biết (xem check_gen.py): selfhost chưa có trả về mảng cục bộ theo giá trị.
-KNOWN_GAPS={'return_local_array','test_return_local_array','return_local_len_mismatch','return_local_stmt_call','cap_array_over','cap_frame_bytes',
-    # Bộ tự chủ chưa có: builtin cataclysm_of_fatality (thêm vào C++ khi bỏ VM) và FFI (extern).
-    'panic_string_literal','test_extern_labs'}
+
+# Bộ tự chủ chưa có: builtin cataclysm_of_fatality (thêm vào C++ khi bỏ VM) và FFI (extern).
+KNOWN_GAPS={'panic_string_literal','test_extern_labs'}
 files=[f for f in files if os.path.splitext(os.path.basename(f))[0] not in KNOWN_GAPS]
 ok=bad=0; rows=[]
 for f in files:

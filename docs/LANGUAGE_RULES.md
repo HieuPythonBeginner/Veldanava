@@ -149,6 +149,5 @@ Giá trị logic là `veracious` (đúng) và `fallacious` (sai), kiểu `judgme
 ## 7. Chạy file
 
 ```bash
-./build/veldanc hello.veldanava      # biên dịch và chạy trên VM
-./build/velrun hello.veldanava       # trình điều phối theo phần mở rộng
+./build/veldanc hello.veldanava      # biên dịch sang ELF native rồi chạy
 ```
