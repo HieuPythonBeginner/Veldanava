@@ -569,7 +569,13 @@ static void validate_expression(ast::Node* node, TypeContext& ctx) {
         }
         case ast::NodeKind::FuncCall: {
             auto* call = static_cast<ast::FuncCallNode*>(node);
-            validate_expression(call->receiver.get(), ctx);
+            // ns<->f(...) với realm trong cùng file: 'ns' là tên realm, không phải biến nên không kiểm tra như identifier.
+            bool realm_call = false;
+            if (call->receiver && call->receiver->kind == ast::NodeKind::Identifier) {
+                auto* recv_id = static_cast<ast::IdentifierNode*>(call->receiver.get());
+                realm_call = ctx.functions.count(recv_id->name + "<->" + call->name) > 0;
+            }
+            if (call->receiver && !realm_call) validate_expression(call->receiver.get(), ctx);
             for (auto& arg : call->args) validate_expression(arg.get(), ctx);
             (void)infer_type(call, ctx);
             break;

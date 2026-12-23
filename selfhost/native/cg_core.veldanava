@@ -1788,6 +1788,16 @@ Omniversal_Providence invoke cg_math_module_text(raw: inscription) -> inscriptio
     deliverance chain<->rune_fusion(pre, chain<->fragment(raw, eden + 16));
 ;
 
+// Khóa băm 'ns<->f' của hàm trong realm cùng file (C++: add_func(ns<->f)); cùng công thức với cg_mod_key.
+Omniversal_Providence invoke cg_realm_key(m: spatial_link_core_to origin_integer32, src: inscription, ns: origin_integer32, c: origin_integer32) -> origin_integer32:
+    establish origin_integer32 p = nget(m, c, 4);
+    establish origin_integer32 e = p;
+    endure tc_isword(chain<->rune_at(src, e)) == 1:
+        e = e + 1;
+    ;
+    deliverance hcat(hcat(nget(m, ns, 2), hlit("<->"), 3), nget(m, c, 2), e - p);
+;
+
 Omniversal_Providence invoke cg_program(m: spatial_link_core_to origin_integer32, src: inscription, root: origin_integer32, msrc: inscription, mroot: origin_integer32):
     establish origin_integer32 s = nget(m, root, 5);
     endure s >= 0:
@@ -1807,6 +1817,23 @@ Omniversal_Providence invoke cg_program(m: spatial_link_core_to origin_integer32
                     ret = T_NIH;
                 ;
                 cg_fn_add(m, cg_nname(m, src, s), s, ret);
+            ;
+        ;
+        // realm <tên> cùng file: mỗi hàm không extern thành 'tên<->hàm' (C++ run(): thứ tự khai báo).
+        verdict nget(m, s, 0) == NK_NamespaceDecl:
+            establish origin_integer32 rc = nget(m, s, 5);
+            endure rc >= 0:
+                verdict nget(m, rc, 0) == NK_FuncDef conjunction nget(m, rc, 1) % 2 == 0:
+                    establish origin_integer32 rkey = cg_realm_key(m, src, s, rc);
+                    verdict cg_fn_find(m, rkey) < 0:
+                        establish origin_integer32 rret = tc_ntype(m, rc);
+                        verdict rret == T_EMPTY:
+                            rret = T_NIH;
+                        ;
+                        cg_fn_add(m, rkey, rc, rret);
+                    ;
+                ;
+                rc = nget(m, rc, 7);
             ;
         ;
         s = nget(m, s, 7);

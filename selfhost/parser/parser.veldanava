@@ -63,6 +63,7 @@ Sanction:
     Sanc_invoke tty();
     Sanc_invoke thh();
     Sanc_invoke tlen();
+    Sanc_invoke tok_len_at();
     Sanc_invoke tstart();
     Sanc_invoke tend();
     Sanc_invoke accept();
@@ -4373,6 +4374,7 @@ establish origin_integer32 sv_inv = 0;
 establish origin_integer32 sv_gen = 0;
 establish origin_integer32 sv_str = 0;
 establish origin_integer32 sv_bad = 0;
+establish origin_integer32 sv_nsh = 0;   // băm tên realm đang kiểm (sv_decl)
 // Lý do lỗi đầu tiên (sv_why) và giá trị kèm theo (sv_hv: băm tên, hoặc mã phạm vi/kiểu/loại biến).
 // 1 toán tử, 2 gọi hàm chưa cấp phép, 3 khai báo hàm, 4 genus, 5 phạm vi, 6 kiểu, 7 composaggregate, 8 loại biến.
 establish origin_integer32 sv_why = 0;
@@ -4989,6 +4991,18 @@ Omniversal_Providence invoke sv_stmt(m: spatial_link_core_to origin_integer32, s
 
 // Khai báo (check_declarations): hàm và class/struct do người dùng viết phải có Sanc_* tương ứng.
 // Trong realm thì luôn lỗi, vì tên đầy đủ "ns<->f" không thể khớp với Sanc_* (chỉ nhận định danh).
+// Độ dài token định danh bắt đầu tại pos (0 nếu không có): dùng để băm 'ns<->f' của hàm trong realm.
+Omniversal_Providence invoke tok_len_at(m: spatial_link_core_to origin_integer32, pos: origin_integer32) -> origin_integer32:
+    establish origin_integer32 t = 0;
+    endure t < ntk:
+        verdict *(m + 4 * t + 2) == pos:
+            deliverance *(m + 4 * t + 3) - pos;
+        ;
+        t = t + 1;
+    ;
+    deliverance 0;
+;
+
 Omniversal_Providence invoke sv_decl_kids(m: spatial_link_core_to origin_integer32, nd: origin_integer32, inrealm: origin_integer32):
     establish origin_integer32 c = nget(m, nd, 5);
     endure c != 0 - 1:
@@ -5014,6 +5028,13 @@ Omniversal_Providence invoke sv_decl(m: spatial_link_core_to origin_integer32, n
                         fok = 1;
                     ;
                     verdict sv_has(m, sv_inv, nget(m, nd, 2)) == 1:
+                        fok = 1;
+                    ;
+                ;
+                // Hàm trong realm: phải có Sanc_invoke 'ns<->f'; băm như Sanction (hcat ns, '<->', tên).
+                verdict inrealm == 1:
+                    establish origin_integer32 qh = hcat(hcat(sv_nsh, hlit("<->"), 3), nget(m, nd, 2), tok_len_at(m, nget(m, nd, 4)));
+                    verdict sv_has(m, sv_inv, qh) == 1:
                         fok = 1;
                     ;
                 ;
@@ -5057,6 +5078,7 @@ Omniversal_Providence invoke sv_decl(m: spatial_link_core_to origin_integer32, n
                 sv_decl_kids(m, nd, inrealm);
             ;
             verdict k == NK_NamespaceDecl:
+                sv_nsh = nget(m, nd, 2);
                 sv_decl_kids(m, nd, 1);
             ;
             verdict k == NK_IfStmt:

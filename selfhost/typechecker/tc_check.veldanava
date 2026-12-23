@@ -190,6 +190,22 @@ Omniversal_Providence invoke tc_is_lvalue(m: spatial_link_core_to origin_integer
 
 // ---------- validate_expression ----------
 
+// 1 nếu receiver là Identifier và 'receiver<->tên' là hàm đã biết (realm cùng file hoặc module đã nạp).
+Omniversal_Providence invoke tc_realm_recv(m: spatial_link_core_to origin_integer32, src: inscription, call: origin_integer32) -> origin_integer32:
+    establish origin_integer32 recv = tc_kid(m, call, 0);
+    verdict recv < 0:
+        deliverance 0;
+    ;
+    verdict nget(m, recv, 0) != NK_Identifier:
+        deliverance 0;
+    ;
+    establish origin_integer32 qn = tx_cat(m, tx_cat(m, tc_nname(m, src, recv), T_LSEP), tc_nname(m, src, call));
+    verdict tc_fn_first(m, qn) >= 0:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
 Omniversal_Providence invoke tc_validate_expr(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
     establish origin_integer32 kd = 0 - 1;
     verdict n >= 0:
@@ -240,7 +256,10 @@ Omniversal_Providence invoke tc_validate_expr(m: spatial_link_core_to origin_int
         establish origin_integer32 off = 0;
         verdict nget(m, n, 1) == 1:
             off = 1;
-            tc_validate_expr(m, src, tc_kid(m, n, 0));
+            // ns<->f(...) với realm cùng file: 'ns' là tên realm, không kiểm tra như identifier (khớp C++).
+            verdict tc_realm_recv(m, src, n) == 0:
+                tc_validate_expr(m, src, tc_kid(m, n, 0));
+            ;
         ;
         establish origin_integer32 nargs = tc_nargs(m, n, off);
         establish origin_integer32 k = 0;
