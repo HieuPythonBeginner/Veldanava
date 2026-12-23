@@ -350,6 +350,21 @@ public:
                 register_class(static_cast<ast::GenesisDeclNode*>(s), funcs);
             } else if (s->kind == ast::NodeKind::IncorporateStmt) {
                 incorporate(static_cast<ast::IncorporateNode*>(s), funcs);
+            } else if (s->kind == ast::NodeKind::NamespaceDecl) {
+                // realm <tên>: hàm trong realm được gọi bằng tên đầy đủ <tên><->hàm (giống VM).
+                auto* ns = static_cast<ast::NamespaceDeclNode*>(s);
+                for (auto& child : ns->body) {
+                    if (child->kind != ast::NodeKind::FuncDef) {
+                        fail(child.get(), "khai báo trong realm (không phải hàm) chưa được hỗ trợ khi biên dịch native");
+                    }
+                    auto* f = static_cast<ast::FuncDefNode*>(child.get());
+                    if (f->is_extern) fail(child.get(), "extern trong realm chưa được hỗ trợ khi biên dịch native");
+                    const std::string qname = ns->name + "<->" + f->name;
+                    if (funcs_.count(qname)) fail(child.get(), "hàm '" + qname + "' bị khai báo trùng");
+                    qual_names_[f] = qname;
+                    add_func(qname, f->params, f->return_type, f->body.get(), child.get());
+                    funcs.push_back(child.get());
+                }
             } else if (s->kind == ast::NodeKind::GenesisDecl &&
                        static_cast<ast::GenesisDeclNode*>(s)->kind == "invoke") {
                 auto* f = static_cast<ast::GenesisDeclNode*>(s);
@@ -388,6 +403,7 @@ public:
                 case ast::NodeKind::IncorporateStmt:
                     break;  // đã xử lý ở bước thu thập hàm
                 case ast::NodeKind::NamespaceDecl:
+                    break;  // hàm trong realm đã đăng ký ở bước thu thập
                 case ast::NodeKind::ExportDecl:
                 case ast::NodeKind::InitializeHeavenStmt:
                     fail(s, "lệnh top-level này chưa được hỗ trợ khi biên dịch native");
@@ -1749,8 +1765,30 @@ private:
         if (decl_type == "array[origin_integer32]") {
             fail(g, "biến toàn cục kiểu mảng chưa hỗ trợ khi biên dịch native (chỉ mảng literal)");
         }
-        if (is_opt(norm_type(decl_type)) || is_str(norm_type(decl_type))) {
-            fail(g, "biến toàn cục kiểu Option/Result/chuỗi chưa hỗ trợ khi biên dịch native");
+        if (is_str(norm_type(decl_type))) {
+            fail(g, "biến toàn cục kiểu chuỗi chưa hỗ trợ khi biên dịch native");
+        }
+        // bond T toàn cục: tham chiếu lưu như con trỏ (phải khởi tạo bằng địa chỉ), đọc/ghi tự giải tham chiếu.
+        bool global_bond = decl_type.rfind("bond ", 0) == 0;
+        if (global_bond) {
+            if (!init) fail(g, "tham chiếu 'bond' phải được khởi tạo bằng địa chỉ");
+            decl_type = "spatial_link_core_to " + decl_type.substr(5);
+        }
+        if (is_opt(norm_type(decl_type))) {
+            // Option/Result toàn cục: 2 ô BSS (giá trị, nhãn) như biến cục bộ cặp.
+            if (!init) fail(g, "biến toàn cục kiểu Option/Result cần khởi tạo khi biên dịch native");
+            std::string it = expr(init);
+            if (it == "nihility") fail(g, "không thể gán kết quả của hàm không trả về");
+            if (!assignable(norm_type(decl_type), it)) fail(g, "không gán được kiểu " + it + " cho '" + name + "' kiểu " + decl_type);
+            std::string ot = norm_type(decl_type);
+            check_type(g, ot);
+            long off = bss_next_;
+            bss_next_ += 16;
+            bss_size_ = bss_next_;
+            check_static_bytes(g);
+            globals_[name] = Local{off, ot, true};
+            store_var(&globals_[name]);
+            return;
         }
         if (is_ptr(norm_type(decl_type))) {
             if (init && !global_ptr_src_ok(init)) {
@@ -1768,6 +1806,7 @@ private:
             bss_next_ += 16;  // addr + mô tả
             bss_size_ = bss_next_;
             globals_[name] = Local{off, "spatial_link_core_to origin_integer32", true};
+            globals_[name].bond = global_bond;
             a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(off));
             a_.rip_bss({0x48, 0x89, 0x15}, static_cast<std::size_t>(off + 8));
             return;
