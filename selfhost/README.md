@@ -124,7 +124,7 @@ Mảng `array[origin_integer64]` làm tham số đã được port (ca `tests/na
 Khoảng trống còn lại của bản tự host (đã biết, chưa làm):
 - FFI (`foreign`/`extern`) chưa có; `cg_exit_flush` là no-op. C++ sinh ELF động có libc (GOT, fflush trước khi thoát).
 - File ELF do G2 ghi không có quyền thực thi (C++ đặt 0755). `bootstrap.sh` tự chmod; người dùng chạy G2 cần `chmod +x`.
-- Module người dùng (`modules/<tên>.veldanava` với thân realm thật) chưa được nạp; chỉ `math` được nạp.
+- Module người dùng (`modules/<tên>.veldanava` với thân realm thật) chưa được nạp trong G2; chỉ `math` được nạp. C++ thì đã nạp mọi hàm `proclaim` của module không đi kèm repo (khớp VM cũ), nên G2 và C++ khác nhau ở ca này.
 
 Thông điệp: parser tự host (`parser/parser.veldanava`) in đúng thông báo của C++ (`check_msgs.py` 34/34). Driver native `cg_main` (G2) thì không in thông báo lỗi, chỉ trả mã thoát; `errcmp` chỉ đối chiếu mã thoát cho các ca này.
 

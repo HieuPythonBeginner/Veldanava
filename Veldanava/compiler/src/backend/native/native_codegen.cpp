@@ -35,6 +35,9 @@ namespace {
 // sin/cos/tan) có thân chỉ là stub, VM dùng native C++ thay thế; native chưa có bản tương đương
 // nên gọi tới sẽ báo lỗi biên dịch, không trả 0 âm thầm. Các hàm math dưới đây đã đối chiếu
 // với native VM (main.cpp) để khớp kết quả.
+// Module đi kèm repo (modules/*.veldanava). Module khác là module người dùng viết (VM cũng nạp được).
+const std::set<std::string> kShippedModules = {"math", "chain", "origin_integer", "revelation"};
+
 const std::set<std::string> kModuleBodyFuncs = {
     "math<->abs", "math<->min", "math<->max", "math<->floor", "math<->ceil", "math<->sqrt", "math<->pow",
     "math<->sin", "math<->cos", "math<->tan",
@@ -1107,8 +1110,10 @@ private:
                         std::find(item.symbols.begin(), item.symbols.end(), f->name) == item.symbols.end()) {
                         continue;
                     }
-                    const std::string qname = item.module + "<->" + f->name;
-                    if (!kModuleBodyFuncs.count(qname) || funcs_.count(qname)) continue;
+                    const std::string qname = ns->name + "<->" + f->name;
+                    // Module có sẵn (chuẩn): chỉ nạp hàm đã có thân native. Module người dùng: nạp mọi hàm proclaim.
+                    if (funcs_.count(qname)) continue;
+                    if (kShippedModules.count(item.module) && !kModuleBodyFuncs.count(qname)) continue;
                     qual_names_[f] = qname;
                     add_func(qname, f->params, f->return_type, f->body.get(), f);
                     funcs.push_back(f);
