@@ -1,7 +1,12 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    invoke;
+;
+
 Sanction:
+    Omniversal_Providence;
     revelation();
     unification;
     separation;
@@ -10,8 +15,8 @@ Sanction:
     modulusesidue;
 ;
 
-genesis invoke main():
-    genesis revelation("hello native");
-    genesis revelation(1 + 2 * 3);
-    genesis revelation(-7 / 2, -7 % 2, 1000, 1000 + 1);
+Omniversal_Providence invoke main():
+    revelation("hello native");
+    revelation(1 + 2 * 3);
+    revelation(-7 / 2, -7 % 2, 1000, 1000 + 1);
 ;

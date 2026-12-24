@@ -4,12 +4,16 @@
 @star_king
 
 Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
     unification;
     separation;
     revelation();
+    establish;
+    Initialize_Heaven;
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     @dragonoid establish origin_integer32 persistent = 0;
     establish origin_integer32 ephemeral = 100;
 

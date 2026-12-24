@@ -7,7 +7,7 @@ và khi viết sai thì compiler báo gì. Mọi ví dụ trong đây đã đư�
 Đọc theo thứ tự:
 
 1. [Cấu trúc một file](#1-cấu-trúc-một-file)
-2. [Quy tắc tiền tố `genesis`](#2-quy-tắc-tiền-tố-genesis)
+2. [Khai báo từ khóa: khối `Genesis:`](#2-khai-báo-từ-khóa-khối-genesis)
 3. [Ký hiệu namespace `<->`](#3-ký-hiệu-namespace---)
 4. [Rẽ nhánh và vòng lặp](#4-rẽ-nhánh-và-vòng-lặp)
 5. [Khai báo biến và hàm](#5-khai-báo-biến-và-hàm)
@@ -37,7 +37,7 @@ Mỗi file `.veldanava` bắt đầu bằng hai dòng cổng:
 | Từ khóa | Nghĩa |
 |---|---|
 | `#Pre_Descent` | Cổng thứ nhất. Mở đầu dòng cổng. |
-| `Primordial_Regalia` | Viết ngay sau `#Pre_Descent` để bật **chế độ thần (god mode)**. Không có god mode thì không dùng được `@star_king`. |
+| `Primordial_Regalia` | **Bắt buộc**, viết ngay sau `#Pre_Descent` để bật **chế độ thần (god mode)**. `#Pre_Descent` không kèm nó bị báo lỗi. Không có god mode thì không dùng được `#Beginning_Eden` hay `@star_king`. |
 | `#Beginning_Eden` | Cổng thứ hai. Cần god mode trước. Bật các tính năng nền, ví dụ `@dragonoid` và `Initialize_Heaven`. |
 
 Sau hai dòng cổng, một file thường có các khối sau, theo thứ tự này:
@@ -51,15 +51,16 @@ Incorporate math;                  // nhập module (mục 11)
 Sanction:                          // cấp phép dùng hàm, toán tử (mục 8)
     revelation();
     unification;
+    Omniversal_Providence;
 ;
 
-Genesis:                           // cho phép viết từ khóa không cần tiền tố (mục 2)
+Genesis:               
     invoke;
     verdict;
 ;
 
-genesis invoke main():             // hàm chính
-    genesis revelation(1 + 2);
+Omniversal_Providence invoke main():             // hàm chính
+    revelation(1 + 2);
 ;
 ```
 
@@ -67,50 +68,54 @@ Lưu ý: `Incorporate` và `Sanction:` phải đứng **trước** mọi khai b�
 
 ---
 
-## 2. Quy tắc tiền tố `genesis`
+## 2. Khai báo từ khóa: khối `Genesis:`
 
-Đây là quy tắc hay gây nhầm nhất. Có **hai tầng**:
-
-**Tầng 1 (mặc định):** trong thân hàm, mỗi câu lệnh dùng từ khóa phải bắt đầu bằng `genesis`.
+Không còn tiền tố `genesis`. Từ khóa viết trần, nhưng **mỗi từ khóa dùng trong file phải được khai báo tường minh** trong khối `Genesis:`. Thiếu khai báo thì báo lỗi `keyword '…' chưa được khai báo: thêm '…;' vào khối Genesis:`.
 
 ```veldanava
-genesis invoke main():
-    genesis establish origin_integer32 x = 1;
-    genesis revelation(x);
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+    establish;
+;
+
+Sanction:
+    origin_integer32;
+    Omniversal_Providence;
+    revelation();
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = 1;
+    revelation(x);
 ;
 ```
 
-**Tầng 2 (miễn tiền tố):** dùng một trong hai cách:
+`Genesis:` và `Sanction:` đứng sau `Incorporate` và trước mọi khai báo hàm, class hay struct. Thứ tự giữa hai khối không quan trọng.
 
-- **Khối `Genesis:`** liệt kê từ khóa được phép viết trần:
-  ```veldanava
-  Genesis:
-      invoke;
-      verdict;
-      establish;
-  ;
-  ```
-- **Chế độ tối cao (sovereign)**: ghi `@star_king` hoặc một dòng `genesis;` đứng riêng ở đầu file (sau cổng). Khi đó mọi từ khóa được viết trần.
+Ngoại lệ duy nhất: **`@star_king`** (chế độ tối cao, cần `#Pre_Descent Primordial_Regalia`) miễn khai báo `Genesis:`, mọi từ khóa được dùng trực tiếp. Chỉ dùng khi thật cần, ví dụ cho `Initialize_Heaven`. Các ví dụ khác trong tài liệu khai báo `Genesis:` tường minh.
 
-  ```veldanava
-  #Pre_Descent Primordial_Regalia
-  #Beginning_Eden
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
 
-  @star_king
+Sanction:
+    revelation();
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
+;
 
-  Sanction:
-      revelation();
-  ;
+@star_king
 
-  invoke main():
-      establish origin_integer32 x = 1;
-      revelation(x);
-  ;
-  ```
-
-`@star_king` chỉ dùng được khi có god mode (`#Pre_Descent Primordial_Regalia`).
-
-File module (ví dụ `modules/chain.veldanava`) có thể viết trần. Trình nạp module tự thêm một khối `Genesis:` cho các từ khóa thường dùng nếu file module không có khối đó.
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = 1;
+    revelation(x);
+;
+```
 
 ---
 
@@ -119,9 +124,34 @@ File module (ví dụ `modules/chain.veldanava`) có thể viết trần. Trình
 Bản cũ dùng `::`. Từ nay chỉ dùng **`<->`** để gọi hàm trong một module hoặc realm:
 
 ```veldanava
-chain<->cardinality(s)          // hàm cardinality trong module chain
-math<->max(a, b)                // hàm max trong module math
-origin_integer<->to_inscription(42)
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+    invoke;
+;
+
+Incorporate chain;
+Incorporate math;
+Incorporate origin_integer;
+
+Sanction:
+    establish;
+    inscription;
+    Omniversal_Providence;
+    revelation();
+    chain<->cardinality();
+    math<->max();
+    origin_integer<->to_inscription();
+;
+
+Omniversal_Providence invoke main():
+    establish inscription s = "abcd";
+    revelation(chain<->cardinality(s));              // 4
+    revelation(math<->max(3, 7));                    // 7
+    revelation(origin_integer<->to_inscription(42)); // 42
+;
 ```
 
 - `->` (mũi tên) vẫn dùng để chỉ kiểu trả về: `invoke f(x: origin_integer32) -> origin_integer32`.
@@ -142,22 +172,62 @@ origin_integer<->to_inscription(42)
 **Quy tắc quan trọng:** mỗi nhánh (`verdict`, `nextlaw`, `otherwise`) phải kết thúc bằng `;` đặt **cùng thụt lề với dòng tiêu đề**.
 
 ```veldanava
-genesis verdict grade >= 90:
-    genesis revelation("A");
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    verdict;
+    establish;
+    invoke;
 ;
-nextlaw grade >= 70:
-    genesis revelation("B");
+
+Sanction:
+    revelation();
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
 ;
-otherwise:
-    genesis revelation("C");
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 grade = 85;
+    verdict grade >= 90:
+        revelation("A");
+    ;
+    nextlaw grade >= 70:
+        revelation("B");                // in B
+    ;
+    otherwise:
+        revelation("C");
+    ;
 ;
 ```
 
 ### `endure`: lặp khi còn đúng
 
 ```veldanava
-genesis endure i < 10:
-    genesis i += 1;
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    endure;
+    establish;
+    invoke;
+;
+
+Sanction:
+    revelation();
+    unification;
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 i = 0;
+    endure i < 10:
+        i += 1;
+    ;
+    revelation(i);                      // 10
 ;
 ```
 
@@ -166,8 +236,30 @@ genesis endure i < 10:
 ### `traverse` … `belong` … `domain_span`: lặp qua dãy số
 
 ```veldanava
-genesis traverse i belong domain_span(5):
-    genesis total += i;        // i chạy 0, 1, 2, 3, 4
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    traverse;
+    establish;
+    invoke;
+;
+
+Sanction:
+    revelation();
+    unification;
+    domain_span();
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 total = 0;
+    traverse i belong domain_span(5):
+        total += i;        // i chạy 0, 1, 2, 3, 4
+    ;
+    revelation(total);     // 10
 ;
 ```
 
@@ -176,9 +268,21 @@ genesis traverse i belong domain_span(5):
 ### `absolute_severance`: thoát vòng lặp ngay
 
 ```veldanava
-genesis traverse i belong domain_span(10):
-    genesis verdict i == 4:
-        genesis absolute_severance;     // dừng vòng lặp khi i == 4
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    verdict;
+    traverse;
+;
+
+Sanction:
+    domain_span();
+;
+
+traverse i belong domain_span(10):
+    verdict i == 4:
+        absolute_severance;     // dừng vòng lặp khi i == 4
     ;
 ;
 ```
@@ -186,11 +290,34 @@ genesis traverse i belong domain_span(10):
 ### `cycle_shift`: bỏ qua phần còn lại của vòng hiện tại
 
 ```veldanava
-genesis traverse i belong domain_span(5):
-    genesis verdict i == 2:
-        genesis cycle_shift;            // bỏ qua i == 2, tiếp tục i == 3
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    verdict;
+    traverse;
+    establish;
+    invoke;
+;
+
+Sanction:
+    revelation();
+    unification;
+    domain_span();
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 total = 0;
+    traverse i belong domain_span(5):
+        verdict i == 2:
+            cycle_shift;            // bỏ qua i == 2, tiếp tục i == 3
+        ;
+        total += i;
     ;
-    genesis total += i;
+    revelation(total);     // 0 + 1 + 3 + 4 = 8
 ;
 ```
 
@@ -201,15 +328,34 @@ Cả `absolute_severance` và `cycle_shift` chỉ có nghĩa bên trong `endure`
 Dùng khi một biến có nhiều giá trị cần xử lý riêng:
 
 ```veldanava
-genesis fate code:
-    fatebound 1:
-        genesis revelation(10);
-    ;
-    fatebound 2:
-        genesis revelation(20);
-    ;
-    baseline:                    // mọi giá trị còn lại
-        genesis revelation(30);
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    fate;
+    establish;
+    invoke;
+;
+
+Sanction:
+    revelation();
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 code = 2;
+    fate code:
+        fatebound 1:
+            revelation(10);
+        ;
+        fatebound 2:
+            revelation(20);           // in 20
+        ;
+        baseline:                    // mọi giá trị còn lại
+            revelation(30);
+        ;
     ;
 ;
 ```
@@ -225,15 +371,40 @@ genesis fate code:
 ### `establish`: biến có thể gán lại
 
 ```veldanava
-genesis establish origin_integer32 total = 0;
-genesis total += 5;             // được phép: biến có thể gán lại
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+;
+
+Sanction:
+    unification;
+    establish;
+    origin_integer32;
+;
+
+establish origin_integer32 total = 0;
+total += 5;             // được phép: biến có thể gán lại
 ```
 
 ### `immutable`: hằng, không gán lại
 
 ```veldanava
-genesis immutable origin_integer32 limit = 3;
-genesis limit = 4;              // lỗi: Cannot assign to const variable 'limit'
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    immutable;
+;
+
+Sanction:
+    immutable;
+    origin_integer32;
+;
+
+immutable origin_integer32 limit = 3;
+// limit = 4;   // lỗi: Cannot assign to const variable 'limit' (bỏ dấu // để thử)
 ```
 
 ### `vessel_of_creation`: khai báo biến có thể gán lại, viết theo cú pháp khác
@@ -241,15 +412,43 @@ genesis limit = 4;              // lỗi: Cannot assign to const variable 'limit
 Cú pháp giống `establish`. Dùng khi muốn viết tường minh rằng biến sẽ thay đổi:
 
 ```veldanava
-genesis vessel_of_creation origin_integer32 v = 1;
-genesis v = v + 8;              // v == 9
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    vessel_of_creation;
+;
+
+Sanction:
+    unification;
+    vessel_of_creation;
+    origin_integer32;
+;
+
+vessel_of_creation origin_integer32 v = 1;
+v = v + 8;              // v == 9
 ```
 
 ### `invoke`: khai báo hàm
 
 ```veldanava
-genesis invoke add(a: origin_integer32, b: origin_integer32) -> origin_integer32:
-    genesis deliverance a + b;
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    deliverance;
+    invoke;
+;
+
+Sanction:
+    unification;
+    Sanc_invoke add();
+    origin_integer32;
+    Omniversal_Providence;
+;
+
+Omniversal_Providence invoke add(a: origin_integer32, b: origin_integer32) -> origin_integer32:
+    deliverance a + b;
 ;
 ```
 
@@ -260,7 +459,24 @@ genesis invoke add(a: origin_integer32, b: origin_integer32) -> origin_integer32
 ### `deliverance`: trả về giá trị
 
 ```veldanava
-genesis deliverance a + b;      // trả về a + b và thoát khỏi hàm
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    deliverance;
+    invoke;
+;
+
+Sanction:
+    unification;
+    Sanc_invoke add();
+    origin_integer32;
+    Omniversal_Providence;
+;
+
+Omniversal_Providence invoke add(a: origin_integer32, b: origin_integer32) -> origin_integer32:
+    deliverance a + b;      // trả về a + b và thoát khỏi hàm
+;
 ```
 
 ### `Sanc_invoke`: cấp phép cho hàm do bạn viết
@@ -268,9 +484,12 @@ genesis deliverance a + b;      // trả về a + b và thoát khỏi hàm
 Mọi hàm (và method) do bạn viết phải được liệt kê trong `Sanction:` bằng `Sanc_invoke`. Thiếu dòng này sẽ có lỗi `SANCTION ERROR`.
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
 Sanction:
     revelation();
-    Sanc_invoke add;
+    Sanc_invoke add();
 ;
 ```
 
@@ -278,12 +497,24 @@ Ngoại lệ: hàm `main` không cần cấp phép.
 
 ### `Initialize_Heaven`: dừng chương trình, giữ giá trị `@dragonoid`
 
-Lệnh này chỉ dùng được khi có **cả** `#Beginning_Eden` **và** chế độ sovereign (`@star_king` hoặc `genesis;`). Khi chạy, nó in thông báo rồi dừng chương trình với mã 0:
+Lệnh này cần **đủ bốn điều kiện**: `#Beginning_Eden`, chế độ sovereign (`@star_king`), ít nhất một biến `@dragonoid` được khai báo trước đó, và `Initialize_Heaven;` trong `Sanction:` (không khai báo trong `Genesis:`; `Primordial_Actuation` không cấp phép ngầm nó). Khi chạy, nó in thông báo rồi dừng chương trình với mã 0:
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
 @star_king
-...
-invoke main():
+
+Sanction:
+    Omniversal_Providence;
+    Existential_Archetype;
+    Initialize_Heaven;
+    revelation();
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    @dragonoid establish origin_integer32 lives = 3;
     revelation(1);
     Initialize_Heaven;          // in "[Initialize_Heaven] Runtime reset complete ..." rồi dừng
     revelation(2);              // dòng này không chạy
@@ -295,6 +526,18 @@ invoke main():
 Đặt trước khai báo biến để đánh dấu biến cần giữ giá trị khi `Initialize_Heaven` chạy. Cần `#Beginning_Eden`.
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+;
+
+Sanction:
+    establish;
+    origin_integer32;
+;
+
 @dragonoid establish origin_integer32 persistent = 0;
 ```
 
@@ -358,12 +601,15 @@ Toán tử logic không cần khai báo trong `Sanction:`.
 `Sanction:` là danh sách những gì file được dùng: hàm dựng sẵn, toán tử, hàm và kiểu do bạn viết. Mỗi mục kết thúc bằng `;`.
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
 Sanction:
     revelation();          // cho phép hàm dựng sẵn revelation(...)
     unification;           // cho phép phép cộng +
-    Sanc_invoke add;       // cho phép hàm do bạn viết tên add
-    Sanc_genus Box;        // cho phép class Box
-    Sanc_composaggregate Pt;   // cho phép struct Pt
+    Sanc_invoke add();       // cho phép hàm do bạn viết tên add
+    Sanc_genus Box();        // cho phép class Box
+    Sanc_composaggregate Pt();   // cho phép struct Pt
 ;
 ```
 
@@ -386,26 +632,46 @@ Sanction:
 
 | Từ khóa | Cấp phép cho |
 |---|---|
-| `Sanc_invoke <tên>;` | hàm hoặc method do bạn viết |
-| `Sanc_genus <tên>;` | class (`genus`) |
-| `Sanc_composaggregate <tên>;` | struct (`composaggregate`) |
+| `Sanc_invoke <tên>();` | hàm hoặc method do bạn viết |
+| `Sanc_genus <tên>();` | class (`genus`) |
+| `Sanc_composaggregate <tên>();` | struct (`composaggregate`) |
 
 Quy tắc:
 
+- Dạng bắt buộc là `Sanc_<loại> <tên>();`: tên và ngoặc viết liền nhau, không tách. Dạng `Sanc_<loại> <tên>;` là lỗi cú pháp (`PARSE ERROR`).
 - Dùng toán tử hoặc hàm không được cấp phép → `SANCTION ERROR`.
 - Khai báo hàm, class hoặc struct mà thiếu dòng `Sanc_*` tương ứng → lỗi ngay tại khai báo.
-- **Method** được tính là hàm: cần `Sanc_invoke <tên method>;`. Method phải có `self` làm tham số đầu tiên:
+- **Method** được tính là hàm: cần `Sanc_invoke <tên method>();`. Method phải có `self` làm tham số đầu tiên:
 
   ```veldanava
-  genus Box:
-      establish origin_integer32 v;
-      invoke get(self: Box) -> origin_integer32:
-          deliverance self.v;
-      ;
-  ;
-  ```
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
 
-  Với class `Box` ở trên, cần `Sanc_genus Box;` và `Sanc_invoke get;`.
+Genesis:
+    deliverance;
+    invoke;
+    establish;
+    genus;
+;
+
+Sanction:
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
+    revelation();
+    Sanc_genus Box();
+    Sanc_invoke get();
+;
+
+Omniversal_Providence genus Box:
+    Omniversal_Providence establish origin_integer32 v;
+    Omniversal_Providence invoke get(self: Box) -> origin_integer32:
+        deliverance self.v;
+    ;
+;
+```
+
+  Với class `Box` ở trên, cần `Sanc_genus Box();` và `Sanc_invoke get();`.
 
 - Hàm, class và struct không được khai báo bên trong `realm` (mục 11), vì tên trong realm (dạng `ns<->f`) không khớp với mục `Sanc_*` nào.
 
@@ -416,23 +682,37 @@ Quy tắc:
 ### `genus`: class
 
 ```veldanava
-Sanction:
-    revelation();
-    Sanc_genus Point;
-    Sanc_invoke double_x;
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    deliverance;
+    invoke;
+    establish;
+    genus;
 ;
 
-genesis genus Point:
-    genesis establish origin_integer32 x;
-    genesis establish origin_integer32 y;
-    genesis invoke double_x(self: Point) -> origin_integer32:
-        genesis deliverance self.x + self.x;
+Sanction:
+    unification;
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
+    revelation();
+    Sanc_genus Point();
+    Sanc_invoke double_x();
+;
+
+Omniversal_Providence genus Point:
+    Omniversal_Providence establish origin_integer32 x;
+    Omniversal_Providence establish origin_integer32 y;
+    Omniversal_Providence invoke double_x(self: Point) -> origin_integer32:
+        deliverance self.x + self.x;
     ;
 ;
 
-genesis invoke main():
-    genesis establish Point p = Point(2, 3);
-    genesis revelation(p.double_x());   // 4
+Omniversal_Providence invoke main():
+    establish Point p = Point(2, 3);
+    revelation(p.double_x());   // 4
 ;
 ```
 
@@ -445,21 +725,57 @@ genesis invoke main():
 Viết giống class nhưng chỉ có trường, không có method:
 
 ```veldanava
-genesis composaggregate Pair:
-    genesis establish origin_integer32 left;
-    genesis establish origin_integer32 right;
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+    establish;
+    composaggregate;
+;
+
+Sanction:
+    unification;
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
+    revelation();
+    Sanc_composaggregate Pair();
+;
+
+Omniversal_Providence composaggregate Pair:
+    Omniversal_Providence establish origin_integer32 left;
+    Omniversal_Providence establish origin_integer32 right;
+;
+
+Omniversal_Providence invoke main():
+    establish Pair p = Pair(1, 2);
+    revelation(p.left + p.right);   // 3
 ;
 ```
 
-Cần `Sanc_composaggregate Pair;` trong `Sanction:`.
+Cần `Sanc_composaggregate Pair();` trong `Sanction:`.
 
 ### `spatial_link_core_to`: con trỏ
 
 ```veldanava
-genesis establish origin_integer32 x = 11;
-genesis establish spatial_link_core_to origin_integer32 p = &x;   // p trỏ tới x
-genesis revelation(*p);                                           // 11
-genesis *p = 13;                                                  // ghi qua con trỏ
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+;
+
+Sanction:
+    revelation();
+    establish;
+    origin_integer32;
+;
+
+establish origin_integer32 x = 11;
+establish spatial_link_core_to origin_integer32 p = &x;   // p trỏ tới x
+revelation(*p);                                           // 11
+*p = 13;                                                  // ghi qua con trỏ
 ```
 
 - `&x` lấy địa chỉ.
@@ -470,14 +786,27 @@ genesis *p = 13;                                                  // ghi qua con
 `bond` là tham chiếu: tên khác của cùng một biến, dùng cú pháp không cần `*`.
 
 ```veldanava
-genesis establish origin_integer32 x = 1;
-genesis establish bond origin_integer32 r = &x;
-genesis revelation(r);          // 1
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+;
+
+Sanction:
+    revelation();
+    establish;
+    origin_integer32;
+;
+
+establish origin_integer32 x = 1;
+establish bond origin_integer32 r = &x;
+revelation(r);          // 1
 ```
 
 Ghi chú: đọc qua `bond` được phép. Ghi qua `bond` bị trình kiểm tra sở hữu từ chối (`Cannot dereference immutable reference as mutable`). Nếu cần ghi qua địa chỉ, dùng `spatial_link_core_to` như ví dụ trên.
 
-Các ví dụ trong mục này đã chạy đúng trên cả VM và native (xem mục 14).
+Các ví dụ trong mục này chạy đúng trên VM. Native chỉ build được khi có hàm `main` (xem mục 14).
 
 ---
 
@@ -497,8 +826,23 @@ Hai kiểu bọc giá trị để buộc bạn xử lý cả trường hợp "kh
 | `fallback_extract(o, d)` | lấy giá trị, nếu không có thì dùng `d` |
 
 ```veldanava
-genesis establish uncertainty<origin_integer32> n = void();
-genesis revelation(fallback_extract(n, 99));     // 99
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+;
+
+Sanction:
+    fallback_extract();
+    revelation();
+    void();
+    establish;
+    origin_integer32;
+;
+
+establish uncertainty<origin_integer32> n = void();
+revelation(fallback_extract(n, 99));     // 99
 ```
 
 ### `causality<T, E>`: thành công hoặc thất bại
@@ -516,13 +860,28 @@ genesis revelation(fallback_extract(n, 99));     // 99
 `recognition` đọc giá trị kiểu Option hoặc Result và chạy đúng một nhánh:
 
 ```veldanava
-genesis establish causality<origin_integer32, origin_integer32> r = breached(3);
-genesis recognition r:
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    recognition;
+    establish;
+;
+
+Sanction:
+    revelation();
+    breached();
+    establish;
+    origin_integer32;
+;
+
+establish causality<origin_integer32, origin_integer32> r = breached(3);
+recognition r:
     fulfilled(ok):
-        genesis revelation(ok);
+        revelation(ok);
     ;
     breached(err):
-        genesis revelation(err);      // in 3
+        revelation(err);      // in 3
     ;
 ;
 ```
@@ -538,6 +897,9 @@ genesis recognition r:
 ### `Incorporate`: nhập module
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
 Incorporate math;                              // nhập mọi hàm của math
 Incorporate math sanctioned_only abs, max;     // chỉ nhập hai hàm này
 ```
@@ -558,19 +920,30 @@ Incorporate math sanctioned_only abs, max;     // chỉ nhập hai hàm này
 Ví dụ:
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+    invoke;
+;
+
 Incorporate chain;
 Incorporate origin_integer;
 
 Sanction:
+    establish;
+    inscription;
+    Omniversal_Providence;
     revelation();
     chain<->cardinality();
     origin_integer<->to_inscription();
 ;
 
-genesis invoke main():
-    genesis establish inscription s = "abcd";
-    genesis revelation(chain<->cardinality(s));               // 4
-    genesis revelation(origin_integer<->to_inscription(42));  // 42
+Omniversal_Providence invoke main():
+    establish inscription s = "abcd";
+    revelation(chain<->cardinality(s));               // 4
+    revelation(origin_integer<->to_inscription(42));  // 42
 ;
 ```
 
@@ -579,8 +952,21 @@ genesis invoke main():
 Trong file module, `realm <tên>:` gom các hàm của một module. Hàm công khai khai báo bằng `proclaim`:
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    deliverance;
+;
+
+Sanction:
+    Sanc_invoke origin_integer<->to_inscription();
+    Existential_Archetype;
+    Omniversal_Providence;
+;
+
 realm origin_integer:
-    proclaim invoke to_inscription(x: origin_integer32) -> inscription:
+    Omniversal_Providence proclaim invoke to_inscription(x: origin_integer32) -> inscription:
         deliverance 0;
     ;
 ;
@@ -591,7 +977,31 @@ Ghi chú: thân hàm trong module thường là một khai báo "chữ ký" (ví
 ### `foreign`: khai báo hàm bên ngoài
 
 ```veldanava
-genesis foreign invoke bad(v: origin_integer32) -> origin_integer32;
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+    invoke;
+    foreign;
+;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    Sanc_invoke labs();
+    establish;
+;
+
+Omniversal_Providence foreign invoke labs(v: origin_integer32) -> origin_integer32;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 a = labs(-7);
+    revelation(a);
+    revelation(labs(3) + labs(-4));
+;
 ```
 
 FFI chỉ hỗ trợ các kiểu: `origin_integer32`, `origin_integer64`, `origin_unsigned32`, `origin_unsigned64`, `judgment`. Dùng kiểu khác sẽ báo lỗi `extern func ... FFI supports only ...`.
@@ -600,7 +1010,7 @@ FFI chỉ hỗ trợ các kiểu: `origin_integer32`, `origin_integer64`, `origi
 
 ## 12. Hàm dựng sẵn (builtin)
 
-Hàm dựng sẵn không cần `Incorporate`, nhưng vẫn phải cấp phép trong `Sanction:` nếu dùng (ví dụ `revelation();`).
+Hàm dựng sẵn không cần `Incorporate`, nhưng **bắt buộc** phải cấp phép trong `Sanction:` bằng `tên();` trước khi dùng (ví dụ `revelation();`). Không khai báo trong `Genesis:` vì không phải từ khóa. Điều này áp dụng cả khi gọi đủ tên module, như `chain<->rune_fusion();`.
 
 | Hàm | Nghĩa |
 |---|---|
@@ -620,15 +1030,23 @@ Chạy chương trình với tham số:
 ```
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+;
+
 Sanction:
+    Omniversal_Providence;
     revelation();
     invocation_count();
     invocation_arguments();
 ;
 
-genesis invoke main():
-    genesis revelation(invocation_count());          // 2 (khi chạy: ... -- alpha beta)
-    genesis revelation(invocation_arguments(0));     // alpha
+Omniversal_Providence invoke main():
+    revelation(invocation_count());          // 2 (khi chạy: ... -- alpha beta)
+    revelation(invocation_arguments(0));     // alpha
 ;
 ```
 
@@ -668,11 +1086,10 @@ Lưu ý:
 
 ## 14. Giới hạn của native
 
-Native là trình biên dịch sinh file chạy trực tiếp (`--native`). Đã kiểm chứng: class (`genus`), struct, con trỏ, `bond`, Option/Result, `recognition`, `fate`, mảng, `invocation_count`/`invocation_arguments` và module `chain`/`origin_integer` đều chạy đúng trên native. Các chỗ chưa hỗ trợ:
+Native là trình biên dịch sinh file chạy trực tiếp (`--native`). Đã kiểm chứng: class (`genus`), struct, con trỏ, `bond`, Option/Result, `recognition`, `fate`, mảng, `invocation_count`/`invocation_arguments` và các module `chain`, `origin_integer`, `math` (cả 10 hàm, gồm `math<->tan`) đều cho cùng kết quả trên native và VM. Native chỉ biên dịch được chương trình có hàm `main`. Các chỗ chưa hỗ trợ:
 
-- Kiểu `rune`. Thông báo: `kiểu 'rune' chưa được hỗ trợ khi biên dịch native`.
+- Kiểu `rune`. Thông báo: `kiểu 'rune' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, origin_integer64, bool, ptr origin_integer32)`.
 - Literal cho kiểu không dấu (`origin_unsigned32 u = 7;`). Thông báo: `không gán được kiểu 'origin_integer32' cho 'u' kiểu 'origin_unsigned32'`.
-- Một số hàm module, ví dụ `math<->tan`. Thông báo: `hàm 'math<->tan' chưa được hỗ trợ khi biên dịch native`.
 
 Native sẽ báo lỗi rõ ràng thay vì sinh mã sai. Khi không chắc, chạy trên VM trước.
 
@@ -680,8 +1097,8 @@ Native sẽ báo lỗi rõ ràng thay vì sinh mã sai. Khi không chắc, chạ
 
 | Thông báo | Nguyên nhân | Cách sửa |
 |---|---|---|
-| `genesis prefix required for 'invoke'` | Thiếu `genesis` trước từ khóa trong thân hàm | Thêm `genesis`, hoặc khai báo trong `Genesis:`, hoặc dùng `@star_king` |
-| `SANCTION ERROR ... add 'Sanc_invoke f;'` | Hàm do bạn viết chưa được cấp phép | Thêm `Sanc_invoke f;` vào `Sanction:` |
+| `keyword 'invoke' chưa được khai báo` | Từ khóa dùng trong file chưa có trong khối `Genesis:` | Thêm `invoke;` vào `Genesis:` (hoặc dùng `@star_king`) |
+| `SANCTION ERROR ... add 'Sanc_invoke f();'` | Hàm do bạn viết chưa được cấp phép | Thêm `Sanc_invoke f();` vào `Sanction:` |
 | `missing ';' to close this verdict branch` | Nhánh `verdict`, `nextlaw` hoặc `otherwise` thiếu `;` | Thêm `;` đúng thụt lề với dòng tiêu đề |
 | `Method call on non-class type module<chain>` | Chưa `Incorporate chain;`, hoặc chạy trình biên dịch từ thư mục khác gốc repo | Thêm `Incorporate`, chạy từ gốc repo |
 | `Cannot assign to const variable 'k'` | Gán lại biến `immutable` | Dùng `establish` nếu cần gán lại |
@@ -689,6 +1106,14 @@ Native sẽ báo lỗi rõ ràng thay vì sinh mã sai. Khi không chắc, chạ
 | `[NATIVE ERROR] kiểu 'rune' chưa được hỗ trợ` | Native chưa có kiểu này | Chạy trên VM hoặc bỏ kiểu đó |
 | `Unknown identifier 'x'` | Dùng tên không khai báo, hoặc tên cũ đã đổi | Kiểm tra mục 13 |
 | `PARSE ERROR ... unexpected ':'` khi viết `foo::bar()` | Dùng `::` đã bỏ | Viết `foo<->bar()` |
+| `'Sanc_invoke f' thiếu '()'` | Viết `Sanc_invoke f;` không ngoặc | Viết `Sanc_invoke f();` (dạng có ngoặc là bắt buộc) |
+| `'f' khai báo trùng trong Sanction` | Cùng một hàm hoặc toán tử được cấp phép hai lần | Xóa dòng trùng |
+| `'#Beginning_Eden' cần chế độ thần` | Thiếu `#Pre_Descent` trước `#Beginning_Eden` | Viết `#Pre_Descent Primordial_Regalia` trước `#Beginning_Eden` |
+| `'#Pre_Descent' thiếu 'Primordial_Regalia'` | `#Pre_Descent` không kèm `Primordial_Regalia` | Viết `#Pre_Descent Primordial_Regalia` (bắt buộc) |
+| `'Initialize_Heaven' cần chế độ tối cao` | Dùng `Initialize_Heaven` khi chưa có `@star_king` | Thêm `@star_king` trước khai báo hàm |
+| `'Initialize_Heaven' cần ít nhất một biến '@dragonoid'` | Dùng `Initialize_Heaven` khi chưa khai báo biến `@dragonoid` nào trước đó | Khai báo `@dragonoid establish ...` trước lệnh này |
+| `'Initialize_Heaven' chưa được cấp phép` | Dùng `Initialize_Heaven` khi chưa có trong `Sanction:` | Thêm `Initialize_Heaven;` vào `Sanction:` |
+| `function 'revelation' is not sanctioned; ... 'revelation();' (hàm dựng sẵn)` | Gọi hàm dựng sẵn khi chưa có trong `Sanction:` | Thêm `revelation();` vào `Sanction:` |
 
 ---
 
@@ -768,4 +1193,4 @@ Native sẽ báo lỗi rõ ràng thay vì sinh mã sai. Khi không chắc, chạ
 | `realm` | nhóm hàm trong module |
 | `proclaim` | hàm công khai trong realm |
 | `foreign` | hàm bên ngoài (FFI) |
-| `genesis` | tiền tố bắt buộc (tầng 1) |
+| `genesis` | đã bỏ: không còn tiền tố, từ khóa viết trần và khai báo trong `Genesis:` |

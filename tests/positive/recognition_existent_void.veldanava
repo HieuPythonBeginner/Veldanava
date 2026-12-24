@@ -2,7 +2,12 @@
 #Beginning_Eden
 
 Sanction:
+    void();
+    existent();
+    Existential_Archetype;
+    Omniversal_Providence;
     revelation();
+    establish;
 ;
 
 Genesis:
@@ -12,7 +17,7 @@ Genesis:
     deliverance;
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     establish uncertainty<origin_integer32> a = existent(5);
     establish uncertainty<origin_integer32> b = void();
     recognition a:

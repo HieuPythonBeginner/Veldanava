@@ -1,0 +1,26 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+    invoke;
+    foreign;
+    verdict;
+;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    Sanc_invoke labs();
+    establish;
+;
+
+Omniversal_Providence foreign invoke labs(v: origin_integer32) -> origin_integer32;
+
+Omniversal_Providence invoke main():
+    establish origin_integer64 q = -5000000000;
+    establish origin_integer32 r = labs(q);
+    revelation(r);
+;

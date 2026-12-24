@@ -1,15 +1,21 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    invoke;
+;
+
 Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
     revelation();
-    Sanc_invoke flag_only;
+    Sanc_invoke flag_only();
 ;
 
-genesis invoke flag_only(b: judgment):
-    genesis revelation(1);
+Omniversal_Providence invoke flag_only(b: judgment):
+    revelation(1);
 ;
 
-genesis invoke main():
-    genesis flag_only(5);
+Omniversal_Providence invoke main():
+    flag_only(5);
 ;

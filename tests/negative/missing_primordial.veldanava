@@ -1,4 +1,11 @@
 #Pre_Descent
-genesis invoke main():
-    genesis establish origin_integer32 x = 1;
+#Beginning_Eden
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = 1;
 ;

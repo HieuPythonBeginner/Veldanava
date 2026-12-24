@@ -1,66 +1,79 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    fate;
+    verdict;
+    traverse;
+    deliverance;
+    invoke;
+    establish;
+;
+
 Sanction:
+    domain_span();
+    Existential_Archetype;
+    Omniversal_Providence;
     revelation();
     unification;
     amplification;
     separation;
-    Sanc_invoke readg;
-    Sanc_invoke bump;
+    Sanc_invoke readg();
+    Sanc_invoke bump();
+    establish;
 ;
 
-genesis establish origin_integer32 g = 7;
-genesis establish origin_integer32 base = g + 3;
+establish origin_integer32 g = 7;
+establish origin_integer32 base = g + 3;
 
-genesis invoke readg(a: origin_integer32) -> origin_integer32:
-    genesis deliverance g + a;
+Omniversal_Providence invoke readg(a: origin_integer32) -> origin_integer32:
+    deliverance g + a;
 ;
 
-genesis invoke bump() -> origin_integer32:
-    genesis g += 1;
-    genesis deliverance g;
+Omniversal_Providence invoke bump() -> origin_integer32:
+    g += 1;
+    deliverance g;
 ;
 
-genesis invoke main():
-    genesis revelation(g, base, readg(1));
-    genesis establish origin_integer32 s = 0;
-    genesis traverse i belong domain_span(5):
-        genesis s += i;
+Omniversal_Providence invoke main():
+    revelation(g, base, readg(1));
+    establish origin_integer32 s = 0;
+    traverse i belong domain_span(5):
+        s += i;
     ;
-    genesis revelation(s);
-    genesis establish origin_integer32 n = 0;
-    genesis traverse k belong domain_span(10):
-        genesis verdict k == 2:
-            genesis cycle_shift;
+    revelation(s);
+    establish origin_integer32 n = 0;
+    traverse k belong domain_span(10):
+        verdict k == 2:
+            cycle_shift;
         ;
-        genesis verdict k == 6:
-            genesis absolute_severance;
+        verdict k == 6:
+            absolute_severance;
         ;
-        genesis n += k;
+        n += k;
     ;
-    genesis revelation(n, bump(), bump(), g);
-    genesis establish origin_integer32 x = 0;
-    genesis fate 2:
+    revelation(n, bump(), bump(), g);
+    establish origin_integer32 x = 0;
+    fate 2:
         fatebound 1:
-            genesis x = 10;
+            x = 10;
         ;
         fatebound 2:
-            genesis x = 20;
-            genesis absolute_severance;
+            x = 20;
+            absolute_severance;
         ;
         baseline:
-            genesis x = 30;
+            x = 30;
         ;
     ;
-    genesis revelation(x);
-    genesis fate 9:
+    revelation(x);
+    fate 9:
         fatebound 1:
-            genesis x = 10;
+            x = 10;
         ;
         baseline:
-            genesis x = 99;
+            x = 99;
         ;
     ;
-    genesis revelation(x);
+    revelation(x);
 ;

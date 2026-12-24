@@ -2,10 +2,9 @@
 
 A low-level / mid-level hybrid language for systems programming and scripting.
 
-Current state: **experimental**. The compiler (`veldanc`) runs programs on a
-virtual machine (VM) and can build a native x86-64 Linux executable for a
-subset of the language. The native backend does not yet support everything the
-VM supports; see [Known limitations](#known-limitations).
+Current state: **experimental**. The compiler (`veldanc`) builds a native
+x86-64 Linux executable (ELF). Native is the only backend; the virtual machine
+has been removed. See [Known limitations](#known-limitations).
 
 Keyword names are listed in [docs/KEYWORDS.md](docs/KEYWORDS.md).
 
@@ -18,10 +17,16 @@ cmake --build build --target veldanc
 
 ## Run
 
-Run a program on the VM:
+Compile to a native executable and run it:
 
 ```bash
 ./build/veldanc program.veldanava
+```
+
+To keep the executable instead:
+
+```bash
+./build/veldanc program.veldanava --native -o program
 ```
 
 Pass program arguments after `--`:
@@ -42,23 +47,35 @@ Build a native executable (x86-64 Linux, subset of the language):
 ```veldanava
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
+
+Genesis:
+    verdict;
+    traverse;
+    establish;
+    invoke;
+;
 Incorporate math;
 
 Sanction:
+    domain_span();
+    Sanc_invoke math<->max();
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
     unification;
     revelation();
 ;
 
-genesis invoke main():
-    genesis establish origin_integer32 total = 0;
-    genesis traverse i belong domain_span(4):
-        genesis total = total + i;
+Omniversal_Providence invoke main():
+    establish origin_integer32 total = 0;
+    traverse i belong domain_span(4):
+        total = total + i;
     ;
-    genesis verdict total > 3:
-        genesis revelation(math<->max(total, 3));
+    verdict total > 3:
+        revelation(math<->max(total, 3));
     ;
     otherwise:
-        genesis revelation(0);
+        revelation(0);
     ;
 ;
 ```
@@ -70,21 +87,40 @@ and `#Beginning_Eden`.
 
 ## Syntax overview
 
-- **Functions:** `genesis invoke name(params) -> type:` ... `;`. Without `->`,
-  the function returns nothing.
-- **Variables:** `genesis establish origin_integer32 x = 1;`
-- **Output:** `genesis revelation(expr);`
-- **Branches:** `genesis verdict cond:` ... `;`, then optional `nextlaw cond:`
+- **Keywords:** write them without a prefix, but every keyword a file uses must be
+  declared in a `Genesis:` block (for example `verdict;`). Missing declarations are
+  a compile error. The only exception is `@star_king` (sovereign mode), which
+  exempts the file from `Genesis:`. Use it only when a feature needs it (for example
+  `Initialize_Heaven`); the examples in this README declare `Genesis:` explicitly.
+- **Functions:** `Omniversal_Providence invoke name(params) -> type:` ... `;`. Without `->`,
+  the function returns nothing. The visibility keyword is required.
+- **Variables:** `establish origin_integer32 x = 1;`
+- **Output:** `revelation(expr);`
+- **Branches:** `verdict cond:` ... `;`, then optional `nextlaw cond:`
   and `otherwise:` blocks. Every branch must end with `;`.
-- **While loop:** `genesis endure cond:` ... `;`
-- **For loop:** `genesis traverse i belong domain_span(n):` ... `;`
+- **While loop:** `endure cond:` ... `;`
+- **For loop:** `traverse i belong domain_span(n):` ... `;`
 - **Exit code:** if `main` declares `-> origin_integer32`, its `deliverance`
   value becomes the process exit code (low 8 bits).
 
 ```veldanava
-genesis invoke main() -> origin_integer32:
-    genesis revelation(7);
-    genesis deliverance 7;
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    revelation();
+    origin_integer32;
+    Omniversal_Providence;
+;
+
+Genesis:
+    deliverance;
+    invoke;
+;
+
+Omniversal_Providence invoke main() -> origin_integer32:
+    revelation(7);
+    deliverance 7;
 ;
 ```
 
@@ -93,7 +129,12 @@ genesis invoke main() -> origin_integer32:
 `Sanction:` lists the operators and functions a file may use. Each entry ends
 with `;`.
 
+*Complete file (compiles as is):*
+
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
 Sanction:
     unification;      // allows +
     revelation();     // allows the revelation(...) builtin
@@ -105,26 +146,37 @@ compile error.
 
 Functions, classes and structs you write yourself must be listed too, with
 `Sanc_invoke`, `Sanc_genus` and `Sanc_composaggregate`. Methods count as
-functions, so a method needs `Sanc_invoke <name>;` as well. A method must take
-`self` as its first parameter, for example `genesis invoke get(self: Box) -> origin_integer32:`.
+functions, so a method needs `Sanc_invoke <name>();` as well. A method must take
+`self` as its first parameter, for example `Omniversal_Providence invoke get(self: Box) -> origin_integer32:`.
+
+*Complete file (compiles as is):*
 
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
 Sanction:
-    Sanc_invoke helper;        // allows helper() and declares genesis invoke helper
-    Sanc_genus Box;            // allows the class Box
-    Sanc_composaggregate Pt;   // allows the struct Pt
+    Sanc_invoke helper();        // allows helper()
+    Sanc_genus Box();            // allows the class Box
+    Sanc_composaggregate Pt();   // allows the struct Pt
 ;
 ```
 
 A declaration without its `Sanc_*` entry is a compile error at the declaration.
-`main` does not need one. Functions and classes cannot be declared inside a
-`realm`, because their names there (`ns<->f`) can never match a `Sanc_*` entry.
+`main` does not need one. Functions and classes declared inside a `realm` are
+licensed by their qualified name, for example `Sanc_invoke foo<->bar();` or
+`Sanc_genus foo<->Box();`.
 
 ## Incorporate (modules)
 
 `Incorporate` imports a module. Calls use the `module<->name` form.
 
+*Complete file (compiles as is):*
+
 ```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
 Incorporate math;                                   // every symbol
 Incorporate math sanctioned_only abs, max, min;     // only the listed symbols
 ```
@@ -151,9 +203,10 @@ Call a module function with `<->`, for example `chain<->cardinality(s)`.
 
 ```bash
 export VELDANC=$PWD/build/veldanc
-python3 tests/test_runner.py      # VM tests (positive and negative)
+python3 tests/test_runner.py      # runtime tests (positive and negative), native backend
 python3 tests/native_test.py      # native backend tests
 python3 tests/ownership_test.py   # ownership / move checks
+python3 tests/docs_examples_test.py # every Veldanava code example in the docs compiles and runs
 ```
 
 A positive test may have companion files next to it:
@@ -165,14 +218,17 @@ A positive test may have companion files next to it:
 ## Known limitations
 
 - The native backend supports only part of the language. Known gaps:
-  the `rune` type, unsigned literals (for example `origin_unsigned32 u = 7;`
-  is rejected natively), and some module functions (for example `math<->tan`).
+  the `rune` type and unsigned literals (for example `origin_unsigned32 u = 7;`
+  is rejected natively).
   The native compiler reports these with a clear error instead of producing
   wrong code.
-- Program arguments (`invocation_count`, `invocation_arguments`) work on the VM
-  and in native executables. Pass them after `--` on the VM, or on the command
-  line of the native executable.
+- Program arguments (`invocation_count`, `invocation_arguments`) work in native
+  executables. Pass them after `--` to `veldanc`, or on the command line of the
+  executable.
 - Veldora is frozen; it is not built by default.
-- Self-hosting (compiling Veldanava with Veldanava) is in progress. Stages 1 (the
-  lexer, `selfhost/lexer/`) and 2 (the parser and sanction check,
-  `selfhost/parser/`) are done; see `selfhost/README.md`.
+- Self-hosting (compiling Veldanava with Veldanava) covers the native backend:
+  `selfhost/native/bootstrap.sh` rebuilds the compiler with itself and reaches a fixed
+  point (G1 == G2 == G3 byte-for-byte). It is not yet a full replacement for the C++
+  compiler: the self-hosted driver has only the native path, it does not print
+  error messages (only exit codes are compared), and the typechecker has no separate
+  check. Details and measured numbers are in `selfhost/README.md`.

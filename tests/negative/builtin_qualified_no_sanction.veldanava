@@ -1,0 +1,20 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+    establish;
+;
+Incorporate chain;
+
+Sanction:
+    Omniversal_Providence;
+    Existential_Archetype;
+    revelation();
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish inscription s = chain<->rune_fusion("a", "b");
+    revelation(s);
+;

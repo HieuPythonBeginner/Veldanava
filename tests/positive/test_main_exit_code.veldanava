@@ -1,11 +1,19 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    deliverance;
+    invoke;
+;
+
 Sanction:
+    establish;
+    Existential_Archetype;
+    Omniversal_Providence;
     revelation();
 ;
 
-genesis invoke main() -> origin_integer32:
-    genesis revelation(7);
-    genesis deliverance 7;
+Omniversal_Providence invoke main() -> origin_integer32:
+    revelation(7);
+    deliverance 7;
 ;

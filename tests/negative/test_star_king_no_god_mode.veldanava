@@ -1,5 +1,11 @@
+#Pre_Descent
+#Beginning_Eden
 @star_king
-Sanction: revelation(); ;
-invoke main():
+
+Sanction:
+    revelation();
+;
+
+Omniversal_Providence invoke main():
     revelation(1);
 ;

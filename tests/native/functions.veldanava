@@ -1,65 +1,76 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    endure;
+    establish;
+    verdict;
+    deliverance;
+    invoke;
+;
+
 Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
     revelation();
     unification;
     separation;
     amplification;
     modulusesidue;
-    Sanc_invoke square;
-    Sanc_invoke fact;
-    Sanc_invoke fib;
-    Sanc_invoke add3;
-    Sanc_invoke is_even;
-    Sanc_invoke is_odd;
+    Sanc_invoke square();
+    Sanc_invoke fact();
+    Sanc_invoke fib();
+    Sanc_invoke add3();
+    Sanc_invoke is_even();
+    Sanc_invoke is_odd();
+    establish;
 ;
 
-genesis invoke square(n: origin_integer32) -> origin_integer32:
-    genesis deliverance n * n;
+Omniversal_Providence invoke square(n: origin_integer32) -> origin_integer32:
+    deliverance n * n;
 ;
 
-genesis invoke fact(n: origin_integer32) -> origin_integer32:
-    genesis verdict n <= 1:
-        genesis deliverance 1;
+Omniversal_Providence invoke fact(n: origin_integer32) -> origin_integer32:
+    verdict n <= 1:
+        deliverance 1;
     ;
-    genesis deliverance n * fact(n - 1);
+    deliverance n * fact(n - 1);
 ;
 
-genesis invoke fib(n: origin_integer32) -> origin_integer32:
-    genesis verdict n < 2:
-        genesis deliverance n;
+Omniversal_Providence invoke fib(n: origin_integer32) -> origin_integer32:
+    verdict n < 2:
+        deliverance n;
     ;
-    genesis deliverance fib(n - 1) + fib(n - 2);
+    deliverance fib(n - 1) + fib(n - 2);
 ;
 
-genesis invoke add3(a: origin_integer32, b: origin_integer32, c: origin_integer32) -> origin_integer32:
-    genesis deliverance a * 100 + b * 10 + c;
+Omniversal_Providence invoke add3(a: origin_integer32, b: origin_integer32, c: origin_integer32) -> origin_integer32:
+    deliverance a * 100 + b * 10 + c;
 ;
 
-genesis invoke is_even(n: origin_integer32) -> judgment:
-    genesis verdict n == 0:
-        genesis deliverance veracious;
+Omniversal_Providence invoke is_even(n: origin_integer32) -> judgment:
+    verdict n == 0:
+        deliverance veracious;
     ;
-    genesis deliverance is_odd(n - 1);
+    deliverance is_odd(n - 1);
 ;
 
-genesis invoke is_odd(n: origin_integer32) -> judgment:
-    genesis verdict n == 0:
-        genesis deliverance fallacious;
+Omniversal_Providence invoke is_odd(n: origin_integer32) -> judgment:
+    verdict n == 0:
+        deliverance fallacious;
     ;
-    genesis deliverance is_even(n - 1);
+    deliverance is_even(n - 1);
 ;
 
-genesis invoke main():
-    genesis revelation(square(7), fact(10), fib(20));
-    genesis revelation(add3(1, 2, 3), add3(square(2), fact(3), 9));
-    genesis revelation(is_even(10), is_odd(10), is_even(7));
-    genesis establish origin_integer32 acc = 0;
-    genesis establish origin_integer32 k = 1;
-    genesis endure k <= 100:
-        genesis acc += k % 7;
-        genesis k += 1;
+Omniversal_Providence invoke main():
+    revelation(square(7), fact(10), fib(20));
+    revelation(add3(1, 2, 3), add3(square(2), fact(3), 9));
+    revelation(is_even(10), is_odd(10), is_even(7));
+    establish origin_integer32 acc = 0;
+    establish origin_integer32 k = 1;
+    endure k <= 100:
+        acc += k % 7;
+        k += 1;
     ;
-    genesis revelation(acc);
+    revelation(acc);
 ;

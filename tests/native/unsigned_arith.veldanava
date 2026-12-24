@@ -1,0 +1,47 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Incorporate revelation;
+
+Sanction:
+    revelation();
+    Existential_Archetype;
+    Omniversal_Providence;
+    unification;
+    separation;
+    amplification;
+    fragmentation;
+    modulusesidue;
+    inverse_shift;
+    celestial_shift;
+    origin_unsigned32;
+    origin_integer32;
+    establish;
+    immutable;
+    vessel_of_creation;
+;
+
+Genesis:
+    establish;
+    invoke;
+    verdict;
+    endure;
+    deliverance;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_unsigned32 u = 3;
+    revelation(u - 5);
+    revelation(u - 5 > 3);
+    establish origin_unsigned32 big = 4000000000;
+    revelation(big);
+    revelation(big / 3);
+    revelation(big % 7);
+    revelation(big >> 4);
+    revelation(big + big);
+    revelation(big > 3);
+
+    establish origin_integer32 k = 7;
+    revelation(k - 10);
+    revelation(u - k);
+;

@@ -1,7 +1,7 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-genesis:
+Genesis:
     invoke;
     establish;
 ;
@@ -9,6 +9,8 @@ Incorporate chain;
 Incorporate origin_integer;
 
 Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
     chain<->cardinality();
     chain<->rune_fusion();
     chain<->concordance();
@@ -17,9 +19,10 @@ Sanction:
     chain<->rune_at();
     origin_integer<->to_inscription();
     revelation();
+    establish;
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     establish inscription s = "Hello World";
     revelation(chain<->cardinality(s));
     revelation(chain<->seek_rune(s, "World"));

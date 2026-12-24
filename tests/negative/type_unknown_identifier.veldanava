@@ -1,6 +1,16 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-genesis invoke main():
-    genesis revelation(unknown_var);
+Genesis:
+    invoke;
+;
+
+Sanction:
+    revelation();
+    Omniversal_Providence;
+;
+
+
+Omniversal_Providence invoke main():
+    revelation(unknown_var);
 ;

@@ -1,41 +1,56 @@
-# Veldanava Language Support
+# Velzard Language Support
 
-Syntax highlighting for the Veldanava programming language in Visual Studio Code.
+Tô màu cú pháp cho ngôn ngữ **Velzard** (rồng băng) trong Visual Studio Code.
 
----
-
-## The Star King Dragon's Gift
-
-Named after **Veldanava** (ヴェルダナーヴァ), the Star King Dragon and Creator God of the Tensura universe who shaped reality itself through ultimate divine power. This extension brings the cosmic elegance of the True Dragon's language to your code editor.
-
-> *"The being who created the Central World and countless other worlds, giving up omnipotence to become part of his own creation."*
+> Velzard có cú pháp và grammar riêng. Không liên quan đến cú pháp Veldanava (`Genesis:`, `Sanction:`, `Primordial_Regalia`).
 
 ---
 
-## Features
+## Ngôn ngữ
 
-- Syntax highlighting for `.veldanava` files
-- Support for keywords: `genesis`, `Sanction`, `Incorporate`, `func`, `class`, `struct`, `let`, `const`, `if`, `else`, `elif`, `while`, `for`
-- Support for type keywords: `i32`, `i64`, `u32`, `u64`, `f32`, `f64`, `bool`, `string`, `char`, `void`
-- String literals, f-strings, integers and floats
-- Comment toggling with `//`
+- Đuôi tệp: `.velzard`. Trình biên dịch từ chối đuôi khác.
+- Chú thích: `//`.
+- Trạng thái: interpreter C++ hiện tại là ngôn ngữ đa dụng. Thiết kế HDL (mô tả mạch, có clock và tín hiệu) mới ở bản đề xuất, chưa triển khai. Xem `docs/design/velzard.md`.
+
+## Từ khóa (theo `Velzard/src/frontend/lexer/lexer.cpp`)
+
+- **Điều khiển:** `if`, `else`, `elif`, `while`, `for`, `in`, `break`, `continue`, `return`
+- **Khai báo:** `let`, `const`, `var`, `func`, `class`, `struct`
+- **Kiểu:** `i32`, `i64`, `u32`, `u64`, `f32`, `f64`, `bool`, `string`, `char`, `void`
+- **Logic:** `and`, `or`, `not`
+- **Nhóm băng (dragon keywords):** `freeze`, `thaw`, `crystal`, `preserve`, `suspend`, `fixation`, `still`, `frost`, `eternal`, `absolute`
+
+Grammar tô màu đầy đủ các từ trên.
+
+## Ví dụ (đã chạy với `velzard_Interpreter`)
+
+```velzard
+func add(a, b) {
+    return a + b;
+}
+
+let r = add(2, 3);
+return r * 10;
+```
+
+Kết quả: `[OK] Interpreted ... (result=50)`.
+
+Lưu ý khi viết:
+
+- `if` bắt buộc có ngoặc: `if (y > 10) { ... }`. Viết `if y > 10 { ... }` sẽ báo lỗi cú pháp.
+- Các câu lệnh ở mức trên cùng chạy theo thứ tự. `return` ở mức trên cùng dừng chương trình và trả về giá trị, giá trị này được in làm `result`.
+- Hàm `func` không tự chạy. Phải gọi từ mã ở mức trên cùng.
 
 ---
 
-## Installation (Local)
+## Cài đặt (cục bộ)
 
-1. Download and install the extension manually:
-   - Zip the `veldanava-syntax` folder
-   - In VS Code: `Extensions` → `...` → `Install from VSIX`
+1. Đóng gói thư mục extension thành `.vsix` hoặc cài thủ công.
+2. VS Code: `Extensions` → `...` → `Install from VSIX`.
 
----
-
-## Publishing to VS Code Marketplace
+## Đóng gói
 
 ```bash
 npm install -g @vscode/vsce
 vsce package
-vsce publish
 ```
-
-Requires a Personal Access Token from https://marketplace.visualstudio.com/manage.

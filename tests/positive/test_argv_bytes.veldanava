@@ -1,9 +1,17 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
+
+Genesis:
+    deliverance;
+    establish;
+    invoke;
+;
 Incorporate revelation;
 Incorporate chain;
 
 Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
     revelation<->inscribe_bytes();
     revelation<->read_archive();
     chain<->cardinality();
@@ -11,18 +19,19 @@ Sanction:
     invocation_count();
     invocation_arguments();
     revelation();
+    establish;
 ;
 
-genesis invoke main() -> origin_integer32:
-    genesis revelation(invocation_count());
-    genesis revelation(invocation_arguments(1));
-    genesis establish origin_integer32[] b = [72, 105, 10];
-    genesis revelation(revelation<->inscribe_bytes("argv_bytes_test.tmp", b));
-    genesis establish inscription back = revelation<->read_archive("argv_bytes_test.tmp");
-    genesis revelation(chain<->cardinality(back));
-    genesis revelation(chain<->rune_at(back, 0));
-    genesis establish origin_integer32[] bad = [256];
-    genesis revelation(revelation<->inscribe_bytes("argv_bytes_bad.tmp", bad));
-    genesis revelation(invocation_arguments(9));
-    genesis deliverance 3;
+Omniversal_Providence invoke main() -> origin_integer32:
+    revelation(invocation_count());
+    revelation(invocation_arguments(1));
+    establish origin_integer32[] b = [72, 105, 10];
+    revelation(revelation<->inscribe_bytes("argv_bytes_test.tmp", b));
+    establish inscription back = revelation<->read_archive("argv_bytes_test.tmp");
+    revelation(chain<->cardinality(back));
+    revelation(chain<->rune_at(back, 0));
+    establish origin_integer32[] bad = [256];
+    revelation(revelation<->inscribe_bytes("argv_bytes_bad.tmp", bad));
+    revelation(invocation_arguments(9));
+    deliverance 3;
 ;

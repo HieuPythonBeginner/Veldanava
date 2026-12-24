@@ -5,10 +5,19 @@ Incorporate chain;
 Incorporate origin_integer;
 
 Sanction:
+    fallback_extract();
+    unseal();
+    breached();
+    void();
+    existent();
+    cardinality();
+    Existential_Archetype;
+    Omniversal_Providence;
     revelation();
     unification;
     chain<->cardinality();
     origin_integer<->to_inscription();
+    establish;
 ;
 
 Genesis:
@@ -23,7 +32,7 @@ Genesis:
     traverse;
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     establish origin_integer32[] a = [1, 2, 3];
     establish spatial_link_core_to origin_integer32 p = &a[1];
     revelation(*p, cardinality(a));

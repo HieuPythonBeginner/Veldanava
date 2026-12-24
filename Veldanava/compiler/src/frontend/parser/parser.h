@@ -20,6 +20,11 @@ private:
     bool has_god_mode_ = false;
     bool has_basic_features_ = false;
     bool is_sovereign_ = false;
+    bool has_dragonoid_ = false;   // đã khai báo ít nhất một biến @dragonoid (điều kiện của Initialize_Heaven)
+    // Đang đọc trực tiếp thân genus/composaggregate (field và method cần phạm vi).
+    bool in_class_body_ = false;
+    // Phạm vi đã đọc cho field, chờ genesis_statement áp vào VarDecl.
+    ast::Visibility pending_vis_ = ast::Visibility::None;
     std::unordered_set<std::string> genesis_keywords_;
 
     lexer::Token peek() const;
@@ -32,6 +37,20 @@ private:
     std::unique_ptr<ast::Node> genesis_declaration();
     std::unique_ptr<ast::Node> genesis_statement();
     std::unique_ptr<ast::Node> genesis_block_body(bool require_semi = false);
+    ast::Visibility parse_visibility_opt();
+    std::vector<std::string> used_visibilities_;
+    std::vector<std::string> granted_visibilities_;
+    std::vector<std::string> used_types_;
+    std::vector<std::string> granted_types_;
+    bool granted_all_types_ = false;
+    std::vector<std::string> used_var_kinds_;     // loại biến đã dùng (ngoài dòng cầu nối)
+    std::vector<std::string> granted_var_kinds_;  // loại biến đã được Sanction cấp
+    void note_var_kind(lexer::TokenType kw);
+    bool granted_ops_ = false;
+    lexer::Token peek_at(std::size_t k) const;
+    // Loại token đứng đầu khai báo, bỏ qua phạm vi (nếu có) để kiểm tra tiền tố genesis.
+    lexer::TokenType head_type_after_visibility() const;
+    [[noreturn]] void missing_visibility(const std::string& what, const std::string& name) const;
 
     std::string parse_type_name();
 
@@ -57,7 +76,7 @@ private:
     void require_god_mode(const std::string& feature);
     void require_basic_features(const std::string& feature);
     bool keyword_uses_allowed() const;
-    void consume_genesis_if_present();
+    [[noreturn]] void reject_genesis_prefix() const;
 
     // Thiết kế Genesis "luật hai nấc":
     //   Nấc 1 — statement cấu trúc mặc định PHẢI có prefix `genesis`.
@@ -66,6 +85,8 @@ private:
     // Trả về true nếu statement bắt đầu bằng token `type` cần prefix mà
     // chưa được cấp; đồng thời xuất tên keyword cần báo lỗi.
     bool structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out);
+    bool structural_keyword_name(lexer::TokenType type, std::string& kw_out);
+    bool keyword_prefix_missing(std::string& need_kw);
 
     std::unique_ptr<ast::Node> parse_incorporate();
     std::unique_ptr<ast::Node> parse_namespace();
@@ -79,6 +100,7 @@ private:
 };
 
 std::unique_ptr<ast::ProgramNode> parse_source(const std::string& src);
+void check_licenses(ast::ProgramNode* program);
 void validate_sanctions(ast::ProgramNode* program);
 
 }

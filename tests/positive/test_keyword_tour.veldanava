@@ -2,21 +2,27 @@
 #Beginning_Eden
 
 Sanction:
+    domain_span();
+    Existential_Archetype;
+    Omniversal_Providence;
     revelation();
     unification;
     separation;
     amplification;
     fragmentation;
     modulusesidue;
-    Sanc_invoke twice;
-    Sanc_invoke get;
-    Sanc_genus Box;
-    Sanc_composaggregate Pt;
+    Sanc_invoke twice();
+    Sanc_invoke get();
+    Sanc_genus Box();
+    Sanc_composaggregate Pt();
     metatron_and;
     uriel_or;
     sariel_xor;
     celestial_shift;
     inverse_shift;
+    establish;
+    immutable;
+    vessel_of_creation;
 ;
 
 Genesis:
@@ -41,23 +47,23 @@ Genesis:
     belong;
 ;
 
-genesis invoke twice(n: origin_integer32) -> origin_integer32:
-    genesis deliverance n + n;
+Omniversal_Providence invoke twice(n: origin_integer32) -> origin_integer32:
+    deliverance n + n;
 ;
 
-genesis composaggregate Pt:
-    genesis establish origin_integer32 x;
-    genesis establish origin_integer32 y;
+Omniversal_Providence composaggregate Pt:
+    Omniversal_Providence establish origin_integer32 x;
+    Omniversal_Providence establish origin_integer32 y;
 ;
 
-genesis genus Box:
-    genesis establish origin_integer32 v;
-    genesis invoke get(self: Box) -> origin_integer32:
-        genesis deliverance self.v;
+Omniversal_Providence genus Box:
+    Omniversal_Providence establish origin_integer32 v;
+    Omniversal_Providence invoke get(self: Box) -> origin_integer32:
+        deliverance self.v;
     ;
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     establish origin_integer32 k = 5;
     immutable origin_integer32 lim = 3;
     vessel_of_creation origin_integer32 acc = 0;

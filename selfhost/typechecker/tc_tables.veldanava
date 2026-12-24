@@ -16,12 +16,12 @@ establish origin_integer32 mod_n = 0;       // hàm module nạp sẵn: MODB + 6
 
 // ---------- scope ----------
 
-invoke tc_push_scope(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke tc_push_scope(m: spatial_link_core_to origin_integer32):
     *(m + SCBB + sc_n) = ent_top;
     sc_n = sc_n + 1;
 ;
 
-invoke tc_pop_scope(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke tc_pop_scope(m: spatial_link_core_to origin_integer32):
     verdict sc_n > 1:
         sc_n = sc_n - 1;
         ent_top = *(m + SCBB + sc_n);
@@ -29,7 +29,7 @@ invoke tc_pop_scope(m: spatial_link_core_to origin_integer32):
 ;
 
 // Chỉ số mục biến tên `name` gần nhất (từ trong ra ngoài); -1 nếu không có.
-invoke tc_var_index(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_var_index(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = ent_top - 1;
     endure i >= 0:
         verdict *(m + ENT + 5 * i + 1) == name:
@@ -41,7 +41,7 @@ invoke tc_var_index(m: spatial_link_core_to origin_integer32, name: origin_integ
 ;
 
 // Khai báo biến trong scope hiện tại (ghi đè nếu đã có trong cùng scope).
-invoke tc_declare(m: spatial_link_core_to origin_integer32, name: origin_integer32, t: origin_integer32, mutable: origin_integer32):
+Omniversal_Providence invoke tc_declare(m: spatial_link_core_to origin_integer32, name: origin_integer32, t: origin_integer32, mutable: origin_integer32):
     establish origin_integer32 base = *(m + SCBB + sc_n - 1);
     establish origin_integer32 i = base;
     establish origin_integer32 found = 0;
@@ -67,7 +67,7 @@ invoke tc_declare(m: spatial_link_core_to origin_integer32, name: origin_integer
 ;
 
 // Kiểu biến (T_EMPTY nếu không có) — giống lookup_variable của C++.
-invoke tc_lookup(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_lookup(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = tc_var_index(m, name);
     verdict i < 0:
         deliverance T_EMPTY;
@@ -76,7 +76,7 @@ invoke tc_lookup(m: spatial_link_core_to origin_integer32, name: origin_integer3
 ;
 
 // get_mutable của C++: không tìm thấy thì coi là có thể gán (true).
-invoke tc_is_mutable(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_is_mutable(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = tc_var_index(m, name);
     verdict i < 0:
         deliverance 1;
@@ -85,7 +85,7 @@ invoke tc_is_mutable(m: spatial_link_core_to origin_integer32, name: origin_inte
 ;
 
 // get_borrow_count: C++ không bao giờ gọi set_borrow_count, nên luôn 0.
-invoke tc_borrow_count(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_borrow_count(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
     deliverance 0;
 ;
 
@@ -93,7 +93,7 @@ invoke tc_borrow_count(m: spatial_link_core_to origin_integer32, name: origin_in
 // Bản ghi: [0] tên, [1] kiểu trả về, [2] số tham số, [3] pstart, [4] lớp sở hữu (T_EMPTY = hàm thường),
 // [5] vị trí tên trong nguồn (chỉ để lỗi). Phương thức có tham số self đứng đầu.
 
-invoke tc_fn_add(m: spatial_link_core_to origin_integer32, name: origin_integer32, ret: origin_integer32, owner: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_fn_add(m: spatial_link_core_to origin_integer32, name: origin_integer32, ret: origin_integer32, owner: origin_integer32) -> origin_integer32:
     verdict fn_n >= FNMAX:
         tc_fatal = 1;
         deliverance 0 - 1;
@@ -110,7 +110,7 @@ invoke tc_fn_add(m: spatial_link_core_to origin_integer32, name: origin_integer3
 ;
 
 // Thêm tham số cho bản ghi idx (phải gọi ngay sau tc_fn_add, các tham số liền nhau).
-invoke tc_fn_par(m: spatial_link_core_to origin_integer32, idx: origin_integer32, pname: origin_integer32, pt: origin_integer32):
+Omniversal_Providence invoke tc_fn_par(m: spatial_link_core_to origin_integer32, idx: origin_integer32, pname: origin_integer32, pt: origin_integer32):
     verdict pr_n >= PRMAX:
         tc_fatal = 1;
     ;
@@ -123,7 +123,7 @@ invoke tc_fn_par(m: spatial_link_core_to origin_integer32, idx: origin_integer32
 ;
 
 // Hàm thường (owner = T_EMPTY) có tên `name`: có ít nhất một bản ghi.
-invoke tc_fn_has(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_fn_has(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = 0;
     endure i < fn_n:
         verdict *(m + FNB + 8 * i) == name conjunction *(m + FNB + 8 * i + 4) == T_EMPTY:
@@ -135,7 +135,7 @@ invoke tc_fn_has(m: spatial_link_core_to origin_integer32, name: origin_integer3
 ;
 
 // Lớp có phương thức nào không (C++: class_methods.find(base) != end).
-invoke tc_cls_has_methods(m: spatial_link_core_to origin_integer32, cls: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_cls_has_methods(m: spatial_link_core_to origin_integer32, cls: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = 0;
     endure i < fn_n:
         verdict *(m + FNB + 8 * i + 4) == cls:
@@ -147,7 +147,7 @@ invoke tc_cls_has_methods(m: spatial_link_core_to origin_integer32, cls: origin_
 ;
 
 // Phương thức cls::name (bản ghi gần nhất), -1 nếu không có.
-invoke tc_method_index(m: spatial_link_core_to origin_integer32, cls: origin_integer32, name: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_method_index(m: spatial_link_core_to origin_integer32, cls: origin_integer32, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = fn_n - 1;
     endure i >= 0:
         verdict *(m + FNB + 8 * i) == name conjunction *(m + FNB + 8 * i + 4) == cls:
@@ -161,7 +161,7 @@ invoke tc_method_index(m: spatial_link_core_to origin_integer32, cls: origin_int
 // ---------- native (g_native_registry) ----------
 // Bản ghi: [0] tên, [1] kiểu trả về, [2] min_args, [3] variadic, [4] accepts_any, [5] pstart, [6] npar.
 
-invoke tc_nat_begin(m: spatial_link_core_to origin_integer32, name: origin_integer32, ret: origin_integer32, minargs: origin_integer32, variadic: origin_integer32, anyarg: origin_integer32):
+Omniversal_Providence invoke tc_nat_begin(m: spatial_link_core_to origin_integer32, name: origin_integer32, ret: origin_integer32, minargs: origin_integer32, variadic: origin_integer32, anyarg: origin_integer32):
     verdict nt_n >= NTMAX:
         tc_fatal = 1;
     ;
@@ -178,7 +178,7 @@ invoke tc_nat_begin(m: spatial_link_core_to origin_integer32, name: origin_integ
     ;
 ;
 
-invoke tc_nat_param(m: spatial_link_core_to origin_integer32, pt: origin_integer32):
+Omniversal_Providence invoke tc_nat_param(m: spatial_link_core_to origin_integer32, pt: origin_integer32):
     verdict nt_n > 0 conjunction pr_n < PRMAX:
         *(m + PRB + 2 * pr_n) = T_EMPTY;
         *(m + PRB + 2 * pr_n + 1) = pt;
@@ -188,7 +188,7 @@ invoke tc_nat_param(m: spatial_link_core_to origin_integer32, pt: origin_integer
 ;
 
 // Tra cứu native gần nhất theo tên, -1 nếu không có.
-invoke tc_nat_index(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_nat_index(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = nt_n - 1;
     endure i >= 0:
         verdict *(m + NTB + 7 * i) == name:
@@ -202,7 +202,7 @@ invoke tc_nat_index(m: spatial_link_core_to origin_integer32, name: origin_integ
 // ---------- hàm module (ModuleLoader::get_functions) ----------
 // Bản ghi: [0] module, [1] tên đầy đủ (module<->tên), [2] tên, [3] kiểu trả về, [4] pstart, [5] npar.
 
-invoke tc_mod_begin(m: spatial_link_core_to origin_integer32, mod: origin_integer32, qual: origin_integer32, name: origin_integer32, ret: origin_integer32):
+Omniversal_Providence invoke tc_mod_begin(m: spatial_link_core_to origin_integer32, mod: origin_integer32, qual: origin_integer32, name: origin_integer32, ret: origin_integer32):
     verdict mod_n < MODMAX:
         establish origin_integer32 b = MODB + 6 * mod_n;
         *(m + b) = mod;
@@ -215,7 +215,7 @@ invoke tc_mod_begin(m: spatial_link_core_to origin_integer32, mod: origin_intege
     ;
 ;
 
-invoke tc_mod_param(m: spatial_link_core_to origin_integer32, pt: origin_integer32):
+Omniversal_Providence invoke tc_mod_param(m: spatial_link_core_to origin_integer32, pt: origin_integer32):
     verdict mod_n > 0 conjunction pr_n < PRMAX:
         *(m + PRB + 2 * pr_n) = pt;
         *(m + PRB + 2 * pr_n + 1) = pt;
@@ -225,7 +225,7 @@ invoke tc_mod_param(m: spatial_link_core_to origin_integer32, pt: origin_integer
 ;
 
 // Module có nạp được không: có ít nhất một hàm trong bảng (C++ load_module).
-invoke tc_mod_loaded(m: spatial_link_core_to origin_integer32, mod: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_mod_loaded(m: spatial_link_core_to origin_integer32, mod: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = 0;
     endure i < mod_n:
         verdict *(m + MODB + 6 * i) == mod:
@@ -239,7 +239,7 @@ invoke tc_mod_loaded(m: spatial_link_core_to origin_integer32, mod: origin_integ
 // ---------- trường lớp (class_fields / class_field_order) ----------
 // Bản ghi: [0] lớp, [1] tên trường, [2] kiểu, [3] thứ tự trong lớp.
 
-invoke tc_fld_add(m: spatial_link_core_to origin_integer32, cls: origin_integer32, name: origin_integer32, t: origin_integer32):
+Omniversal_Providence invoke tc_fld_add(m: spatial_link_core_to origin_integer32, cls: origin_integer32, name: origin_integer32, t: origin_integer32):
     establish origin_integer32 order = tc_field_count(m, cls);
     verdict fl_n < FLMAX:
         *(m + FLB + 4 * fl_n) = cls;
@@ -253,7 +253,7 @@ invoke tc_fld_add(m: spatial_link_core_to origin_integer32, cls: origin_integer3
     ;
 ;
 
-invoke tc_field_count(m: spatial_link_core_to origin_integer32, cls: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_field_count(m: spatial_link_core_to origin_integer32, cls: origin_integer32) -> origin_integer32:
     establish origin_integer32 c = 0;
     establish origin_integer32 i = 0;
     endure i < fl_n:
@@ -266,7 +266,7 @@ invoke tc_field_count(m: spatial_link_core_to origin_integer32, cls: origin_inte
 ;
 
 // Kiểu trường cls.name (bản ghi gần nhất); T_EMPTY nếu không có.
-invoke tc_field_type(m: spatial_link_core_to origin_integer32, cls: origin_integer32, name: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_field_type(m: spatial_link_core_to origin_integer32, cls: origin_integer32, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = fl_n - 1;
     endure i >= 0:
         verdict *(m + FLB + 4 * i) == cls conjunction *(m + FLB + 4 * i + 1) == name:
@@ -278,7 +278,31 @@ invoke tc_field_type(m: spatial_link_core_to origin_integer32, cls: origin_integ
 ;
 
 // Thứ tự đầu tiên của trường cls.name; -1 nếu không có.
-invoke tc_field_index(m: spatial_link_core_to origin_integer32, cls: origin_integer32, name: origin_integer32) -> origin_integer32:
+// Chỉ số bản ghi trường (FLB) của cls.name, -1 nếu không có (tc_field_index trả về thứ tự, không phải chỉ số bản ghi).
+Omniversal_Providence invoke tc_field_rec(m: spatial_link_core_to origin_integer32, cls: origin_integer32, name: origin_integer32) -> origin_integer32:
+    establish origin_integer32 i = 0;
+    endure i < fl_n:
+        verdict *(m + FLB + 4 * i) == cls conjunction *(m + FLB + 4 * i + 1) == name:
+            deliverance i;
+        ;
+        i = i + 1;
+    ;
+    deliverance 0 - 1;
+;
+
+// Phạm vi có cho truy cập từ tc_cur_cls không (cùng quy tắc với C++ member_access_ok).
+// vis: 1 private (chỉ trong class sở hữu); 2 protected (gốc chương trình luôn cùng realm nên luôn qua); 0/3 public.
+Omniversal_Providence invoke tc_vis_ok(vis: origin_integer32, owner: origin_integer32) -> origin_integer32:
+    verdict vis == 1:
+        verdict tc_cur_cls == owner:
+            deliverance 1;
+        ;
+        deliverance 0;
+    ;
+    deliverance 1;
+;
+
+Omniversal_Providence invoke tc_field_index(m: spatial_link_core_to origin_integer32, cls: origin_integer32, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = 0;
     endure i < fl_n:
         verdict *(m + FLB + 4 * i) == cls conjunction *(m + FLB + 4 * i + 1) == name:
@@ -290,7 +314,7 @@ invoke tc_field_index(m: spatial_link_core_to origin_integer32, cls: origin_inte
 ;
 
 // Trường thứ idx của lớp cls (theo thứ tự khai báo); -1 nếu không có.
-invoke tc_field_nth(m: spatial_link_core_to origin_integer32, cls: origin_integer32, idx: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_field_nth(m: spatial_link_core_to origin_integer32, cls: origin_integer32, idx: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = 0;
     endure i < fl_n:
         verdict *(m + FLB + 4 * i) == cls conjunction *(m + FLB + 4 * i + 3) == idx:
@@ -303,7 +327,7 @@ invoke tc_field_nth(m: spatial_link_core_to origin_integer32, cls: origin_intege
 
 // ---------- import và toán tử ----------
 
-invoke tc_im_add(m: spatial_link_core_to origin_integer32, name: origin_integer32, mod: origin_integer32):
+Omniversal_Providence invoke tc_im_add(m: spatial_link_core_to origin_integer32, name: origin_integer32, mod: origin_integer32):
     verdict im_n < IMMAX:
         *(m + IMB + 2 * im_n) = name;
         *(m + IMB + 2 * im_n + 1) = mod;
@@ -312,7 +336,7 @@ invoke tc_im_add(m: spatial_link_core_to origin_integer32, name: origin_integer3
 ;
 
 // Module được import cho tên name (C++ imports.find), -1 nếu không có.
-invoke tc_im_index(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_im_index(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = 0;
     endure i < im_n:
         verdict *(m + IMB + 2 * i) == name:
@@ -323,14 +347,14 @@ invoke tc_im_index(m: spatial_link_core_to origin_integer32, name: origin_intege
     deliverance 0 - 1;
 ;
 
-invoke tc_op_add(m: spatial_link_core_to origin_integer32, name: origin_integer32):
+Omniversal_Providence invoke tc_op_add(m: spatial_link_core_to origin_integer32, name: origin_integer32):
     verdict op_n < OPMAX:
         *(m + OPB + op_n) = name;
         op_n = op_n + 1;
     ;
 ;
 
-invoke tc_op_has(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke tc_op_has(m: spatial_link_core_to origin_integer32, name: origin_integer32) -> origin_integer32:
     establish origin_integer32 i = 0;
     endure i < op_n:
         verdict *(m + OPB + i) == name:
@@ -341,7 +365,7 @@ invoke tc_op_has(m: spatial_link_core_to origin_integer32, name: origin_integer3
     deliverance 0;
 ;
 
-invoke tc_tables_init(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke tc_tables_init(m: spatial_link_core_to origin_integer32):
     ent_top = 0;
     sc_n = 0;
     fn_n = 0;

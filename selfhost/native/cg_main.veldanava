@@ -4,7 +4,7 @@
 // Thứ tự như C++: parse -> validate_sanctions -> ownership thường -> ownership heap -> typecheck -> native.
 // Cần ghép bằng build_gen.py (có parser, ownership, typechecker, cg_*).
 
-invoke main() -> origin_integer32:
+Omniversal_Providence invoke main() -> origin_integer32:
     establish inscription src = revelation<->read_archive(invocation_arguments(0));
     establish origin_integer32 n = chain<->cardinality(src);
     establish spatial_link_core_to origin_integer32 m = bare_genesis((TC_END + 64) * 4);
@@ -79,14 +79,26 @@ invoke main() -> origin_integer32:
         primordial_release(m);
         deliverance 1;
     ;
-    establish heap h = genesis_memory(120 + cg_cb_n);
-    elf_header(h, cg_cb_n, 4194304, cg_bss_size);
-    establish origin_integer32 i = 0;
-    endure i < cg_cb_n:
-        akashic_write(h, 120 + i, *(m + CG_CB + i));
-        i = i + 1;
-    ;
-    revelation<->inscribe_heap(invocation_arguments(1), h);
+    cg_write_elf(m, invocation_arguments(1));
     primordial_release(m);
     deliverance 0;
+;
+
+// Ghi tệp ELF: tĩnh khi không có import; ELF động (libc qua GOT) khi có FFI (C++: compile_to_elf).
+Omniversal_Providence invoke cg_write_elf(m: spatial_link_core_to origin_integer32, path: inscription):
+    verdict cg_im_n == 0:
+        establish heap h = genesis_memory(120 + cg_cb_n);
+        elf_header(h, cg_cb_n, 4194304, cg_bss_size);
+        establish origin_integer32 i = 0;
+        endure i < cg_cb_n:
+            akashic_write(h, 120 + i, *(m + CG_CB + i));
+            i = i + 1;
+        ;
+        revelation<->inscribe_heap(path, h);
+    ;
+    verdict cg_im_n > 0:
+        establish heap hd = genesis_memory(cg_dy_code + cg_cb_n);
+        elf_dyn_build(hd, m, cg_bss_size);
+        revelation<->inscribe_heap(path, hd);
+    ;
 ;

@@ -67,6 +67,10 @@ struct OwnershipInfo {
     int scope_level = 0;
 };
 
+// Phạm vi truy cập của func/genus/composaggregate và thành viên của chúng.
+// Genesis_Imperium = private, Celestial_Innheritance = protected, Omniversal_Providence = public.
+enum class Visibility { None, Private, Protected, Public };
+
 struct Node {
     NodeKind kind;
     int line = 0;
@@ -85,6 +89,19 @@ struct ProgramNode : Node {
     std::vector<std::string> dragonoid_names;
     std::unordered_set<std::string> genesis_keywords;
     std::vector<std::string> file_annotations;
+    // Phạm vi đã dùng trong chương trình (tên từ khóa); phải được Sanction cấp phép.
+    std::vector<std::string> used_visibilities;
+    // Phạm vi đã được Sanction cấp phép (mọi khối Sanction trong tệp, kể cả lồng nhau).
+    std::vector<std::string> granted_visibilities;
+    // Kiểu dữ liệu nguyên thủy đã dùng / đã được Sanction cấp phép (Existential_Archetype: cấp tất cả).
+    std::vector<std::string> used_types;
+    std::vector<std::string> granted_types;
+    bool all_types_granted = false;
+    // Loại biến (establish/immutable/vessel_of_creation): dùng ở đâu cũng phải được Sanction cấp (theo loại).
+    std::vector<std::string> used_var_kinds;
+    std::vector<std::string> granted_var_kinds;
+    // Primordial_Actuation: cấp phép mọi toán tử.
+    bool ops_granted = false;
     ProgramNode() : Node(NodeKind::Program) {}
 };
 
@@ -97,6 +114,7 @@ struct VarDeclNode : Node {
     std::string name;
     std::string type;
     std::unique_ptr<Node> initializer;
+    Visibility visibility = Visibility::None;
     bool is_mutable = false;
     bool is_dragonoid = false;
     std::vector<std::string> annotations;
@@ -197,6 +215,7 @@ struct ReturnStmtNode : Node {
 
 struct FuncDefNode : Node {
     std::string name;
+    Visibility visibility = Visibility::None;
     std::vector<std::pair<std::string, std::string>> params;
     std::string return_type;
     std::unique_ptr<Node> body;
@@ -248,6 +267,7 @@ struct SwitchStmtNode : Node {
 struct GenesisDeclNode : Node {
     std::string kind;
     std::string name;
+    Visibility visibility = Visibility::None;
     std::vector<std::pair<std::string, std::string>> params;
     std::string return_type;
     std::unique_ptr<Node> body;

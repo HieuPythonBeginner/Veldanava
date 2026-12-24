@@ -29,6 +29,10 @@ enum class TokenType {
     DoubleColon, Only,
     Annotation,
     SancInvoke, SancGenus, SancComposaggregate,
+    Private, Protected, Public,  // Genesis_Imperium, Celestial_Innheritance, Omniversal_Providence
+    PrimordialActuation,         // Primordial_Actuation: cả nhóm toán tử (trong Sanction:)
+    OntologicalDominion,         // Ontological_Dominion: cả nhóm phạm vi (trong Sanction:)
+    ExistentialArchetype,        // Existential_Archetype: cả nhóm kiểu dữ liệu (trong Sanction:)
 };
 
 struct Token {

@@ -1,5 +1,15 @@
 #Pre_Descent Primordial_Regalia
+#Beginning_Eden
 
-genesis invoke main():
-    genesis myfunc();
+Genesis:
+    invoke;
+;
+
+Sanction:
+    Omniversal_Providence;
+;
+
+
+Omniversal_Providence invoke main():
+    myfunc();
 ;

@@ -1,0 +1,20 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    revelation();
+    Existential_Archetype;
+    Ontological_Dominion;
+    Sanc_invoke main();
+    establish;
+;
+
+Genesis:
+    invoke;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = 1 + 2;
+    revelation(x);
+;

@@ -25,9 +25,9 @@ Add to your plugin manager config.
 ```
 
 ## Features
-- Keywords: `genesis`, `Sanction`, `Incorporate`, `Primordial_Regalia`
-- Control flow: `if`, `else`, `elif`, `while`, `for`, `break`, `continue`, `return`
-- Types: `i32`, `i64`, `u32`, `u64`, `f32`, `f64`, `bool`, `string`, `char`, `void`
+- Keywords: `Genesis`, `Sanction`, `Incorporate`, `Primordial_Regalia`, `Beginning_Eden`, `invoke`, `genus`, `composaggregate`
+- Control flow: `verdict`, `otherwise`, `nextlaw`, `endure`, `traverse`, `deliverance`, `absolute_severance`, `cycle_shift`, `belong`
+- Types: `origin_integer32`, `origin_integer64`, `origin_unsigned32`, `origin_unsigned64`, `astral_float32`, `astral_float64`, `judgment`, `inscription`, `rune`, `nihility`
 - Comments: `//`
 - Strings: single/double quotes + f-strings
 - Numbers: integers and floats

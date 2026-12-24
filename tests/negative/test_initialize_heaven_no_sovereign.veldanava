@@ -1,11 +1,17 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-Sanction:
-    unification;
-    revelation();
+Genesis:
+    invoke;
 ;
 
-invoke main():
+Sanction:
+    Omniversal_Providence;
+    unification;
+    revelation();
+    Initialize_Heaven;
+;
+
+Omniversal_Providence invoke main():
     Initialize_Heaven;
 ;

@@ -1,13 +1,19 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    invoke;
+;
+
 Sanction:
+    establish;
+    Omniversal_Providence;
     revelation();
     unification;
     amplification;
     bare_genesis();
 ;
 
-genesis invoke main():
-    genesis bare_genesis(8);
+Omniversal_Providence invoke main():
+    bare_genesis(8);
 ;

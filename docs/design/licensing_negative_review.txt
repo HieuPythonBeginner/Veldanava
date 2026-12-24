@@ -1,0 +1,54 @@
+Duyệt tệp negative cho cấp phép loại biến (tests/negative/)
+
+QUYẾT ĐỊNH (người dùng): duyệt cả 27 tệp mục A; vis_inline_next_only viết lại; test_ref_mutation giữ nội dung
+(đúng ý: ghi *r qua bond bất biến, báo OWNERSHIP ERROR).
+
+Ngày: 2026-12-17. Cách đo: chạy veldanc (HEAD) và veldanc (mới) trên từng tệp; so lỗi đầu tiên.
+Chỉ thêm mục loại biến (establish/immutable/vessel_of_creation) vào Sanction:, không thêm toán tử,
+phạm vi hay hàm, để không che mất lỗi mà tệp kiểm tra.
+
+A. Đề xuất: thêm 'establish;' vào Sanction: (27 tệp). Lỗi đầu tiên sau khi thêm GIỐNG HEAD.
+   - array_assign_wrong_type.veldanava
+   - array_elem_type_mismatch.veldanava
+   - array_oob_read.veldanava
+   - array_oob_write.veldanava
+   - bridge_body_op.veldanava
+   - builtin_name_as_var.veldanava
+   - escape_scope.veldanava
+   - i64_to_i32_assign.veldanava
+   - index_non_array.veldanava
+   - method_no_self.veldanava
+   - no_incorp_sqrt.veldanava
+   - no_sanction_plus.veldanava
+   - ops_not_granted.veldanava
+   - private_field_outside_class.veldanava
+   - private_method_outside_class.veldanava
+   - recognition_type_mismatch.veldanava
+   - return_elem_indirect.veldanava
+   - return_local_addr.veldanava
+   - return_local_indirect.veldanava
+   - test_heap_out_of_bounds.veldanava
+   - test_heap_use_after_free.veldanava
+   - test_option_unwrap_none.veldanava
+   - test_ref_assign_while_borrowed.veldanava
+   - test_ref_assign_while_borrowed_ptr.veldanava
+   - test_ref_mutation.veldanava
+   - type_mismatch_native_arg.veldanava
+   - type_mismatch_string_to_i32.veldanava
+
+B. Đã xử lý (quyết định người dùng):
+   - vis_inline_next_only.veldanava
+       HEAD : [SANCTION ERROR] phạm vi 'Celestial_Innheritance' chưa được cấp phép: thêm 'Celestial_Innheritance;' vào Sanction:
+       mới  : [SANCTION ERROR] phạm vi 'Omniversal_Providence' chưa được cấp phép: thêm 'Omniversal_Providence;' vào Sanction:
+   - vis_inline_next_only: ý nghĩa cũ (phạm vi nội tuyến chỉ áp cho khai báo kế tiếp) đã bỏ;
+     cả Celestial_Innheritance và Omniversal_Providence đều thiếu cấp phép nên vẫn báo SANCTION ERROR,
+     nhưng thứ tự báo khác. Đề xuất: viết lại tệp để kiểm đúng quy tắc mới, hoặc xóa.
+   - test_ref_mutation: sau khi thêm establish vẫn báo OWNERSHIP ERROR 'Cannot dereference immutable
+     reference as mutable' như HEAD; tên tệp và nội dung chưa khớp nhau. Cần xác nhận ý định.
+
+C. Không đổi (đầu ra giống HEAD, không cần cấp phép thêm): tệp còn lại trong tests/negative/.
+
+Kết quả: 60/60 tệp negative cho đầu ra giống HEAD, trừ vis_inline_next_only (đã viết lại, vẫn SANCTION ERROR
+phạm vi 'Celestial_Innheritance'). test_runner 141/141.
+
+Ghi chú: test_star_king_no_god_mode báo '#Pre_Descent header is required' ở cả HEAD lẫn bản mới (có sẵn).

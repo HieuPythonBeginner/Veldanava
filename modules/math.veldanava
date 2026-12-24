@@ -1,37 +1,65 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    endure;
+    establish;
+    deliverance;
+    verdict;
+;
+
+Sanction:
+    amplification;
+    unification;
+    fragmentation;
+    separation;
+    Sanc_invoke math<->tan();
+    Sanc_invoke math<->cos();
+    Sanc_invoke math<->sin();
+    Sanc_invoke math<->pow();
+    Sanc_invoke math<->sqrt();
+    Sanc_invoke math<->ceil();
+    Sanc_invoke math<->floor();
+    Sanc_invoke math<->max();
+    Sanc_invoke math<->min();
+    Sanc_invoke math<->abs();
+    establish;
+    Existential_Archetype;
+    Omniversal_Providence;
+;
+
+
 realm math:
-    proclaim invoke abs(x: origin_integer32) -> origin_integer32:
+    Omniversal_Providence proclaim invoke abs(x: origin_integer32) -> origin_integer32:
         verdict x < 0:
             deliverance 0 - x;
         ;
         deliverance x;
     ;
 
-    proclaim invoke min(x: origin_integer32, y: origin_integer32) -> origin_integer32:
+    Omniversal_Providence proclaim invoke min(x: origin_integer32, y: origin_integer32) -> origin_integer32:
         verdict x < y:
             deliverance x;
         ;
         deliverance y;
     ;
 
-    proclaim invoke max(x: origin_integer32, y: origin_integer32) -> origin_integer32:
+    Omniversal_Providence proclaim invoke max(x: origin_integer32, y: origin_integer32) -> origin_integer32:
         verdict x > y:
             deliverance x;
         ;
         deliverance y;
     ;
 
-    proclaim invoke floor(x: origin_integer32) -> origin_integer32:
+    Omniversal_Providence proclaim invoke floor(x: origin_integer32) -> origin_integer32:
         deliverance x;
     ;
 
-    proclaim invoke ceil(x: origin_integer32) -> origin_integer32:
+    Omniversal_Providence proclaim invoke ceil(x: origin_integer32) -> origin_integer32:
         deliverance x;
     ;
 
-    proclaim invoke sqrt(x: origin_integer32) -> origin_integer32:
+    Omniversal_Providence proclaim invoke sqrt(x: origin_integer32) -> origin_integer32:
         verdict x <= 0:
             deliverance 0;
         ;
@@ -44,7 +72,7 @@ realm math:
         deliverance result;
     ;
 
-    proclaim invoke pow(x: origin_integer32, y: origin_integer32) -> origin_integer32:
+    Omniversal_Providence proclaim invoke pow(x: origin_integer32, y: origin_integer32) -> origin_integer32:
         verdict y < 0:
             deliverance 0;
         ;
@@ -62,7 +90,7 @@ realm math:
     ;
 
     // sin(x) với x là độ nguyên; kết quả nhân 1000 (sin 30 độ = 500). Bảng 0..90 độ, phần còn lại suy ra bằng đối xứng.
-    proclaim invoke sin(x: origin_integer32) -> origin_integer32:
+    Omniversal_Providence proclaim invoke sin(x: origin_integer32) -> origin_integer32:
         establish origin_integer32 r = x - (x / 360) * 360;
         verdict r < 0:
             r = r + 360;
@@ -81,12 +109,12 @@ realm math:
     ;
 
     // cos(x) = sin(x + 90 độ), cùng kết quả nhân 1000.
-    proclaim invoke cos(x: origin_integer32) -> origin_integer32:
+    Omniversal_Providence proclaim invoke cos(x: origin_integer32) -> origin_integer32:
         deliverance math<->sin(x + 90);
     ;
 
     // tan(x) với x là độ nguyên; kết quả nhân 1000. tan(90 độ) không xác định: chia cho 0 để báo lỗi lúc chạy.
-    proclaim invoke tan(x: origin_integer32) -> origin_integer32:
+    Omniversal_Providence proclaim invoke tan(x: origin_integer32) -> origin_integer32:
         establish origin_integer32 r = x - (x / 180) * 180;
         verdict r < 0:
             r = r + 180;

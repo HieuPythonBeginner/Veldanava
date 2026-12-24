@@ -1,0 +1,17 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+;
+Sanction:
+    revelation();
+    establish;
+    Omniversal_Providence;
+    Sanc_invoke helper();
+;
+
+
+Omniversal_Providence invoke helper():
+    revelation(1);
+;

@@ -1,0 +1,25 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    revelation();
+    unification;
+    separation;
+    amplification;
+    Existential_Archetype;
+    Omniversal_Providence;
+    Sanc_invoke main();
+;
+
+Genesis:
+    verdict;
+    invoke;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    verdict 1 == 1:
+        revelation(1);
+        revelation(2);
+    ;
+;

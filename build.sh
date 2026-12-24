@@ -57,7 +57,7 @@ echo "[*] Building with ${JOBS} jobs"
 cmake --build "${BUILD_DIR}" --parallel "${JOBS}"
 
 echo "[+] Build complete. Artifacts:"
-ls -1 "${BUILD_DIR}"/veldanc "${BUILD_DIR}"/velrun "${BUILD_DIR}"/running_true_dragon_core 2>/dev/null || true
+ls -1 "${BUILD_DIR}"/veldanc 2>/dev/null || true
 if [[ -n "${RUN_FILE}" ]]; then
     echo "[*] Running ${RUN_FILE}"
     "${BUILD_DIR}/veldanc" "${RUN_FILE}"

@@ -7,6 +7,7 @@ import {
   StreamInfo,
   TransportKind
 } from "vscode-languageclient";
+import { DynamicColors } from "./dynamicColors";
 
 function spawnServer(context: vscode.ExtensionContext): ServerOptions {
   const serverPath = context.asAbsolutePath("out/server/server.js");
@@ -19,6 +20,18 @@ function spawnServer(context: vscode.ExtensionContext): ServerOptions {
 }
 
 export function activate(context: vscode.ExtensionContext) {
+  // Màu động cho từ khóa theo cấp (god / danger / nihility).
+  const dynamic = new DynamicColors();
+  context.subscriptions.push(dynamic);
+  context.subscriptions.push(
+    vscode.commands.registerCommand("veldanava.toggleDynamicColors", async () => {
+      const cfg = vscode.workspace.getConfiguration("veldanava");
+      const now = cfg.get<boolean>("dynamicColors.enabled", true);
+      await cfg.update("dynamicColors.enabled", !now, vscode.ConfigurationTarget.Global);
+      vscode.window.showInformationMessage(`Veldanava: màu động ${!now ? "BẬT" : "TẮT"}`);
+    })
+  );
+
   const serverOptions = spawnServer(context);
 
   const clientOptions: LanguageClientOptions = {

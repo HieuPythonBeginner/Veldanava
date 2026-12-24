@@ -101,6 +101,7 @@ bool ModuleLoader::load_module(const std::string& name) {
     try {
         auto ast = parser::parse_source(transformed);
         if (!ast) return false;
+        // Module có sẵn được miễn kiểm cấp phép (xem docs/design/licensing.md, mục 6).
 
         std::vector<FunctionSignature> funcs;
         for (auto& stmt : ast->statements) {

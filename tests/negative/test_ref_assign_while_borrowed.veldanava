@@ -1,15 +1,24 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-Sanction:
-    revelation();
-    unification;
+Genesis:
+    verdict;
+    establish;
+    invoke;
 ;
 
-genesis invoke main():
-    genesis establish origin_integer32 x = 1;
-    genesis verdict x == 1:
-        genesis establish bond origin_integer32 r = &x;
-        genesis x = 7;
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = 1;
+    verdict x == 1:
+        establish bond origin_integer32 r = &x;
+        x = 7;
     ;
 ;

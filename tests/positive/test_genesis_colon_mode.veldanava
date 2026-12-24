@@ -3,7 +3,7 @@
 
 // Colon mode: khai báo keyword MỘT LẦN trong Genesis: block
 // → sau đó viết trần không cần prefix lại (thiết kế nấc 2).
-genesis:
+Genesis:
     invoke;
     establish;
     verdict;
@@ -11,11 +11,14 @@ genesis:
 ;
 
 Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
     unification;
     revelation();
+    establish;
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     establish origin_integer32 x = 1;
     establish origin_integer32 y = 2;
     establish origin_integer32 z = x + y;

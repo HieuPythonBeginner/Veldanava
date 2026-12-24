@@ -1,10 +1,18 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-Sanction:
-    unification;
+Genesis:
+    establish;
+    invoke;
 ;
 
-genesis invoke main():
-    genesis establish origin_integer32[] arr = [1, "two"];
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    unification;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32[] arr = [1, "two"];
 ;

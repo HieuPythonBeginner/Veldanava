@@ -10,6 +10,9 @@ Incorporate revelation;
 Incorporate chain;
 
 Sanction:
+    establish;
+    Existential_Archetype;
+    Omniversal_Providence;
     revelation<->read_archive();
     chain<->cardinality();
     chain<->rune_at();
@@ -19,22 +22,22 @@ Sanction:
     amplification;
     fragmentation;
     modulusesidue;
-    Sanc_invoke peek;
-    Sanc_invoke isdig;
-    Sanc_invoke isid0;
-    Sanc_invoke isword;
-    Sanc_invoke is_ws;
-    Sanc_invoke kw_is;
-    Sanc_invoke kw_kind;
-    Sanc_invoke emit_fill;
-    Sanc_invoke skip_line;
-    Sanc_invoke scan_str;
-    Sanc_invoke scan_fstr;
-    Sanc_invoke scan_number;
-    Sanc_invoke scan_ident;
-    Sanc_invoke scan_directive;
-    Sanc_invoke scan_annot;
-    Sanc_invoke scan;
+    Sanc_invoke peek();
+    Sanc_invoke isdig();
+    Sanc_invoke isid0();
+    Sanc_invoke isword();
+    Sanc_invoke is_ws();
+    Sanc_invoke kw_is();
+    Sanc_invoke kw_kind();
+    Sanc_invoke emit_fill();
+    Sanc_invoke skip_line();
+    Sanc_invoke scan_str();
+    Sanc_invoke scan_fstr();
+    Sanc_invoke scan_number();
+    Sanc_invoke scan_ident();
+    Sanc_invoke scan_directive();
+    Sanc_invoke scan_annot();
+    Sanc_invoke scan();
     invocation_arguments();
 ;
 
@@ -60,14 +63,14 @@ establish origin_integer32 tc = 0;
 establish origin_integer32[] ind = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
 // Ký tự tại p+k, 0 nếu ngoài phạm vi (mọi so sánh dùng hằng khác 0).
-invoke peek(src: inscription, n: origin_integer32, p: origin_integer32, k: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke peek(src: inscription, n: origin_integer32, p: origin_integer32, k: origin_integer32) -> origin_integer32:
     verdict p + k < n:
         deliverance chain<->rune_at(src, p + k);
     ;
     deliverance 0;
 ;
 
-invoke isdig(c: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke isdig(c: origin_integer32) -> origin_integer32:
     verdict c >= 48:
         verdict c <= 57:
             deliverance 1;
@@ -77,7 +80,7 @@ invoke isdig(c: origin_integer32) -> origin_integer32:
 ;
 
 // Chữ cái ASCII hoặc '_' (đầu định danh).
-invoke isid0(c: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke isid0(c: origin_integer32) -> origin_integer32:
     verdict c == 95:
         deliverance 1;
     ;
@@ -95,14 +98,14 @@ invoke isid0(c: origin_integer32) -> origin_integer32:
 ;
 
 // Chữ cái, chữ số hoặc '_' (phần sau của định danh và chỉ thị).
-invoke isword(c: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke isword(c: origin_integer32) -> origin_integer32:
     verdict isdig(c) == 1:
         deliverance 1;
     ;
     deliverance isid0(c);
 ;
 
-invoke is_ws(c: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke is_ws(c: origin_integer32) -> origin_integer32:
     verdict c == 32:
         deliverance 1;
     ;
@@ -116,7 +119,7 @@ invoke is_ws(c: origin_integer32) -> origin_integer32:
 ;
 
 // So khớp [s, e) với chuỗi kw (đủ độ dài và đúng từng ký tự).
-invoke kw_is(src: inscription, s: origin_integer32, e: origin_integer32, kw: inscription) -> origin_integer32:
+Omniversal_Providence invoke kw_is(src: inscription, s: origin_integer32, e: origin_integer32, kw: inscription) -> origin_integer32:
     establish origin_integer32 m = chain<->cardinality(kw);
     verdict m != e - s:
         deliverance 0;
@@ -132,7 +135,7 @@ invoke kw_is(src: inscription, s: origin_integer32, e: origin_integer32, kw: ins
 ;
 
 // Từ khóa -> mã enum (bảng lấy từ keyword_table.h); không phải từ khóa thì là Ident.
-invoke kw_kind(src: inscription, s: origin_integer32, e: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke kw_kind(src: inscription, s: origin_integer32, e: origin_integer32) -> origin_integer32:
     verdict kw_is(src, s, e, "verdict") == 1:
         deliverance 48;
     ;
@@ -280,11 +283,29 @@ invoke kw_kind(src: inscription, s: origin_integer32, e: origin_integer32) -> or
     verdict kw_is(src, s, e, "Sanc_composaggregate") == 1:
         deliverance 97;
     ;
+    verdict kw_is(src, s, e, "Genesis_Imperium") == 1:
+        deliverance 98;
+    ;
+    verdict kw_is(src, s, e, "Celestial_Innheritance") == 1:
+        deliverance 99;
+    ;
+    verdict kw_is(src, s, e, "Omniversal_Providence") == 1:
+        deliverance 100;
+    ;
+    verdict kw_is(src, s, e, "Primordial_Actuation") == 1:
+        deliverance 101;
+    ;
+    verdict kw_is(src, s, e, "Ontological_Dominion") == 1:
+        deliverance 102;
+    ;
+    verdict kw_is(src, s, e, "Existential_Archetype") == 1:
+        deliverance 103;
+    ;
     deliverance 7;
 ;
 
 // Tiêu thụ `adv` ký tự và trả về token không có vị trí riêng: vị trí là điểm bắt đầu.
-invoke emit_fill(t: origin_integer32, adv: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke emit_fill(t: origin_integer32, adv: origin_integer32) -> origin_integer32:
     pos = pos + adv;
     col = col + adv;
     tl = sl;
@@ -292,7 +313,7 @@ invoke emit_fill(t: origin_integer32, adv: origin_integer32) -> origin_integer32
     deliverance t;
 ;
 
-invoke skip_line(src: inscription, n: origin_integer32):
+Omniversal_Providence invoke skip_line(src: inscription, n: origin_integer32):
     endure pos < n:
         verdict chain<->rune_at(src, pos) == 10:
             absolute_severance;
@@ -309,7 +330,7 @@ invoke skip_line(src: inscription, n: origin_integer32):
 ;
 
 // Chuỗi "..." hoặc '...'. Lưu ý: escape chỉ tăng cột một lần (đúng như C++).
-invoke scan_str(src: inscription, n: origin_integer32, q: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke scan_str(src: inscription, n: origin_integer32, q: origin_integer32) -> origin_integer32:
     pos = pos + 1;
     col = col + 1;
     endure pos < n:
@@ -326,8 +347,8 @@ invoke scan_str(src: inscription, n: origin_integer32, q: origin_integer32) -> o
         pos = pos + 1;
         col = col + 1;
     ;
-    tl = line;
-    tc = col;
+    tl = sl;
+    tc = sc;
     verdict q == 39:
         deliverance 6;
     ;
@@ -335,7 +356,7 @@ invoke scan_str(src: inscription, n: origin_integer32, q: origin_integer32) -> o
 ;
 
 // f"..." hoặc f'...': phần trong {} được bỏ qua như C++.
-invoke scan_fstr(src: inscription, n: origin_integer32, q: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke scan_fstr(src: inscription, n: origin_integer32, q: origin_integer32) -> origin_integer32:
     pos = pos + 1;
     col = col + 1;
     endure pos < n:
@@ -373,13 +394,13 @@ invoke scan_fstr(src: inscription, n: origin_integer32, q: origin_integer32) -> 
         pos = pos + 1;
         col = col + 1;
     ;
-    tl = line;
-    tc = col;
+    tl = sl;
+    tc = sc;
     deliverance 8;
 ;
 
 // Số: có '.' thì là FloatLit (cả dấu '.' cũng được tính vào số, như C++).
-invoke scan_number(src: inscription, n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke scan_number(src: inscription, n: origin_integer32) -> origin_integer32:
     establish origin_integer32 isf = 0;
     endure pos < n:
         establish origin_integer32 d = chain<->rune_at(src, pos);
@@ -394,15 +415,15 @@ invoke scan_number(src: inscription, n: origin_integer32) -> origin_integer32:
         pos = pos + 1;
         col = col + 1;
     ;
-    tl = line;
-    tc = col;
+    tl = sl;
+    tc = sc;
     verdict isf == 1:
         deliverance 3;
     ;
     deliverance 2;
 ;
 
-invoke scan_ident(src: inscription, n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke scan_ident(src: inscription, n: origin_integer32) -> origin_integer32:
     establish origin_integer32 st = pos;
     endure pos < n:
         verdict isword(chain<->rune_at(src, pos)) == 0:
@@ -411,14 +432,17 @@ invoke scan_ident(src: inscription, n: origin_integer32) -> origin_integer32:
         pos = pos + 1;
         col = col + 1;
     ;
-    tl = line;
-    tc = col;
+    tl = sl;
+    tc = sc;
     deliverance kw_kind(src, st, pos);
 ;
 
 // Chỉ thị #...: #Pre_Descent và #Beginning_Eden có vị trí sau khi quét; chỉ thị khác là Error.
-invoke scan_directive(src: inscription, n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke scan_directive(src: inscription, n: origin_integer32) -> origin_integer32:
     establish origin_integer32 st = pos;
+    // Vị trí của '#' (C++ start_line_/start_col_): đặt trước khi quét từ.
+    sl = line;
+    sc = col + 1;
     pos = pos + 1;
     col = col + 1;
     endure pos < n:
@@ -429,14 +453,14 @@ invoke scan_directive(src: inscription, n: origin_integer32) -> origin_integer32
         col = col + 1;
     ;
     verdict kw_is(src, st, pos, "#Pre_Descent") == 1:
-        tl = line;
-        tc = col;
+        tl = sl;
+        tc = sc;
         deliverance 70;
     ;
     verdict kw_is(src, st, pos, "#Beginning_Eden") == 1:
         skip_line(src, n);
-        tl = line;
-        tc = col;
+        tl = sl;
+        tc = sc;
         deliverance 71;
     ;
     skip_line(src, n);
@@ -445,7 +469,7 @@ invoke scan_directive(src: inscription, n: origin_integer32) -> origin_integer32
     deliverance 1;
 ;
 
-invoke scan_annot(src: inscription, n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke scan_annot(src: inscription, n: origin_integer32) -> origin_integer32:
     pos = pos + 1;
     col = col + 1;
     endure pos < n:
@@ -455,14 +479,14 @@ invoke scan_annot(src: inscription, n: origin_integer32) -> origin_integer32:
         pos = pos + 1;
         col = col + 1;
     ;
-    tl = line;
-    tc = col;
+    tl = sl;
+    tc = sc;
     deliverance 94;
 ;
 
 // Quét một token (scan_token của C++). Kết quả: mã loại; vị trí ở tl, tc.
 // Trả -1 khi thụt lề không nhất quán (C++ ném ngoại lệ).
-invoke scan(src: inscription, n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke scan(src: inscription, n: origin_integer32) -> origin_integer32:
     endure 1 == 1:
         verdict dedents > 0:
             dedents = dedents - 1;
@@ -712,7 +736,7 @@ invoke scan(src: inscription, n: origin_integer32) -> origin_integer32:
     deliverance emit_fill(1, 1);
 ;
 
-invoke main() -> origin_integer32:
+Omniversal_Providence invoke main() -> origin_integer32:
     establish inscription src = revelation<->read_archive(invocation_arguments(0));
     establish origin_integer32 n = chain<->cardinality(src);
     establish origin_integer32 stop = 0;

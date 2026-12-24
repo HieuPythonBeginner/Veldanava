@@ -1,42 +1,49 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-Sanction:
-    unification;
-    revelation();
-    Point();
-    Pair();
-    sum_pair();
-    double_x();
-    Sanc_genus Point;
-    Sanc_invoke double_x;
-    Sanc_composaggregate Pair;
-    Sanc_invoke sum_pair;
+Genesis:
+    composaggregate;
+    deliverance;
+    invoke;
+    establish;
+    genus;
 ;
 
-genesis genus Point:
-    genesis establish origin_integer32 x;
-    genesis establish origin_integer32 y;
-    genesis invoke double_x(self: Point) -> origin_integer32:
-        genesis deliverance self.x + self.x;
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    unification;
+    revelation();
+    Sanc_genus Point();
+    Sanc_invoke double_x();
+    Sanc_composaggregate Pair();
+    Sanc_invoke sum_pair();
+    establish;
+;
+
+Omniversal_Providence genus Point:
+    Omniversal_Providence establish origin_integer32 x;
+    Omniversal_Providence establish origin_integer32 y;
+    Omniversal_Providence invoke double_x(self: Point) -> origin_integer32:
+        deliverance self.x + self.x;
     ;
 ;
 
-genesis composaggregate Pair:
-    genesis establish origin_integer32 left;
-    genesis establish origin_integer32 right;
+Omniversal_Providence composaggregate Pair:
+    Omniversal_Providence establish origin_integer32 left;
+    Omniversal_Providence establish origin_integer32 right;
 ;
 
-genesis invoke sum_pair(p: Pair) -> origin_integer32:
-    genesis deliverance p.left + p.right;
+Omniversal_Providence invoke sum_pair(p: Pair) -> origin_integer32:
+    deliverance p.left + p.right;
 ;
 
-genesis invoke main():
-    genesis establish Point p = Point(2, 3);
-    genesis establish Pair pair = Pair(4, 5);
-    genesis revelation(p.x);
-    genesis revelation(p.double_x());
-    genesis revelation(sum_pair(pair));
-    genesis p.y = 7;
-    genesis revelation(p.y);
+Omniversal_Providence invoke main():
+    establish Point p = Point(2, 3);
+    establish Pair pair = Pair(4, 5);
+    revelation(p.x);
+    revelation(p.double_x());
+    revelation(sum_pair(pair));
+    p.y = 7;
+    revelation(p.y);
 ;

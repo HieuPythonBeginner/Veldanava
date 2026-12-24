@@ -30,7 +30,8 @@ EXTRA_SANC = [
     "revelation();", "revelation<->inscribe_heap();", "revelation<->read_archive();",
     "revelation<->inscribe_archive();", "genesis_memory();", "akashic_write();", "akashic_read();",
     "bare_genesis();", "primordial_release();", "chain<->rune_at();", "chain<->cardinality();",
-    "chain<->rune_fusion();", "invocation_arguments();", "invocation_count();",
+    "chain<->rune_fusion();", "chain<->seek_rune();", "chain<->fragment();", "invocation_arguments();", "invocation_count();",
+    "Genesis_Imperium;", "Celestial_Innheritance;", "Omniversal_Providence;", "Existential_Archetype;",
     "unification;", "separation;", "amplification;", "fragmentation;", "modulusesidue;",
     "metatron_and;", "uriel_or;", "sariel_xor;", "celestial_shift;", "inverse_shift;",
 ]
@@ -39,10 +40,18 @@ EXTRA_SANC = [
 def tc_chr_only() -> str:
     """Hàm tc_chr (ánh xạ mã ký tự -> chuỗi) lấy từ tc_gen.veldanava; tc_text cần nó."""
     s = TC_GEN.read_text(encoding="utf-8")
-    m = re.search(r"^invoke tc_chr\(.*?(?=^invoke |\Z)", s, re.M | re.S)
+    m = re.search(r"^(?:(?:Omniversal_Providence|Genesis_Imperium|Celestial_Innheritance) )?invoke tc_chr\(.*?(?=^(?:(?:Omniversal_Providence|Genesis_Imperium|Celestial_Innheritance) )?invoke |\Z)", s, re.M | re.S)
     if not m:
         sys.exit("không tìm thấy tc_chr trong tc_gen.veldanava")
     return m.group(0)
+
+
+def cpp_head() -> str:
+    """Đầu tệp C++: CPP_HEAD cộng enum Target (native_codegen.h) và enum Sys (native_codegen.cpp), đọc từ nguồn."""
+    src = CPP_SRC.read_text(encoding="utf-8").splitlines()
+    sys_line = next(l for l in src if l.startswith("enum class Sys"))
+    target = "enum class Target { LinuxX64, BareMetalX64, WindowsX64 };"
+    return CPP_HEAD.replace("namespace native {\n", "namespace native {\n" + target + "\n" + sys_line + "\n", 1)
 
 
 def cpp_asm_class() -> str:
@@ -60,6 +69,13 @@ def cpp_runtime() -> str:
 
 
 CPP_HELPERS = r'''
+    // Thành viên của Gen mà đoạn runtime dùng (bản gốc ở native_codegen.cpp: Gen 'Lớp OS' và trường bare_*).
+    Target target_ = Target::LinuxX64;
+    long bare_heap_ptr_ = 0, bare_heap_base_ = 0, bare_heap_end_ = 0, bare_stack_top_ = 0, bare_free_head_ = 0;
+    int L_win_argv_ = -1;
+    long argv_flag_ = 0, entry_off_ = 0;
+    void sys_insn(Sys s) { a_.sys_insn(s); }
+    void sys_nr(Sys s) { a_.sys_nr(s); }
     void bytes(std::initializer_list<std::uint8_t> bs) { a_.bytes(bs); }
     void test_rax() { bytes({0x48, 0x85, 0xC0}); }
     void die_with(const std::string& msg) {
@@ -74,7 +90,8 @@ CPP_HELPERS = r'''
         L_int_to_str_ = -1, L_str_index_ = -1, L_cstr_ = -1, L_pack_ = -1, L_write_all_ = -1, L_read_line_ = -1;
 '''
 
-CPP_HEAD = r'''#include <cstdint>
+CPP_HEAD = r'''#include "vel/native/x64_pe.h"
+#include <cstdint>
 #include <cstdio>
 #include <map>
 #include <stdexcept>
@@ -133,10 +150,10 @@ def build_cpp_ref(tmp: Path, name: str, body: str, main_src: str) -> bytes:
     src = tmp / f"{name}.cpp"
     binp = tmp / name
     out = tmp / f"cpp_{name}.bin"
-    text = CPP_HEAD + cpp_asm_class() + "\nstruct Gen {\n" + CPP_HELPERS + body + "\n};\n}\nusing native::Gen;\nusing native::Asm;\n"
+    text = cpp_head() + cpp_asm_class() + "\nstruct Gen {\n" + CPP_HELPERS + body + "\n};\n}\nusing native::Gen;\nusing native::Asm;\n"
     text += main_src.replace("OUT", '"' + str(out) + '"')
     src.write_text(text, encoding="utf-8")
-    r = subprocess.run(["g++", "-std=c++17", "-O0", "-o", str(binp), str(src)], capture_output=True, text=True)
+    r = subprocess.run(["g++", "-std=c++17", "-O0", "-I", str(ROOT / "Veldanava" / "native" / "include"), "-o", str(binp), str(src)], capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit("không biên dịch được harness C++:\n" + r.stderr[:2000])
     subprocess.run([str(binp)], check=True)
@@ -150,8 +167,8 @@ def build_vel(tmp: Path, name: str, files: list, main_file: Path, veldanc: str) 
         bodies.append(Path(f).read_text(encoding="utf-8"))
     bodies.append(main_file.read_text(encoding="utf-8"))
     body = "\n".join(bodies)
-    names = re.findall(r"^invoke (\w+)\(", body, re.M)
-    sanc = list(EXTRA_SANC) + [f"Sanc_invoke {n};" for n in names if n != "main"]
+    names = re.findall(r"^(?:(?:Omniversal_Providence|Genesis_Imperium|Celestial_Innheritance) )?invoke (\w+)\(", body, re.M)
+    sanc = list(EXTRA_SANC) + [f"Sanc_invoke {n}();" for n in names if n != "main"]
     prog = tmp / f"{name}.veldanava"
     binp = tmp / f"{name}.bin"
     for _ in range(300):
@@ -163,8 +180,16 @@ def build_vel(tmp: Path, name: str, files: list, main_file: Path, veldanc: str) 
                            timeout=900, cwd=str(ROOT))
         msg = r.stdout + r.stderr
         m = re.search(r"function '([^']+)' is not sanctioned", msg)
+        mk = re.search(r"loại biến '(\w+)' chưa được cấp phép", msg)
+        ms = re.search(r"phạm vi '(\w+)' chưa được cấp phép", msg)
+        if ms and not m and not mk:
+            sanc.append(f"{ms.group(1)};")
+            continue
+        if mk and not m:
+            sanc.append(f"{mk.group(1)};")
+            continue
         if m:
-            sanc.append(f"Sanc_invoke {m.group(1)};")
+            sanc.append(f"Sanc_invoke {m.group(1)}();")
             continue
         if r.returncode != 0 or not binp.exists():
             sys.exit(f"[{name}] không biên dịch được:\n{msg[:3000]}")
@@ -190,9 +215,9 @@ def check_asm(tmp: Path, veldanc: str) -> bool:
     src = tmp / "asm.cpp"
     binp = tmp / "asm_cpp"
     out = tmp / "cpp_asm.bin"
-    text = CPP_HEAD + cpp_asm_class() + "\n}\nusing native::Asm;\n" + CPP_ASM_MAIN.replace("OUT", '"' + str(out) + '"')
+    text = cpp_head() + cpp_asm_class() + "\n}\nusing native::Asm;\n" + CPP_ASM_MAIN.replace("OUT", '"' + str(out) + '"')
     src.write_text(text, encoding="utf-8")
-    r = subprocess.run(["g++", "-std=c++17", "-O0", "-o", str(binp), str(src)], capture_output=True, text=True)
+    r = subprocess.run(["g++", "-std=c++17", "-O0", "-I", str(ROOT / "Veldanava" / "native" / "include"), "-o", str(binp), str(src)], capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit("không biên dịch được harness Asm:\n" + r.stderr[:2000])
     subprocess.run([str(binp)], check=True)

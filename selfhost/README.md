@@ -10,11 +10,11 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 1 | Bộ phân tích từ vựng (`lexer.cpp`) | Xong: `selfhost/lexer/lexer.veldanava` |
-| 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction) |
-| 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (đối chiếu 154/155 ca với C++; ca lệch `test_ref_mutation` do C++ dừng ở pass ownership trước), ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava` (158/158 khớp, kèm ca tự viết) |
-| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Xong theo bộ đối chiếu: `check_gen` 25/25; `errcmp.py` 176/176 khớp (mã thoát và, khi thành công, ELF từng byte). Driver `cg_main` đủ chuỗi: lex → parse → sanction → ownership thường → heap → typecheck → sinh mã → ELF |
-| 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Chưa bắt đầu (điều kiện: giai đoạn 4 xong) |
+| 1 | Bộ phân tích từ vựng (`lexer.cpp`) | Xong: `selfhost/lexer/lexer.veldanava`. `lexer/check.py` khớp 265/265 |
+| 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction). `parser/check.py` khớp 146/146 (mã thoát và cây AST); `parser/check_msgs.py` khớp 34/34 thông báo lỗi |
+| 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (`tc_infer.veldanava`, `tc_check.veldanava`) chưa có bộ đối chiếu riêng, được kiểm gián tiếp qua `errcmp` 203/203. Ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava`: `ownership/check.py` khớp 185/185. Ca `test_ref_mutation` nay khớp: cả hai báo `[OWNERSHIP ERROR] Cannot dereference immutable reference as mutable` |
+| 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Xong theo bộ đối chiếu: `check_gen` 44/44 (gồm `tests/native_ffi`); `errcmp.py` 236/236 khớp (mã thoát và, khi thành công, ELF từng byte). Driver `cg_main` đủ chuỗi: lex → parse → sanction → ownership thường → heap → typecheck → sinh mã → ELF |
+| 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Xong: `selfhost/native/bootstrap.sh` (G1 == G2, G2 == G3 từng byte; G2 đạt 25/25 `check_gen` và 203/203 `errcmp`). Xem mục giai đoạn 5 |
 
 ## Giai đoạn 2: bộ phân tích cú pháp và AST
 
@@ -38,9 +38,9 @@ Khác biệt đã biết:
 - Tên được băm (`h = (h*31 + byte) mod 1000003`), nên hai tên khác nhau có thể trùng băm.
   Đối chiếu hiện tại không gặp trường hợp này.
 - Parser C++ không đánh số dòng/cột cho nút AST, nên bản Veldanava cũng không.
-- Kiểm tra Sanction duyệt cả thân hàm (`genesis invoke`), phép toán và lời gọi trong
+- Kiểm tra Sanction duyệt cả thân hàm (`invoke`), phép toán và lời gọi trong
   điều kiện `verdict`, `endure`, `recognition`. Đã đối chiếu với C++ trên các tệp probe.
-- `genesis invoke` lồng trong `verdict`, `endure`, `fate` cũng phải có `Sanc_invoke`
+- `invoke` lồng trong `verdict`, `endure`, `fate` cũng phải có `Sanc_invoke`
   (đã sửa ở cả C++ và Veldanava, có test `tests/negative/nested_fn_no_sanction`).
 - Từ khóa `Sanc_invoke`, `Sanc_genus`, `Sanc_composaggregate` được bộ tách chữ và
   parser Veldanava nhận diện (token 95, 96, 97), giống `token.h` của C++.
@@ -68,6 +68,26 @@ Chạy đối chiếu thủ công (từ gốc repo):
 
     VELDANC=/đường/veldanc python3 selfhost/lexer/check.py
 
+## Giai đoạn 5: tự biên dịch (bootstrap)
+
+Chạy (từ bất kỳ thư mục nào, cần `VELDANC`):
+
+    VELDANC=/đường/veldanc selfhost/native/bootstrap.sh [thư mục làm việc]
+
+Các bước:
+
+1. `build_gen.py` ghép toàn bộ bộ biên dịch (lexer/parser, ownership, typechecker, cg_*, driver) thành `cg.veldanava`, rồi C++ `veldanc` biên dịch ra G1.
+2. G1 biên dịch `cg.veldanava` ra G2. G2 biên dịch `cg.veldanava` ra G3.
+3. Kiểm điểm cố định: G1 == G2 và G2 == G3 từng byte.
+4. `check_gen.py` và `errcmp.py` chạy với G2 thay cho bản C++.
+
+Kết quả đo: G1 == G2, G2 == G3 (từng byte). G2 khớp 44/44 `check_gen` (gồm 3 ca FFI, không còn ca bỏ qua) và 236/236 `errcmp` (bad 0).
+
+Ghi chú:
+- `veldanc` (C++) vẫn cần để dựng G1 từ đầu. Sau đó, việc biên dịch trình biên dịch không còn cần C++.
+- Phải chạy từ gốc repo (hoặc qua script): `Incorporate` nạp `modules/<tên>.veldanava` theo đường dẫn tương đối cwd. Chạy từ thư mục khác cho lỗi `Method call on non-class type module<chain>` không liên quan đến mã.
+- Artifact nằm ngoài repo (mặc định `/tmp/veldanava-bootstrap`).
+
 ## Giai đoạn 4: trạng thái và khoảng cách đã biết
 
 Kiểm chứng (từ gốc repo, cần `VELDANC`):
@@ -75,7 +95,7 @@ Kiểm chứng (từ gốc repo, cần `VELDANC`):
 - `build_gen.py /tmp/gen/cg.veldanava` rồi `check_gen.py /tmp/gen/cg.veldanava.bin`: 25/25 ca
   `tests/native` khớp ELF C++ từng byte và đầu ra với `.expected`.
 - `make_elf_case.py`, `check_blocks.py`: khối `Asm`, runtime và bộ ghi ELF khớp từng byte.
-- `errcmp.py` (`VELDANC=… GEN=cg.veldanava.bin`): 176/176 ca khớp mã thoát và, khi cả hai thành công,
+- `errcmp.py` (`VELDANC=… GEN=cg.veldanava.bin`): 236/236 ca khớp mã thoát và, khi cả hai thành công,
   khớp ELF từng byte (trên `tests/negative`, `tests/ownership`, `tests/native_errors`, `tests/positive`,
   `tests/native`).
 
@@ -95,14 +115,23 @@ lớp `genus`/`composaggregate`: trường `origin_integer32`, method có `self`
 Các dạng C++ từ chối mà bản tự host cũng từ chối (khớp mã thoát, đã kiểm trên probe):
 
 - Mảng `array[origin_integer64]` toàn cục (`emit_global_init`), `&a[i]` và `a[i] op= v` trên mảng i64.
-- `genesis deliverance` bên trong nhánh `fatebound`/`baseline` (C++ báo PARSE ERROR).
+- `deliverance` bên trong nhánh `fatebound`/`baseline` (C++ báo PARSE ERROR).
 
 Mảng `array[origin_integer64]` làm tham số đã được port (ca `tests/native/i64_array_param`).
 
-Khác biệt chỉ ở thông điệp: bản tự host không in thông điệp cho lỗi cú pháp (`PARSE ERROR`).
-Chỉ mã thoát được đối chiếu cho các ca này.
+Đã port thêm: hàm trong `realm` cùng file (`ns<->f`, gọi qua Sanc_invoke `ns<->f();`); parser kiểm Sanction của hàm realm như C++.
 
-Trạng thái: giai đoạn 4 hoàn thành theo bộ đối chiếu trên (`check_gen` 25/25, `errcmp` 176/176).
+Khoảng trống còn lại của bản tự host (đã biết, chưa làm):
+- FFI (`foreign`/`extern`) đã có trong tự host: ELF động libc/libm (`elf_dyn_build`, GOT, DT_NEEDED), gọi SysV, `fflush(NULL)` trước mọi điểm thoát (`cg_exit_flush`). Khớp từng byte với C++ trên `tests/native_ffi`. Extern cùng tên với intrinsic io (`labs`, `invocation_*`) thì extern thắng, như C++.
+- `cataclysm_of_fatality` (panic) chưa có trong tự host; C++ có (in `panic: <msg>`, thoát 1).
+- File ELF do G2 ghi không có quyền thực thi (C++ đặt 0755). `bootstrap.sh` tự chmod; người dùng chạy G2 cần `chmod +x`.
+- Module người dùng (`modules/<tên>.veldanava` với thân realm thật) chưa được nạp trong G2; chỉ `math` được nạp. C++ thì đã nạp mọi hàm `proclaim` của module không đi kèm repo (khớp VM cũ), nên G2 và C++ khác nhau ở ca này.
+
+Thông điệp: parser tự host (`parser/parser.veldanava`) in đúng thông báo của C++ (`check_msgs.py` 34/34). Driver native `cg_main` (G2) thì không in thông báo lỗi, chỉ trả mã thoát; `errcmp` chỉ đối chiếu mã thoát cho các ca này.
+
+Số liệu trên đo lại khi cập nhật tài liệu (2026-12-21) với `build/veldanc` của repo và G2 từ `bootstrap.sh`.
+
+Trạng thái: giai đoạn 4 hoàn thành theo bộ đối chiếu trên (`check_gen` 25/25, `errcmp` 203/203).
 Phạm vi chưa được đối chiếu là các đường C++ không có trong `tests/` và không nằm trong các probe đã kiểm.
 
 Ghi chú:

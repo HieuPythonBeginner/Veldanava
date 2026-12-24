@@ -11,14 +11,20 @@ import os, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 VELDANC = os.environ.get("VELDANC", "veldanc")
 GEN = sys.argv[1]
-CASES = sorted(f[:-len(".veldanava")] for f in os.listdir(os.path.join(ROOT, "tests/native")) if f.endswith(".veldanava"))
+# Hai thư mục: tests/native (ca thường) và tests/native_ffi (ELF động có libc, FFI).
+DIRS = ["tests/native", "tests/native_ffi"]
+CASES = sorted((d, f[:-len(".veldanava")]) for d in DIRS for f in os.listdir(os.path.join(ROOT, d)) if f.endswith(".veldanava"))
 only = sys.argv[2:]  # tùy chọn: lọc theo tên ca
+# Tập ca bỏ qua có chủ đích: rỗng, mọi ca tests/native phải khớp từng byte với C++.
+KNOWN_GAPS = set()
 ok = bad = 0
 tmp = tempfile.mkdtemp(prefix="cgchk_")
-for name in CASES:
+for tdir, name in CASES:
     if only and name not in only:
         continue
-    src = os.path.join("tests/native", name + ".veldanava")
+    if name in KNOWN_GAPS:
+        print(f"[bỏ qua có chủ đích] {name}: selfhost chưa hỗ trợ"); continue
+    src = os.path.join(tdir, name + ".veldanava")
     cpp = os.path.join(tmp, name + ".cpp.elf")
     vel = os.path.join(tmp, name + ".vel.elf")
     r1 = subprocess.run([VELDANC, src, "--native", "-o", cpp], cwd=ROOT, capture_output=True, text=True, timeout=300)
@@ -32,11 +38,11 @@ for name in CASES:
         bad += 1
         first = next((i for i in range(min(len(a), len(b))) if a[i] != b[i]), min(len(a), len(b)))
         print(f"[KHÁC] {name}: cpp {len(a)} byte, vel {len(b)} byte, lệch tại {first}"); continue
-    stdin_path = os.path.join(ROOT, "tests/native", name + ".stdin")
+    stdin_path = os.path.join(ROOT, tdir, name + ".stdin")
     stdin = open(stdin_path, "rb").read() if os.path.exists(stdin_path) else b""
     os.chmod(vel, 0o755)
     r3 = subprocess.run([vel], input=stdin, capture_output=True, cwd=ROOT, timeout=60)
-    expected = open(os.path.join(ROOT, "tests/native", name + ".expected"), "rb").read()
+    expected = open(os.path.join(ROOT, tdir, name + ".expected"), "rb").read()
     if r3.stdout == expected:
         ok += 1; print(f"[khớp] {name} ({len(a)} byte)")
     else:

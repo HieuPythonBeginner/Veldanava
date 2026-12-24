@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ghép bộ sinh mã native tự chủ thành một chương trình Veldanava (giai đoạn 5, đang làm).
+"""Ghép bộ sinh mã native tự chủ thành một chương trình Veldanava (giai đoạn 5; chạy trọn bằng bootstrap.sh).
 
 Cách dùng (từ gốc repo, cần biến VELDANC trỏ tới veldanc đã biên dịch):
   python3 selfhost/native/build_gen.py <tệp ra .veldanava>
@@ -33,12 +33,13 @@ EXTRA_SANC = ["revelation();", "revelation<->inscribe_heap();", "revelation<->re
               "revelation<->inscribe_archive();", "genesis_memory();", "akashic_write();", "akashic_read();",
               "bare_genesis();", "primordial_release();", "chain<->rune_at();", "chain<->cardinality();",
               "chain<->rune_fusion();", "chain<->seek_rune();", "chain<->fragment();", "invocation_arguments();", "invocation_count();",
+              "Genesis_Imperium;", "Celestial_Innheritance;", "Omniversal_Providence;", "Existential_Archetype;",  # cấp phép phạm vi cho bộ sinh mã ghép
               "unification;", "separation;", "amplification;", "fragmentation;", "modulusesidue;",
               "metatron_and;", "uriel_or;", "sariel_xor;", "celestial_shift;", "inverse_shift;"]
 
 def strip_main(text):
     # Bỏ hàm main của tệp (chỉ dùng khi ghép bộ sinh mã; tệp gốc giữ nguyên).
-    return re.sub(r"^invoke main\(\).*?^;\n", "", text, flags=re.M | re.S)
+    return re.sub(r"^(?:(?:Omniversal_Providence|Genesis_Imperium|Celestial_Innheritance) )?invoke main\(\).*?^;\n", "", text, flags=re.M | re.S)
 
 def main():
     out = sys.argv[1]
@@ -48,8 +49,8 @@ def main():
         srcs.append(strip_main(text))
     srcs.append(open((MAIN_FILE if os.path.isabs(MAIN_FILE) else os.path.join(SELF, MAIN_FILE)), encoding="utf-8").read())
     body = "\n".join(srcs)
-    names = re.findall(r"^invoke (\w+)\(", body, re.M)
-    sanc = list(EXTRA_SANC) + [f"Sanc_invoke {n};" for n in names if n != "main"]
+    names = re.findall(r"^(?:(?:Omniversal_Providence|Genesis_Imperium|Celestial_Innheritance) )?invoke (\w+)\(", body, re.M)
+    sanc = list(EXTRA_SANC) + [f"Sanc_invoke {n}();" for n in names if n != "main"]
     for _ in range(300):
         head = ("#Pre_Descent Primordial_Regalia\n#Beginning_Eden\nIncorporate revelation;\nIncorporate chain;\n\n"
                 "Sanction:\n" + "".join("    " + s + "\n" for s in sanc) + ";\n\n")
@@ -59,10 +60,14 @@ def main():
             print("biên dịch OK:", out + ".bin")
             return 0
         m = re.search(r"function '([^']+)' is not sanctioned", r.stdout + r.stderr)
+        mk = re.search(r"loại biến '(\w+)' chưa được cấp phép", r.stdout + r.stderr)
+        if mk and not m:
+            sanc.append(f"{mk.group(1)};")  # loại biến (establish/immutable/vessel_of_creation) của bộ sinh mã
+            continue
         if not m:
             sys.stdout.write(r.stdout[-4000:]); sys.stderr.write(r.stderr[-2000:])
             return r.returncode or 4
-        sanc.append(f"Sanc_invoke {m.group(1)};")
+        sanc.append(f"Sanc_invoke {m.group(1)}();")
     print("vượt quá số vòng sanction", file=sys.stderr)
     return 3
 

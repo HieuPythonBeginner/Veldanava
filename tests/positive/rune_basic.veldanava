@@ -1,0 +1,38 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+    invoke;
+    deliverance;
+;
+
+Sanction:
+    revelation();
+    establish;
+    rune;
+    origin_integer32;
+    separation;
+    unification;
+    Omniversal_Providence;
+    Sanc_invoke code_of();
+;
+
+Omniversal_Providence invoke code_of(c: rune) -> origin_integer32:
+    deliverance c - 'A';
+;
+
+Omniversal_Providence invoke main():
+    establish rune a = 'A';
+    establish rune nl = '\n';
+    establish rune tab = '\t';
+    establish rune dong = 'Đ';
+    revelation(a);
+    revelation(nl);
+    revelation(tab);
+    revelation(dong);
+    revelation(code_of('C'));
+    revelation(a == 'A');
+    revelation(a < 'B');
+    revelation(a + 1);
+;

@@ -1,8 +1,18 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-genesis invoke main():
-    genesis revelation("She said \"Hello\"");
-    genesis revelation("It's working");
-    genesis revelation("Mix 'single' and \"double\"");
+Genesis:
+    invoke;
+;
+
+Sanction:
+    revelation();
+    Omniversal_Providence;
+;
+
+
+Omniversal_Providence invoke main():
+    revelation("She said \"Hello\"");
+    revelation("It's working");
+    revelation("Mix 'single' and \"double\"");
 ;

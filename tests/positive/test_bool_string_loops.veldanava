@@ -1,20 +1,32 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-Sanction:
-    unification;
+Genesis:
+    traverse;
+    endure;
+    establish;
+    invoke;
 ;
 
-genesis invoke main():
-    genesis establish judgment flag = veracious;
-    genesis establish inscription name = "veldanava";
-    genesis establish origin_integer32 i = 0;
-    genesis endure i < 3:
-        genesis revelation(i);
-        genesis establish origin_integer32 i = i + 1;
+Sanction:
+    domain_span();
+    revelation();
+    Existential_Archetype;
+    Omniversal_Providence;
+    unification;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish judgment flag = veracious;
+    establish inscription name = "veldanava";
+    establish origin_integer32 i = 0;
+    endure i < 3:
+        revelation(i);
+        establish origin_integer32 i = i + 1;
     ;
-    genesis traverse j belong domain_span(3):
-        genesis revelation(j);
+    traverse j belong domain_span(3):
+        revelation(j);
     ;
-    genesis revelation(name);
+    revelation(name);
 ;

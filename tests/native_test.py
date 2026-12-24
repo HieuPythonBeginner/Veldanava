@@ -18,6 +18,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NATIVE_DIR = ROOT / "tests" / "native"
 ERROR_DIR = ROOT / "tests" / "native_errors"
+# FFI (extern/foreign, gọi libc qua ELF động): tách riêng vì bộ tự chủ chưa hỗ trợ FFI.
+FFI_DIR = ROOT / "tests" / "native_ffi"
+FFI_ERROR_DIR = ROOT / "tests" / "native_ffi_errors"
 
 
 def native_supported() -> bool:
@@ -48,7 +51,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         tmpdir = Path(tmp)
 
-        for src in sorted(NATIVE_DIR.glob("*.veldanava")):
+        for src in sorted(NATIVE_DIR.glob("*.veldanava")) + sorted(FFI_DIR.glob("*.veldanava")):
             expected = src.with_suffix(".expected").read_text(encoding="utf-8")
             exe = tmpdir / src.stem
             c = compile_native(veldanc, src, exe)
@@ -66,7 +69,7 @@ def main() -> int:
             print(f"PASS {src.name}")
             passed += 1
 
-        for src in sorted(ERROR_DIR.glob("*.veldanava")):
+        for src in sorted(ERROR_DIR.glob("*.veldanava")) + sorted(FFI_ERROR_DIR.glob("*.veldanava")):
             needle = src.with_suffix(".expected").read_text(encoding="utf-8").strip()
             exe = tmpdir / src.stem
             c = compile_native(veldanc, src, exe)

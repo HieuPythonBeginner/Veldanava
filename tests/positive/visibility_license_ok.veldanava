@@ -1,0 +1,39 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Sanction:
+    Existential_Archetype;
+    revelation();
+    unification;
+    separation;
+    Omniversal_Providence;
+    Celestial_Innheritance;
+    Sanc_invoke f();
+    Sanc_invoke h();
+    Sanc_invoke main();
+    Genesis_Imperium;
+    Sanc_invoke g();
+;
+
+Genesis:
+    deliverance;
+    invoke;
+;
+
+Omniversal_Providence invoke f() -> origin_integer32:
+    deliverance 1;
+;
+
+Celestial_Innheritance invoke h() -> origin_integer32:
+    deliverance 3;
+;
+
+Genesis_Imperium invoke g() -> origin_integer32:
+    deliverance 2;
+;
+
+Omniversal_Providence invoke main():
+    revelation(f());
+    revelation(h());
+    revelation(g());
+;

@@ -1,0 +1,22 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+@star_king
+
+Genesis:
+    Initialize_Heaven;
+;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    unification;
+    revelation();
+    establish;
+    Initialize_Heaven;
+;
+
+Omniversal_Providence invoke main():
+    @dragonoid establish origin_integer32 lives = 3;
+    Initialize_Heaven;
+;

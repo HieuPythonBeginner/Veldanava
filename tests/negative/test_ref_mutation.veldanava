@@ -1,12 +1,21 @@
 #Pre_Descent Primordial_Regalia
+#Beginning_Eden
 
-Sanction:
-    revelation();
+Genesis:
+    establish;
+    invoke;
 ;
 
-genesis invoke main():
-    genesis establish origin_integer32 x = 1;
-    genesis establish bond origin_integer32 r = &x;
-    genesis *r = 2;
-    genesis revelation(x);
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = 1;
+    establish bond origin_integer32 r = &x;
+    *r = 2;
+    revelation(x);
 ;

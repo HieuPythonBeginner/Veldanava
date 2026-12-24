@@ -1,14 +1,21 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-Sanction:
-    revelation();
-    unification;
-    Sanc_invoke bad;
+Genesis:
+    invoke;
+    foreign;
 ;
 
-genesis foreign invoke bad(v: astral_float64) -> origin_integer32;
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    Sanc_invoke bad();
+;
 
-genesis invoke main():
-    genesis revelation(bad(1));
+Omniversal_Providence foreign invoke bad(v: astral_float64) -> origin_integer32;
+
+Omniversal_Providence invoke main():
+    revelation(bad(1));
 ;

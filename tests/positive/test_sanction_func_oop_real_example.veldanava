@@ -1,7 +1,12 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    invoke;
+;
+
 Sanction:
+    Omniversal_Providence;
     unification;
     separation;
     revelation();
@@ -9,6 +14,6 @@ Sanction:
     MyClass();
 ;
 
-genesis invoke main():
-    genesis revelation("Sanction lowercase parsed");
+Omniversal_Providence invoke main():
+    revelation("Sanction lowercase parsed");
 ;

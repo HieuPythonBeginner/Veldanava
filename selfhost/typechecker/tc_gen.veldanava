@@ -1,6 +1,6 @@
 // Mã ASCII -> chuỗi một ký tự. Sinh bởi gen_tables.py: không sửa tay.
 // Mã 34 (") và 92 (\) không có trong tên hay kiểu, nên bỏ qua (trả chuỗi rỗng).
-invoke tc_chr(c: origin_integer32) -> inscription:
+Omniversal_Providence invoke tc_chr(c: origin_integer32) -> inscription:
     verdict c == 32:
         deliverance " ";
     ;
@@ -284,7 +284,7 @@ invoke tc_chr(c: origin_integer32) -> inscription:
 ;
 
 // Bảng native (g_native_registry). Sinh từ main.cpp bởi gen_tables.py: không sửa tay.
-invoke tc_init_natives(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke tc_init_natives(m: spatial_link_core_to origin_integer32):
     tc_nat_begin(m, tx_lit(m, "revelation"), tx_lit(m, "nihility"), 1, 1, 1);
     tc_nat_begin(m, tx_lit(m, "akashic_record"), tx_lit(m, "nihility"), 1, 1, 1);
     tc_nat_begin(m, tx_lit(m, "domain_span"), tx_lit(m, "origin_integer32"), 1, 0, 0);
@@ -366,7 +366,7 @@ invoke tc_init_natives(m: spatial_link_core_to origin_integer32):
 // 34 native.
 
 // Chữ ký hàm module (ModuleLoader). Sinh từ modules/*.veldanava bởi gen_tables.py: không sửa tay.
-invoke tc_init_modules(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke tc_init_modules(m: spatial_link_core_to origin_integer32):
     tc_mod_begin(m, tx_lit(m, "chain"), tx_lit(m, "chain<->cardinality"), tx_lit(m, "cardinality"), tx_lit(m, "origin_integer32"));
     tc_mod_param(m, tx_lit(m, "inscription"));
     tc_mod_begin(m, tx_lit(m, "chain"), tx_lit(m, "chain<->fragment"), tx_lit(m, "fragment"), tx_lit(m, "inscription"));

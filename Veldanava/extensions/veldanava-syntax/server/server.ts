@@ -91,7 +91,7 @@ connection.onRequest("textDocument/hover", async (params: any) => {
   const pos = params.position;
   try {
     const ast = parseSource(text);
-    const hoverText = getHover(ast, pos.line + 1, pos.character);
+    const hoverText = getHover(ast, pos.line + 1, pos.character + 1);
     if (hoverText) {
       return {
         contents: {
@@ -111,7 +111,7 @@ connection.onRequest("textDocument/definition", async (params: any) => {
   const pos = params.position;
   try {
     const ast = parseSource(text);
-    const def = findDefinition(ast, pos.line + 1, pos.character);
+    const def = findDefinition(ast, pos.line + 1, pos.character + 1);
     if (def) {
       return {
         uri: params.textDocument.uri,
@@ -132,7 +132,7 @@ connection.onRequest("textDocument/completion", async (params: any) => {
   const pos = params.position;
   try {
     const ast = parseSource(text);
-    const items = getCompletions(ast, pos.line + 1, pos.character);
+    const items = getCompletions(ast, pos.line + 1, pos.character + 1);
     const allItems = [...items, ...getBuiltins(), ...getTypeKeywords()];
     const unique = Array.from(new Set(allItems));
     return {

@@ -1,0 +1,30 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    deliverance;
+    verdict;
+    establish;
+    invoke;
+;
+
+Sanction:
+    cardinality();
+    domain_span();
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    separation;
+    Sanc_invoke mk2();
+    establish;
+;
+
+Omniversal_Providence invoke mk2() -> origin_integer32[]:
+    establish origin_integer32[] a = [1, 2];
+    deliverance a;
+;
+
+Omniversal_Providence invoke main():
+    mk2();
+;

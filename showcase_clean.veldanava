@@ -9,7 +9,7 @@
 @star_king
 
 // ---------- GENESIS: cấp quyền dùng các keyword ngôn ngữ ----------
-genesis:
+Genesis:
     verdict;
     nextlaw;
     otherwise;
@@ -24,6 +24,8 @@ genesis:
 
 // ---------- SANCTION: whitelist phép toán & hàm được phép dùng ----------
 Sanction:
+    domain_span();
+    rune_fusion();
     unification;
     separation;
     amplification;
@@ -40,15 +42,21 @@ Sanction:
     Point();
     sum_pair();
     manhattan();
-    Sanc_genus Point;
-    Sanc_invoke manhattan;
-    Sanc_composaggregate Pair;
-    Sanc_invoke sum_pair;
-    Sanc_invoke fact;
-    Sanc_invoke fib;
-    Sanc_invoke banner;
+    Sanc_genus Point();
+    Sanc_invoke manhattan();
+    Sanc_composaggregate Pair();
+    Sanc_invoke sum_pair();
+    Sanc_invoke fact();
+    Sanc_invoke fib();
+    Sanc_invoke banner();
     math<->sqrt();
     math<->abs();
+    Omniversal_Providence;
+    origin_integer32;
+    judgment;
+    inscription;
+    establish;
+    Initialize_Heaven;
 ;
 
 // ---------- MODULE: chỉ nhập đúng symbol cần ----------
@@ -58,46 +66,46 @@ Incorporate math sanctioned_only sqrt, abs;
 establish origin_integer32 star_count = 4;
 
 // ---------- CLASS: trường + constructor + method ----------
-genus Point:
-    establish origin_integer32 x;
-    establish origin_integer32 y;
-    invoke manhattan(self: Point) -> origin_integer32:
+Omniversal_Providence genus Point:
+    Omniversal_Providence establish origin_integer32 x;
+    Omniversal_Providence establish origin_integer32 y;
+    Omniversal_Providence invoke manhattan(self: Point) -> origin_integer32:
         deliverance self.x + self.y;
     ;
 ;
 
-composaggregate Pair:
-    establish origin_integer32 left;
-    establish origin_integer32 right;
+Omniversal_Providence composaggregate Pair:
+    Omniversal_Providence establish origin_integer32 left;
+    Omniversal_Providence establish origin_integer32 right;
 ;
 
-invoke sum_pair(p: Pair) -> origin_integer32:
+Omniversal_Providence invoke sum_pair(p: Pair) -> origin_integer32:
     deliverance p.left + p.right;
 ;
 
 // ---------- ĐỆ QUY ----------
-invoke fact(n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke fact(n: origin_integer32) -> origin_integer32:
     verdict n <= 1:
         deliverance 1;
     ;
     deliverance n * fact(n - 1);
 ;
 
-invoke fib(n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke fib(n: origin_integer32) -> origin_integer32:
     verdict n < 2:
         deliverance n;
     ;
     deliverance fib(n - 1) + fib(n - 2);
 ;
 
-invoke banner():
+Omniversal_Providence invoke banner():
     revelation("===========================");
     revelation("   VELDANAVA LIVE SHOWCASE   ");
     revelation("===========================");
 ;
 
 // ---------- MAIN ----------
-invoke main():
+Omniversal_Providence invoke main():
     banner();
 
     // --- kiểu & phép toán ---

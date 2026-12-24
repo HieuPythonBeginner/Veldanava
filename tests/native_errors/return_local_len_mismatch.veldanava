@@ -1,0 +1,35 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    deliverance;
+    verdict;
+    establish;
+    invoke;
+;
+
+Sanction:
+    cardinality();
+    domain_span();
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    separation;
+    Sanc_invoke pick();
+    establish;
+;
+
+Omniversal_Providence invoke pick(f: origin_integer32) -> origin_integer32[]:
+    establish origin_integer32[] a = [1, 2];
+    establish origin_integer32[] z = [4, 5, 6];
+    verdict f == 0:
+        deliverance a;
+    ;
+    deliverance z;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32[] b = pick(1);
+    revelation(b[0]);
+;

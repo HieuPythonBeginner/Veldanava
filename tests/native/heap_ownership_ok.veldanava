@@ -1,80 +1,91 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    verdict;
+    deliverance;
+    endure;
+    establish;
+    invoke;
+;
+
 Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
     revelation();
     unification;
     amplification;
-    Sanc_invoke make_buf;
-    Sanc_invoke wrap;
-    Sanc_invoke sum_buf;
-    Sanc_invoke both;
+    Sanc_invoke make_buf();
+    Sanc_invoke wrap();
+    Sanc_invoke sum_buf();
+    Sanc_invoke both();
     bare_genesis();
     primordial_release();
+    establish;
 ;
 
-genesis invoke make_buf(n: origin_integer32) -> spatial_link_core_to origin_integer32:
-    genesis establish spatial_link_core_to origin_integer32 b = bare_genesis(n * 4);
-    genesis establish origin_integer32 i = 0;
-    genesis endure i < n:
-        genesis *(b + i) = i * 10;
-        genesis i += 1;
+Omniversal_Providence invoke make_buf(n: origin_integer32) -> spatial_link_core_to origin_integer32:
+    establish spatial_link_core_to origin_integer32 b = bare_genesis(n * 4);
+    establish origin_integer32 i = 0;
+    endure i < n:
+        *(b + i) = i * 10;
+        i += 1;
     ;
-    genesis deliverance b;
+    deliverance b;
 ;
 
-genesis invoke wrap(n: origin_integer32) -> spatial_link_core_to origin_integer32:
-    genesis deliverance make_buf(n);
+Omniversal_Providence invoke wrap(n: origin_integer32) -> spatial_link_core_to origin_integer32:
+    deliverance make_buf(n);
 ;
 
-genesis invoke sum_buf(p: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
-    genesis establish origin_integer32 total = 0;
-    genesis establish origin_integer32 i = 0;
-    genesis endure i < n:
-        genesis total += *(p + i);
-        genesis i += 1;
+Omniversal_Providence invoke sum_buf(p: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+    establish origin_integer32 total = 0;
+    establish origin_integer32 i = 0;
+    endure i < n:
+        total += *(p + i);
+        i += 1;
     ;
-    genesis deliverance total;
+    deliverance total;
 ;
 
-genesis invoke both(c: origin_integer32):
-    genesis establish spatial_link_core_to origin_integer32 p = bare_genesis(4);
-    genesis verdict c == 1:
-        genesis primordial_release(p);
+Omniversal_Providence invoke both(c: origin_integer32):
+    establish spatial_link_core_to origin_integer32 p = bare_genesis(4);
+    verdict c == 1:
+        primordial_release(p);
     ;
     otherwise:
-        genesis *p = 5;
-        genesis primordial_release(p);
+        *p = 5;
+        primordial_release(p);
     ;
 ;
 
-genesis invoke main():
-    genesis establish spatial_link_core_to origin_integer32 a = make_buf(4);
-    genesis establish spatial_link_core_to origin_integer32 b = a;
-    genesis revelation(sum_buf(b, 4));
-    genesis establish origin_integer32 flag = 1;
-    genesis verdict flag == 1:
-        genesis establish spatial_link_core_to origin_integer32 tmp = bare_genesis(8);
-        genesis *tmp = 7;
-        genesis revelation(*tmp);
-        genesis primordial_release(tmp);
+Omniversal_Providence invoke main():
+    establish spatial_link_core_to origin_integer32 a = make_buf(4);
+    establish spatial_link_core_to origin_integer32 b = a;
+    revelation(sum_buf(b, 4));
+    establish origin_integer32 flag = 1;
+    verdict flag == 1:
+        establish spatial_link_core_to origin_integer32 tmp = bare_genesis(8);
+        *tmp = 7;
+        revelation(*tmp);
+        primordial_release(tmp);
     ;
     otherwise:
-        genesis revelation(0);
+        revelation(0);
     ;
-    genesis establish origin_integer32 k = 0;
-    genesis endure k < 3:
-        genesis establish spatial_link_core_to origin_integer32 t = bare_genesis(4);
-        genesis *t = k;
-        genesis revelation(*t);
-        genesis primordial_release(t);
-        genesis k += 1;
+    establish origin_integer32 k = 0;
+    endure k < 3:
+        establish spatial_link_core_to origin_integer32 t = bare_genesis(4);
+        *t = k;
+        revelation(*t);
+        primordial_release(t);
+        k += 1;
     ;
-    genesis both(1);
-    genesis both(0);
-    genesis establish spatial_link_core_to origin_integer32 w = wrap(2);
-    genesis revelation(*(w + 1));
-    genesis primordial_release(w);
-    genesis primordial_release(b);
-    genesis revelation("done");
+    both(1);
+    both(0);
+    establish spatial_link_core_to origin_integer32 w = wrap(2);
+    revelation(*(w + 1));
+    primordial_release(w);
+    primordial_release(b);
+    revelation("done");
 ;

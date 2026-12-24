@@ -1,13 +1,21 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-Sanction:
-    revelation();
-    unification;
+Genesis:
+    establish;
+    invoke;
 ;
 
-genesis invoke main():
-    genesis establish origin_integer64 big = 5000000000;
-    genesis establish origin_integer32 small = big + 1;
-    genesis revelation(small);
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer64 big = 5000000000;
+    establish origin_integer32 small = big + 1;
+    revelation(small);
 ;

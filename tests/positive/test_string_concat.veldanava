@@ -1,14 +1,23 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-Sanction:
-    unification;
+Genesis:
+    establish;
+    invoke;
 ;
 
-genesis invoke main():
-    genesis establish inscription a = "Hello";
-    genesis establish inscription b = "World";
-    genesis revelation(a + b);
-    genesis establish inscription c = a + " " + b;
-    genesis revelation(c);
+Sanction:
+    revelation();
+    Existential_Archetype;
+    Omniversal_Providence;
+    unification;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish inscription a = "Hello";
+    establish inscription b = "World";
+    revelation(a + b);
+    establish inscription c = a + " " + b;
+    revelation(c);
 ;

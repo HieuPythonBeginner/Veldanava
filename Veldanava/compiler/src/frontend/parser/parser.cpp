@@ -1,4 +1,5 @@
 #include "parser.h"
+#include <algorithm>
 #include "../lexer/lexer.h"
 #include "../../diagnostic.h"
 #include "permission_lists.h"
@@ -25,6 +26,39 @@ lexer::Token Parser::advance() {
     return tokens_[pos_++];
 }
 
+namespace {
+bool is_visibility_token(lexer::TokenType t) {
+    return t == lexer::TokenType::Private || t == lexer::TokenType::Protected || t == lexer::TokenType::Public;
+}
+}  // namespace
+
+static std::string visibility_keyword_name(lexer::TokenType t) {
+    if (t == lexer::TokenType::Private) return "Genesis_Imperium";
+    if (t == lexer::TokenType::Protected) return "Celestial_Innheritance";
+    return "Omniversal_Providence";
+}
+
+ast::Visibility Parser::parse_visibility_opt() {
+    if (match(lexer::TokenType::Private)) { used_visibilities_.push_back("Genesis_Imperium"); return ast::Visibility::Private; }
+    if (match(lexer::TokenType::Protected)) { used_visibilities_.push_back("Celestial_Innheritance"); return ast::Visibility::Protected; }
+    if (match(lexer::TokenType::Public)) { used_visibilities_.push_back("Omniversal_Providence"); return ast::Visibility::Public; }
+    return ast::Visibility::None;
+}
+
+lexer::Token Parser::peek_at(std::size_t k) const {
+    return pos_ + k < tokens_.size() ? tokens_[pos_ + k] : tokens_.back();
+}
+
+lexer::TokenType Parser::head_type_after_visibility() const {
+    return is_visibility_token(peek().type) ? peek_at(1).type : peek().type;
+}
+
+[[noreturn]] void Parser::missing_visibility(const std::string& what, const std::string& name) const {
+    throw std::runtime_error("[Veldanava] thiếu phạm vi truy cập cho " + what + " '" + name +
+                             "': ghi Genesis_Imperium (private), Celestial_Innheritance (protected) "
+                             "hoặc Omniversal_Providence (public) ngay trước khai báo");
+}
+
 [[noreturn]] void Parser::unexpected() const {
     lexer::Token t = peek();
     std::string what = t.type == lexer::TokenType::Eof ? std::string("end of file")
@@ -42,6 +76,8 @@ bool Parser::match(lexer::TokenType type) {
 bool Parser::check(lexer::TokenType type) const {
     return peek().type == type;
 }
+
+static std::string visibility_var_kind(lexer::TokenType kw);
 
 void Parser::check_permission(const std::string& feature) {
     if (!has_god_mode_) {
@@ -73,13 +109,12 @@ bool Parser::keyword_uses_allowed() const {
     return has_god_mode_;
 }
 
-void Parser::consume_genesis_if_present() {
-    if (check(lexer::TokenType::Genesis)) {
-        advance();
-    }
+[[noreturn]] void Parser::reject_genesis_prefix() const {
+    throw std::runtime_error("tiền tố 'genesis' đã bỏ tại dòng " + std::to_string(peek().line) +
+                             ": viết trần '" + peek_at(1).lexeme + "' và khai báo nó trong khối Genesis:");
 }
 
-bool Parser::structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out) {
+bool Parser::structural_keyword_name(lexer::TokenType type, std::string& kw_out) {
     kw_out.clear();
     switch (type) {
         case lexer::TokenType::Let:    kw_out = "establish";    break;
@@ -101,9 +136,19 @@ bool Parser::structural_keyword_needs_prefix(lexer::TokenType type, std::string&
             // Statement biểu thức do Sanction quản.
             return false;
     }
+    return true;
+}
+
+bool Parser::structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out) {
+    if (!structural_keyword_name(type, kw_out)) return false;
     if (is_sovereign_) return false;              // @star_king / genesis;
     if (genesis_keywords_.count(kw_out)) return false;  // Nấc 2: Genesis: block
     return true;                                   // Nấc 1: cần prefix
+}
+
+// Từ khóa cấu trúc đứng đầu câu lệnh cần khai báo trong Genesis: block (hoặc @star_king).
+bool Parser::keyword_prefix_missing(std::string& need_kw) {
+    return structural_keyword_needs_prefix(head_type_after_visibility(), need_kw);
 }
 
 static bool is_primitive_type_token(const lexer::Token& tok) {
@@ -146,18 +191,27 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
             unexpected();
         }
         if (match(lexer::TokenType::Pre_Descent)) {
-            if (match(lexer::TokenType::Primordial_Regalia)) {
-                has_god_mode_ = true;
+            if (!match(lexer::TokenType::Primordial_Regalia)) {
+                throw std::runtime_error("[Veldanava] '#Pre_Descent' thiếu 'Primordial_Regalia': viết '#Pre_Descent Primordial_Regalia' (chế độ thần là bắt buộc)");
             }
+            has_god_mode_ = true;
             continue;
         }
         if (match(lexer::TokenType::Beginning_Eden)) {
             if (!has_god_mode_) {
-                unexpected();
+                throw std::runtime_error("[Veldanava] '#Beginning_Eden' cần chế độ thần: viết '#Pre_Descent Primordial_Regalia' trước đó");
             }
             has_beginning_eden_ = true;
             has_basic_features_ = true;
             continue;
+        }
+        // #Beginning_Eden là cổng quyền thứ hai: thiếu nó thì không dùng được gì
+        // (Sanction, toán tử, từ khóa, @star_king, Incorporate...).
+        if (!has_beginning_eden_) {
+            throw std::runtime_error(
+                "[Veldanava] thiếu #Beginning_Eden: viết '#Beginning_Eden' ngay sau "
+                "'#Pre_Descent Primordial_Regalia' trước khi dùng Sanction, toán tử, "
+                "từ khóa hay thứ khác");
         }
 
         if (match(lexer::TokenType::Annotation)) {
@@ -178,8 +232,12 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
             continue;
         }
 
-        if (match(lexer::TokenType::Genesis) || match(lexer::TokenType::GenesisBlock)) {
-            if (match(lexer::TokenType::Colon)) {
+        if (check(lexer::TokenType::Genesis)) {
+            reject_genesis_prefix();
+        }
+        if (match(lexer::TokenType::GenesisBlock)) {
+            if (!match(lexer::TokenType::Colon)) unexpected();
+            {
                 auto block = parse_genesis_keyword_block();
                 if (block) {
                     auto* kw_block = static_cast<ast::GenesisKeywordBlockNode*>(block.get());
@@ -190,15 +248,7 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
                 }
                 continue;
             }
-            if (match(lexer::TokenType::Semi)) {
-                is_sovereign_ = true;
-                program->is_sovereign = true;
-                continue;
-            }
-            check_permission("genesis");
-            auto stmt = genesis_statement();
-            if (stmt) program->statements.push_back(std::move(stmt));
-            continue;
+            unexpected();
         }
 
         if (is_sanction_keyword(peek())) {
@@ -227,16 +277,24 @@ std::unique_ptr<ast::ProgramNode> Parser::parse() {
         }
         check_permission("top-level");
         std::string need_kw;
-        if (structural_keyword_needs_prefix(peek().type, need_kw)) {
+        if (structural_keyword_needs_prefix(head_type_after_visibility(), need_kw)) {
             throw std::runtime_error(
-                "genesis prefix required for '" + need_kw + "': declare '" + need_kw +
-                ";' in a Genesis: block, enable @star_king / genesis;, or write 'genesis " +
-                need_kw + " ...'");
+                "keyword '" + need_kw + "' chưa được khai báo: thêm '" + need_kw +
+                ";' vào khối Genesis: (hoặc @star_king)" +
+                "");
         }
         auto stmt = genesis_statement();
         if (stmt) program->statements.push_back(std::move(stmt));
     }
 
+    program->used_visibilities = used_visibilities_;
+    program->granted_visibilities = granted_visibilities_;
+    program->used_types = used_types_;
+    program->granted_types = granted_types_;
+    program->all_types_granted = granted_all_types_;
+    program->used_var_kinds = used_var_kinds_;
+    program->granted_var_kinds = granted_var_kinds_;
+    program->ops_granted = granted_ops_;
     return program;
 }
 
@@ -255,6 +313,7 @@ std::string Parser::parse_type_name() {
     if (!is_type_name_token(peek())) {
         unexpected();
     }
+    if (is_primitive_type_token(peek())) used_types_.push_back(peek().lexeme);
     std::string base = prefix + advance().lexeme;
     // Kiểu generic: Option<T>, Result<T,E>. Tên nội bộ: "Option<T>", "Result<T,E>".
     if (prefix.empty() && (base == "uncertainty" || base == "causality") && match(lexer::TokenType::Lt)) {
@@ -280,6 +339,7 @@ std::string Parser::parse_type_name() {
 }
 
 std::unique_ptr<ast::Node> Parser::genesis_declaration() {
+    ast::Visibility vis = parse_visibility_opt();
     bool is_extern = match(lexer::TokenType::Extern);
     bool exported = match(lexer::TokenType::Export);
     if (is_extern && !check(lexer::TokenType::Func)) unexpected();
@@ -288,10 +348,11 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
         func->is_exported = exported;
         func->is_extern = is_extern;
         if (!check(lexer::TokenType::Ident)) {
-            std::cerr << "genesis_declaration fail: expected Ident after func, got " << (int)peek().type << "\n";
             throw std::runtime_error("genesis_declaration(func): expected ident");
         }
         func->name = advance().lexeme;
+        if (vis == ast::Visibility::None) missing_visibility("invoke", func->name);
+        func->visibility = vis;
         if (check(lexer::TokenType::LParen)) {
             advance();
             while (!check(lexer::TokenType::RParen) && !check(lexer::TokenType::Eof)) {
@@ -317,7 +378,11 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
                 unexpected();
             }
             advance();
+            // Thân hàm không phải thân class: field không khai báo được ở đây.
+            bool saved_class = in_class_body_;
+            in_class_body_ = false;
             func->body = genesis_block_body();
+            in_class_body_ = saved_class;
         } else {
             unexpected();
         }
@@ -329,12 +394,17 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
         cls->kind = "genus";
         if (!check(lexer::TokenType::Ident)) unexpected();
         cls->name = advance().lexeme;
+        if (vis == ast::Visibility::None) missing_visibility("genus", cls->name);
+        cls->visibility = vis;
         if (match(lexer::TokenType::Colon)) {
             if (!check(lexer::TokenType::Indent)) {
                 unexpected();
             }
             advance();
+            bool saved_class = in_class_body_;
+            in_class_body_ = true;
             cls->body = genesis_block_body();
+            in_class_body_ = saved_class;
         } else {
             unexpected();
         }
@@ -346,12 +416,17 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
         st->kind = "composaggregate";
         if (!check(lexer::TokenType::Ident)) unexpected();
         st->name = advance().lexeme;
+        if (vis == ast::Visibility::None) missing_visibility("composaggregate", st->name);
+        st->visibility = vis;
         if (match(lexer::TokenType::Colon)) {
             if (!check(lexer::TokenType::Indent)) {
                 unexpected();
             }
             advance();
+            bool saved_class = in_class_body_;
+            in_class_body_ = true;
             st->body = genesis_block_body();
+            in_class_body_ = saved_class;
         } else {
             unexpected();
         }
@@ -359,6 +434,7 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
     }
 
     if (match(lexer::TokenType::Var)) {
+        note_var_kind(lexer::TokenType::Var);
         auto var = std::make_unique<ast::GenesisDeclNode>();
         var->kind = "vessel_of_creation";
         // Cú pháp giống establish/immutable: vessel_of_creation <kiểu> <tên> [= expr];
@@ -464,7 +540,7 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
         const auto& existing_names = is_call ? func_names : operator_names;
         for (const auto& existing : existing_names) {
             if (existing == name) {
-                unexpected();
+                throw std::runtime_error("'" + name + "' khai báo trùng trong Sanction: chỉ khai báo một lần");
             }
         }
         if (is_call) {
@@ -476,7 +552,45 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
 
     auto parse_flat_entries = [&]() {
         while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Semi) && !check(lexer::TokenType::Eof)) {
-            // Sanc_invoke / Sanc_genus / Sanc_composaggregate <tên>;  -> cấp phép hàm/class/struct do người dùng khai báo.
+            if (check(lexer::TokenType::PrimordialActuation)) {
+                advance();
+                granted_ops_ = true;
+                if (!match(lexer::TokenType::Semi)) unexpected();
+                continue;
+            }
+            if (check(lexer::TokenType::OntologicalDominion)) {
+                advance();
+                granted_visibilities_.push_back("Genesis_Imperium");
+                granted_visibilities_.push_back("Celestial_Innheritance");
+                granted_visibilities_.push_back("Omniversal_Providence");
+                if (!match(lexer::TokenType::Semi)) unexpected();
+                continue;
+            }
+            if (check(lexer::TokenType::ExistentialArchetype)) {
+                advance();
+                granted_all_types_ = true;
+                if (!match(lexer::TokenType::Semi)) unexpected();
+                continue;
+            }
+            if (check(lexer::TokenType::Let) || check(lexer::TokenType::Const) || check(lexer::TokenType::Var)) {
+                granted_var_kinds_.push_back(visibility_var_kind(advance().type));
+                if (!match(lexer::TokenType::Semi)) unexpected();
+                continue;
+            }
+            if (is_primitive_type_token(peek())) {
+                granted_types_.push_back(advance().lexeme);
+                if (!match(lexer::TokenType::Semi)) unexpected();
+                continue;
+            }
+            // Cấp phép phạm vi: Genesis_Imperium; / Celestial_Innheritance; / Omniversal_Providence;
+            if (is_visibility_token(peek().type)) {
+                std::string vname = visibility_keyword_name(advance().type);
+                granted_visibilities_.push_back(vname);
+                if (!match(lexer::TokenType::Semi)) unexpected();
+                continue;
+            }
+            // Sanc_invoke / Sanc_genus / Sanc_composaggregate <tên>();  -> cấp phép hàm/class/struct do người dùng khai báo.
+            // Bắt buộc dạng có ngoặc, tên và ngoặc viết liền nhau: 'Sanc_invoke point();' (không chấp nhận 'Sanc_invoke point;').
             if (check(lexer::TokenType::SancInvoke) || check(lexer::TokenType::SancGenus) ||
                 check(lexer::TokenType::SancComposaggregate)) {
                 std::string kind = peek().type == lexer::TokenType::SancInvoke ? "invoke"
@@ -485,8 +599,18 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
                 advance();
                 if (!check(lexer::TokenType::Ident)) unexpected();
                 std::string dname = advance().lexeme;
+                if (match(lexer::TokenType::DoubleColon)) {  // module<->hàm: hàm của module được khai báo trong module
+                    if (!check(lexer::TokenType::Ident)) unexpected();
+                    dname += "<->" + advance().lexeme;
+                }
+                if (!match(lexer::TokenType::LParen)) {
+                    throw std::runtime_error("'Sanc_" + kind + " " + dname + "' thiếu '()': viết 'Sanc_" + kind + " " + dname + "();'");
+                }
+                if (!match(lexer::TokenType::RParen)) unexpected();
                 for (const auto& d : san->decls) {
-                    if (d.first == kind && d.second == dname) unexpected();
+                    if (d.first == kind && d.second == dname) {
+                        throw std::runtime_error("'" + dname + "' được Sanc_" + kind + " khai báo trùng trong Sanction: chỉ khai báo một lần");
+                    }
                 }
                 san->decls.emplace_back(kind, dname);
                 if (!match(lexer::TokenType::Semi)) unexpected();
@@ -500,6 +624,8 @@ std::unique_ptr<ast::Node> Parser::parse_sanction() {
             } else if (auto kw = peek().lexeme; !kw.empty() && get_language_keywords().count(kw)) {
                 name = kw;
                 advance();
+            } else if (check(lexer::TokenType::Initialize_Heaven)) {
+                name = advance().lexeme;   // Initialize_Heaven: cấp phép bằng 'Initialize_Heaven;' (không phải Genesis)
             } else {
                 throw std::runtime_error("expected identifier in Sanction block");
             }
@@ -539,6 +665,21 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         pending_annotations.push_back(prev().lexeme);
     }
 
+    if (is_visibility_token(peek().type)) {
+        // Phạm vi đứng trước khai báo: field trong thân class, hoặc func/genus/composaggregate.
+        lexer::TokenType next = peek_at(1).type;
+        if (next == lexer::TokenType::Let || next == lexer::TokenType::Const) {
+            if (!in_class_body_) unexpected();
+            pending_vis_ = parse_visibility_opt();
+        } else if (next == lexer::TokenType::Func || next == lexer::TokenType::Extern ||
+                   next == lexer::TokenType::Export || next == lexer::TokenType::Class ||
+                   next == lexer::TokenType::Struct) {
+            return genesis_declaration();
+        } else {
+            unexpected();
+        }
+    }
+
     if (!pending_annotations.empty() && (check(lexer::TokenType::Let) || check(lexer::TokenType::Const))) {
         bool is_dragonoid = false;
         for (const auto& ann : pending_annotations) {
@@ -556,6 +697,8 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         }
         advance();
         lexer::TokenType keyword = prev().type;
+        note_var_kind(keyword);  // biến có chú thích vẫn là biến: phải được cấp loại trong Sanction
+        if (is_dragonoid) has_dragonoid_ = true;
         auto decl = std::make_unique<ast::VarDeclNode>();
         decl->is_mutable = keyword == lexer::TokenType::Let;
         decl->is_dragonoid = is_dragonoid;
@@ -600,10 +743,13 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
 
     if (match(lexer::TokenType::Initialize_Heaven)) {
         if (!is_sovereign_) {
-            unexpected();
+            throw std::runtime_error("'Initialize_Heaven' cần chế độ tối cao: viết '@star_king' trước khai báo hàm");
         }
         if (!has_basic_features_) {
-            unexpected();
+            throw std::runtime_error("'Initialize_Heaven' cần '#Beginning_Eden' trong header");
+        }
+        if (!has_dragonoid_) {
+            throw std::runtime_error("'Initialize_Heaven' cần ít nhất một biến '@dragonoid' được khai báo trước đó");
         }
         if (!match(lexer::TokenType::Semi)) {
             unexpected();
@@ -617,8 +763,11 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
 
     if (match(lexer::TokenType::Let) || match(lexer::TokenType::Const)) {
         lexer::TokenType keyword = prev().type;
+        note_var_kind(keyword);
         auto decl = std::make_unique<ast::VarDeclNode>();
         decl->is_mutable = keyword == lexer::TokenType::Let;
+        ast::Visibility vis = pending_vis_;
+        pending_vis_ = ast::Visibility::None;
         if (is_type_name_token(peek())) {
             decl->type = parse_type_name();
             if (!check(lexer::TokenType::Ident)) unexpected();
@@ -626,6 +775,9 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         } else {
             unexpected();
         }
+        if (in_class_body_ && vis == ast::Visibility::None) missing_visibility("establish", decl->name);
+        if (vis != ast::Visibility::None && !in_class_body_) unexpected();
+        decl->visibility = vis;
         if (match(lexer::TokenType::Assign)) {
             decl->initializer = expression();
         }
@@ -637,7 +789,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         require_basic_features("verdict");
         auto ifstmt = std::make_unique<ast::IfStmtNode>();
         if (check(lexer::TokenType::LParen)) {
-            unexpected();
+            throw std::runtime_error("'verdict (' không hợp lệ: viết 'verdict cond:' không có ngoặc bao quanh điều kiện");
         }
         ifstmt->condition = expression();
         if (!match(lexer::TokenType::Colon)) unexpected();
@@ -647,6 +799,9 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
 
         while (check(lexer::TokenType::Elif)) {
             advance();
+            if (check(lexer::TokenType::LParen)) {
+                throw std::runtime_error("'elif (' không hợp lệ: viết 'elif cond:' không có ngoặc bao quanh điều kiện");
+            }
             auto elif_cond = expression();
             if (!match(lexer::TokenType::Colon)) unexpected();
             if (!check(lexer::TokenType::Indent)) unexpected();
@@ -747,20 +902,17 @@ std::unique_ptr<ast::Node> Parser::genesis_block_body(bool require_semi) {
         }
 
         if (check(lexer::TokenType::Genesis)) {
-            advance();
-            auto stmt = genesis_statement();
-            if (stmt) block->statements.push_back(std::move(stmt));
-            continue;
+            reject_genesis_prefix();
         }
 
         // ENFORCE thiết kế Genesis: statement trần chỉ hợp lệ khi keyword
         // được cấp trong Genesis: block hoặc đang ở chế độ sovereign.
         std::string need_kw;
-        if (structural_keyword_needs_prefix(peek().type, need_kw)) {
+        if (keyword_prefix_missing(need_kw)) {
             throw std::runtime_error(
-                "genesis prefix required for '" + need_kw + "': declare '" + need_kw +
-                ";' in a Genesis: block, enable @star_king / genesis;, or write 'genesis " +
-                need_kw + " ...'");
+                "keyword '" + need_kw + "' chưa được khai báo: thêm '" + need_kw +
+                ";' vào khối Genesis: (hoặc @star_king)" +
+                "");
         }
 
         auto stmt = genesis_statement();
@@ -1098,6 +1250,7 @@ std::unique_ptr<ast::Node> Parser::primary() {
     }
     if (is_type_name_token(peek())) {
         auto id = std::make_unique<ast::IdentifierNode>();
+        if (is_primitive_type_token(peek())) used_types_.push_back(peek().lexeme);
         id->name = advance().lexeme;
         if (match(lexer::TokenType::LParen)) {
             auto call = std::make_unique<ast::FuncCallNode>();
@@ -1234,21 +1387,9 @@ static std::string operator_sanction_name(ast::BinaryOp op) {
     }
 }
 
-static bool is_enum_builtin_name(const std::string& name) {
-    return name == "existent" || name == "void" || name == "has_essence" || name == "is_void" ||
-           name == "unseal" || name == "fallback_extract" || name == "fulfilled" || name == "breached" ||
-           name == "is_sanctioned" || name == "is_breached" || name == "unseal_virtue" || name == "unseal_error";
-}
-
-static bool is_builtin_function(const std::string& name) {
-    return name == "revelation" || name == "domain_span" || name == "akashic_record" || name == "rune_fusion" ||
-           name == "genesis_memory" || name == "manifest" || name == "cardinality" || name == "cataclysm_of_fatality" ||
-           name == "akashic_read" || name == "akashic_write" || name == "spatial_measure" ||
-           is_enum_builtin_name(name);
-}
-
 struct SanctionContext {
     std::unordered_set<std::string> operators;
+    bool ops_all = false;                            // Primordial_Actuation: mọi toán tử được cấp phép
     std::unordered_set<std::string> funcs;           // name(); : hàm dựng sẵn, hàm module (revelation<->read_archive), ...
     std::unordered_set<std::string> user_invoke;     // Sanc_invoke: hàm/phương thức do người dùng khai báo
     std::unordered_set<std::string> user_genus;      // Sanc_genus: class
@@ -1308,9 +1449,15 @@ static void collect_sanctions(ast::Node* node, SanctionContext& ctx) {
             }
             break;
         }
-        case ast::NodeKind::GenesisDecl:
-            collect_sanctions(static_cast<ast::GenesisDeclNode*>(node)->body.get(), ctx);
+        case ast::NodeKind::FuncDef: {
+            auto* f = static_cast<ast::FuncDefNode*>(node);
             break;
+        }
+        case ast::NodeKind::GenesisDecl: {
+            auto* g = static_cast<ast::GenesisDeclNode*>(node);
+            collect_sanctions(g->body.get(), ctx);
+            break;
+        }
         default:
             break;
     }
@@ -1361,7 +1508,7 @@ static void check_declarations(ast::Node* node, const SanctionContext& ctx, cons
             auto* f = static_cast<ast::FuncDefNode*>(node);
             std::string full = prefix + f->name;
             if (full != "main" && !ctx.user_invoke.count(full)) {
-                throw std::runtime_error("function '" + full + "' is declared but not sanctioned; add 'Sanc_invoke " + full + ";' to Sanction:");
+                throw std::runtime_error("function '" + full + "' is declared but not sanctioned; add 'Sanc_invoke " + full + "();' to Sanction:");
             }
             check_declarations(f->body.get(), ctx, prefix);
             break;
@@ -1369,10 +1516,10 @@ static void check_declarations(ast::Node* node, const SanctionContext& ctx, cons
         case ast::NodeKind::GenesisDecl: {
             auto* g = static_cast<ast::GenesisDeclNode*>(node);
             if (g->kind == "genus" && !ctx.user_genus.count(prefix + g->name)) {
-                throw std::runtime_error("class '" + prefix + g->name + "' is declared but not sanctioned; add 'Sanc_genus " + prefix + g->name + ";' to Sanction:");
+                throw std::runtime_error("class '" + prefix + g->name + "' is declared but not sanctioned; add 'Sanc_genus " + prefix + g->name + "();' to Sanction:");
             }
             if (g->kind == "composaggregate" && !ctx.user_struct.count(prefix + g->name)) {
-                throw std::runtime_error("struct '" + prefix + g->name + "' is declared but not sanctioned; add 'Sanc_composaggregate " + prefix + g->name + ";' to Sanction:");
+                throw std::runtime_error("struct '" + prefix + g->name + "' is declared but not sanctioned; add 'Sanc_composaggregate " + prefix + g->name + "();' to Sanction:");
             }
             check_declarations(g->body.get(), ctx, prefix);
             break;
@@ -1400,7 +1547,8 @@ static void validate_expression(ast::Node* node, const SanctionContext& ctx) {
             validate_expression(expr->left.get(), ctx);
             validate_expression(expr->right.get(), ctx);
             std::string sanction = operator_sanction_name(expr->op);
-            if (!sanction.empty() && ctx.operators.find(sanction) == ctx.operators.end()) {
+            if (!sanction.empty() && !ctx.ops_all &&
+                ctx.operators.find(sanction) == ctx.operators.end()) {
                 throw std::runtime_error("operator '" + sanction + "' is not sanctioned; add 'Sanction: " + sanction + ";'");
             }
             break;
@@ -1427,9 +1575,12 @@ static void validate_expression(ast::Node* node, const SanctionContext& ctx) {
             if (!call->qualified_name.empty()) {
                 effective_name = call->qualified_name;
             }
-            if (!is_builtin_function(call->name) && !call_is_sanctioned(effective_name, ctx)) {
+            // Hàm dựng sẵn (revelation, cardinality, existent, ...) cũng phải được cấp phép bằng 'name();' trong Sanction.
+            // Không vào Genesis: không phải từ khóa cấu trúc.
+            if (!call_is_sanctioned(effective_name, ctx)) {
                 throw std::runtime_error("function '" + effective_name + "' is not sanctioned; add 'Sanc_invoke " +
-                                         effective_name + ";' or '" + effective_name + "();' to Sanction:");
+                                         effective_name + "();' (hàm người dùng khai báo) hoặc '" +
+                                         effective_name + "();' (hàm dựng sẵn) to Sanction:");
             }
             for (auto& arg : call->args) validate_expression(arg.get(), ctx);
             break;
@@ -1507,6 +1658,10 @@ static void validate_statement(ast::Node* node, const SanctionContext& ctx) {
             validate_statement(static_cast<ast::ExportDeclNode*>(node)->declaration.get(), ctx);
             break;
         case ast::NodeKind::InitializeHeavenStmt:
+            if (!ctx.operators.count("Initialize_Heaven")) {
+                throw std::runtime_error("'Initialize_Heaven' chưa được cấp phép: thêm 'Initialize_Heaven;' vào Sanction:");
+            }
+            break;
         case ast::NodeKind::BreakStmt:
         case ast::NodeKind::ContinueStmt:
         case ast::NodeKind::IncorporateStmt:
@@ -1520,9 +1675,49 @@ static void validate_statement(ast::Node* node, const SanctionContext& ctx) {
     }
 }
 
+void Parser::note_var_kind(lexer::TokenType kw) {
+    // Loại biến luôn phải được liệt kê trong Sanction, (không có cấp phép ngầm).
+    used_var_kinds_.push_back(visibility_var_kind(kw));
+}
+
+std::string visibility_var_kind(lexer::TokenType kw) {
+    switch (kw) {
+        case lexer::TokenType::Let: return "establish";
+        case lexer::TokenType::Const: return "immutable";
+        case lexer::TokenType::Var: return "vessel_of_creation";
+        default: return "";
+    }
+}
+
+void check_var_kinds(ast::ProgramNode* program) {
+    for (const auto& k : program->used_var_kinds) {
+        if (std::find(program->granted_var_kinds.begin(), program->granted_var_kinds.end(), k) == program->granted_var_kinds.end()) {
+            throw std::runtime_error("loại biến '" + k + "' chưa được cấp phép: thêm '" + k + ";' vào Sanction:");
+        }
+    }
+}
+
+void check_licenses(ast::ProgramNode* program) {
+    for (const auto& v : program->used_visibilities) {
+        if (std::find(program->granted_visibilities.begin(), program->granted_visibilities.end(), v) == program->granted_visibilities.end()) {
+            throw std::runtime_error("phạm vi '" + v + "' chưa được cấp phép: thêm '" + v + ";' vào Sanction:");
+        }
+    }
+    if (!program->all_types_granted) {
+        for (const auto& t : program->used_types) {
+            if (std::find(program->granted_types.begin(), program->granted_types.end(), t) == program->granted_types.end()) {
+                throw std::runtime_error("kiểu '" + t + "' chưa được cấp phép: thêm 'Existential_Archetype;' hoặc '" + t + ";' vào Sanction:");
+            }
+        }
+    }
+}
+
 void validate_sanctions(ast::ProgramNode* program) {
+    check_licenses(program);
+    check_var_kinds(program);
     SanctionContext ctx;
     collect_sanctions(program, ctx);
+    ctx.ops_all = program->ops_granted;
     check_declarations(program, ctx, "");
     validate_statement(program, ctx);
 }
@@ -1586,13 +1781,13 @@ std::unique_ptr<ast::Node> Parser::parse_case_body() {
     auto block = std::make_unique<ast::BlockNode>();
     while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof) &&
            !check(lexer::TokenType::Case) && !check(lexer::TokenType::Default)) {
-        match(lexer::TokenType::Genesis);
+        if (check(lexer::TokenType::Genesis)) reject_genesis_prefix();
         std::string need_kw;
-        if (structural_keyword_needs_prefix(peek().type, need_kw)) {
+        if (keyword_prefix_missing(need_kw)) {
             throw std::runtime_error(
-                "genesis prefix required for '" + need_kw + "': declare '" + need_kw +
-                ";' in a Genesis: block, enable @star_king / genesis;, or write 'genesis " +
-                need_kw + " ...'");
+                "keyword '" + need_kw + "' chưa được khai báo: thêm '" + need_kw +
+                ";' vào khối Genesis: (hoặc @star_king)" +
+                "");
         }
         auto stmt = genesis_statement();
         if (stmt) block->statements.push_back(std::move(stmt));

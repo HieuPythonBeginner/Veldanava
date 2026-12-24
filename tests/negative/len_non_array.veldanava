@@ -1,10 +1,17 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    invoke;
+;
+
 Sanction:
+    cardinality();
+    revelation();
+    Omniversal_Providence;
     unification;
 ;
 
-genesis invoke main():
-    genesis revelation(cardinality(5));
+Omniversal_Providence invoke main():
+    revelation(cardinality(5));
 ;

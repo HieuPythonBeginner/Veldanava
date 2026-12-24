@@ -5,11 +5,13 @@
 // Genesis: block và KHÔNG ở chế độ sovereign → phải bị từ chối.
 
 Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
     unification;
     revelation();
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     establish origin_integer32 x = 1;
     establish origin_integer32 y = 2;
     establish origin_integer32 z = x + y;

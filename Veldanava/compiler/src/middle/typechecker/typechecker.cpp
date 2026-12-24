@@ -8,6 +8,12 @@
 #include <algorithm>
 #include <iostream>
 
+static bool is_int_zero_literal(const ast::Node* n) {
+    if (n->kind != ast::NodeKind::Literal) return false;
+    const auto* lit = static_cast<const ast::LiteralNode*>(n);
+    return lit->kind == ast::LiteralKind::Int && lit->value == "0";
+}
+
 namespace typechecker {
 
 static std::unordered_map<std::string, NativeFunctionInfo> g_native_registry;
@@ -196,6 +202,24 @@ static std::string method_key(const std::string& class_name, const std::string& 
     return class_name + "<->" + method_name;
 }
 
+// Phạm vi truy cập: Genesis_Imperium = private (chỉ trong class sở hữu);
+// Celestial_Innheritance = protected (trong class sở hữu hoặc cùng realm); Omniversal_Providence = public.
+static bool member_access_ok(const TypeContext& ctx, ast::Visibility vis, const std::string& owner, const std::string& owner_realm) {
+    if (vis == ast::Visibility::Private) return ctx.current_class == owner;
+    if (vis == ast::Visibility::Protected) return ctx.current_class == owner || ctx.current_realm == owner_realm;
+    return true;
+}
+
+// Hàm, genus, composaggregate cấp cao nhất: không kiểm phạm vi (quyết định người dùng).
+static std::string vis_label(ast::Visibility vis) {
+    return vis == ast::Visibility::Private ? "Genesis_Imperium (private)" : "Celestial_Innheritance (protected)";
+}
+
+static std::string realm_of_class(const TypeContext& ctx, const std::string& cls) {
+    auto it = ctx.class_realm.find(cls);
+    return it == ctx.class_realm.end() ? std::string() : it->second;
+}
+
 static std::string format_error(const std::string& msg, ast::Node* node);
 
 static void collect_class_body(TypeContext& ctx, const std::string& class_name, ast::Node* body) {
@@ -207,6 +231,7 @@ static void collect_class_body(TypeContext& ctx, const std::string& class_name, 
             std::string field_type = decl->type.empty() ? "origin_integer32" : decl->type;
             ctx.class_field_order[class_name].push_back({decl->name, field_type});
             ctx.class_fields[class_name + "." + decl->name] = field_type;
+            ctx.member_vis[class_name + "." + decl->name] = decl->visibility;
         } else if (stmt->kind == ast::NodeKind::FuncDef) {
             // `genesis func name(...)` inside a class body is parsed into a
             // FuncDefNode (see Parser::genesis_declaration). It is NOT a
@@ -218,6 +243,7 @@ static void collect_class_body(TypeContext& ctx, const std::string& class_name, 
             info.params = fn->params;
             info.return_type = fn->return_type.empty() ? "origin_integer32" : fn->return_type;
             ctx.class_methods[class_name][fn->name] = info;
+            ctx.member_vis[class_name + "." + fn->name] = fn->visibility;
             if (fn->params.empty() || fn->params[0].first != "self") {
                 ctx.errors.push_back(format_error("method '" + fn->name + "' of class '" + class_name + "' must take 'self' as its first parameter", fn));
             }
@@ -228,6 +254,7 @@ static void collect_class_body(TypeContext& ctx, const std::string& class_name, 
                 info.params = decl->params;
                 info.return_type = decl->return_type.empty() ? "origin_integer32" : decl->return_type;
                 ctx.class_methods[class_name][decl->name] = info;
+                ctx.member_vis[class_name + "." + decl->name] = decl->visibility;
                 if (decl->params.empty() || decl->params[0].first != "self") {
                     ctx.errors.push_back(format_error("method '" + decl->name + "' of class '" + class_name + "' must take 'self' as its first parameter", decl));
                 }
@@ -247,9 +274,11 @@ static void collect_declarations(ast::ProgramNode* program, TypeContext& ctx) {
                 info.return_type = decl->return_type.empty() ? "origin_integer32" : decl->return_type;
                 info.line = decl->line;
                 info.col = decl->col;
+                info.visibility = decl->visibility;
                 ctx.functions[decl->name].push_back(info);
             } else if (decl->kind == "genus" || decl->kind == "composaggregate") {
                 ctx.class_names.insert(decl->name);
+                ctx.class_realm[decl->name] = "";
                 collect_class_body(ctx, decl->name, decl->body.get());
             }
         } else if (stmt->kind == ast::NodeKind::FuncDef) {
@@ -259,6 +288,7 @@ static void collect_declarations(ast::ProgramNode* program, TypeContext& ctx) {
             info.return_type = func->return_type.empty() ? "origin_integer32" : func->return_type;
             info.line = func->line;
             info.col = func->col;
+            info.visibility = func->visibility;
             ctx.functions[func->name].push_back(info);
         } else if (stmt->kind == ast::NodeKind::NamespaceDecl) {
             auto* ns = static_cast<ast::NamespaceDeclNode*>(stmt.get());
@@ -270,6 +300,8 @@ static void collect_declarations(ast::ProgramNode* program, TypeContext& ctx) {
                     info.return_type = func->return_type.empty() ? "origin_integer32" : func->return_type;
                     info.line = func->line;
                     info.col = func->col;
+                    info.visibility = func->visibility;
+                    info.realm = ns->name;
                     ctx.functions[ns->name + "<->" + func->name].push_back(info);
                     if (func->is_exported) {
                         ctx.functions[func->name].push_back(info);
@@ -500,7 +532,8 @@ static void validate_expression(ast::Node* node, TypeContext& ctx) {
             validate_expression(bin->left.get(), ctx);
             validate_expression(bin->right.get(), ctx);
             std::string sanction = operator_sanction_name(bin->op);
-            if (!sanction.empty() && ctx.operators.find(sanction) == ctx.operators.end()) {
+            if (!sanction.empty() && !ctx.ops_all &&
+                ctx.operators.find(sanction) == ctx.operators.end()) {
                 ctx.errors.push_back(format_error("Operator not sanctioned: " + sanction, bin));
             }
              if (bin->op == ast::BinaryOp::Assign) {
@@ -536,7 +569,13 @@ static void validate_expression(ast::Node* node, TypeContext& ctx) {
         }
         case ast::NodeKind::FuncCall: {
             auto* call = static_cast<ast::FuncCallNode*>(node);
-            validate_expression(call->receiver.get(), ctx);
+            // ns<->f(...) với realm trong cùng file: 'ns' là tên realm, không phải biến nên không kiểm tra như identifier.
+            bool realm_call = false;
+            if (call->receiver && call->receiver->kind == ast::NodeKind::Identifier) {
+                auto* recv_id = static_cast<ast::IdentifierNode*>(call->receiver.get());
+                realm_call = ctx.functions.count(recv_id->name + "<->" + call->name) > 0;
+            }
+            if (call->receiver && !realm_call) validate_expression(call->receiver.get(), ctx);
             for (auto& arg : call->args) validate_expression(arg.get(), ctx);
             (void)infer_type(call, ctx);
             break;
@@ -591,6 +630,12 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
              if (field_it == ctx.class_fields.end()) {
                  ctx.errors.push_back(format_error("Unknown field '" + member->field + "' on type " + base, member));
                  return "nihility";
+             }
+             {
+                 auto mv = ctx.member_vis.find(base + "." + member->field);
+                 if (mv != ctx.member_vis.end() && !member_access_ok(ctx, mv->second, base, realm_of_class(ctx, base))) {
+                     ctx.errors.push_back(format_error("Field '" + member->field + "' of '" + base + "' is " + vis_label(mv->second) + ": không truy cập được từ đây", member));
+                 }
              }
             member->field_type = field_it->second;
             int index = 0;
@@ -758,6 +803,12 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                       ctx.errors.push_back(format_error("Unknown method '" + call->name + "' on type " + base, call));
                       return "nihility";
                   }
+                  {
+                      auto mv = ctx.member_vis.find(base + "." + call->name);
+                      if (mv != ctx.member_vis.end() && !member_access_ok(ctx, mv->second, base, realm_of_class(ctx, base))) {
+                          ctx.errors.push_back(format_error("Method '" + call->name + "' of '" + base + "' is " + vis_label(mv->second) + ": không gọi được từ đây", call));
+                      }
+                  }
                   const FunctionInfo& method = method_it->second;
                   int expected_args = static_cast<int>(method.params.size()) - 1;
                   if (expected_args < 0) return method.return_type;  // đã báo lỗi thiếu self ở khai báo
@@ -834,7 +885,9 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                       for (size_t i = 0; i < call->args.size() && i < nf.param_types.size(); i++) {
                           std::string actual = infer_type(call->args[i].get(), ctx);
                           std::string expected = nf.param_types[i];
-                          if (!is_compatible(expected, actual)) {
+                          // free(0): literal nguyên 0 là con trỏ null, primordial_release không làm gì (xem heap_ownership).
+                          bool free_null = call->name == "primordial_release" && is_int_zero_literal(call->args[i].get());
+                          if (!is_compatible(expected, actual) && !free_null) {
                               ctx.errors.push_back(format_error("Native function '" + call->name + "' argument " + std::to_string(i + 1) + " expects " + expected + ", got " + actual, call));
 }
             }
@@ -1016,6 +1069,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
            case ast::NodeKind::GenesisDecl: {
                auto* decl = static_cast<ast::GenesisDeclNode*>(node);
                if (decl->kind == "genus" || decl->kind == "composaggregate") {
+                   ctx.current_class = decl->name;
                    if (decl->body && decl->body->kind == ast::NodeKind::Block) {
                        auto* block = static_cast<ast::BlockNode*>(decl->body.get());
                        for (auto& stmt : block->statements) {
@@ -1047,6 +1101,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
                            }
                        }
                    }
+                   ctx.current_class.clear();
                    break;
                }
                if (decl->kind == "vessel_of_creation") {
@@ -1148,6 +1203,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
 std::vector<std::string> type_check(ast::ProgramNode* program) {
     TypeContext ctx;
     ctx.native_functions = g_native_registry;
+    ctx.ops_all = program->ops_granted;
     push_scope(ctx);
     collect_declarations(program, ctx);
     for (auto& stmt : program->statements) {

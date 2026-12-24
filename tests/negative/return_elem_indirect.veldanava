@@ -1,18 +1,27 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
+Genesis:
+    deliverance;
+    establish;
+    invoke;
+;
+
 Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
     revelation();
-    Sanc_invoke bad;
+    Sanc_invoke bad();
+    establish;
 ;
 
-genesis invoke bad() -> spatial_link_core_to origin_integer32:
-    genesis establish origin_integer32[] a = [1, 2];
-    genesis establish spatial_link_core_to origin_integer32 q = &a[0];
-    genesis deliverance q;
+Omniversal_Providence invoke bad() -> spatial_link_core_to origin_integer32:
+    establish origin_integer32[] a = [1, 2];
+    establish spatial_link_core_to origin_integer32 q = &a[0];
+    deliverance q;
 ;
 
-genesis invoke main():
-    genesis establish spatial_link_core_to origin_integer32 p = bad();
-    genesis revelation(*p);
+Omniversal_Providence invoke main():
+    establish spatial_link_core_to origin_integer32 p = bad();
+    revelation(*p);
 ;

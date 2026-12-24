@@ -1,19 +1,31 @@
 #Pre_Descent Primordial_Regalia
 #Beginning_Eden
 
-Sanction:
-    revelation();
+Genesis:
+    establish;
+    invoke;
 ;
 
-genesis invoke main():
-    genesis establish uncertainty<origin_integer32> n = void();
-    genesis establish uncertainty<origin_integer32> s = existent(5);
-    genesis establish judgment a = has_essence(n);
-    genesis establish judgment b = is_void(n);
-    genesis establish judgment c = has_essence(s);
-    genesis establish judgment d = is_void(s);
-    genesis revelation(a);
-    genesis revelation(b);
-    genesis revelation(c);
-    genesis revelation(d);
+Sanction:
+    is_void();
+    has_essence();
+    existent();
+    void();
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish uncertainty<origin_integer32> n = void();
+    establish uncertainty<origin_integer32> s = existent(5);
+    establish judgment a = has_essence(n);
+    establish judgment b = is_void(n);
+    establish judgment c = has_essence(s);
+    establish judgment d = is_void(s);
+    revelation(a);
+    revelation(b);
+    revelation(c);
+    revelation(d);
 ;

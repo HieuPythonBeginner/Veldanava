@@ -1,7 +1,7 @@
 // ---------- main (typechecker) ----------
 // Đọc tệp nguồn, phân tích cú pháp như parser, rồi kiểm tra kiểu. In các dòng [TYPE ERROR].
 
-invoke main() -> origin_integer32:
+Omniversal_Providence invoke main() -> origin_integer32:
     establish inscription src = revelation<->read_archive(invocation_arguments(0));
     establish origin_integer32 n = chain<->cardinality(src);
     establish spatial_link_core_to origin_integer32 m = bare_genesis((TC_END + 64) * 4);

@@ -41,15 +41,6 @@ add_subdirectory(Veldanava/native)
 add_executable(veldanc Veldanava/compiler/src/main.cpp)
 target_link_libraries(veldanc PRIVATE True_Dragon_Core)
 
-add_executable(velandavac ${CMAKE_SOURCE_DIR}/velandavac.cpp)
-target_include_directories(velandavac PRIVATE ${CMAKE_SOURCE_DIR})
-
-add_executable(running_true_dragon_core ${CMAKE_SOURCE_DIR}/velandavac.cpp)
-target_include_directories(running_true_dragon_core PRIVATE ${CMAKE_SOURCE_DIR})
-
-add_executable(velrun ${CMAKE_SOURCE_DIR}/velandavac.cpp)
-target_include_directories(velrun PRIVATE ${CMAKE_SOURCE_DIR})
-
 # When the core is built as a shared library, copy the resulting artifact
 # next to each executable that links against it. Without this on Windows
 # the executables would load a stale/older copy from PATH or the build dir.
@@ -58,18 +49,6 @@ if(VEL_SHARED_CORE AND WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             $<TARGET_FILE:True_Dragon_Core>
             $<TARGET_FILE_DIR:veldanc>
-        VERBATIM
-    )
-    add_custom_command(TARGET velandavac POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_FILE:True_Dragon_Core>
-            $<TARGET_FILE_DIR:velandavac>
-        VERBATIM
-    )
-    add_custom_command(TARGET velrun POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_FILE:True_Dragon_Core>
-            $<TARGET_FILE_DIR:velrun>
         VERBATIM
     )
 endif()
@@ -84,11 +63,6 @@ add_subdirectory(Velzard)
 add_subdirectory(Velgrynd)
 
 # ---- Kiểm thử ----------------------------------------------------------------
-# vm_unit_tests: đơn vị cho runtime VM (Initialize_Heaven, heap, Option/Result, FFI).
-add_executable(vm_unit_tests Veldanava/compiler/tests/vm_unit_tests.cpp)
-target_link_libraries(vm_unit_tests PRIVATE True_Dragon_Core)
-set_target_properties(vm_unit_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
-add_test(NAME vm_unit_tests COMMAND vm_unit_tests)
 
 # veldanava_suite: chạy toàn bộ tests/positive và tests/negative bằng veldanc vừa build.
 find_package(Python3 COMPONENTS Interpreter)
@@ -136,6 +110,6 @@ if(Python3_Interpreter_FOUND)
     endif()
 endif()
 
-install(TARGETS veldanc running_true_dragon_core velrun
+install(TARGETS veldanc
     RUNTIME DESTINATION bin
 )

@@ -3,7 +3,7 @@
 
 // Nấc 2 của thiết kế Genesis: Genesis: block cấp quyền keyword một lần,
 // toàn bộ chương trình viết trần. Verify end-to-end với while/for/if/elif/else/return.
-genesis:
+Genesis:
     invoke;
     establish;
     verdict;
@@ -15,6 +15,9 @@ genesis:
 ;
 
 Sanction:
+    domain_span();
+    Existential_Archetype;
+    Omniversal_Providence;
     unification;
     amplification;
     lt;
@@ -22,10 +25,11 @@ Sanction:
     eq;
     revelation();
     classify();
-    Sanc_invoke classify;
+    Sanc_invoke classify();
+    establish;
 ;
 
-invoke classify(n: origin_integer32) -> origin_integer32:
+Omniversal_Providence invoke classify(n: origin_integer32) -> origin_integer32:
     verdict n < 0:
         deliverance 100;
     ;
@@ -37,7 +41,7 @@ invoke classify(n: origin_integer32) -> origin_integer32:
     ;
 ;
 
-invoke main():
+Omniversal_Providence invoke main():
     establish origin_integer32 total = 0;
     establish origin_integer32 i = 1;
     endure i <= 5:

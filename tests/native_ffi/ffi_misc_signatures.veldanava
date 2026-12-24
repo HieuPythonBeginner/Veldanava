@@ -1,0 +1,59 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+    invoke;
+    foreign;
+    deliverance;
+    verdict;
+;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    Sanc_invoke htonl();
+    Sanc_invoke getpid();
+    Sanc_invoke srand();
+    Sanc_invoke rand();
+    Sanc_invoke labs();
+    Sanc_invoke twice();
+    Sanc_invoke twice2();
+    amplification;
+    separation;
+    establish;
+;
+
+Omniversal_Providence foreign invoke htonl(x: origin_unsigned32) -> origin_unsigned32;
+Omniversal_Providence foreign invoke labs(v: origin_integer32) -> origin_integer32;
+Omniversal_Providence foreign invoke getpid() -> origin_integer32;
+Omniversal_Providence foreign invoke srand(s: origin_unsigned32);
+Omniversal_Providence foreign invoke rand() -> origin_integer32;
+
+Omniversal_Providence invoke twice(n: origin_integer32) -> origin_integer32:
+    revelation(labs(n) * 2);
+    deliverance twice2(n);
+;
+
+Omniversal_Providence invoke twice2(n: origin_integer32) -> origin_integer32:
+    deliverance labs(-n) + labs(n);
+;
+
+Omniversal_Providence invoke main():
+    revelation(htonl(1));
+    establish origin_integer32 p = getpid();
+    verdict p > 0:
+        revelation(1);
+    ;
+    srand(1);
+    establish origin_integer32 r1 = rand();
+    srand(1);
+    establish origin_integer32 r2 = rand();
+    verdict r1 == r2:
+        revelation(2);
+    ;
+    revelation(labs(-5));
+    revelation(twice(-6));
+;
