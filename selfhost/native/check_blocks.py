@@ -74,6 +74,11 @@ CPP_HELPERS = r'''
     long bare_heap_ptr_ = 0, bare_heap_base_ = 0, bare_heap_end_ = 0, bare_stack_top_ = 0, bare_free_head_ = 0;
     int L_win_argv_ = -1;
     long argv_flag_ = 0, entry_off_ = 0;
+    long linux_heap_ptr_ = 0, linux_heap_end_ = 0, linux_hdr_ptr_ = 0, linux_hdr_base_ = 0, linux_hdr_end_ = 0,
+         linux_free_head_ = 0;
+    int L_print_int_err_ = -1, L_print_uint_ = -1;
+    bool ffi_ = false;                       // harness không có extern: emit_exit_flush không sinh byte
+    void emit_exit_flush() {}
     void sys_insn(Sys s) { a_.sys_insn(s); }
     void sys_nr(Sys s) { a_.sys_nr(s); }
     void bytes(std::initializer_list<std::uint8_t> bs) { a_.bytes(bs); }
@@ -135,7 +140,11 @@ int main() {
     g.L_die_ = g.a_.new_label(); g.L_str_concat_ = g.a_.new_label(); g.L_int_to_str_ = g.a_.new_label();
     g.L_str_index_ = g.a_.new_label(); g.L_cstr_ = g.a_.new_label(); g.L_pack_ = g.a_.new_label();
     g.L_write_all_ = g.a_.new_label(); g.L_read_line_ = g.a_.new_label();
-    g.emit_print_int(); g.emit_raw_alloc(); g.emit_raw_free(); g.emit_die(); g.emit_str_concat();
+    // Slot BSS như Gen::run (LinuxX64): 6 ô 8 byte liên tiếp từ kGlobalsBase, theo đúng thứ tự.
+    g.linux_heap_ptr_ = 8; g.linux_heap_end_ = 16; g.linux_hdr_ptr_ = 24;
+    g.linux_hdr_base_ = 32; g.linux_hdr_end_ = 40; g.linux_free_head_ = 48;
+    g.L_print_int_err_ = g.a_.new_label(); g.L_print_uint_ = g.a_.new_label();
+    g.emit_print_int(); g.emit_print_uint(); g.emit_raw_alloc(); g.emit_raw_free(); g.emit_die(); g.emit_str_concat();
     g.emit_int_to_str(); g.emit_str_index(); g.emit_cstr(); g.emit_pack(); g.emit_write_all(); g.emit_read_line();
     g.a_.finish();
     std::FILE* f = std::fopen(OUT, "wb");
@@ -223,14 +232,14 @@ def check_asm(tmp: Path, veldanc: str) -> bool:
     subprocess.run([str(binp)], check=True)
     ref = out.read_bytes()
     got = build_vel(tmp, "asm", [HERE / "cg_layout.veldanava", TC_TEXT, tc_chr_only_file(tmp),
-                                  HERE / "cg_asm.veldanava"], HERE / "test_asm_main.veldanava", veldanc)
+                                  HERE / "elf_writer.veldanava", HERE / "cg_asm.veldanava"], HERE / "test_asm_main.veldanava", veldanc)
     return report("asm", ref, got)
 
 
 def check_rt(tmp: Path, veldanc: str) -> bool:
     ref = build_cpp_ref(tmp, "rt", cpp_runtime(), CPP_RT_MAIN)
     got = build_vel(tmp, "rt", [HERE / "cg_layout.veldanava", TC_TEXT, tc_chr_only_file(tmp),
-                                 HERE / "cg_asm.veldanava", HERE / "cg_rt.veldanava"],
+                                 HERE / "elf_writer.veldanava", HERE / "cg_asm.veldanava", HERE / "cg_rt.veldanava"],
                     HERE / "test_rt_main.veldanava", veldanc)
     return report("rt", ref, got)
 
