@@ -21,6 +21,10 @@ def gen_chr() -> str:
     lines.append("// Mã ASCII -> chuỗi một ký tự. Sinh bởi gen_tables.py: không sửa tay.")
     lines.append("// Mã 34 (\") và 92 (\\) không có trong tên hay kiểu, nên bỏ qua (trả chuỗi rỗng).")
     lines.append("Omniversal_Providence invoke tc_chr(c: origin_integer32) -> inscription:")
+    # Mã 10 (dòng mới): chuỗi chứa ký tự xuống dòng thật (lexer chấp nhận; không có escape \n).
+    lines.append("    verdict c == 10:")
+    lines.append("        deliverance \"" + "\n" + "\";")
+    lines.append("    ;")
     for code in range(32, 127):
         if code in (34, 92):
             continue

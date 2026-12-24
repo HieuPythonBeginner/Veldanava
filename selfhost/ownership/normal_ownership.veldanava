@@ -132,7 +132,7 @@ Omniversal_Providence invoke no_qeq(src: inscription, a: origin_integer32, b: or
 Omniversal_Providence invoke no_failmsg(msg: inscription):
     verdict no_bad == 0:
         no_bad = 1;
-        revelation(chain<->rune_fusion("[OWNERSHIP ERROR] ", msg));
+        diag_out(chain<->rune_fusion("[OWNERSHIP ERROR] ", msg));
     ;
 ;
 

@@ -15,6 +15,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tc_chr_part import tc_chr_text  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 HERE = Path(__file__).resolve().parent
@@ -46,7 +48,10 @@ def main():
     total = checked = bad = 0
     with tempfile.TemporaryDirectory() as td:
         ast = Path(td) / "ast"
-        r = subprocess.run([veldanc, str(HERE / "parser.veldanava"), "--native", "-o", str(ast)],
+        tmp = Path(td)
+        full = tmp / "parser_full.veldanava"   # parser + tc_chr (xem tc_chr_part.py)
+        full.write_text((HERE / "parser.veldanava").read_text(encoding="utf-8") + "\n" + tc_chr_text(), encoding="utf-8")
+        r = subprocess.run([veldanc, str(full), "--native", "-o", str(ast)],
                            capture_output=True, text=True, timeout=900)
         if r.returncode != 0 or not ast.exists():
             sys.exit("không biên dịch được parser Veldanava:\n" + r.stdout + r.stderr)

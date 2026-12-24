@@ -7,10 +7,12 @@ Genesis:
 
 Sanction:
     Sanc_invoke revelation<->inscribe_heap();
+    Sanc_invoke revelation<->inscribe_executable();
     Sanc_invoke revelation<->inscribe_bytes();
     Sanc_invoke revelation<->read_archive();
     Sanc_invoke revelation<->inscribe_archive();
     Sanc_invoke revelation<->receive_line();
+    Sanc_invoke revelation<->reveal_fault();
     Existential_Archetype;
     Omniversal_Providence;
 ;
@@ -34,6 +36,16 @@ realm revelation:
     ;
 
     Omniversal_Providence proclaim invoke inscribe_heap(path: inscription, data: heap) -> origin_integer32:
+        deliverance 0;
+    ;
+
+    // Ghi chuỗi ra stderr (fd 2) không cắt tệp, không xuống dòng. Dùng cho bộ biên dịch tự host (thông báo lỗi).
+    Omniversal_Providence proclaim invoke reveal_fault(s: inscription) -> origin_integer32:
+        deliverance 0;
+    ;
+
+    // Như inscribe_heap nhưng tệp ghi ra có quyền thực thi 0755 (C++: write_executable). Dùng cho bộ biên dịch tự host.
+    Omniversal_Providence proclaim invoke inscribe_executable(path: inscription, data: heap) -> origin_integer32:
         deliverance 0;
     ;
 ;

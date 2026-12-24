@@ -21,6 +21,7 @@ establish origin_integer32 cg_toplevel_node = -1;
 establish origin_integer32 cg_fn_n = 0;
 establish origin_integer32 cg_frame_max = 0;
 establish origin_integer32 CT_REV = 0;
+establish origin_integer32 CT_PANIC = 0;   // cataclysm_of_fatality (C++: panic trong call)
 establish origin_integer32 CT_FUSE = 0;   // rune_fusion không đủ điều kiện (f-string)
 establish origin_integer32 CT_MAIN = 0;
 establish origin_integer32 cg_lt_n = 0;
@@ -57,7 +58,9 @@ establish origin_integer32 CT_Q_RECV = 0;
 establish origin_integer32 CT_Q_RDARC = 0;
 establish origin_integer32 CT_Q_INSARC = 0;
 establish origin_integer32 CT_Q_INSHEAP = 0;
+establish origin_integer32 CT_Q_INSEXE = 0;      // revelation<->inscribe_executable (ghi tệp thực thi 0755)
 establish origin_integer32 CT_Q_INSBYTES = 0;
+establish origin_integer32 CT_Q_REVFAULT = 0;    // revelation<->reveal_fault (ghi stderr, không cắt tệp)
 establish origin_integer32 CT_INVC = 0;      // invocation_count (không đủ điều kiện)
 establish origin_integer32 CT_INVA = 0;      // invocation_arguments
 establish origin_integer32 CT_LABS = 0;      // labs
@@ -78,6 +81,7 @@ Omniversal_Providence invoke cg_qual(a: inscription, b: inscription) -> origin_i
 Omniversal_Providence invoke cg_init(m: spatial_link_core_to origin_integer32):
     cg_ret_dst_off = 0 - 1;
     CT_REV = tx_lit(m, "revelation");
+    CT_PANIC = tx_lit(m, "cataclysm_of_fatality");
     CT_FUSE = hlit("rune_fusion");       // băm như parser (không phải id văn bản)
     CT_MAIN = tx_lit(m, "main");
     CT_DOMAIN = tx_lit(m, "domain_span");
@@ -104,7 +108,9 @@ Omniversal_Providence invoke cg_init(m: spatial_link_core_to origin_integer32):
     CT_Q_RDARC = cg_qual("revelation", "read_archive");
     CT_Q_INSARC = cg_qual("revelation", "inscribe_archive");
     CT_Q_INSHEAP = cg_qual("revelation", "inscribe_heap");
+    CT_Q_INSEXE = cg_qual("revelation", "inscribe_executable");
     CT_Q_INSBYTES = cg_qual("revelation", "inscribe_bytes");
+    CT_Q_REVFAULT = cg_qual("revelation", "reveal_fault");
     CT_INVC = tx_lit(m, "invocation_count");
     CT_INVA = tx_lit(m, "invocation_arguments");
     CT_LABS = tx_lit(m, "labs");
@@ -145,9 +151,12 @@ Omniversal_Providence invoke cg_exit_flush(m: spatial_link_core_to origin_intege
 ;
 
 // Báo lỗi biên dịch (C++: fail). Ghi ra stderr và đánh dấu; driver thoát mã 1.
+// Chỉ giữ lỗi đầu tiên (C++ dừng ở lỗi đầu, không in lỗi sau).
 Omniversal_Providence invoke cg_fail(m: spatial_link_core_to origin_integer32, msg: inscription):
-    cg_failed = 1;
-    revelation<->inscribe_archive("/dev/stderr", chain<->rune_fusion("[NATIVE ERROR] ", msg));
+    verdict cg_failed == 0:
+        cg_failed = 1;
+        revelation<->reveal_fault(chain<->rune_fusion("[NATIVE ERROR] ", chain<->rune_fusion(msg, tc_chr(10))));
+    ;
 ;
 
 // ---------------------------------------------------------- kiểu ----
@@ -1200,9 +1209,53 @@ Omniversal_Providence invoke cg_fstring(m: spatial_link_core_to origin_integer32
     deliverance T_INS;
 ;
 
+// Panic (C++ call: cataclysm_of_fatality): ghi "panic: " + chuỗi + "\n" ra stderr, flush, rồi thoát mã 1.
+// Thứ tự lệnh khớp native_codegen.cpp: push rdx; push rax; write("panic: "); pop rsi; pop rdx; write(chuỗi); write("\n"); thoát.
+Omniversal_Providence invoke cg_panic(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32):
+    establish origin_integer32 na = 0;
+    establish origin_integer32 a = cg_first_arg(m, c);
+    endure a >= 0:
+        na = na + 1;
+        a = nget(m, a, 7);
+    ;
+    verdict na != 1:
+        cg_fail(m, "cataclysm_of_fatality cần đúng 1 đối số chuỗi");
+    ;
+    verdict na == 1:
+        establish origin_integer32 pt = cg_expr(m, src, cg_first_arg(m, c));   // rax = địa chỉ, rdx = độ dài
+        verdict cg_is_str(pt) == 0:
+            cg_fail(m, "cataclysm_of_fatality cần đối số kiểu inscription");
+        ;
+        verdict cg_is_str(pt) == 1:
+            cg_b(m, 82);                                                  // push rdx (độ dài)
+            cg_b(m, 80);                                                  // push rax (địa chỉ)
+            cg_lea_rsi_data(m, cg_data_string(m, tx_lit(m, "panic: ")));
+            cg_b(m, 186); cg_imm32(m, 7);                                 // mov edx, 7
+            cg_b(m, 191); cg_imm32(m, 2);                                 // mov edi, 2 (stderr)
+            cg_b(m, 184); cg_imm32(m, 1); cg_b(m, 15); cg_b(m, 5);        // write
+            cg_b(m, 94);                                                  // pop rsi (địa chỉ chuỗi)
+            cg_b(m, 90);                                                  // pop rdx (độ dài)
+            cg_b(m, 191); cg_imm32(m, 2);                                 // mov edi, 2
+            cg_b(m, 184); cg_imm32(m, 1); cg_b(m, 15); cg_b(m, 5);        // write
+            cg_lea_rsi_data(m, cg_data_string(m, cg_newline_text(m)));
+            cg_b(m, 186); cg_imm32(m, 1);                                 // mov edx, 1
+            cg_b(m, 191); cg_imm32(m, 2);                                 // mov edi, 2
+            cg_b(m, 184); cg_imm32(m, 1); cg_b(m, 15); cg_b(m, 5);        // write
+            cg_exit_flush(m);
+            cg_b(m, 184); cg_imm32(m, 60);                                // mov eax, 60 (exit)
+            cg_b(m, 191); cg_imm32(m, 1);                                 // mov edi, 1
+            cg_b(m, 15); cg_b(m, 5);                                      // syscall
+        ;
+    ;
+;
+
 Omniversal_Providence invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
     establish origin_integer32 name = cg_nname(m, src, c);
     // f-string: parser đặt băm tên ở slot 2 (hlit) và không đặt vị trí ở slot 4, nên so băm trực tiếp.
+    verdict name == CT_PANIC conjunction nget(m, c, 1) != 1:
+        cg_panic(m, src, c);
+        deliverance T_NIH;
+    ;
     verdict nget(m, c, 2) == CT_FUSE:
         verdict nget(m, c, 3) == 0:
             cg_call_t = cg_fstring(m, src, c);
@@ -3783,6 +3836,11 @@ Omniversal_Providence invoke cg_two_strings(m: spatial_link_core_to origin_integ
 
 // Ghi file: ngăn xếp [len][buf][plen][paddr] (C++: emit_open_write). rax = kết quả ghi, rsp dọn 32 byte.
 Omniversal_Providence invoke cg_emit_open_write(m: spatial_link_core_to origin_integer32):
+    cg_emit_open_write_x(m, 0);
+;
+
+// exec == 1: thêm chmod(path, 0755) sau open (C++: write_executable); rdi còn nguyên là đường dẫn sau syscall open.
+Omniversal_Providence invoke cg_emit_open_write_x(m: spatial_link_core_to origin_integer32, exec: origin_integer32):
     establish origin_integer32 bad = cg_new_label(m);
     establish origin_integer32 end = cg_new_label(m);
     cg_b(m, 72); cg_b(m, 139); cg_b(m, 116); cg_b(m, 36); cg_b(m, 24);   // mov rsi, [rsp+24]
@@ -3796,6 +3854,11 @@ Omniversal_Providence invoke cg_emit_open_write(m: spatial_link_core_to origin_i
     cg_b(m, 72); cg_b(m, 133); cg_b(m, 192);            // test rax, rax
     cg_jcc(m, 136, bad);                                // js
     cg_b(m, 73); cg_b(m, 137); cg_b(m, 192);            // mov r8, rax (fd)
+    verdict exec == 1:
+        cg_b(m, 190); cg_imm32(m, 493);                 // mov esi, 0755
+        cg_b(m, 184); cg_imm32(m, 90);                  // mov eax, 90 (chmod); rdi vẫn là đường dẫn
+        cg_b(m, 15); cg_b(m, 5);                        // syscall
+    ;
     cg_b(m, 76); cg_b(m, 139); cg_b(m, 84); cg_b(m, 36); cg_b(m, 8);     // mov r10, [rsp+8] (buf)
     cg_b(m, 76); cg_b(m, 139); cg_b(m, 12); cg_b(m, 36);                 // mov r9, [rsp] (len)
     cg_call(m, L_write_all);
@@ -3810,6 +3873,17 @@ Omniversal_Providence invoke cg_emit_open_write(m: spatial_link_core_to origin_i
     cg_b(m, 49); cg_b(m, 192);                          // xor eax, eax
     cg_b(m, 72); cg_b(m, 131); cg_b(m, 196); cg_b(m, 32);                // add rsp, 32
     cg_bind(m, end);
+;
+
+// revelation<->reveal_fault(s): ghi byte của s ra stderr (fd 2). Ngăn xếp: [len][buf]. Trả 1.
+// C++: io_intrinsic "revelation<->reveal_fault" (không mở/cắt tệp).
+Omniversal_Providence invoke cg_emit_fault(m: spatial_link_core_to origin_integer32):
+    cg_b(m, 76); cg_b(m, 139); cg_b(m, 84); cg_b(m, 36); cg_b(m, 8);     // mov r10, [rsp+8] (buf)
+    cg_b(m, 76); cg_b(m, 139); cg_b(m, 12); cg_b(m, 36);                 // mov r9, [rsp] (len)
+    cg_b(m, 65); cg_b(m, 184); cg_imm32(m, 2);                           // mov r8d, 2 (stderr)
+    cg_call(m, L_write_all);
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 196); cg_b(m, 16);                // add rsp, 16
+    cg_b(m, 184); cg_imm32(m, 1);                                        // mov eax, 1
 ;
 
 // revelation<->read_archive(path): đọc cả tệp, rax = địa chỉ, rdx = độ dài; lỗi mở thì chuỗi rỗng (C++: io_intrinsic).
@@ -3957,6 +4031,56 @@ Omniversal_Providence invoke cg_io_call(m: spatial_link_core_to origin_integer32
         cg_jcc(m, 132, bad17);                              // jz: có phần tử ngoài 0..255
         cg_b(m, 80); cg_b(m, 81);                           // push rax (buf); push rcx (len)
         cg_emit_open_write(m);
+        cg_jmp(m, end17);
+        cg_bind(m, bad17);
+        cg_b(m, 72); cg_b(m, 131); cg_b(m, 196); cg_b(m, 16);   // add rsp, 16 (bỏ đường dẫn)
+        cg_b(m, 49); cg_b(m, 192);                          // xor eax, eax
+        cg_bind(m, end17);
+        cg_call_t = T_I32;
+        deliverance 1;
+    ;
+    verdict q == CT_Q_REVFAULT:
+        verdict na != 1:
+            cg_fail(m, "'revelation<->reveal_fault' cần 1 đối số");
+            cg_call_t = T_I32;
+            deliverance 1;
+        ;
+        ta = cg_expr(m, src, a0);
+        verdict cg_is_str(ta) == 0:
+            cg_fail(m, "revelation<->reveal_fault cần inscription ở đối số 1");
+        ;
+        cg_b(m, 80); cg_b(m, 82);                           // push rax; push rdx
+        cg_emit_fault(m);
+        cg_call_t = T_I32;
+        deliverance 1;
+    ;
+    verdict q == CT_Q_INSEXE:
+        verdict na != 2:
+            cg_fail(m, "'revelation<->inscribe_executable' cần 2 đối số");
+            cg_call_t = T_I32;
+            deliverance 1;
+        ;
+        ta = cg_expr(m, src, a0);
+        verdict cg_is_str(ta) == 0:
+            cg_fail(m, "revelation<->inscribe_executable cần inscription ở đối số 1");
+        ;
+        cg_b(m, 80); cg_b(m, 82);                           // push rax; push rdx (đường dẫn)
+        establish origin_integer32 th = cg_expr(m, src, nget(m, a0, 7));
+        verdict th != T_HEAP:
+            cg_fail(m, "revelation<->inscribe_executable cần heap ở đối số 2");
+        ;
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 198);            // mov rsi, rax (base)
+        cg_b(m, 72); cg_b(m, 139); cg_b(m, 66); cg_b(m, 8); // mov rax, [rdx+8] (hi)
+        cg_b(m, 72); cg_b(m, 43); cg_b(m, 2);               // sub rax, [rdx] (lo)
+        cg_b(m, 72); cg_b(m, 193); cg_b(m, 232); cg_b(m, 2); // shr rax, 2
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);            // mov rcx, rax (số phần tử)
+        cg_call(m, L_pack);                                 // rax = buf byte, rdx = 1 nếu mọi phần tử 0..255
+        establish origin_integer32 bad17 = cg_new_label(m);
+        establish origin_integer32 end17 = cg_new_label(m);
+        cg_b(m, 72); cg_b(m, 133); cg_b(m, 210);            // test rdx, rdx
+        cg_jcc(m, 132, bad17);                              // jz: có phần tử ngoài 0..255
+        cg_b(m, 80); cg_b(m, 81);                           // push rax (buf); push rcx (len)
+        cg_emit_open_write_x(m, 1);
         cg_jmp(m, end17);
         cg_bind(m, bad17);
         cg_b(m, 72); cg_b(m, 131); cg_b(m, 196); cg_b(m, 16);   // add rsp, 16 (bỏ đường dẫn)

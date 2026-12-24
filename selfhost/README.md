@@ -143,10 +143,18 @@ Ghi chú:
 
 ## Giai đoạn phát triển Selfhost: việc còn lại
 
-Bootstrap đã đạt (G1 == G2 == G3, `check_gen` 44/44, `errcmp` bad 0). Các việc tiếp theo, theo thứ tự ưu tiên:
+Bootstrap đạt (G1 == G2 == G3, `check_gen` 44/44, `errcmp` 238/238 không còn khoảng trống đã biết, `check_blocks` asm 121 byte và rt 1607 byte khớp từng byte). Trạng thái từng việc:
 
-1. Nạp module người dùng (`Incorporate <tên>` với `modules/<tên>.veldanava` không đi kèm repo) trong G2, khớp C++.
-2. Đưa `cataclysm_of_fatality` (panic) vào tự host, khớp C++ (`native_codegen.cpp`, nhánh `cataclysm_of_fatality`).
-3. Đối chiếu typechecker và ownership bằng bộ riêng, hiện chỉ kiểm gián tiếp qua `errcmp`.
-4. Driver `cg_main` in thông báo lỗi như C++ (hiện chỉ trả mã thoát).
-5. Đặt quyền 0755 cho ELF do G2 ghi, thay vì nhờ `bootstrap.sh` chmod.
+1. **Nạp module người dùng (`Incorporate <tên>`): CHƯA XONG.** G2 chỉ nạp `math` (hai dòng cổng + khối Genesis, `cg_math_module_text`); `cg_mod_key` hardcode `math`. Typechecker (`tc_incorporate_one`) chỉ tra bảng `MODB` sinh lúc build từ `modules/*.veldanava`, không nạp module lúc chạy. C++ nạp mọi hàm `proclaim` không extern có thân của module người dùng (`load_module`, `incorporate`). Cần: (a) nạp chữ ký module người dùng vào typechecker lúc chạy, (b) nạp thân hàm nhiều module vào codegen. Chưa có ca kiểm nào cho việc này.
+2. **Panic (`cataclysm_of_fatality`): XONG.** `cg_panic` trong `cg_core` ghi `panic: <msg>` ra stderr, thoát mã 1, khớp C++ từng byte ELF (`tests/negative/panic_string_literal`).
+3. **Đối chiếu typechecker và ownership: XONG ở mức bộ đối chiếu.** `check_diag.py` so thông báo lỗi và mã thoát của G2 với C++ trên 242 tệp (`tests/negative`, `ownership`, `native_errors`, `positive`, `native`, `native_ffi`, `native_ffi_errors`). Kết quả: PARSE 23/23, SANCTION 11/11, OWNERSHIP 17/17, TYPE 16/16 tệp khớp; mã thoát lệch 0. `parser/check_msgs.py` 34/34; `ownership/check.py` 198/198.
+4. **Thông báo lỗi `cg_main`: XONG CHO PARSE, SANCTION, OWNERSHIP, TYPE; CÒN LỆCH Ở NATIVE.** G2 in đúng định dạng `[PARSE ERROR]`, `[SANCTION ERROR]`, `[OWNERSHIP ERROR]`, `[TYPE ERROR]`, `[NATIVE ERROR]`, `[ERROR]`, `Error: ...` và `[OK] native executable written to ...` ra stderr/stdout như C++. `cg_fail` chỉ giữ lỗi đầu tiên, như C++ dừng ở lỗi đầu. Còn 18 tệp lệch ở `[NATIVE ERROR]`: G2 dùng câu chung, C++ có chi tiết (tên biến, kiểu nguồn/đích, literal, số phần tử, tên hàm). Các chỗ cần sửa: `cg_check_u32_lit`, `cg_expr` (literal u64), `cg_fail` ở gán biến (`cg_core` ~2237, ~2430, ~2720), giới hạn mảng (~3174, ~4798), khung hàm (~1691), `return_local_stmt_call` (~1366), đối số extern (`labs`). Với 10/28 tệp NATIVE khớp, mã thoát vẫn khớp hoàn toàn.
+5. **Quyền 0755 cho ELF do G2 ghi: XONG.** Intrinsic `revelation<->inscribe_executable(path, heap)` (C++ và selfhost) mở tệp rồi `chmod 0755` (syscall 90). `bootstrap.sh` không còn `chmod`. G2 ghi `-rwxr-xr-x`.
+
+Ghi chú bổ sung:
+- Thông báo lỗi ra stderr dùng intrinsic `revelation<->reveal_fault(s)` (ghi byte của `s` ra fd 2, không cắt tệp). Trước đó dùng `inscribe_archive("/dev/stderr")` làm mỗi thông báo ghi đè thông báo trước khi stderr là tệp.
+- `tc_chr` có thêm mã 10 (dòng mới thật trong chuỗi), để `diag_out` xuống dòng. Parser/ownership độc lập ghép thêm `tc_chr` qua `tc_chr_part.py`.
+- Lệch 19 byte `rt` trong `check_blocks` (trước đây) không còn sau các thay đổi này; chưa xác định nguyên nhân cụ thể.
+- `cg_fail` không còn ghi đè lỗi trước đó.
+
+Thứ tự tiếp theo: việc 1 (module người dùng), rồi phần còn lại của việc 4 (thông báo NATIVE).
