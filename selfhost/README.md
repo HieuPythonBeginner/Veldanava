@@ -14,7 +14,7 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
 | 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction). `parser/check.py` khớp 146/146 (mã thoát và cây AST); `parser/check_msgs.py` khớp 34/34 thông báo lỗi |
 | 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (`tc_infer.veldanava`, `tc_check.veldanava`) chưa có bộ đối chiếu riêng, được kiểm gián tiếp qua `errcmp` 203/203. Ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava`: `ownership/check.py` khớp 185/185. Ca `test_ref_mutation` nay khớp: cả hai báo `[OWNERSHIP ERROR] Cannot dereference immutable reference as mutable` |
 | 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Xong theo bộ đối chiếu: `check_gen` 44/44 (gồm `tests/native_ffi`); `errcmp.py` 236/236 khớp (mã thoát và, khi thành công, ELF từng byte). Driver `cg_main` đủ chuỗi: lex → parse → sanction → ownership thường → heap → typecheck → sinh mã → ELF |
-| 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Xong: `selfhost/native/bootstrap.sh` (G1 == G2, G2 == G3 từng byte; G2 đạt 25/25 `check_gen` và 203/203 `errcmp`). Xem mục giai đoạn 5 |
+| 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Xong: `selfhost/native/bootstrap.sh` (G1 == G2, G2 == G3 từng byte; G2 đạt 44/44 `check_gen` và 236/236 `errcmp`). Xem mục giai đoạn 5 |
 
 ## Giai đoạn 2: bộ phân tích cú pháp và AST
 
@@ -131,7 +131,7 @@ Thông điệp: parser tự host (`parser/parser.veldanava`) in đúng thông b�
 
 Số liệu trên đo lại khi cập nhật tài liệu (2026-12-21) với `build/veldanc` của repo và G2 từ `bootstrap.sh`.
 
-Trạng thái: giai đoạn 4 hoàn thành theo bộ đối chiếu trên (`check_gen` 25/25, `errcmp` 203/203).
+Trạng thái: giai đoạn 4 hoàn thành theo bộ đối chiếu trên (`check_gen` 44/44, `errcmp` 236/236).
 Phạm vi chưa được đối chiếu là các đường C++ không có trong `tests/` và không nằm trong các probe đã kiểm.
 
 Ghi chú:
@@ -140,3 +140,13 @@ Ghi chú:
 - Ownership và typechecker dùng chung vùng bộ nhớ (`NO_*`, `HO_*` và `TXA` gối nhau). Thứ tự chạy phải
   là ownership trước, rồi mới `tc_text_init`; `cg_main` đã làm đúng thứ tự này.
 - `cg_main` và `build_gen.py` nằm trong `native/`; tệp ghép ra ngoài repo (`/tmp/gen`).
+
+## Giai đoạn phát triển Selfhost: việc còn lại
+
+Bootstrap đã đạt (G1 == G2 == G3, `check_gen` 44/44, `errcmp` bad 0). Các việc tiếp theo, theo thứ tự ưu tiên:
+
+1. Nạp module người dùng (`Incorporate <tên>` với `modules/<tên>.veldanava` không đi kèm repo) trong G2, khớp C++.
+2. Đưa `cataclysm_of_fatality` (panic) vào tự host, khớp C++ (`native_codegen.cpp`, nhánh `cataclysm_of_fatality`).
+3. Đối chiếu typechecker và ownership bằng bộ riêng, hiện chỉ kiểm gián tiếp qua `errcmp`.
+4. Driver `cg_main` in thông báo lỗi như C++ (hiện chỉ trả mã thoát).
+5. Đặt quyền 0755 cho ELF do G2 ghi, thay vì nhờ `bootstrap.sh` chmod.
