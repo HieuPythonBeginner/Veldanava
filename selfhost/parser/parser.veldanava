@@ -201,6 +201,8 @@ establish origin_integer32 NVB = 14676824;
 establish origin_integer32 NIB = 14876824;
 // Dòng của mỗi token (TMAX ô, tại TLB): lex_all ghi, mkbin/cầu nối đọc. Ngay sau vùng typechecker cũ.
 establish origin_integer32 TLB = 15085080;
+// Cột bắt đầu của mỗi token thật (TMAX ô, tại TCL = TLB + TMAX): lex_all ghi (giống C++ Token.col).
+establish origin_integer32 TCL = 15285080;
 establish origin_integer32 tacur = 0;
 establish origin_integer32 tyoff = 0;
 
@@ -546,6 +548,13 @@ Omniversal_Providence invoke lex_all(src: inscription, n: origin_integer32, m: s
         *(m + 4 * ntk + 2) = hs0;
         *(m + 4 * ntk + 3) = he0;
         *(m + TLB + ntk) = tline;
+        // Cột bắt đầu token (sc = cột 1-based lúc bắt đầu token, như start_col_ của C++). Token ảo: cột phát (hh).
+        verdict t == 0 alternity t == 82 alternity t == 83:
+            *(m + TCL + ntk) = col;
+        ;
+        verdict t != 0 conjunction t != 82 conjunction t != 83:
+            *(m + TCL + ntk) = sc;
+        ;
         ntk = ntk + 1;
         verdict t == 0:
             stop = 1;
@@ -1566,10 +1575,6 @@ Omniversal_Providence invoke pc_tokmsg(m: spatial_link_core_to origin_integer32,
     ;
     establish origin_integer32 a = *(m + 4 * t + 2);
     establish origin_integer32 b = *(m + 4 * t + 3);
-    establish origin_integer32 ls = a;
-    endure ls > 0 conjunction chain<->rune_at(src, ls - 1) != 10:
-        ls = ls - 1;
-    ;
     establish inscription what = "token";
     verdict k == TK_StringLit:
         what = chain<->rune_fusion("'", chain<->rune_fusion(pc_lex(src, a + 1, b - 1), "'"));
@@ -1580,20 +1585,8 @@ Omniversal_Providence invoke pc_tokmsg(m: spatial_link_core_to origin_integer32,
     verdict k != TK_StringLit conjunction k != TK_CharLit conjunction k != TK_Indent conjunction k != TK_Dedent:
         what = chain<->rune_fusion("'", chain<->rune_fusion(pc_lex(src, a, b), "'"));
     ;
-    establish origin_integer32 pcol = a - ls + 1;
-    // C++ (lexer): sau Dedent đầu dòng, bộ đếm cột bắt đầu lại từ 0 (thụt lề không được tính),
-    // nên token thật đầu tiên của dòng có cột 1 và các token sau tính từ đó.
-    establish origin_integer32 r0 = t;
-    endure r0 > 0 conjunction *(m + TLB + r0 - 1) == *(m + TLB + t):
-        r0 = r0 - 1;
-    ;
-    establish origin_integer32 rr = r0;
-    endure rr < t conjunction *(m + 4 * rr) == 83:
-        rr = rr + 1;
-    ;
-    verdict rr > r0:
-        pcol = a - *(m + 4 * rr + 2) + 1;
-    ;
+    // Cột của token thật: lưu lúc quét (TCL, = start_col_ của C++). Token ảo: cột phát (slot 1).
+    establish origin_integer32 pcol = *(m + TCL + t);
     verdict k == TK_Indent alternity k == TK_Dedent:
         pcol = *(m + 4 * t + 1);
     ;
@@ -4963,7 +4956,12 @@ Omniversal_Providence invoke sv_expr(m: spatial_link_core_to origin_integer32, e
                 sv_kids_expr(m, e);
             ;
             verdict k == NK_FuncCall:
-                sv_kids_expr(m, e);
+                // C++ validate_expression: receiver trước, rồi kiểm tên hàm, rồi đến đối số.
+                establish origin_integer32 a0 = nget(m, e, 5);
+                verdict nget(m, e, 1) == 1 conjunction a0 != 0 - 1:
+                    sv_expr(m, a0);
+                    a0 = nget(m, a0, 7);
+                ;
                 // Hàm dựng sẵn cũng phải được cấp phép bằng 'name();' trong Sanction (không bypass).
                 establish origin_integer32 eff = nget(m, e, 2);
                 verdict nget(m, e, 3) != 0:
@@ -4977,6 +4975,10 @@ Omniversal_Providence invoke sv_expr(m: spatial_link_core_to origin_integer32, e
                     verdict nget(m, e, 3) == 0:
                         sv_fail(10, nget(m, e, 4) + nget(m, e, 10));
                     ;
+                ;
+                endure a0 != 0 - 1:
+                    sv_expr(m, a0);
+                    a0 = nget(m, a0, 7);
                 ;
             ;
         ;
@@ -5260,7 +5262,7 @@ Omniversal_Providence invoke main() -> origin_integer32:
         deliverance 1;
     ;
     // Cấp theo BYTE: vùng i32 cần tới TA + TAMAX ô (xem bố cục ở trên).
-    establish spatial_link_core_to origin_integer32 m = bare_genesis((TLB + TMAX + 64) * 4);  // = (TC_END + 64) * 4 của cg_main; TLB/NIB/NVB nằm trên TA+TAMAX
+    establish spatial_link_core_to origin_integer32 m = bare_genesis((TCL + TMAX + 64) * 4);  // = (TC_END + 64) * 4 của cg_main; TLB/TCL/NIB/NVB nằm trên TA+TAMAX
     establish origin_integer32 lx = lex_all(src, n, m);
     verdict lx < 0:
         pc_report(m, src);
