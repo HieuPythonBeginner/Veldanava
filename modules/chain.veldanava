@@ -9,6 +9,7 @@ Sanction:
     Sanc_invoke chain<->concordance();
     Sanc_invoke chain<->rune_fusion();
     Sanc_invoke chain<->rune_at();
+    Sanc_invoke chain<->rune_from();
     Sanc_invoke chain<->seek_rune();
     Sanc_invoke chain<->fragment();
     Sanc_invoke chain<->cardinality();
@@ -32,6 +33,10 @@ realm chain:
 
     Omniversal_Providence proclaim invoke rune_at(s: inscription, idx: origin_integer32) -> origin_integer32:
         deliverance 0;
+    ;
+
+    Omniversal_Providence proclaim invoke rune_from(code: origin_integer32) -> inscription:
+        deliverance "";
     ;
 
     Omniversal_Providence proclaim invoke rune_fusion(a: inscription, b: inscription) -> inscription:

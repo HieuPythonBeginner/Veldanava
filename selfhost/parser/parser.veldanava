@@ -59,6 +59,10 @@ Sanction:
     Sanc_invoke pc_lex();
     Sanc_invoke pc_tokmsg();
     Sanc_invoke pc_report();
+    Sanc_invoke diag_out();
+    Sanc_invoke tc_chr();
+    chain<->rune_from();
+    revelation<->reveal_fault();
     chain<->rune_fusion();
     Sanc_invoke tty();
     Sanc_invoke thh();
@@ -198,6 +202,8 @@ establish origin_integer32 NVB = 14676824;
 establish origin_integer32 NIB = 14876824;
 // Dòng của mỗi token (TMAX ô, tại TLB): lex_all ghi, mkbin/cầu nối đọc. Ngay sau vùng typechecker cũ.
 establish origin_integer32 TLB = 15085080;
+// Cột bắt đầu của mỗi token thật (TMAX ô, tại TCL = TLB + TMAX): lex_all ghi (giống C++ Token.col).
+establish origin_integer32 TCL = 15285080;
 establish origin_integer32 tacur = 0;
 establish origin_integer32 tyoff = 0;
 
@@ -208,6 +214,17 @@ establish origin_integer32 nkw = 0;
 establish origin_integer32 perr = 0;
 establish origin_integer32 perr_tok = 0;
 establish origin_integer32 perr_id = 0;
+// Đầu ra thông báo lỗi: diag_stderr = 0 -> stdout (như revelation, các driver thử nghiệm);
+// diag_stderr = 1 -> stderr có xuống dòng (cg_main, như C++ std::cerr). Đặt bởi cg_main.
+establish origin_integer32 diag_stderr = 0;
+Omniversal_Providence invoke diag_out(s: inscription):
+    verdict diag_stderr == 1:
+        revelation<->reveal_fault(chain<->rune_fusion(s, tc_chr(10)));
+    ;
+    verdict diag_stderr == 0:
+        revelation(s);
+    ;
+;
 establish origin_integer32 god = 0;
 establish origin_integer32 basic = 0;
 establish origin_integer32 sovereign = 0;
@@ -224,6 +241,8 @@ establish origin_integer32 GR_PROT = 0;
 establish origin_integer32 GR_PUB = 0;
 establish origin_integer32 GR_OPS = 0;     // Primordial_Actuation: mọi toán tử
 establish origin_integer32 TY_USED = 0;    // bit k: kiểu nguyên thủy thứ k đã dùng
+establish origin_integer32[] TY_ORD = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];   // thứ tự lần đầu dùng (C++ used_types_)
+establish origin_integer32 TY_NORD = 0;
 establish origin_integer32 TY_GRANT = 0;   // bit k: kiểu thứ k đã được Sanction cấp phép
 establish origin_integer32 TY_ALLG = 0;    // Existential_Archetype: mọi kiểu
 establish origin_integer32 VK_USED = 0;   // bit: 1 establish, 2 immutable, 4 vessel_of_creation đã dùng
@@ -489,7 +508,14 @@ Omniversal_Providence invoke lex_all(src: inscription, n: origin_integer32, m: s
         establish origin_integer32 he0 = pos;
         // Chỉ thị và token lỗi: lexeme là từ, dòng là dòng của '#' (không phải dòng sau khi bỏ qua).
         establish origin_integer32 tline = line;
-        verdict t == 1 alternity t == 70 alternity t == 71:
+        // Lỗi chỉ thị (bắt đầu bằng '#'): lexeme là từ chỉ thị (dend). Ký tự lạ thường (t == 1): lexeme là ký tự đó.
+        verdict t == 1:
+            verdict chain<->rune_at(src, hs0) == 35:
+                he0 = dend;
+                tline = tl;
+            ;
+        ;
+        verdict t == 70 alternity t == 71:
             he0 = dend;
             tline = tl;
         ;
@@ -530,6 +556,13 @@ Omniversal_Providence invoke lex_all(src: inscription, n: origin_integer32, m: s
         *(m + 4 * ntk + 2) = hs0;
         *(m + 4 * ntk + 3) = he0;
         *(m + TLB + ntk) = tline;
+        // Cột bắt đầu token (sc = cột 1-based lúc bắt đầu token, như start_col_ của C++). Token ảo: cột phát (hh).
+        verdict t == 0 alternity t == 82 alternity t == 83:
+            *(m + TCL + ntk) = col;
+        ;
+        verdict t != 0 conjunction t != 82 conjunction t != 83:
+            *(m + TCL + ntk) = sc;
+        ;
         ntk = ntk + 1;
         verdict t == 0:
             stop = 1;
@@ -1520,7 +1553,7 @@ Omniversal_Providence invoke pc_chr(c: origin_integer32) -> inscription:
     verdict c == 126:
         deliverance "~";
     ;
-    deliverance "";
+    deliverance chain<->rune_from(c);
 ;
 
 Omniversal_Providence invoke pc_num(n: origin_integer32) -> inscription:
@@ -1550,10 +1583,6 @@ Omniversal_Providence invoke pc_tokmsg(m: spatial_link_core_to origin_integer32,
     ;
     establish origin_integer32 a = *(m + 4 * t + 2);
     establish origin_integer32 b = *(m + 4 * t + 3);
-    establish origin_integer32 ls = a;
-    endure ls > 0 conjunction chain<->rune_at(src, ls - 1) != 10:
-        ls = ls - 1;
-    ;
     establish inscription what = "token";
     verdict k == TK_StringLit:
         what = chain<->rune_fusion("'", chain<->rune_fusion(pc_lex(src, a + 1, b - 1), "'"));
@@ -1564,7 +1593,8 @@ Omniversal_Providence invoke pc_tokmsg(m: spatial_link_core_to origin_integer32,
     verdict k != TK_StringLit conjunction k != TK_CharLit conjunction k != TK_Indent conjunction k != TK_Dedent:
         what = chain<->rune_fusion("'", chain<->rune_fusion(pc_lex(src, a, b), "'"));
     ;
-    establish origin_integer32 pcol = a - ls + 1;
+    // Cột của token thật: lưu lúc quét (TCL, = start_col_ của C++). Token ảo: cột phát (slot 1).
+    establish origin_integer32 pcol = *(m + TCL + t);
     verdict k == TK_Indent alternity k == TK_Dedent:
         pcol = *(m + 4 * t + 1);
     ;
@@ -1606,127 +1636,138 @@ Omniversal_Providence invoke pc_msg_vis(m: spatial_link_core_to origin_integer32
     deliverance chain<->rune_fusion(sv, "': ghi Genesis_Imperium (private), Celestial_Innheritance (protected) hoặc Omniversal_Providence (public) ngay trước khai báo");
 ;
 
+// Chế độ module: lỗi phân tích của module người dùng in như C++ "Module load error: <msg>" (không có tiền tố PARSE).
+establish origin_integer32 pc_modmode = 0;
+Omniversal_Providence invoke pc_out(s: inscription):
+    verdict pc_modmode == 1:
+        diag_out(chain<->rune_fusion("Module load error: ", chain<->fragment(s, 14)));
+    ;
+    verdict pc_modmode == 0:
+        diag_out(s);
+    ;
+;
+
 Omniversal_Providence invoke pc_report(m: spatial_link_core_to origin_integer32, src: inscription):
     verdict perr == 4:
-        revelation("[PARSE ERROR] vượt giới hạn kích thước parser");
+        pc_out("[PARSE ERROR] vượt giới hạn kích thước parser");
     ;
     verdict perr == 5:
-        revelation(chain<->rune_fusion("[PARSE ERROR] Inconsistent indentation at line ", pc_num(perr_tok)));
+        pc_out(chain<->rune_fusion("[PARSE ERROR] Inconsistent indentation at line ", pc_num(perr_tok)));
     ;
     verdict perr == 2:
         verdict perr_id == 0:
-            revelation(chain<->rune_fusion("[PARSE ERROR] ", pc_tokmsg(m, src, perr_tok)));
+            pc_out(chain<->rune_fusion("[PARSE ERROR] ", pc_tokmsg(m, src, perr_tok)));
         ;
         verdict perr_id == 1:
-            revelation("[PARSE ERROR] [Veldanava] thiếu #Beginning_Eden: viết '#Beginning_Eden' ngay sau '#Pre_Descent Primordial_Regalia' trước khi dùng Sanction, toán tử, từ khóa hay thứ khác");
+            pc_out("[PARSE ERROR] [Veldanava] thiếu #Beginning_Eden: viết '#Beginning_Eden' ngay sau '#Pre_Descent Primordial_Regalia' trước khi dùng Sanction, toán tử, từ khóa hay thứ khác");
         ;
         verdict perr_id == 2:
-            revelation("[PARSE ERROR] [Veldanava] '#Beginning_Eden' cần chế độ thần: viết '#Pre_Descent Primordial_Regalia' trước đó");
+            pc_out("[PARSE ERROR] [Veldanava] '#Beginning_Eden' cần chế độ thần: viết '#Pre_Descent Primordial_Regalia' trước đó");
         ;
         verdict perr_id == 4:
-            revelation("[PARSE ERROR] 'Initialize_Heaven' cần chế độ tối cao: viết '@star_king' trước khai báo hàm");
+            pc_out("[PARSE ERROR] 'Initialize_Heaven' cần chế độ tối cao: viết '@star_king' trước khai báo hàm");
         ;
         verdict perr_id == 37:
-            revelation("[PARSE ERROR] 'Initialize_Heaven' cần ít nhất một biến '@dragonoid' được khai báo trước đó");
+            pc_out("[PARSE ERROR] 'Initialize_Heaven' cần ít nhất một biến '@dragonoid' được khai báo trước đó");
         ;
         verdict perr_id == 5:
-            revelation(pc_msg_miss(m, src, "invoke"));
+            pc_out(pc_msg_miss(m, src, "invoke"));
         ;
         verdict perr_id == 12:
-            revelation(pc_msg_miss(m, src, "genus"));
+            pc_out(pc_msg_miss(m, src, "genus"));
         ;
         verdict perr_id == 13:
-            revelation(pc_msg_miss(m, src, "composaggregate"));
+            pc_out(pc_msg_miss(m, src, "composaggregate"));
         ;
         verdict perr_id == 6:
-            revelation(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' khai báo trùng trong Sanction: chỉ khai báo một lần")));
+            pc_out(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' khai báo trùng trong Sanction: chỉ khai báo một lần")));
         ;
         verdict perr_id == 14:
-            revelation(pc_msg_dup(m, src, "invoke"));
+            pc_out(pc_msg_dup(m, src, "invoke"));
         ;
         verdict perr_id == 15:
-            revelation(pc_msg_dup(m, src, "genus"));
+            pc_out(pc_msg_dup(m, src, "genus"));
         ;
         verdict perr_id == 16:
-            revelation(pc_msg_dup(m, src, "composaggregate"));
+            pc_out(pc_msg_dup(m, src, "composaggregate"));
         ;
         verdict perr_id == 7:
-            revelation("[PARSE ERROR] missing ';' to close this verdict branch: every verdict/elif/otherwise branch must end with ';' at the same indentation as its header");
+            pc_out("[PARSE ERROR] missing ';' to close this verdict branch: every verdict/elif/otherwise branch must end with ';' at the same indentation as its header");
         ;
         verdict perr_id == 8:
-            revelation("[PARSE ERROR] missing ';' to close this fate/recognition branch: every branch must end with ';' at the same indentation as its header");
+            pc_out("[PARSE ERROR] missing ';' to close this fate/recognition branch: every branch must end with ';' at the same indentation as its header");
         ;
         verdict perr_id == 36:
-            revelation(chain<->rune_fusion("[PARSE ERROR] tiền tố 'genesis' đã bỏ tại dòng ", chain<->rune_fusion(pc_num(*(m + TLB + perr_tok)), chain<->rune_fusion(": viết trần '", chain<->rune_fusion(pc_tokname(m, src, perr_tok + 1), "' và khai báo nó trong khối Genesis:")))));
+            pc_out(chain<->rune_fusion("[PARSE ERROR] tiền tố 'genesis' đã bỏ tại dòng ", chain<->rune_fusion(pc_num(*(m + TLB + perr_tok)), chain<->rune_fusion(": viết trần '", chain<->rune_fusion(pc_tokname(m, src, perr_tok + 1), "' và khai báo nó trong khối Genesis:")))));
         ;
         verdict perr_id == 9:
             establish inscription k9 = pc_tokname(m, src, perr_tok);
-            revelation(chain<->rune_fusion("[PARSE ERROR] keyword '", chain<->rune_fusion(k9, chain<->rune_fusion("' chưa được khai báo: thêm '", chain<->rune_fusion(k9, ";' vào khối Genesis: (hoặc @star_king)")))));
+            pc_out(chain<->rune_fusion("[PARSE ERROR] keyword '", chain<->rune_fusion(k9, chain<->rune_fusion("' chưa được khai báo: thêm '", chain<->rune_fusion(k9, ";' vào khối Genesis: (hoặc @star_king)")))));
         ;
         verdict perr_id == 10:
             establish inscription k10 = pc_tokname(m, src, perr_tok);
-            revelation(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(k10, chain<->rune_fusion("()' is a builtin operator, not a language keyword. Use Sanction: ", chain<->rune_fusion(k10, "(); instead")))));
+            pc_out(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(k10, chain<->rune_fusion("()' is a builtin operator, not a language keyword. Use Sanction: ", chain<->rune_fusion(k10, "(); instead")))));
         ;
         verdict perr_id == 11:
             establish inscription k11 = pc_tokname(m, src, perr_tok);
-            revelation(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(k11, chain<->rune_fusion("' is a language keyword, not a builtin operator. Use Genesis: ", chain<->rune_fusion(k11, "; instead")))));
+            pc_out(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(k11, chain<->rune_fusion("' is a language keyword, not a builtin operator. Use Genesis: ", chain<->rune_fusion(k11, "; instead")))));
         ;
         verdict perr_id == 19:
-            revelation(pc_msg_vis(m, src, "invoke"));
+            pc_out(pc_msg_vis(m, src, "invoke"));
         ;
         verdict perr_id == 20:
-            revelation(pc_msg_vis(m, src, "genus"));
+            pc_out(pc_msg_vis(m, src, "genus"));
         ;
         verdict perr_id == 21:
-            revelation(pc_msg_vis(m, src, "composaggregate"));
+            pc_out(pc_msg_vis(m, src, "composaggregate"));
         ;
         verdict perr_id == 18:
-            revelation(pc_msg_vis(m, src, "establish"));
+            pc_out(pc_msg_vis(m, src, "establish"));
         ;
         verdict perr_id == 25:
-            revelation("[PARSE ERROR] parse_incorporate: expected module identifier");
+            pc_out("[PARSE ERROR] parse_incorporate: expected module identifier");
         ;
         verdict perr_id == 26:
-            revelation("[PARSE ERROR] parse_incorporate: expected symbol after 'only'");
+            pc_out("[PARSE ERROR] parse_incorporate: expected symbol after 'only'");
         ;
         verdict perr_id == 27:
-            revelation("[PARSE ERROR] parse_incorporate: expected symbol after ','");
+            pc_out("[PARSE ERROR] parse_incorporate: expected symbol after ','");
         ;
         verdict perr_id == 28:
-            revelation("[PARSE ERROR] parse_incorporate: expected ';'");
+            pc_out("[PARSE ERROR] parse_incorporate: expected ';'");
         ;
         verdict perr_id == 29:
-            revelation("[PARSE ERROR] expected identifier in Sanction block");
+            pc_out("[PARSE ERROR] expected identifier in Sanction block");
         ;
         verdict perr_id == 30:
-            revelation(chain<->rune_fusion("[PARSE ERROR] recognition: mẫu '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' không hợp lệ (dùng existent, void, fulfilled, breached hoặc baseline)")));
+            pc_out(chain<->rune_fusion("[PARSE ERROR] recognition: mẫu '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' không hợp lệ (dùng existent, void, fulfilled, breached hoặc baseline)")));
         ;
         verdict perr_id == 31:
-            revelation("[PARSE ERROR] parse_namespace: expected ident");
+            pc_out("[PARSE ERROR] parse_namespace: expected ident");
         ;
         verdict perr_id == 32:
-            revelation("[PARSE ERROR] parse_namespace: expected colon");
+            pc_out("[PARSE ERROR] parse_namespace: expected colon");
         ;
         verdict perr_id == 33:
-            revelation("[PARSE ERROR] parse_namespace: expected indent");
+            pc_out("[PARSE ERROR] parse_namespace: expected indent");
         ;
         verdict perr_id == 34:
-            revelation("[PARSE ERROR] parse_namespace: expected semi");
+            pc_out("[PARSE ERROR] parse_namespace: expected semi");
         ;
         verdict perr_id == 35:
-            revelation("[PARSE ERROR] genesis_declaration(func): expected ident");
+            pc_out("[PARSE ERROR] genesis_declaration(func): expected ident");
         ;
         verdict perr_id == 24:
-            revelation("[PARSE ERROR] [Veldanava] '#Pre_Descent' thiếu 'Primordial_Regalia': viết '#Pre_Descent Primordial_Regalia' (chế độ thần là bắt buộc)");
+            pc_out("[PARSE ERROR] [Veldanava] '#Pre_Descent' thiếu 'Primordial_Regalia': viết '#Pre_Descent Primordial_Regalia' (chế độ thần là bắt buộc)");
         ;
         verdict perr_id == 22:
-            revelation("[PARSE ERROR] 'verdict (' không hợp lệ: viết 'verdict cond:' không có ngoặc bao quanh điều kiện");
+            pc_out("[PARSE ERROR] 'verdict (' không hợp lệ: viết 'verdict cond:' không có ngoặc bao quanh điều kiện");
         ;
         verdict perr_id == 23:
-            revelation("[PARSE ERROR] 'elif (' không hợp lệ: viết 'elif cond:' không có ngoặc bao quanh điều kiện");
+            pc_out("[PARSE ERROR] 'elif (' không hợp lệ: viết 'elif cond:' không có ngoặc bao quanh điều kiện");
         ;
         verdict perr_id == 17:
-            revelation(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' is not a recognized language keyword")));
+            pc_out(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' is not a recognized language keyword")));
         ;
     ;
 ;
@@ -1788,6 +1829,8 @@ Omniversal_Providence invoke tyb_use(t: origin_integer32):
     establish origin_integer32 k = tyb_idx(t);
     verdict k >= 0:
         verdict tyb_has(TY_USED, k) == 0:
+            TY_ORD[TY_NORD] = k;
+            TY_NORD = TY_NORD + 1;
             TY_USED = TY_USED + tyb_pw(k);
         ;
     ;
@@ -2523,8 +2566,10 @@ Omniversal_Providence invoke p_fstring(src: inscription, m: spatial_link_core_to
     // Token hiện tại là FStringLit (chưa tiêu thụ). Nội dung nằm sau 'f"' và trước '"' cuối.
     establish origin_integer32 cs = *(m + 4 * tp + 2) + 2;
     establish origin_integer32 ce = *(m + 4 * tp + 3) - 1;
+    establish origin_integer32 fst = *(m + 4 * tp + 2);   // vị trí nguồn của f-string (cho thông báo Sanction)
     tp = tp + 1;
     establish origin_integer32 call = mk(m, NK_FuncCall, 0, hlit("rune_fusion"));
+    nset(m, call, 10, fst);   // ô 10: vị trí nguồn cho thông báo Sanction (ô 4 là tên, giữ 0)
     establish origin_integer32 i = cs;
     endure i < ce:
         establish origin_integer32 brace = i;
@@ -4375,6 +4420,7 @@ establish origin_integer32 sv_gen = 0;
 establish origin_integer32 sv_str = 0;
 establish origin_integer32 sv_bad = 0;
 establish origin_integer32 sv_nsh = 0;   // băm tên realm đang kiểm (sv_decl)
+establish origin_integer32 sv_hv2 = 0;   // băm tên realm của lỗi khai báo trong realm (sv_why 11)
 // Lý do lỗi đầu tiên (sv_why) và giá trị kèm theo (sv_hv: băm tên, hoặc mã phạm vi/kiểu/loại biến).
 // 1 toán tử, 2 gọi hàm chưa cấp phép, 3 khai báo hàm, 4 genus, 5 phạm vi, 6 kiểu, 7 composaggregate, 8 loại biến.
 establish origin_integer32 sv_why = 0;
@@ -4452,13 +4498,13 @@ Omniversal_Providence invoke sv_tyname(k: origin_integer32) -> inscription:
         deliverance "judgment";
     ;
     verdict k == 7:
-        deliverance "inscription";
+        deliverance "nihility";
     ;
     verdict k == 8:
-        deliverance "rune";
+        deliverance "inscription";
     ;
     verdict k == 9:
-        deliverance "nihility";
+        deliverance "rune";
     ;
     deliverance "?";
 ;
@@ -4523,9 +4569,25 @@ Omniversal_Providence invoke sv_msg(m: spatial_link_core_to origin_integer32, sr
         establish inscription n2 = sv_nametext(m, src, sv_hv);
         deliverance sv_cat(sv_cat(sv_cat(sv_cat(sv_cat("function '", n2), "' is not sanctioned; add 'Sanc_invoke "), n2), "();' (hàm người dùng khai báo) hoặc '"), sv_cat(n2, "();' (hàm dựng sẵn) to Sanction:"));
     ;
+    verdict sv_why == 10:
+        establish inscription n10 = pc_lex(src, sv_hv, sv_hv + tok_len_at(m, sv_hv));
+        // Nút f-string được hạ thành lời gọi rune_fusion (C++ cũng báo 'rune_fusion').
+        verdict chain<->rune_at(src, sv_hv) == 102 conjunction chain<->rune_at(src, sv_hv + 1) == 34:
+            n10 = "rune_fusion";
+        ;
+        verdict chain<->rune_at(src, sv_hv) == 102 conjunction chain<->rune_at(src, sv_hv + 1) == 39:
+            n10 = "rune_fusion";
+        ;
+        deliverance sv_cat(sv_cat(sv_cat(sv_cat(sv_cat("function '", n10), "' is not sanctioned; add 'Sanc_invoke "), n10), "();' (hàm người dùng khai báo) hoặc '"), sv_cat(n10, "();' (hàm dựng sẵn) to Sanction:"));
+    ;
     verdict sv_why == 3:
         establish inscription n3 = sv_nametext(m, src, sv_hv);
         deliverance sv_cat(sv_cat(sv_cat("function '", n3), "' is declared but not sanctioned; add 'Sanc_invoke "), sv_cat(n3, "();' to Sanction:"));
+    ;
+    verdict sv_why == 11:
+        establish inscription n11 = sv_nametext(m, src, sv_hv);
+        establish inscription r11 = sv_nametext(m, src, sv_hv2);
+        deliverance sv_cat(sv_cat(sv_cat(sv_cat(sv_cat("function '", r11), "<->"), n11), "' is declared but not sanctioned; add 'Sanc_invoke "), sv_cat(sv_cat(sv_cat(r11, "<->"), n11), "();' to Sanction:"));
     ;
     verdict sv_why == 4:
         establish inscription n4 = sv_nametext(m, src, sv_hv);
@@ -4902,14 +4964,29 @@ Omniversal_Providence invoke sv_expr(m: spatial_link_core_to origin_integer32, e
                 sv_kids_expr(m, e);
             ;
             verdict k == NK_FuncCall:
-                sv_kids_expr(m, e);
+                // C++ validate_expression: receiver trước, rồi kiểm tên hàm, rồi đến đối số.
+                establish origin_integer32 a0 = nget(m, e, 5);
+                verdict nget(m, e, 1) == 1 conjunction a0 != 0 - 1:
+                    sv_expr(m, a0);
+                    a0 = nget(m, a0, 7);
+                ;
                 // Hàm dựng sẵn cũng phải được cấp phép bằng 'name();' trong Sanction (không bypass).
                 establish origin_integer32 eff = nget(m, e, 2);
                 verdict nget(m, e, 3) != 0:
                     eff = nget(m, e, 3);
                 ;
                 verdict sv_callok(m, eff) == 0:
-                    sv_fail(2, eff);
+                    // Lời gọi đủ điều kiện: tên băm; lời gọi thường: lấy tên từ vị trí trong nguồn (nget(m, e, 4)).
+                    verdict nget(m, e, 3) != 0:
+                        sv_fail(2, eff);
+                    ;
+                    verdict nget(m, e, 3) == 0:
+                        sv_fail(10, nget(m, e, 4) + nget(m, e, 10));
+                    ;
+                ;
+                endure a0 != 0 - 1:
+                    sv_expr(m, a0);
+                    a0 = nget(m, a0, 7);
                 ;
             ;
         ;
@@ -5038,8 +5115,15 @@ Omniversal_Providence invoke sv_decl(m: spatial_link_core_to origin_integer32, n
                         fok = 1;
                     ;
                 ;
-                verdict fok == 0:
+                verdict fok == 0 conjunction inrealm == 0:
                     sv_fail(3, nget(m, nd, 2));
+                ;
+                // Hàm trong realm: báo 'ns<->f' như C++ (sv_why 11: sv_hv = băm f, sv_hv2 = băm ns).
+                verdict fok == 0 conjunction inrealm == 1:
+                    verdict sv_bad == 0:
+                        sv_hv2 = sv_nsh;
+                    ;
+                    sv_fail(11, nget(m, nd, 2));
                 ;
                 sv_decl_kids(m, nd, inrealm);
             ;
@@ -5131,10 +5215,11 @@ Omniversal_Providence invoke ty_license_ok() -> origin_integer32:
     verdict TY_ALLG == 1:
         deliverance 1;
     ;
+    // Báo kiểu chưa cấp phép đầu tiên theo thứ tự xuất hiện trong nguồn (như C++).
     establish origin_integer32 k = 0;
-    endure k < 10:
-        verdict tyb_has(TY_USED, k) == 1 conjunction tyb_has(TY_GRANT, k) == 0:
-            sv_fail(6, k);
+    endure k < TY_NORD:
+        verdict tyb_has(TY_GRANT, TY_ORD[k]) == 0:
+            sv_fail(6, TY_ORD[k]);
             deliverance 0;
         ;
         k = k + 1;
@@ -5185,7 +5270,7 @@ Omniversal_Providence invoke main() -> origin_integer32:
         deliverance 1;
     ;
     // Cấp theo BYTE: vùng i32 cần tới TA + TAMAX ô (xem bố cục ở trên).
-    establish spatial_link_core_to origin_integer32 m = bare_genesis((TLB + TMAX + 64) * 4);  // = (TC_END + 64) * 4 của cg_main; TLB/NIB/NVB nằm trên TA+TAMAX
+    establish spatial_link_core_to origin_integer32 m = bare_genesis((TCL + TMAX + 64) * 4);  // = (TC_END + 64) * 4 của cg_main; TLB/TCL/NIB/NVB nằm trên TA+TAMAX
     establish origin_integer32 lx = lex_all(src, n, m);
     verdict lx < 0:
         pc_report(m, src);

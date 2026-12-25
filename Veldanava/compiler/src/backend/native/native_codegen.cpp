@@ -47,7 +47,7 @@ const std::set<std::string> kModuleBodyFuncs = {
 
 // Thao tác hệ điều hành mà backend dùng. Số hiệu nằm ở một chỗ (sys_nr); đổi hệ điều hành thì đổi bảng này.
 // Hiện chỉ có số hiệu Linux x86-64. Read dùng xor eax,eax (2 byte) như mã cũ, để ELF không đổi.
-enum class Sys : std::int32_t { Read = 0, Write = 1, Open = 2, Close = 3, Lseek = 8, Mmap = 9, Munmap = 11, Exit = 60 };
+enum class Sys : std::int32_t { Read = 0, Write = 1, Open = 2, Close = 3, Lseek = 8, Mmap = 9, Munmap = 11, Chmod = 90, Exit = 60 };
 
 class Asm {
 public:
@@ -431,6 +431,7 @@ public:
         L_die_ = a_.new_label();
         L_str_concat_ = a_.new_label();
         L_int_to_str_ = a_.new_label();
+        L_char_from_ = a_.new_label();
         L_str_index_ = a_.new_label();
         L_cstr_ = a_.new_label();
         L_pack_ = a_.new_label();
@@ -455,6 +456,7 @@ public:
             bss_next_ += static_cast<long>(kBareStackSize);
             bss_next_ = (bss_next_ + 15) & ~15L;
             bare_stack_top_ = bss_next_;
+            static_base_ = bss_next_;  // heap và stack baremetal không tính vào giới hạn biến toàn cục
             a_.bare_write_ = a_.new_label();
             a_.bare_read_ = a_.new_label();
             a_.bare_halt_ = a_.new_label();
@@ -507,6 +509,7 @@ public:
         emit_die();
         emit_str_concat();
         emit_int_to_str();
+        emit_char_from();
         emit_str_index();
         emit_cstr();
         emit_pack();
@@ -580,6 +583,7 @@ private:
          linux_free_head_ = 0;
     int L_print_int_err_ = -1;                                             // in số ra stderr
     long bss_next_ = static_cast<long>(kGlobalsBase);  // đầu vùng trống tiếp theo trong BSS
+    long static_base_ = 0;  // đầu phần BSS được tính vào kMaxStaticBytes (sau vùng heap/stack baremetal)
     int hidden_id_ = 0;
     std::string cur_ret_;
     // FFI (extern/foreign): hàm C gọi qua GOT. slot = chỉ số GOT, cấp khi gọi lần đầu.
@@ -610,7 +614,7 @@ private:
     std::set<std::string> ret_len_busy_;
     int cur_line_ = 0;
 
-    int L_print_int_ = -1, L_print_uint_ = -1, L_raw_alloc_ = -1, L_raw_free_ = -1, L_die_ = -1, L_str_concat_ = -1, L_int_to_str_ = -1, L_str_index_ = -1, L_cstr_ = -1, L_pack_ = -1, L_write_all_ = -1, L_read_line_ = -1;
+    int L_print_int_ = -1, L_print_uint_ = -1, L_raw_alloc_ = -1, L_raw_free_ = -1, L_die_ = -1, L_str_concat_ = -1, L_int_to_str_ = -1, L_char_from_ = -1, L_str_index_ = -1, L_cstr_ = -1, L_pack_ = -1, L_write_all_ = -1, L_read_line_ = -1;
     long entry_off_ = 0;  // BSS: rsp lúc vào _start (argc ở [rsp], argv ở [rsp+8...])
     std::map<std::string, ClassInfo> classes_;
     bool allow64_ = false;  // cho phép index_addr trên mảng i64 (chỉ đọc/ghi đơn giản đặt cờ này)
@@ -654,7 +658,7 @@ private:
         }
     }
     void check_static_bytes(ast::Node* at) {
-        if (bss_next_ > kMaxStaticBytes) {
+        if (bss_next_ - static_base_ > kMaxStaticBytes) {
             fail(at, "tổng biến toàn cục và mảng toàn cục vượt " + std::to_string(kMaxStaticBytes) +
                          " byte khi biên dịch native");
         }
@@ -2934,7 +2938,7 @@ private:
         static const std::map<std::string, std::string> pub_to_internal = {
             {"chain<->cardinality", "str_len"}, {"chain<->rune_fusion", "str_concat"},
             {"chain<->concordance", "str_eq"}, {"chain<->fragment", "substr"},
-            {"chain<->seek_rune", "index_of"}, {"chain<->rune_at", "char_at"},
+            {"chain<->seek_rune", "index_of"}, {"chain<->rune_at", "char_at"}, {"chain<->rune_from", "char_from"},
             {"origin_integer<->to_inscription", "int_to_str"}};
         if (q.rfind("chain<->", 0) != 0 && q != "origin_integer<->to_inscription") return false;
         auto found = pub_to_internal.find(q);
@@ -2949,6 +2953,15 @@ private:
             if (!is_int(t)) fail(c, "'" + q + "' cần số nguyên, nhận '" + t + "'");
             if (t == "origin_integer32") bytes({0x48, 0x63, 0xC0});  // movsxd rax, eax
             a_.call(L_int_to_str_);
+            out = "inscription";
+            return true;
+        }
+        if (nm == "char_from") {
+            need(1);
+            std::string t = expr(c->args[0].get());
+            if (!is_int(t)) fail(c, "'" + q + "' cần số nguyên, nhận '" + t + "'");
+            if (t == "origin_integer32") bytes({0x48, 0x63, 0xC0});  // movsxd rax, eax
+            a_.call(L_char_from_);
             out = "inscription";
             return true;
         }
@@ -3049,11 +3062,13 @@ private:
     bool io_intrinsic(ast::FuncCallNode* c, std::string& out) {
         const std::string nm = c->qualified_name.empty() ? c->name : c->qualified_name;
         if (c->qualified_name.empty() && (funcs_.count(c->name) || externs_.count(c->name))) return false;  // hàm người dùng hoặc extern (FFI) ghi đè intrinsic
-        static const std::set<std::string> names = {"invocation_count", "invocation_arguments", "labs", "revelation<->receive_line", "revelation<->read_archive", "revelation<->inscribe_archive", "revelation<->inscribe_bytes", "revelation<->inscribe_heap"};
+        static const std::set<std::string> names = {"invocation_count", "invocation_arguments", "labs", "revelation<->receive_line", "revelation<->read_archive", "revelation<->inscribe_archive", "revelation<->inscribe_bytes", "revelation<->inscribe_heap",
+                                                      "revelation<->inscribe_executable", "revelation<->reveal_fault"};
         if (!names.count(nm)) return false;
         const bool argv_op = (nm == "invocation_count" || nm == "invocation_arguments");
         const bool file_op = (nm == "revelation<->read_archive" || nm == "revelation<->inscribe_archive" ||
-                              nm == "revelation<->inscribe_bytes" || nm == "revelation<->inscribe_heap");
+                              nm == "revelation<->inscribe_bytes" || nm == "revelation<->inscribe_heap" ||
+                              nm == "revelation<->inscribe_executable");
         const bool reject = target_ == Target::BareMetalX64 && (argv_op || file_op);
         if (reject) {
             fail(c, "'" + nm + "' chưa được hỗ trợ trên " +
@@ -3195,9 +3210,26 @@ private:
             out = "inscription";
             return true;
         }
+        // revelation<->reveal_fault(s): ghi đúng các byte của s ra stderr (fd 2) bằng write, KHÔNG mở/cắt tệp
+        // (để nhiều thông báo liên tiếp không ghi đè nhau khi stderr chuyển hướng vào tệp). Trả 1.
+        if (nm == "revelation<->reveal_fault") {
+            need(1);
+            std::string t0 = expr(c->args[0].get());
+            if (!is_str(t0)) fail(c, "revelation<->reveal_fault cần inscription ở đối số 1, nhận '" + t0 + "'");
+            bytes({0x50, 0x52});                    // push rax (buf); push rdx (len)
+            bytes({0x4C, 0x8B, 0x54, 0x24, 0x08});  // mov r10, [rsp+8] (buf)
+            bytes({0x4C, 0x8B, 0x0C, 0x24});        // mov r9, [rsp]    (len)
+            bytes({0x41, 0xB8, 0x02, 0x00, 0x00, 0x00});  // mov r8d, 2 (stderr)
+            a_.call(L_write_all_);
+            bytes({0x48, 0x83, 0xC4, 0x10});        // add rsp, 16
+            bytes({0xB8, 0x01, 0x00, 0x00, 0x00});  // mov eax, 1
+            out = "origin_integer32";
+            return true;
+        }
         // revelation<->inscribe_archive(path, content) và revelation<->inscribe_bytes(path, arr): trả 1 nếu ghi đủ, 0 nếu lỗi.
         // Ngăn xếp khi vào emit_open_write: [len][buf][plen][paddr].
-        auto emit_open_write = [&]() {
+        // exec: thêm chmod(path, 0755) sau open (C++ write_executable đặt 0755 sau khi ghi). rdi còn nguyên là đường dẫn.
+        auto emit_open_write = [&](bool exec) {
             int bad = a_.new_label(), end = a_.new_label();
             bytes({0x48, 0x8B, 0x74, 0x24, 0x18});  // mov rsi, [rsp+24]
             bytes({0x48, 0x8B, 0x4C, 0x24, 0x10});  // mov rcx, [rsp+16]
@@ -3210,6 +3242,11 @@ private:
             bytes({0x48, 0x85, 0xC0});              // test rax, rax
             a_.jcc(0x88, bad);                      // js
             bytes({0x49, 0x89, 0xC0});              // mov r8, rax (fd)
+            if (exec) {
+                bytes({0xBE, 0xED, 0x01, 0x00, 0x00});  // mov esi, 0755
+                sys_nr(Sys::Chmod);                     // mov eax, 90 (chmod)
+                sys_insn(Sys::Chmod);
+            }
             bytes({0x4C, 0x8B, 0x54, 0x24, 0x08});  // mov r10, [rsp+8] (buf)
             bytes({0x4C, 0x8B, 0x0C, 0x24});        // mov r9, [rsp]    (len)
             a_.call(L_write_all_);
@@ -3233,7 +3270,7 @@ private:
             std::string t1 = expr(c->args[1].get());
             if (!is_str(t1)) fail(c, "revelation<->inscribe_archive cần inscription ở đối số 2, nhận '" + t1 + "'");
             bytes({0x50, 0x52});                    // push rax; push rdx (nội dung)
-            emit_open_write();
+            emit_open_write(false);
             out = "origin_integer32";
             return true;
         }
@@ -3256,7 +3293,33 @@ private:
             bytes({0x48, 0x85, 0xD2});                  // test rdx, rdx
             a_.jcc(0x84, bad17);                        // jz: có phần tử ngoài 0..255 -> không ghi gì
             bytes({0x50, 0x51});                        // push rax (buf); push rcx (len)
-            emit_open_write();
+            emit_open_write(false);
+            a_.jmp(end17);
+            a_.bind(bad17);
+            bytes({0x48, 0x83, 0xC4, 0x10});            // add rsp, 16 (bỏ đường dẫn)
+            bytes({0x31, 0xC0});                        // xor eax, eax
+            a_.bind(end17);
+            out = "origin_integer32";
+            return true;
+        }
+        if (nm == "revelation<->inscribe_executable") {
+            need(2);
+            std::string t0 = expr(c->args[0].get());
+            if (!is_str(t0)) fail(c, "revelation<->inscribe_executable cần inscription ở đối số 1, nhận '" + t0 + "'");
+            bytes({0x50, 0x52});                        // push rax; push rdx (đường dẫn)
+            std::string t1 = expr(c->args[1].get());
+            if (!is_heap(t1)) fail(c, "revelation<->inscribe_executable cần heap ở đối số 2, nhận '" + t1 + "'");
+            bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax (base)
+            bytes({0x48, 0x8B, 0x42, 0x08});            // mov rax, [rdx+8] (hi)
+            bytes({0x48, 0x2B, 0x02});                  // sub rax, [rdx]   (lo)
+            bytes({0x48, 0xC1, 0xE8, 0x02});            // shr rax, 2
+            bytes({0x48, 0x89, 0xC1});                  // mov rcx, rax (số phần tử)
+            a_.call(L_pack_);                           // rax = buf byte, rdx = 1 nếu mọi phần tử 0..255
+            int bad17 = a_.new_label(), end17 = a_.new_label();
+            bytes({0x48, 0x85, 0xD2});                  // test rdx, rdx
+            a_.jcc(0x84, bad17);                        // jz: có phần tử ngoài 0..255 -> không ghi gì
+            bytes({0x50, 0x51});                        // push rax (buf); push rcx (len)
+            emit_open_write(true);
             a_.jmp(end17);
             a_.bind(bad17);
             bytes({0x48, 0x83, 0xC4, 0x10});            // add rsp, 16 (bỏ đường dẫn)
@@ -3277,7 +3340,7 @@ private:
         bytes({0x48, 0x85, 0xD2});                  // test rdx, rdx
         a_.jcc(0x84, bad16);                        // jz: có phần tử ngoài 0..255 -> không ghi gì
         bytes({0x50, 0x51});                        // push rax (buf); push rcx (len)
-        emit_open_write();
+        emit_open_write(false);
         a_.jmp(end);
         a_.bind(bad16);
         bytes({0x48, 0x83, 0xC4, 0x10});            // add rsp, 16
@@ -3970,6 +4033,18 @@ private:
         bytes({0x4C, 0x89, 0xDA});                  // mov rdx, r11
         bytes({0x48, 0x83, 0xC2, 0x20});            // add rdx, 32
         bytes({0x48, 0x29, 0xC2});                  // sub rdx, rax  (độ dài)
+        bytes({0xC3});                              // ret
+    }
+
+    // chain<->rune_from(c): chuỗi một byte có mã là 8 bit thấp của c (ngoài 0..255 lấy modulo 256).
+    void emit_char_from() {
+        a_.bind(L_char_from_);
+        bytes({0x50});                              // push rax (mã)
+        bytes({0xB8, 0x01, 0x00, 0x00, 0x00});      // mov eax, 1
+        a_.call(L_raw_alloc_);                      // rax = bộ đệm 1 byte
+        bytes({0x59});                              // pop rcx (mã)
+        bytes({0x88, 0x08});                        // mov [rax], cl
+        bytes({0xBA, 0x01, 0x00, 0x00, 0x00});      // mov edx, 1 (độ dài)
         bytes({0xC3});                              // ret
     }
 

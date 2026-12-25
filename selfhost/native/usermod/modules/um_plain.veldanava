@@ -1,0 +1,5 @@
+realm um_plain:
+    Omniversal_Providence proclaim invoke add7(a: origin_integer32) -> origin_integer32:
+        deliverance a + 7;
+    ;
+;

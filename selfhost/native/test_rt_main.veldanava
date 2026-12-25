@@ -1,7 +1,13 @@
+// Stub: không có FFI nên cg_exit_flush không sinh byte (khớp Gen::emit_exit_flush rỗng của harness C++).
+Omniversal_Providence invoke cg_exit_flush(m: spatial_link_core_to origin_integer32):
+    establish origin_integer32 z = 0;
+;
+
 Omniversal_Providence invoke main() -> origin_integer32:
     establish spatial_link_core_to origin_integer32 m = bare_genesis((TC_END + 64) * 4);
     tc_text_init(m);
-    cg_runtime(m);
+    cg_runtime_labels(m);
+    cg_runtime_emit(m);
     cg_finish(m);
     establish origin_integer32 total = cg_cb_n;
     establish heap h = genesis_memory(total);

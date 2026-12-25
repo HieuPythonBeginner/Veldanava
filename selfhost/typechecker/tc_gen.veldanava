@@ -1,6 +1,10 @@
 // Mã ASCII -> chuỗi một ký tự. Sinh bởi gen_tables.py: không sửa tay.
-// Mã 34 (") và 92 (\) không có trong tên hay kiểu, nên bỏ qua (trả chuỗi rỗng).
+// Mã ngoài bảng (gồm 34, 92 và byte không ASCII) do chain<->rune_from tạo: đúng một byte như C++.
 Omniversal_Providence invoke tc_chr(c: origin_integer32) -> inscription:
+    verdict c == 10:
+        deliverance "
+";
+    ;
     verdict c == 32:
         deliverance " ";
     ;
@@ -280,7 +284,7 @@ Omniversal_Providence invoke tc_chr(c: origin_integer32) -> inscription:
     verdict c == 126:
         deliverance "~";
     ;
-    deliverance "";
+    deliverance chain<->rune_from(c);
 ;
 
 // Bảng native (g_native_registry). Sinh từ main.cpp bởi gen_tables.py: không sửa tay.
@@ -327,6 +331,8 @@ Omniversal_Providence invoke tc_init_natives(m: spatial_link_core_to origin_inte
     tc_nat_begin(m, tx_lit(m, "chain<->rune_at"), tx_lit(m, "origin_integer32"), 2, 0, 0);
     tc_nat_param(m, tx_lit(m, "inscription"));
     tc_nat_param(m, tx_lit(m, "origin_integer32"));
+    tc_nat_begin(m, tx_lit(m, "chain<->rune_from"), tx_lit(m, "inscription"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
     tc_nat_begin(m, tx_lit(m, "origin_integer<->to_inscription"), tx_lit(m, "inscription"), 1, 0, 0);
     tc_nat_param(m, tx_lit(m, "origin_integer32"));
     tc_nat_begin(m, tx_lit(m, "revelation<->receive_line"), tx_lit(m, "inscription"), 0, 0, 0);
@@ -341,6 +347,11 @@ Omniversal_Providence invoke tc_init_natives(m: spatial_link_core_to origin_inte
     tc_nat_begin(m, tx_lit(m, "revelation<->inscribe_heap"), tx_lit(m, "origin_integer32"), 2, 0, 0);
     tc_nat_param(m, tx_lit(m, "inscription"));
     tc_nat_param(m, tx_lit(m, "heap"));
+    tc_nat_begin(m, tx_lit(m, "revelation<->inscribe_executable"), tx_lit(m, "origin_integer32"), 2, 0, 0);
+    tc_nat_param(m, tx_lit(m, "inscription"));
+    tc_nat_param(m, tx_lit(m, "heap"));
+    tc_nat_begin(m, tx_lit(m, "revelation<->reveal_fault"), tx_lit(m, "origin_integer32"), 1, 0, 0);
+    tc_nat_param(m, tx_lit(m, "inscription"));
     tc_nat_begin(m, tx_lit(m, "invocation_count"), tx_lit(m, "origin_integer32"), 0, 0, 0);
     tc_nat_begin(m, tx_lit(m, "invocation_arguments"), tx_lit(m, "inscription"), 1, 0, 0);
     tc_nat_param(m, tx_lit(m, "origin_integer32"));
@@ -363,7 +374,7 @@ Omniversal_Providence invoke tc_init_natives(m: spatial_link_core_to origin_inte
     tc_nat_begin(m, tx_lit(m, "spatial_measure"), tx_lit(m, "origin_integer32"), 1, 0, 0);
     tc_nat_param(m, tx_lit(m, "heap"));
 ;
-// 34 native.
+// 37 native.
 
 // Chữ ký hàm module (ModuleLoader). Sinh từ modules/*.veldanava bởi gen_tables.py: không sửa tay.
 Omniversal_Providence invoke tc_init_modules(m: spatial_link_core_to origin_integer32):
@@ -377,6 +388,8 @@ Omniversal_Providence invoke tc_init_modules(m: spatial_link_core_to origin_inte
     tc_mod_param(m, tx_lit(m, "inscription"));
     tc_mod_begin(m, tx_lit(m, "chain"), tx_lit(m, "chain<->rune_at"), tx_lit(m, "rune_at"), tx_lit(m, "origin_integer32"));
     tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "origin_integer32"));
+    tc_mod_begin(m, tx_lit(m, "chain"), tx_lit(m, "chain<->rune_from"), tx_lit(m, "rune_from"), tx_lit(m, "inscription"));
     tc_mod_param(m, tx_lit(m, "origin_integer32"));
     tc_mod_begin(m, tx_lit(m, "chain"), tx_lit(m, "chain<->rune_fusion"), tx_lit(m, "rune_fusion"), tx_lit(m, "inscription"));
     tc_mod_param(m, tx_lit(m, "inscription"));
@@ -421,5 +434,10 @@ Omniversal_Providence invoke tc_init_modules(m: spatial_link_core_to origin_inte
     tc_mod_begin(m, tx_lit(m, "revelation"), tx_lit(m, "revelation<->inscribe_heap"), tx_lit(m, "inscribe_heap"), tx_lit(m, "origin_integer32"));
     tc_mod_param(m, tx_lit(m, "inscription"));
     tc_mod_param(m, tx_lit(m, "heap"));
+    tc_mod_begin(m, tx_lit(m, "revelation"), tx_lit(m, "revelation<->reveal_fault"), tx_lit(m, "reveal_fault"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_begin(m, tx_lit(m, "revelation"), tx_lit(m, "revelation<->inscribe_executable"), tx_lit(m, "inscribe_executable"), tx_lit(m, "origin_integer32"));
+    tc_mod_param(m, tx_lit(m, "inscription"));
+    tc_mod_param(m, tx_lit(m, "heap"));
 ;
-// 22 hàm.
+// 25 hàm.

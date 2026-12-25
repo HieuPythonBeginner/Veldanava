@@ -1,0 +1,26 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    deliverance;
+    invoke;
+    establish;
+;
+
+Incorporate math;
+Incorporate um_probe;
+
+Sanction:
+    revelation();
+    Omniversal_Providence;
+    origin_integer32;
+    unification;
+    Sanc_invoke um_probe<->twice();
+    Sanc_invoke math<->max();
+;
+
+Omniversal_Providence invoke main() -> origin_integer32:
+    revelation(um_probe<->twice(21));
+    revelation(math<->max(3, 9));
+    deliverance 0;
+;

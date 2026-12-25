@@ -18,6 +18,7 @@ establish origin_integer32 L_raw_free = 0;
 establish origin_integer32 L_die = 0;
 establish origin_integer32 L_str_concat = 0;
 establish origin_integer32 L_int_to_str = 0;
+establish origin_integer32 L_char_from = 0;
 establish origin_integer32 L_str_index = 0;
 establish origin_integer32 L_cstr = 0;
 establish origin_integer32 L_pack = 0;
@@ -46,7 +47,7 @@ Omniversal_Providence invoke cg_test_rax(m: spatial_link_core_to origin_integer3
     cg_b(m, 72); cg_b(m, 133); cg_b(m, 192);
 ;
 
-// Cấp 11 nhãn runtime theo đúng thứ tự Gen::run(), rồi phát các routine theo thứ tự đó.
+// Cấp các nhãn runtime theo đúng thứ tự Gen::run(), rồi phát các routine theo thứ tự đó.
 Omniversal_Providence invoke cg_runtime_labels(m: spatial_link_core_to origin_integer32):
     L_print_int = cg_new_label(m);
     L_print_int_err = cg_new_label(m);
@@ -56,6 +57,7 @@ Omniversal_Providence invoke cg_runtime_labels(m: spatial_link_core_to origin_in
     L_die = cg_new_label(m);
     L_str_concat = cg_new_label(m);
     L_int_to_str = cg_new_label(m);
+    L_char_from = cg_new_label(m);
     L_str_index = cg_new_label(m);
     L_cstr = cg_new_label(m);
     L_pack = cg_new_label(m);
@@ -71,6 +73,7 @@ Omniversal_Providence invoke cg_runtime_emit(m: spatial_link_core_to origin_inte
     cg_emit_die(m);
     cg_emit_str_concat(m);
     cg_emit_int_to_str(m);
+    cg_emit_char_from(m);
     cg_emit_str_index(m);
     cg_emit_cstr(m);
     cg_emit_pack(m);
@@ -582,6 +585,18 @@ Omniversal_Providence invoke cg_emit_int_to_str(m: spatial_link_core_to origin_i
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 218); // mov rdx, r11
     cg_b(m, 72); cg_b(m, 131); cg_b(m, 194); cg_b(m, 32); // add rdx, 32
     cg_b(m, 72); cg_b(m, 41); cg_b(m, 194); // sub rdx, rax  (độ dài)
+    cg_b(m, 195); // ret
+;
+
+// chain<->rune_from(c): chuỗi một byte có mã là 8 bit thấp của c (ngoài 0..255 lấy modulo 256).
+Omniversal_Providence invoke cg_emit_char_from(m: spatial_link_core_to origin_integer32):
+    cg_bind(m, L_char_from);
+    cg_b(m, 80); // push rax (mã)
+    cg_b(m, 184); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov eax, 1
+    cg_call(m, L_raw_alloc); // rax = bộ đệm 1 byte
+    cg_b(m, 89); // pop rcx (mã)
+    cg_b(m, 136); cg_b(m, 8); // mov [rax], cl
+    cg_b(m, 186); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov edx, 1 (độ dài)
     cg_b(m, 195); // ret
 ;
 

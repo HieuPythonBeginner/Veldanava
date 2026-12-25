@@ -507,7 +507,7 @@ Omniversal_Providence invoke ho_fail(src: inscription, code: origin_integer32, s
     verdict ho_bad == 0:
         ho_bad = 1;
         verdict ho_quiet == 0:
-            revelation(ho_emit(src, code, s, w));
+            diag_out(ho_emit(src, code, s, w));
         ;
     ;
 ;
@@ -1458,7 +1458,7 @@ Omniversal_Providence invoke ho_check_all(m: spatial_link_core_to origin_integer
 Omniversal_Providence invoke main() -> origin_integer32:
     establish inscription src = revelation<->read_archive(invocation_arguments(0));
     establish origin_integer32 n = chain<->cardinality(src);
-    establish spatial_link_core_to origin_integer32 m = bare_genesis((TLB + TMAX + 64) * 4);  // parser ghép vào: TLB nằm sau NO_END
+    establish spatial_link_core_to origin_integer32 m = bare_genesis((TCL + TMAX + 64) * 4);  // parser ghép vào: TLB, TCL nằm sau NO_END
     establish origin_integer32 lx = lex_all(src, n, m);
     verdict lx < 0:
         revelation(0 - 1);

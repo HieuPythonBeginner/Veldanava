@@ -17,10 +17,10 @@ OUT = HERE / "cg_rt.veldanava"
 
 # Thứ tự phát runtime, đúng theo Gen::run() (native_codegen.cpp).
 RUNTIME_ORDER = ["print_int", "print_uint", "raw_alloc", "raw_free", "die", "str_concat",
-                 "int_to_str", "str_index", "cstr", "pack", "write_all", "read_line"]
-# Nhãn runtime: chỉ số 0..10 theo đúng thứ tự cấp nhãn trong Gen::run().
+                 "int_to_str", "char_from", "str_index", "cstr", "pack", "write_all", "read_line"]
+# Nhãn runtime: theo đúng thứ tự cấp nhãn trong Gen::run() (C++).
 LABELS = ["print_int", "print_int_err", "print_uint", "raw_alloc", "raw_free", "die", "str_concat",
-          "int_to_str", "str_index", "cstr", "pack", "write_all", "read_line"]
+          "int_to_str", "char_from", "str_index", "cstr", "pack", "write_all", "read_line"]
 
 
 # Ô BSS của runtime Linux: cấp ngay sau kHeapHead (0), theo đúng thứ tự trong Gen::run().
@@ -289,7 +289,7 @@ def main() -> None:
     out.append("    cg_b(m, 72); cg_b(m, 133); cg_b(m, 192);")
     out.append(";")
     out.append("")
-    out.append("// Cấp 11 nhãn runtime theo đúng thứ tự Gen::run(), rồi phát các routine theo thứ tự đó.")
+    out.append("// Cấp các nhãn runtime theo đúng thứ tự Gen::run(), rồi phát các routine theo thứ tự đó.")
     # Tách hai pha như C++ Gen::run(): nhãn cấp TRƯỚC hàm người dùng, còn routine phát SAU hàm người dùng.
     out.append("Omniversal_Providence invoke cg_runtime_labels(m: spatial_link_core_to origin_integer32):")
     for name in LABELS:

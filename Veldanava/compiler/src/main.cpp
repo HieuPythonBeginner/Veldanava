@@ -194,12 +194,15 @@ int main(int argc, char** argv) {
             typechecker::register_native_function("chain<->fragment", "inscription", 2, false, false, {"inscription", "origin_integer32"});
             typechecker::register_native_function("chain<->seek_rune", "origin_integer32", 2, false, false, {"inscription", "inscription"});
             typechecker::register_native_function("chain<->rune_at", "origin_integer32", 2, false, false, {"inscription", "origin_integer32"});
+            typechecker::register_native_function("chain<->rune_from", "inscription", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("origin_integer<->to_inscription", "inscription", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("revelation<->receive_line", "inscription", 0, false, false, {});
             typechecker::register_native_function("revelation<->inscribe_archive", "origin_integer32", 2, false, false, {"inscription", "inscription"});
             typechecker::register_native_function("revelation<->read_archive", "inscription", 1, false, false, {"inscription"});
             typechecker::register_native_function("revelation<->inscribe_bytes", "origin_integer32", 2, false, false, {"inscription", "array[origin_integer32]"});
             typechecker::register_native_function("revelation<->inscribe_heap", "origin_integer32", 2, false, false, {"inscription", "heap"});
+            typechecker::register_native_function("revelation<->inscribe_executable", "origin_integer32", 2, false, false, {"inscription", "heap"});
+            typechecker::register_native_function("revelation<->reveal_fault", "origin_integer32", 1, false, false, {"inscription"});
             typechecker::register_native_function("invocation_count", "origin_integer32", 0, false, false, {});
             typechecker::register_native_function("invocation_arguments", "inscription", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("rune_fusion", "inscription", 1, true, true);

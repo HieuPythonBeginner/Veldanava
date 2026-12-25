@@ -913,9 +913,11 @@ Incorporate math sanctioned_only abs, max;     // chỉ nhập hai hàm này
 | Module | File | Hàm |
 |---|---|---|
 | `math` | `modules/math.veldanava` | `abs`, `min`, `max`, `floor`, `ceil`, `sqrt`, `pow`, `sin`, `cos`, `tan` |
-| `chain` | `modules/chain.veldanava` | `rune_at`, `cardinality`, `concordance`, `fragment`, `rune_fusion`, `seek_rune` |
+| `chain` | `modules/chain.veldanava` | `rune_at`, `rune_from`, `cardinality`, `concordance`, `fragment`, `rune_fusion`, `seek_rune` |
 | `origin_integer` | `modules/origin_integer.veldanava` | `to_inscription` |
 | `revelation` | `modules/revelation.veldanava` | `receive_line`, `read_archive`, `inscribe_archive`, `inscribe_bytes`, `inscribe_heap` |
+
+- `chain<->rune_from(code)`: trả về chuỗi `inscription` đúng một byte, lấy 8 bit thấp của `code` (ví dụ `chain<->rune_from(225)` là byte `0xE1`). Dùng để in byte thô, ví dụ một phần chuỗi UTF-8.
 
 Ví dụ:
 
