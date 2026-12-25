@@ -162,6 +162,7 @@ Chưa có (theo thứ tự ưu tiên):
     - Con trỏ sở hữu không được để trong biểu thức tạm (phải gán vào biến).
     - Nhánh if/switch và thoát vòng lặp phải cho cùng trạng thái cho mọi biến ngoài. Thân vòng lặp và continue phải trả về đúng trạng thái lúc vào.
     - Giới hạn đã biết: chỉ theo dõi biến cục bộ và tham số, không theo dõi con trỏ lưu trong struct/mảng/ô nhớ; không theo dõi qua con trỏ tới con trỏ.
+    - Đã kiểm: ghi con trỏ sở hữu vào phần tử mảng (`arr[i] = p`) bị từ chối tĩnh (`tests/ownership/store_owned_in_array`), nên không có lỗ hổng an toàn ở đây. Để theo dõi thật cần làm trước ở backend: trường struct kiểu `spatial_link_core_to` và mảng con trỏ khi biên dịch native (hiện native chỉ hỗ trợ trường `origin_integer32`).
     - Phạm vi con trỏ (cả VM và native): con trỏ tới biến hoặc phần tử mảng khai báo trong khối trong không được gán ra biến khai báo ở khối ngoài (`escape_scope`). Return con trỏ tới bộ nhớ cục bộ, kể cả gián tiếp qua biến `ptr`, bị từ chối. Quy tắc bảo thủ: `&a[i]` và biểu thức phức tạp được coi là trỏ vào phạm vi hiện tại.
     - Test: `tests/ownership/*.veldanava` (`tests/ownership_test.py`, đã nối vào ctest), `tests/native/heap_ownership_ok.veldanava`.
 - Con trỏ tới phần tử mảng (`&a[i]`): ĐÃ CÓ ở cả VM và native (VM: `ELEMPTR` mã hóa id mảng + chỉ số; native: địa chỉ thật). Truyền vào hàm `ptr i32`, `*p op= v`, số học `p ± n` đều đã kiểm thử (`tests/native/elem_ptr_*`, `tests/positive/test_elem_ptr_param`).
