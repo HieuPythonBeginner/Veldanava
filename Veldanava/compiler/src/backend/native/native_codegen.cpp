@@ -455,6 +455,7 @@ public:
             bss_next_ += static_cast<long>(kBareStackSize);
             bss_next_ = (bss_next_ + 15) & ~15L;
             bare_stack_top_ = bss_next_;
+            static_base_ = bss_next_;  // heap và stack baremetal không tính vào giới hạn biến toàn cục
             a_.bare_write_ = a_.new_label();
             a_.bare_read_ = a_.new_label();
             a_.bare_halt_ = a_.new_label();
@@ -580,6 +581,7 @@ private:
          linux_free_head_ = 0;
     int L_print_int_err_ = -1;                                             // in số ra stderr
     long bss_next_ = static_cast<long>(kGlobalsBase);  // đầu vùng trống tiếp theo trong BSS
+    long static_base_ = 0;  // đầu phần BSS được tính vào kMaxStaticBytes (sau vùng heap/stack baremetal)
     int hidden_id_ = 0;
     std::string cur_ret_;
     // FFI (extern/foreign): hàm C gọi qua GOT. slot = chỉ số GOT, cấp khi gọi lần đầu.
@@ -654,7 +656,7 @@ private:
         }
     }
     void check_static_bytes(ast::Node* at) {
-        if (bss_next_ > kMaxStaticBytes) {
+        if (bss_next_ - static_base_ > kMaxStaticBytes) {
             fail(at, "tổng biến toàn cục và mảng toàn cục vượt " + std::to_string(kMaxStaticBytes) +
                          " byte khi biên dịch native");
         }

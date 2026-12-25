@@ -1092,6 +1092,9 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
                                 }
                                 ctx.current_function_return_type = method_return;
                                 for (const auto& [name, type] : params) {
+                                    if (!is_known_type(ctx, type)) {
+                                        ctx.errors.push_back(format_error("Unknown parameter type: " + type, stmt.get()));
+                                    }
                                     check_var_name(ctx, name, stmt.get());
                                     declare_variable(ctx, name, type, true);
                                 }
