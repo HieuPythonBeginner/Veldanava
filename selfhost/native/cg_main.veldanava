@@ -89,37 +89,49 @@ Omniversal_Providence invoke main() -> origin_integer32:
     tc_init_modules(m);
     // Module người dùng (Incorporate <tên> ngoài math/chain/origin_integer/revelation): đọc modules/<tên>.veldanava,
     // phân tích, đăng ký chữ ký vào typechecker trước khi kiểm tra chương trình (C++: ModuleLoader).
-    establish origin_integer32 uit = cg_find_user_item(m, root);
-    establish inscription usrc = "";
-    establish origin_integer32 uroot = 0 - 1;
-    verdict uit >= 0:
-        establish inscription uname = tc_s(m, tc_name_at(m, src, nget(m, uit, 4)));
-        establish inscription utext = revelation<->read_archive(chain<->rune_fusion("modules/", chain<->rune_fusion(uname, ".veldanava")));
-        verdict chain<->cardinality(utext) > 0:
-            usrc = utext;
-            lex_reset();
-            nkw = nkw0;
-            tp = ntk;
-            perr = 0;
-            god = 0;
-            basic = 0;
-            sovereign = 0;
-            pdepth = 0;
-            establish origin_integer32 ulx = lex_all(usrc, chain<->cardinality(usrc), m);
-            verdict ulx < 0:
-                pc_report(m, usrc);
-                primordial_release(m);
-                deliverance 1;
+    // Nhiều module người dùng: mỗi mục Incorporate không phải module có sẵn được đọc, phân tích và đăng ký (C++: ModuleLoader).
+    cg_um_n = 0;
+    establish origin_integer32 uw = 0;
+    endure uw < CG_UMMAX:
+        establish origin_integer32 uit = cg_user_item_at(m, root, uw);
+        verdict uit < 0:
+            uw = CG_UMMAX;
+        ;
+        verdict uit >= 0:
+            establish inscription uname = tc_s(m, tc_name_at(m, src, nget(m, uit, 4)));
+            establish inscription utext = revelation<->read_archive(chain<->rune_fusion("modules/", chain<->rune_fusion(uname, ".veldanava")));
+            verdict chain<->cardinality(utext) > 0:
+                establish inscription usrc = cg_user_module_text(utext);
+                lex_reset();
+                nkw = nkw0;
+                tp = ntk;
+                perr = 0;
+                god = 0;
+                basic = 0;
+                sovereign = 0;
+                pdepth = 0;
+                establish origin_integer32 uroot = 0 - 1;
+                establish origin_integer32 ulx = lex_all(usrc, chain<->cardinality(usrc), m);
+                verdict ulx >= 0:
+                    uroot = p_program(usrc, m);
+                ;
+                // C++ load_module: lỗi phân tích của module chỉ báo "Module load error", module bị bỏ qua (chương trình vẫn kiểm tiếp).
+                verdict ulx < 0 alternity perr != 0:
+                    pc_modmode = 1;
+                    pc_report(m, usrc);
+                    pc_modmode = 0;
+                    perr = 0;
+                    uroot = 0 - 1;
+                ;
+                verdict uroot >= 0 conjunction cg_um_index(m, uit) < 0:
+                    tc_register_user(m, uname, usrc, uroot);
+                    *(m + CG_UM + 4 * cg_um_n) = hlit(uname);
+                    *(m + CG_UM + 4 * cg_um_n + 1) = uroot;
+                    *(m + CG_UM + 4 * cg_um_n + 2) = uit;
+                    cg_um_n = cg_um_n + 1;
+                ;
             ;
-            uroot = p_program(usrc, m);
-            verdict perr != 0:
-                pc_report(m, usrc);
-                primordial_release(m);
-                deliverance 1;
-            ;
-            tc_register_user(m, uname, usrc, uroot);
-            cg_um_hash = hlit(uname);
-            cg_um_on = 1;
+            uw = uw + 1;
         ;
     ;
     tc_program(m, src, root);
@@ -158,7 +170,7 @@ Omniversal_Providence invoke main() -> origin_integer32:
         ;
     ;
     cg_init(m);
-    cg_program(m, src, root, msrc, mroot, usrc, uroot);
+    cg_program(m, src, root, msrc, mroot);
     verdict cg_failed == 1:
         primordial_release(m);
         deliverance 1;

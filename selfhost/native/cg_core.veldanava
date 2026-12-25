@@ -6,8 +6,8 @@
 // Lỗi biên dịch: cg_fail ghi "[NATIVE ERROR] ..." ra stderr và đặt cg_failed = 1.
 
 establish origin_integer32 cg_failed = 0;
-establish origin_integer32 cg_um_on = 0;     // 1 khi có module người dùng đã nạp (cg_main)
-establish origin_integer32 cg_um_hash = 0;   // hlit(tên module người dùng)
+establish origin_integer32 cg_um_n = 0;      // số module người dùng đã nạp (bảng CG_UM)
+establish origin_integer32 cg_um_cur = 0;    // chỉ số module đang nạp thân hàm (ô 5 của mục CG_FN)
 establish origin_integer32 cg_cur_ret = 0;   // kiểu trả về của hàm đang sinh (C++: cur_ret_)
 establish origin_integer32 cg_cur_ret_len = 0;   // độ dài sao chép của mảng trả về hàm đang sinh (C++: cur_ret_len_)
 establish origin_integer32 cg_ret_save = 0;      // ô khung lưu đích của bên gọi (C++: ret_save_disp_)
@@ -1894,6 +1894,7 @@ Omniversal_Providence invoke cg_mod_add(m: spatial_link_core_to origin_integer32
         ;
         cg_fn_add(m, key, g, ret);
         *(m + CG_FN + 7 * (cg_fn_n - 1) + 4) = flag;
+        *(m + CG_FN + 7 * (cg_fn_n - 1) + 5) = cg_um_cur;   // module người dùng (chỉ số trong CG_UM)
     ;
 ;
 
@@ -1908,7 +1909,7 @@ Omniversal_Providence invoke cg_incorporate_user(m: spatial_link_core_to origin_
                 verdict nget(m, g, 0) == NK_FuncDef:
                     verdict nget(m, g, 1) == 2:                 // proclaim, không extern
                         verdict cg_sym_pick(m, it, g) == 1:
-                            cg_mod_add(m, usrc, g, cg_um_hash, 2);
+                            cg_mod_add(m, usrc, g, nget(m, it, 2), 2);
                         ;
                     ;
                 ;
@@ -1920,15 +1921,16 @@ Omniversal_Providence invoke cg_incorporate_user(m: spatial_link_core_to origin_
 ;
 
 // Incorporate math: duyệt các khai báo của 'realm math' trong mroot, nạp hàm proclaim (không extern) có thân.
-Omniversal_Providence invoke cg_incorporate_mod(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32, msrc: inscription, mroot: origin_integer32, usrc: inscription, uroot: origin_integer32):
+Omniversal_Providence invoke cg_incorporate_mod(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32, msrc: inscription, mroot: origin_integer32):
     establish origin_integer32 it = nget(m, s, 8);
     endure it >= 0:
         // C++ load_module: module không nạp được (không có tệp hoặc không có hàm) là lỗi biên dịch.
         verdict tc_mod_loaded(m, tc_name_at(m, src, nget(m, it, 4))) == 0:
             cg_fail(m, "không tải được module khi Incorporate");
         ;
-        verdict cg_um_on == 1 conjunction nget(m, it, 2) == cg_um_hash:
-            cg_incorporate_user(m, it, usrc, uroot);
+        verdict cg_um_index(m, it) >= 0:
+            cg_um_cur = cg_um_index(m, it);
+            cg_incorporate_user(m, it, cg_um_text(m, src, cg_um_cur), *(m + CG_UM + 4 * cg_um_cur + 1));
         ;
         verdict nget(m, it, 2) == hlit("math"):
             establish origin_integer32 f = nget(m, mroot, 5);
@@ -1953,6 +1955,75 @@ Omniversal_Providence invoke cg_incorporate_mod(m: spatial_link_core_to origin_i
         ;
         it = nget(m, it, 7);
     ;
+;
+
+// Khối Genesis tự động (C++: auto_genesis_block), có dòng trống cuối.
+Omniversal_Providence invoke cg_genesis_block() -> inscription:
+    establish inscription nl = tc_chr(10);
+    establish inscription p = "";
+    p = chain<->rune_fusion(p, chain<->rune_fusion("Genesis:", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    invoke;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    verdict;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    nextlaw;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    otherwise;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    endure;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    traverse;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    establish;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    immutable;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    vessel_of_creation;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    deliverance;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    absolute_severance;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    cycle_shift;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    genus;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    composaggregate;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion("    fate;", nl));
+    p = chain<->rune_fusion(p, chain<->rune_fusion(";", nl));
+    p = chain<->rune_fusion(p, nl);
+    deliverance p;
+;
+
+// Module người dùng như C++ ModuleLoader::load_module: không có #Pre_Descent thì thêm 'Primordial_Regalia;' và
+// khối Genesis ở đầu; có cổng nhưng thiếu khối Genesis thì chèn khối sau dòng #Beginning_Eden (hoặc #Pre_Descent).
+Omniversal_Providence invoke cg_user_module_text(raw: inscription) -> inscription:
+    establish inscription nl = tc_chr(10);
+    establish origin_integer32 gate = chain<->seek_rune(raw, "#Pre_Descent");
+    establish origin_integer32 hasgen = 0;
+    verdict chain<->seek_rune(raw, "Genesis:") >= 0:
+        hasgen = 1;
+    ;
+    verdict chain<->seek_rune(raw, "genesis:") >= 0:
+        hasgen = 1;
+    ;
+    verdict gate < 0 conjunction hasgen == 0:
+        deliverance chain<->rune_fusion("Primordial_Regalia;", chain<->rune_fusion(nl, chain<->rune_fusion(nl, chain<->rune_fusion(cg_genesis_block(), raw))));
+    ;
+    verdict gate < 0 conjunction hasgen == 1:
+        deliverance chain<->rune_fusion("Primordial_Regalia;", chain<->rune_fusion(nl, chain<->rune_fusion(nl, raw)));
+    ;
+    verdict hasgen == 1:
+        deliverance raw;
+    ;
+    establish origin_integer32 n = chain<->cardinality(raw);
+    establish origin_integer32 at = chain<->seek_rune(raw, "#Beginning_Eden");
+    verdict at < 0:
+        at = gate;
+    ;
+    establish origin_integer32 ip = n;
+    establish origin_integer32 k = at;
+    endure k < n:
+        verdict chain<->rune_at(raw, k) == 10:
+            ip = k + 1;
+            k = n;
+        ;
+        k = k + 1;
+    ;
+    establish inscription pre = "";
+    establish origin_integer32 q = 0;
+    endure q < ip:
+        pre = chain<->rune_fusion(pre, tc_chr(chain<->rune_at(raw, q)));
+        q = q + 1;
+    ;
+    deliverance chain<->rune_fusion(pre, chain<->rune_fusion(cg_genesis_block(), chain<->fragment(raw, ip)));
 ;
 
 // Văn bản module math đã chèn khối Genesis (C++: auto_genesis_block) ngay sau dòng #Beginning_Eden.
@@ -2145,14 +2216,19 @@ Omniversal_Providence invoke cg_realm_key(m: spatial_link_core_to origin_integer
 ;
 
 // Mục Incorporate đầu tiên không phải module có sẵn (math, chain, origin_integer, revelation); -1 nếu không có.
-Omniversal_Providence invoke cg_find_user_item(m: spatial_link_core_to origin_integer32, root: origin_integer32) -> origin_integer32:
+// Mục Incorporate người dùng thứ 'want' (0-based) trong root, -1 nếu không còn (đếm theo thứ tự nguồn).
+Omniversal_Providence invoke cg_user_item_at(m: spatial_link_core_to origin_integer32, root: origin_integer32, want: origin_integer32) -> origin_integer32:
+    establish origin_integer32 seen = 0;
     establish origin_integer32 s = nget(m, root, 5);
     endure s >= 0:
         verdict nget(m, s, 0) == NK_IncorporateStmt:
             establish origin_integer32 it = nget(m, s, 8);
             endure it >= 0:
                 verdict nget(m, it, 2) != hlit("math") conjunction nget(m, it, 2) != hlit("chain") conjunction nget(m, it, 2) != hlit("origin_integer") conjunction nget(m, it, 2) != hlit("revelation"):
-                    deliverance it;
+                    verdict seen == want:
+                        deliverance it;
+                    ;
+                    seen = seen + 1;
                 ;
                 it = nget(m, it, 7);
             ;
@@ -2162,12 +2238,31 @@ Omniversal_Providence invoke cg_find_user_item(m: spatial_link_core_to origin_in
     deliverance 0 - 1;
 ;
 
-Omniversal_Providence invoke cg_program(m: spatial_link_core_to origin_integer32, src: inscription, root: origin_integer32, msrc: inscription, mroot: origin_integer32, usrc: inscription, uroot: origin_integer32):
+// Chỉ số module người dùng đã nạp ứng với mục Incorporate it (theo băm tên), -1 nếu chưa nạp.
+Omniversal_Providence invoke cg_um_index(m: spatial_link_core_to origin_integer32, it: origin_integer32) -> origin_integer32:
+    establish origin_integer32 k = 0;
+    endure k < cg_um_n:
+        verdict *(m + CG_UM + 4 * k) == nget(m, it, 2):
+            deliverance k;
+        ;
+        k = k + 1;
+    ;
+    deliverance 0 - 1;
+;
+
+// Văn bản (đã chèn Genesis) của module người dùng thứ k: đọc lại tệp như lúc nạp (xác định, không đổi).
+Omniversal_Providence invoke cg_um_text(m: spatial_link_core_to origin_integer32, src: inscription, k: origin_integer32) -> inscription:
+    establish origin_integer32 it = *(m + CG_UM + 4 * k + 2);
+    establish inscription uname = tc_s(m, tc_name_at(m, src, nget(m, it, 4)));
+    deliverance cg_user_module_text(revelation<->read_archive(chain<->rune_fusion("modules/", chain<->rune_fusion(uname, ".veldanava"))));
+;
+
+Omniversal_Providence invoke cg_program(m: spatial_link_core_to origin_integer32, src: inscription, root: origin_integer32, msrc: inscription, mroot: origin_integer32):
     cg_ffi_register(m, src, root);
     establish origin_integer32 s = nget(m, root, 5);
     endure s >= 0:
         verdict nget(m, s, 0) == NK_IncorporateStmt:
-            cg_incorporate_mod(m, src, s, msrc, mroot, usrc, uroot);
+            cg_incorporate_mod(m, src, s, msrc, mroot);
         ;
         verdict nget(m, s, 0) == NK_GenesisDecl:
             verdict tc_is_kind(m, s, "genus") alternity tc_is_kind(m, s, "composaggregate"):
@@ -2211,12 +2306,12 @@ Omniversal_Providence invoke cg_program(m: spatial_link_core_to origin_integer32
         mi = cg_fn_n - 1;
     ;
     verdict mi >= 0:
-        cg_emit_all(m, src, mi, root, msrc, usrc);
+        cg_emit_all(m, src, mi, root, msrc);
     ;
 ;
 
 // Phần sau khi đã tìm thấy main: nhãn runtime, _start, thân hàm, runtime, ghép dữ liệu.
-Omniversal_Providence invoke cg_emit_all(m: spatial_link_core_to origin_integer32, src: inscription, mi: origin_integer32, root: origin_integer32, msrc: inscription, usrc: inscription):
+Omniversal_Providence invoke cg_emit_all(m: spatial_link_core_to origin_integer32, src: inscription, mi: origin_integer32, root: origin_integer32, msrc: inscription):
     cg_runtime_labels(m);   // 13 nhãn runtime (C++: Gen::run, trước hàm người dùng)
     cg_start(m, src, root, *(m + CG_FN + 7 * mi + 1), *(m + CG_FN + 7 * mi + 2));
     establish origin_integer32 i = 0;
@@ -2225,7 +2320,7 @@ Omniversal_Providence invoke cg_emit_all(m: spatial_link_core_to origin_integer3
             cg_function(m, msrc, *(m + CG_FN + 7 * i + 3), *(m + CG_FN + 7 * i + 1));   // hàm module: nguồn của module
         ;
         verdict *(m + CG_FN + 7 * i + 4) == 2:
-            cg_function(m, usrc, *(m + CG_FN + 7 * i + 3), *(m + CG_FN + 7 * i + 1));   // hàm module người dùng: nguồn của module đó
+            cg_function(m, cg_um_text(m, src, *(m + CG_FN + 7 * i + 5)), *(m + CG_FN + 7 * i + 3), *(m + CG_FN + 7 * i + 1));   // hàm module người dùng: nguồn của module đó
         ;
         verdict *(m + CG_FN + 7 * i + 4) == 0:
             cg_function(m, src, *(m + CG_FN + 7 * i + 3), *(m + CG_FN + 7 * i + 1));
