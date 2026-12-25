@@ -1,0 +1,21 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+    establish;
+;
+
+Sanction:
+    cataclysm_of_fatality();
+    Omniversal_Providence;
+    revelation();
+    unification;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    revelation(1);
+    cataclysm_of_fatality("boom tu native");
+    revelation(2);
+;

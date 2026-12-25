@@ -36,13 +36,7 @@
 
 ## Remaining
 
-- Migrate legacy tests to current syntax.
-  - `Sanction` uppercase only
-  - flat sanction entries
-  - duplicate sanction rejection
-  - sectioned sanction rejection
-  - `if` / `while` parentheses rejection
-  - quy tắc Genesis/Sanction hiện tại (tiền tố `genesis` đã bỏ; từ khóa viết trần, khai báo trong `Genesis:`)
+- Không còn mục nào. Ca legacy đã chuyển sang cú pháp hiện tại; ca duy nhất còn tiền tố `genesis` là `tests/negative/genesis_prefix_toplevel`, cố ý dùng để kiểm lỗi.
 
 ## System language foundation gaps
 
@@ -88,13 +82,6 @@ Implement these missing basics before treating Veldanava as a real system langua
     - `const` declarations are enforced against mutation in the typechecker (`mark_mutation`) and ownership modules.
     - Main files: `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
 
-8. Error/result/option model ✅ COMPLETE
-    - `Option<T>` (`some`, `none`, `is_some`, `is_none`, `unwrap`, `unwrap_or`) và `Result<T, E>` (`ok`, `err`, `is_ok`, `is_err`, `unwrap_ok`, `unwrap_err`) là enum builtin; giá trị là mảng nội bộ `[tag, value]`.
-    - `unwrap` trên None / `unwrap_ok` trên Err là runtime error. `panic` có sẵn.
-    - Runtime: `Veldanava/compiler/src/backend/vm/natives.cpp`. Typechecker: `type_enum_builtin`.
-    - Test: `tests/positive/test_option_result.veldanava`, `tests/negative/test_option_unwrap_none.veldanava`.
-    - Main files: `Veldanava/compiler/src/frontend/ast/ast.h`, `Veldanava/compiler/src/frontend/parser/parser.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/backend/vm/vm.cpp`.
-
 9. Real module system ✅ COMPLETE
     - Replaced minimal `Incorporate` behavior with namespace/export/selective rules.
     - Two forms: `Incorporate IDENT;` (whole) and `Incorporate IDENT only IDENT (, IDENT)*;` (selective).
@@ -105,6 +92,13 @@ Implement these missing basics before treating Veldanava as a real system langua
     - Make identifier type inference return variable/type info, not identifier names.
     - Add function signature lookup and real call type checking.
     - Main files: `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.h`, `Veldanava/compiler/src/frontend/ast/ast.h`.
+
+11. Error/result/option model ✅ COMPLETE
+    - `Option<T>` (`some`, `none`, `is_some`, `is_none`, `unwrap`, `unwrap_or`) và `Result<T, E>` (`ok`, `err`, `is_ok`, `is_err`, `unwrap_ok`, `unwrap_err`) là enum builtin; giá trị là mảng nội bộ `[tag, value]`.
+    - `unwrap` trên None / `unwrap_ok` trên Err là runtime error. `panic` có sẵn.
+    - Runtime: `Veldanava/compiler/src/backend/vm/natives.cpp`. Typechecker: `type_enum_builtin`.
+    - Test: `tests/positive/test_option_result.veldanava`, `tests/negative/test_option_unwrap_none.veldanava`.
+    - Main files: `Veldanava/compiler/src/frontend/ast/ast.h`, `Veldanava/compiler/src/frontend/parser/parser.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/backend/vm/vm.cpp`.
 
 13. Stronger ownership and borrow checking ✅ COMPLETE (phạm vi hiện tại)
     - `ref` giữ borrow chia sẻ theo scope; borrow được giải phóng khi thoát scope.
@@ -133,10 +127,6 @@ Implement these missing basics before treating Veldanava as a real system langua
     - Native function registration via `register_function` in VM.
     - Main files: `Veldanava/compiler/src/backend/vm/vm.h`, `Veldanava/compiler/src/backend/vm/vm.cpp`, `Veldanava/compiler/src/main.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`.
 
-16. Const correctness ✅ COMPLETE
-    - `const` declarations are enforced against mutation in the typechecker (`mark_mutation`) and ownership modules.
-    - Main files: `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`, `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
-
 ## Native backend (x86-64 Linux) — đang làm
 
 Đường dịch: `veldanc file.veldanava --native -o out` sinh machine code trực tiếp từ AST (không assembler, không linker ngoài). Mã nằm ở `Veldanava/compiler/src/backend/native/native_codegen.cpp`. Chạy không cần `--native` vẫn là VM như cũ.
@@ -145,7 +135,7 @@ Implement these missing basics before treating Veldanava as a real system langua
 - i32, bool, phép toán số học, so sánh, bit, dịch bit, `and`/`or`/`not` (có short-circuit).
 - `establish` (cú pháp cũ: `let`/`genesis let`), gán, gán ghép (`+=`...), `if`/`elif`/`else`, `while`, `break`, `continue`, `return`.
 - Hàm người dùng có tham số, đệ quy, gọi chéo (đã kiểm tra độ sâu 100000).
-- `print(...)` với số và chuỗi literal (cùng định dạng với VM).
+- `revelation(...)` với số và chuỗi literal (cùng định dạng với VM; `print` là cú pháp cũ).
 - Con trỏ `ptr i32`: `&x` (biến cục bộ), `*p` đọc/ghi, số học `p + i` / `p - i` (đơn vị là i32).
 - Heap địa chỉ thô: `raw_alloc(n)` (mmap) và `raw_free(p)` (munmap). Lỗi: kích thước <= 0, hết bộ nhớ, chia cho 0, free con trỏ không phải khối đang sống (double free).
 - Mỗi khối heap có header 16 byte (kích thước, khối kế tiếp) để `raw_free` kiểm tra double free và con trỏ sai.
@@ -154,11 +144,13 @@ Implement these missing basics before treating Veldanava as a real system langua
 - Gọi hàm định nghĩa sau (forward call) hoạt động cho cả VM và native.
 - Biến toàn cục (top-level `establish`; cú pháp cũ: `let`/`genesis let`) đọc và ghi được từ mọi hàm, cả VM và native. VM: 16 thanh ghi cuối (`kGlobalBase`), không bị RET khôi phục. Tối đa 16 biến toàn cục (VM), native dùng BSS.
 - `for x in range(n)` và `switch`/`case`/`default` (không fallthrough, `break` thoát switch, `continue` vào vòng lặp bao ngoài) cho cả VM và native.
-- Mảng `array[i32]` cục bộ khởi tạo bằng literal (độ dài cố định): `a[i]` đọc/ghi, `len(a)`, kiểm tra biên lúc chạy. Native hỗ trợ mảng cục bộ; mảng toàn cục/tham số/trả về chưa có.
+- Mảng `array[i32]` cục bộ khởi tạo bằng literal (độ dài cố định): `a[i]` đọc/ghi, `len(a)`, kiểm tra biên lúc chạy. Native hỗ trợ mảng cục bộ, mảng toàn cục và tham số mảng (xem `tests/native/global_array_ptr`, `tests/native/i64_array_param`).
 - Không được trả về `&x` với `x` là biến cục bộ (VM bắt dạng trực tiếp; native bắt cả dạng gián tiếp qua biến con trỏ).
 - Sửa lỗi VM: `continue` trong `for` lặp vô hạn; `switch` làm mất giá trị điều kiện khi có `continue`/`break` trong case; `break` trong `switch` không thoát được switch.
 - `break`/`continue` ngoài vòng lặp là lỗi biên dịch (VM và native).
 - Test: `tests/native/*.veldanava` (+ `.expected`), `tests/native_errors/` (lỗi biên dịch và lỗi chạy), `tests/native_test.py` (đã nối vào ctest).
+
+Đã kiểm thêm: tự bootstrap (`selfhost/native/bootstrap.sh`, điểm cố định G1 == G2 == G3, xem `selfhost/README.md`); Windows x64 qua `--target windows-x64` (PE32+, kiểm bằng mô phỏng Unicorn trong `tests/windows_test.py`, không chạy trên Windows thật); kiểu `u32`/`u64`; lớp (`genus`) và `Incorporate` module.
 
 Chưa có (theo thứ tự ưu tiên):
 - Quản lý bộ nhớ: KHÔNG dùng GC. Quản lý theo ownership, kiểm tra tĩnh tại `Veldanava/compiler/src/middle/ownership/heap_ownership.cpp` (chạy cho cả VM và native):
@@ -177,16 +169,16 @@ Chưa có (theo thứ tự ưu tiên):
 - Đã làm: hiệu hai con trỏ cùng vùng (native kiểm tra mô tả, VM kiểm tra cùng mảng; khác vùng báo lỗi lúc chạy). Con trỏ toàn cục (chỉ trỏ vào mảng toàn cục). Mảng trả về từ hàm (chỉ mảng toàn cục hoặc lời gọi khác; `let i32[] b = f();`).
 - Còn lại: truy cập con trỏ sau raw_free có thể segfault thay vì báo lỗi (ownership pass chặn phần lớn trường hợp).
 - Native: `for` ngoài dạng `range(n)`; gọi `len()`/truyền đối số trực tiếp từ lời gọi hàm trả về mảng (cần gán vào biến trước); con trỏ toàn cục chỉ nhận địa chỉ phần tử mảng toàn cục (không sở hữu).
-- Class, chuỗi động, import/incorporate.
+- Trường lớp khi biên dịch native chỉ hỗ trợ `origin_integer32` (xem `docs/KEYWORDS.md` mục 14).
 - Gom nhiều cấp phát vào pool. Hiện mỗi `raw_alloc` là một `mmap` riêng, tối thiểu 4 KB.
-- Windows (cần ABI khác), các kiểu u32/u64/f32/f64 khi biên dịch native.
-- Tự bootstrap (trình dịch viết bằng Veldanava dịch chính nó). Xong giai đoạn 1–5: bộ phân tích từ vựng, bộ phân tích cú pháp, kiểm tra kiểu và sở hữu, sinh mã native, và tự biên dịch (`selfhost/native/bootstrap.sh`, điểm cố định G1 == G2 == G3). Xem `selfhost/README.md`.
+- Kiểu f32/f64 khi biên dịch native.
+- FFI (`extern`) chỉ trên Linux; Windows báo lỗi biên dịch rõ ràng.
 
 Giới hạn đã biết của VM (không phải của native):
 - VM đã phân biệt `i64` (lệnh số học có cờ `wide`, hằng 64 bit qua `IMM64`, codegen theo dõi độ rộng biến). Kết quả khớp native (`tests/native/i64_wide_ops`, `tests/positive/test_i64_wide_ops`). i64 → i32 bị từ chối lúc biên dịch (`tests/negative/i64_to_i32_assign`).
 - Rủi ro còn lại của VM: tham chiếu chuỗi và tham chiếu phần tử mảng được mã hóa trong dải `Value`, nên một số i64 đúng bằng vùng này (~9.1e18) bị hiểu nhầm là tham chiếu. Giảm rủi ro bằng cách đặt tham chiếu sát đỉnh i64, không loại bỏ hẳn. Hướng triệt để: tag kiểu riêng cho thanh ghi (việc lớn, chưa làm).
 - Độ rộng i64 suy ra tĩnh theo biến, tham số, kết quả hàm, phần tử mảng `array[i64]` và literal (`tests/positive/test_i64_array`). Con trỏ tới i64 chưa được theo dõi độ rộng ở VM.
-- Native chưa hỗ trợ mảng i64 (báo lỗi biên dịch rõ ràng, không im lặng sai). Cần thêm để khớp VM.
+- Native đã có mảng i64 làm tham số (`tests/native/i64_array_param`) và mảng i64 cục bộ (tối đa 4096 phần tử).
 - `return q;` với `let ptr q = &x;` (gián tiếp) đã bị chặn ở cả VM và native (`tests/negative/return_elem_indirect`).
 - Chuỗi và số dùng chung một thanh ghi 64 bit: tham chiếu chuỗi nằm ngoài dải i32, nên không còn trùng số nguyên (đã sửa `print(-2147483648)`).
 
