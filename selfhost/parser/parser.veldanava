@@ -238,6 +238,8 @@ establish origin_integer32 GR_PROT = 0;
 establish origin_integer32 GR_PUB = 0;
 establish origin_integer32 GR_OPS = 0;     // Primordial_Actuation: mọi toán tử
 establish origin_integer32 TY_USED = 0;    // bit k: kiểu nguyên thủy thứ k đã dùng
+establish origin_integer32[] TY_ORD = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];   // thứ tự lần đầu dùng (C++ used_types_)
+establish origin_integer32 TY_NORD = 0;
 establish origin_integer32 TY_GRANT = 0;   // bit k: kiểu thứ k đã được Sanction cấp phép
 establish origin_integer32 TY_ALLG = 0;    // Existential_Archetype: mọi kiểu
 establish origin_integer32 VK_USED = 0;   // bit: 1 establish, 2 immutable, 4 vessel_of_creation đã dùng
@@ -1579,6 +1581,19 @@ Omniversal_Providence invoke pc_tokmsg(m: spatial_link_core_to origin_integer32,
         what = chain<->rune_fusion("'", chain<->rune_fusion(pc_lex(src, a, b), "'"));
     ;
     establish origin_integer32 pcol = a - ls + 1;
+    // C++ (lexer): sau Dedent đầu dòng, bộ đếm cột bắt đầu lại từ 0 (thụt lề không được tính),
+    // nên token thật đầu tiên của dòng có cột 1 và các token sau tính từ đó.
+    establish origin_integer32 r0 = t;
+    endure r0 > 0 conjunction *(m + TLB + r0 - 1) == *(m + TLB + t):
+        r0 = r0 - 1;
+    ;
+    establish origin_integer32 rr = r0;
+    endure rr < t conjunction *(m + 4 * rr) == 83:
+        rr = rr + 1;
+    ;
+    verdict rr > r0:
+        pcol = a - *(m + 4 * rr + 2) + 1;
+    ;
     verdict k == TK_Indent alternity k == TK_Dedent:
         pcol = *(m + 4 * t + 1);
     ;
@@ -1802,6 +1817,8 @@ Omniversal_Providence invoke tyb_use(t: origin_integer32):
     establish origin_integer32 k = tyb_idx(t);
     verdict k >= 0:
         verdict tyb_has(TY_USED, k) == 0:
+            TY_ORD[TY_NORD] = k;
+            TY_NORD = TY_NORD + 1;
             TY_USED = TY_USED + tyb_pw(k);
         ;
     ;
@@ -2537,8 +2554,10 @@ Omniversal_Providence invoke p_fstring(src: inscription, m: spatial_link_core_to
     // Token hiện tại là FStringLit (chưa tiêu thụ). Nội dung nằm sau 'f"' và trước '"' cuối.
     establish origin_integer32 cs = *(m + 4 * tp + 2) + 2;
     establish origin_integer32 ce = *(m + 4 * tp + 3) - 1;
+    establish origin_integer32 fst = *(m + 4 * tp + 2);   // vị trí nguồn của f-string (cho thông báo Sanction)
     tp = tp + 1;
     establish origin_integer32 call = mk(m, NK_FuncCall, 0, hlit("rune_fusion"));
+    nset(m, call, 10, fst);   // ô 10: vị trí nguồn cho thông báo Sanction (ô 4 là tên, giữ 0)
     establish origin_integer32 i = cs;
     endure i < ce:
         establish origin_integer32 brace = i;
@@ -4389,6 +4408,7 @@ establish origin_integer32 sv_gen = 0;
 establish origin_integer32 sv_str = 0;
 establish origin_integer32 sv_bad = 0;
 establish origin_integer32 sv_nsh = 0;   // băm tên realm đang kiểm (sv_decl)
+establish origin_integer32 sv_hv2 = 0;   // băm tên realm của lỗi khai báo trong realm (sv_why 11)
 // Lý do lỗi đầu tiên (sv_why) và giá trị kèm theo (sv_hv: băm tên, hoặc mã phạm vi/kiểu/loại biến).
 // 1 toán tử, 2 gọi hàm chưa cấp phép, 3 khai báo hàm, 4 genus, 5 phạm vi, 6 kiểu, 7 composaggregate, 8 loại biến.
 establish origin_integer32 sv_why = 0;
@@ -4466,13 +4486,13 @@ Omniversal_Providence invoke sv_tyname(k: origin_integer32) -> inscription:
         deliverance "judgment";
     ;
     verdict k == 7:
-        deliverance "inscription";
+        deliverance "nihility";
     ;
     verdict k == 8:
-        deliverance "rune";
+        deliverance "inscription";
     ;
     verdict k == 9:
-        deliverance "nihility";
+        deliverance "rune";
     ;
     deliverance "?";
 ;
@@ -4537,9 +4557,25 @@ Omniversal_Providence invoke sv_msg(m: spatial_link_core_to origin_integer32, sr
         establish inscription n2 = sv_nametext(m, src, sv_hv);
         deliverance sv_cat(sv_cat(sv_cat(sv_cat(sv_cat("function '", n2), "' is not sanctioned; add 'Sanc_invoke "), n2), "();' (hàm người dùng khai báo) hoặc '"), sv_cat(n2, "();' (hàm dựng sẵn) to Sanction:"));
     ;
+    verdict sv_why == 10:
+        establish inscription n10 = pc_lex(src, sv_hv, sv_hv + tok_len_at(m, sv_hv));
+        // Nút f-string được hạ thành lời gọi rune_fusion (C++ cũng báo 'rune_fusion').
+        verdict chain<->rune_at(src, sv_hv) == 102 conjunction chain<->rune_at(src, sv_hv + 1) == 34:
+            n10 = "rune_fusion";
+        ;
+        verdict chain<->rune_at(src, sv_hv) == 102 conjunction chain<->rune_at(src, sv_hv + 1) == 39:
+            n10 = "rune_fusion";
+        ;
+        deliverance sv_cat(sv_cat(sv_cat(sv_cat(sv_cat("function '", n10), "' is not sanctioned; add 'Sanc_invoke "), n10), "();' (hàm người dùng khai báo) hoặc '"), sv_cat(n10, "();' (hàm dựng sẵn) to Sanction:"));
+    ;
     verdict sv_why == 3:
         establish inscription n3 = sv_nametext(m, src, sv_hv);
         deliverance sv_cat(sv_cat(sv_cat("function '", n3), "' is declared but not sanctioned; add 'Sanc_invoke "), sv_cat(n3, "();' to Sanction:"));
+    ;
+    verdict sv_why == 11:
+        establish inscription n11 = sv_nametext(m, src, sv_hv);
+        establish inscription r11 = sv_nametext(m, src, sv_hv2);
+        deliverance sv_cat(sv_cat(sv_cat(sv_cat(sv_cat("function '", r11), "<->"), n11), "' is declared but not sanctioned; add 'Sanc_invoke "), sv_cat(sv_cat(sv_cat(r11, "<->"), n11), "();' to Sanction:"));
     ;
     verdict sv_why == 4:
         establish inscription n4 = sv_nametext(m, src, sv_hv);
@@ -4923,7 +4959,13 @@ Omniversal_Providence invoke sv_expr(m: spatial_link_core_to origin_integer32, e
                     eff = nget(m, e, 3);
                 ;
                 verdict sv_callok(m, eff) == 0:
-                    sv_fail(2, eff);
+                    // Lời gọi đủ điều kiện: tên băm; lời gọi thường: lấy tên từ vị trí trong nguồn (nget(m, e, 4)).
+                    verdict nget(m, e, 3) != 0:
+                        sv_fail(2, eff);
+                    ;
+                    verdict nget(m, e, 3) == 0:
+                        sv_fail(10, nget(m, e, 4) + nget(m, e, 10));
+                    ;
                 ;
             ;
         ;
@@ -5052,8 +5094,15 @@ Omniversal_Providence invoke sv_decl(m: spatial_link_core_to origin_integer32, n
                         fok = 1;
                     ;
                 ;
-                verdict fok == 0:
+                verdict fok == 0 conjunction inrealm == 0:
                     sv_fail(3, nget(m, nd, 2));
+                ;
+                // Hàm trong realm: báo 'ns<->f' như C++ (sv_why 11: sv_hv = băm f, sv_hv2 = băm ns).
+                verdict fok == 0 conjunction inrealm == 1:
+                    verdict sv_bad == 0:
+                        sv_hv2 = sv_nsh;
+                    ;
+                    sv_fail(11, nget(m, nd, 2));
                 ;
                 sv_decl_kids(m, nd, inrealm);
             ;
@@ -5145,10 +5194,11 @@ Omniversal_Providence invoke ty_license_ok() -> origin_integer32:
     verdict TY_ALLG == 1:
         deliverance 1;
     ;
+    // Báo kiểu chưa cấp phép đầu tiên theo thứ tự xuất hiện trong nguồn (như C++).
     establish origin_integer32 k = 0;
-    endure k < 10:
-        verdict tyb_has(TY_USED, k) == 1 conjunction tyb_has(TY_GRANT, k) == 0:
-            sv_fail(6, k);
+    endure k < TY_NORD:
+        verdict tyb_has(TY_GRANT, TY_ORD[k]) == 0:
+            sv_fail(6, TY_ORD[k]);
             deliverance 0;
         ;
         k = k + 1;
