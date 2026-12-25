@@ -59,6 +59,9 @@ Sanction:
     Sanc_invoke pc_lex();
     Sanc_invoke pc_tokmsg();
     Sanc_invoke pc_report();
+    Sanc_invoke diag_out();
+    Sanc_invoke tc_chr();
+    revelation<->reveal_fault();
     chain<->rune_fusion();
     Sanc_invoke tty();
     Sanc_invoke thh();
@@ -208,6 +211,17 @@ establish origin_integer32 nkw = 0;
 establish origin_integer32 perr = 0;
 establish origin_integer32 perr_tok = 0;
 establish origin_integer32 perr_id = 0;
+// Đầu ra thông báo lỗi: diag_stderr = 0 -> stdout (như revelation, các driver thử nghiệm);
+// diag_stderr = 1 -> stderr có xuống dòng (cg_main, như C++ std::cerr). Đặt bởi cg_main.
+establish origin_integer32 diag_stderr = 0;
+Omniversal_Providence invoke diag_out(s: inscription):
+    verdict diag_stderr == 1:
+        revelation<->reveal_fault(chain<->rune_fusion(s, tc_chr(10)));
+    ;
+    verdict diag_stderr == 0:
+        revelation(s);
+    ;
+;
 establish origin_integer32 god = 0;
 establish origin_integer32 basic = 0;
 establish origin_integer32 sovereign = 0;
@@ -1608,125 +1622,125 @@ Omniversal_Providence invoke pc_msg_vis(m: spatial_link_core_to origin_integer32
 
 Omniversal_Providence invoke pc_report(m: spatial_link_core_to origin_integer32, src: inscription):
     verdict perr == 4:
-        revelation("[PARSE ERROR] vượt giới hạn kích thước parser");
+        diag_out("[PARSE ERROR] vượt giới hạn kích thước parser");
     ;
     verdict perr == 5:
-        revelation(chain<->rune_fusion("[PARSE ERROR] Inconsistent indentation at line ", pc_num(perr_tok)));
+        diag_out(chain<->rune_fusion("[PARSE ERROR] Inconsistent indentation at line ", pc_num(perr_tok)));
     ;
     verdict perr == 2:
         verdict perr_id == 0:
-            revelation(chain<->rune_fusion("[PARSE ERROR] ", pc_tokmsg(m, src, perr_tok)));
+            diag_out(chain<->rune_fusion("[PARSE ERROR] ", pc_tokmsg(m, src, perr_tok)));
         ;
         verdict perr_id == 1:
-            revelation("[PARSE ERROR] [Veldanava] thiếu #Beginning_Eden: viết '#Beginning_Eden' ngay sau '#Pre_Descent Primordial_Regalia' trước khi dùng Sanction, toán tử, từ khóa hay thứ khác");
+            diag_out("[PARSE ERROR] [Veldanava] thiếu #Beginning_Eden: viết '#Beginning_Eden' ngay sau '#Pre_Descent Primordial_Regalia' trước khi dùng Sanction, toán tử, từ khóa hay thứ khác");
         ;
         verdict perr_id == 2:
-            revelation("[PARSE ERROR] [Veldanava] '#Beginning_Eden' cần chế độ thần: viết '#Pre_Descent Primordial_Regalia' trước đó");
+            diag_out("[PARSE ERROR] [Veldanava] '#Beginning_Eden' cần chế độ thần: viết '#Pre_Descent Primordial_Regalia' trước đó");
         ;
         verdict perr_id == 4:
-            revelation("[PARSE ERROR] 'Initialize_Heaven' cần chế độ tối cao: viết '@star_king' trước khai báo hàm");
+            diag_out("[PARSE ERROR] 'Initialize_Heaven' cần chế độ tối cao: viết '@star_king' trước khai báo hàm");
         ;
         verdict perr_id == 37:
-            revelation("[PARSE ERROR] 'Initialize_Heaven' cần ít nhất một biến '@dragonoid' được khai báo trước đó");
+            diag_out("[PARSE ERROR] 'Initialize_Heaven' cần ít nhất một biến '@dragonoid' được khai báo trước đó");
         ;
         verdict perr_id == 5:
-            revelation(pc_msg_miss(m, src, "invoke"));
+            diag_out(pc_msg_miss(m, src, "invoke"));
         ;
         verdict perr_id == 12:
-            revelation(pc_msg_miss(m, src, "genus"));
+            diag_out(pc_msg_miss(m, src, "genus"));
         ;
         verdict perr_id == 13:
-            revelation(pc_msg_miss(m, src, "composaggregate"));
+            diag_out(pc_msg_miss(m, src, "composaggregate"));
         ;
         verdict perr_id == 6:
-            revelation(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' khai báo trùng trong Sanction: chỉ khai báo một lần")));
+            diag_out(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' khai báo trùng trong Sanction: chỉ khai báo một lần")));
         ;
         verdict perr_id == 14:
-            revelation(pc_msg_dup(m, src, "invoke"));
+            diag_out(pc_msg_dup(m, src, "invoke"));
         ;
         verdict perr_id == 15:
-            revelation(pc_msg_dup(m, src, "genus"));
+            diag_out(pc_msg_dup(m, src, "genus"));
         ;
         verdict perr_id == 16:
-            revelation(pc_msg_dup(m, src, "composaggregate"));
+            diag_out(pc_msg_dup(m, src, "composaggregate"));
         ;
         verdict perr_id == 7:
-            revelation("[PARSE ERROR] missing ';' to close this verdict branch: every verdict/elif/otherwise branch must end with ';' at the same indentation as its header");
+            diag_out("[PARSE ERROR] missing ';' to close this verdict branch: every verdict/elif/otherwise branch must end with ';' at the same indentation as its header");
         ;
         verdict perr_id == 8:
-            revelation("[PARSE ERROR] missing ';' to close this fate/recognition branch: every branch must end with ';' at the same indentation as its header");
+            diag_out("[PARSE ERROR] missing ';' to close this fate/recognition branch: every branch must end with ';' at the same indentation as its header");
         ;
         verdict perr_id == 36:
-            revelation(chain<->rune_fusion("[PARSE ERROR] tiền tố 'genesis' đã bỏ tại dòng ", chain<->rune_fusion(pc_num(*(m + TLB + perr_tok)), chain<->rune_fusion(": viết trần '", chain<->rune_fusion(pc_tokname(m, src, perr_tok + 1), "' và khai báo nó trong khối Genesis:")))));
+            diag_out(chain<->rune_fusion("[PARSE ERROR] tiền tố 'genesis' đã bỏ tại dòng ", chain<->rune_fusion(pc_num(*(m + TLB + perr_tok)), chain<->rune_fusion(": viết trần '", chain<->rune_fusion(pc_tokname(m, src, perr_tok + 1), "' và khai báo nó trong khối Genesis:")))));
         ;
         verdict perr_id == 9:
             establish inscription k9 = pc_tokname(m, src, perr_tok);
-            revelation(chain<->rune_fusion("[PARSE ERROR] keyword '", chain<->rune_fusion(k9, chain<->rune_fusion("' chưa được khai báo: thêm '", chain<->rune_fusion(k9, ";' vào khối Genesis: (hoặc @star_king)")))));
+            diag_out(chain<->rune_fusion("[PARSE ERROR] keyword '", chain<->rune_fusion(k9, chain<->rune_fusion("' chưa được khai báo: thêm '", chain<->rune_fusion(k9, ";' vào khối Genesis: (hoặc @star_king)")))));
         ;
         verdict perr_id == 10:
             establish inscription k10 = pc_tokname(m, src, perr_tok);
-            revelation(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(k10, chain<->rune_fusion("()' is a builtin operator, not a language keyword. Use Sanction: ", chain<->rune_fusion(k10, "(); instead")))));
+            diag_out(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(k10, chain<->rune_fusion("()' is a builtin operator, not a language keyword. Use Sanction: ", chain<->rune_fusion(k10, "(); instead")))));
         ;
         verdict perr_id == 11:
             establish inscription k11 = pc_tokname(m, src, perr_tok);
-            revelation(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(k11, chain<->rune_fusion("' is a language keyword, not a builtin operator. Use Genesis: ", chain<->rune_fusion(k11, "; instead")))));
+            diag_out(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(k11, chain<->rune_fusion("' is a language keyword, not a builtin operator. Use Genesis: ", chain<->rune_fusion(k11, "; instead")))));
         ;
         verdict perr_id == 19:
-            revelation(pc_msg_vis(m, src, "invoke"));
+            diag_out(pc_msg_vis(m, src, "invoke"));
         ;
         verdict perr_id == 20:
-            revelation(pc_msg_vis(m, src, "genus"));
+            diag_out(pc_msg_vis(m, src, "genus"));
         ;
         verdict perr_id == 21:
-            revelation(pc_msg_vis(m, src, "composaggregate"));
+            diag_out(pc_msg_vis(m, src, "composaggregate"));
         ;
         verdict perr_id == 18:
-            revelation(pc_msg_vis(m, src, "establish"));
+            diag_out(pc_msg_vis(m, src, "establish"));
         ;
         verdict perr_id == 25:
-            revelation("[PARSE ERROR] parse_incorporate: expected module identifier");
+            diag_out("[PARSE ERROR] parse_incorporate: expected module identifier");
         ;
         verdict perr_id == 26:
-            revelation("[PARSE ERROR] parse_incorporate: expected symbol after 'only'");
+            diag_out("[PARSE ERROR] parse_incorporate: expected symbol after 'only'");
         ;
         verdict perr_id == 27:
-            revelation("[PARSE ERROR] parse_incorporate: expected symbol after ','");
+            diag_out("[PARSE ERROR] parse_incorporate: expected symbol after ','");
         ;
         verdict perr_id == 28:
-            revelation("[PARSE ERROR] parse_incorporate: expected ';'");
+            diag_out("[PARSE ERROR] parse_incorporate: expected ';'");
         ;
         verdict perr_id == 29:
-            revelation("[PARSE ERROR] expected identifier in Sanction block");
+            diag_out("[PARSE ERROR] expected identifier in Sanction block");
         ;
         verdict perr_id == 30:
-            revelation(chain<->rune_fusion("[PARSE ERROR] recognition: mẫu '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' không hợp lệ (dùng existent, void, fulfilled, breached hoặc baseline)")));
+            diag_out(chain<->rune_fusion("[PARSE ERROR] recognition: mẫu '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' không hợp lệ (dùng existent, void, fulfilled, breached hoặc baseline)")));
         ;
         verdict perr_id == 31:
-            revelation("[PARSE ERROR] parse_namespace: expected ident");
+            diag_out("[PARSE ERROR] parse_namespace: expected ident");
         ;
         verdict perr_id == 32:
-            revelation("[PARSE ERROR] parse_namespace: expected colon");
+            diag_out("[PARSE ERROR] parse_namespace: expected colon");
         ;
         verdict perr_id == 33:
-            revelation("[PARSE ERROR] parse_namespace: expected indent");
+            diag_out("[PARSE ERROR] parse_namespace: expected indent");
         ;
         verdict perr_id == 34:
-            revelation("[PARSE ERROR] parse_namespace: expected semi");
+            diag_out("[PARSE ERROR] parse_namespace: expected semi");
         ;
         verdict perr_id == 35:
-            revelation("[PARSE ERROR] genesis_declaration(func): expected ident");
+            diag_out("[PARSE ERROR] genesis_declaration(func): expected ident");
         ;
         verdict perr_id == 24:
-            revelation("[PARSE ERROR] [Veldanava] '#Pre_Descent' thiếu 'Primordial_Regalia': viết '#Pre_Descent Primordial_Regalia' (chế độ thần là bắt buộc)");
+            diag_out("[PARSE ERROR] [Veldanava] '#Pre_Descent' thiếu 'Primordial_Regalia': viết '#Pre_Descent Primordial_Regalia' (chế độ thần là bắt buộc)");
         ;
         verdict perr_id == 22:
-            revelation("[PARSE ERROR] 'verdict (' không hợp lệ: viết 'verdict cond:' không có ngoặc bao quanh điều kiện");
+            diag_out("[PARSE ERROR] 'verdict (' không hợp lệ: viết 'verdict cond:' không có ngoặc bao quanh điều kiện");
         ;
         verdict perr_id == 23:
-            revelation("[PARSE ERROR] 'elif (' không hợp lệ: viết 'elif cond:' không có ngoặc bao quanh điều kiện");
+            diag_out("[PARSE ERROR] 'elif (' không hợp lệ: viết 'elif cond:' không có ngoặc bao quanh điều kiện");
         ;
         verdict perr_id == 17:
-            revelation(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' is not a recognized language keyword")));
+            diag_out(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' is not a recognized language keyword")));
         ;
     ;
 ;

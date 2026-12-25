@@ -21,6 +21,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tc_chr_part import tc_chr_text  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 HERE = Path(__file__).resolve().parent
@@ -48,7 +50,7 @@ def combine() -> str:
 
 def build(tmp: Path, veldanc: str) -> Path:
     src = tmp / "heap_check.veldanava"
-    src.write_text(combine(), encoding="utf-8")
+    src.write_text(combine() + "\n" + tc_chr_text(), encoding="utf-8")   # diag_out dùng tc_chr (xem tc_chr_part.py)
     exe = tmp / "heap_check"
     r = subprocess.run([veldanc, str(src), "--native", "-o", str(exe)],
                        capture_output=True, text=True, timeout=900)

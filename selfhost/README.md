@@ -14,7 +14,7 @@ mỗi giai đoạn có bộ đối chiếu với bản C++.
 | 2 | Bộ phân tích cú pháp và AST (`parser.cpp`, `ast.h`) | Xong: `selfhost/parser/parser.veldanava` (kèm kiểm tra Sanction). `parser/check.py` khớp 146/146 (mã thoát và cây AST); `parser/check_msgs.py` khớp 34/34 thông báo lỗi |
 | 3 | Kiểm tra kiểu và quyền sở hữu (`typechecker`, `ownership`) | Xong: typechecker `selfhost/typechecker/` (`tc_infer.veldanava`, `tc_check.veldanava`) chưa có bộ đối chiếu riêng, được kiểm gián tiếp qua `errcmp` 203/203. Ownership thường `normal_ownership.veldanava` và heap `heap_ownership.veldanava`: `ownership/check.py` khớp 185/185. Ca `test_ref_mutation` nay khớp: cả hai báo `[OWNERSHIP ERROR] Cannot dereference immutable reference as mutable` |
 | 4 | Sinh mã native (`native_codegen.cpp`) và ghi ELF | Xong theo bộ đối chiếu: `check_gen` 44/44 (gồm `tests/native_ffi`); `errcmp.py` 236/236 khớp (mã thoát và, khi thành công, ELF từng byte). Driver `cg_main` đủ chuỗi: lex → parse → sanction → ownership thường → heap → typecheck → sinh mã → ELF |
-| 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Xong: `selfhost/native/bootstrap.sh` (G1 == G2, G2 == G3 từng byte; G2 đạt 25/25 `check_gen` và 203/203 `errcmp`). Xem mục giai đoạn 5 |
+| 5 | Biên dịch chính trình biên dịch Veldanava bằng bản native Veldanava | Xong: `selfhost/native/bootstrap.sh` (G1 == G2, G2 == G3 từng byte; G2 đạt 44/44 `check_gen` và 236/236 `errcmp`). Xem mục giai đoạn 5 |
 
 ## Giai đoạn 2: bộ phân tích cú pháp và AST
 
@@ -131,7 +131,7 @@ Thông điệp: parser tự host (`parser/parser.veldanava`) in đúng thông b�
 
 Số liệu trên đo lại khi cập nhật tài liệu (2026-12-21) với `build/veldanc` của repo và G2 từ `bootstrap.sh`.
 
-Trạng thái: giai đoạn 4 hoàn thành theo bộ đối chiếu trên (`check_gen` 25/25, `errcmp` 203/203).
+Trạng thái: giai đoạn 4 hoàn thành theo bộ đối chiếu trên (`check_gen` 44/44, `errcmp` 236/236).
 Phạm vi chưa được đối chiếu là các đường C++ không có trong `tests/` và không nằm trong các probe đã kiểm.
 
 Ghi chú:
@@ -140,3 +140,22 @@ Ghi chú:
 - Ownership và typechecker dùng chung vùng bộ nhớ (`NO_*`, `HO_*` và `TXA` gối nhau). Thứ tự chạy phải
   là ownership trước, rồi mới `tc_text_init`; `cg_main` đã làm đúng thứ tự này.
 - `cg_main` và `build_gen.py` nằm trong `native/`; tệp ghép ra ngoài repo (`/tmp/gen`).
+
+## Giai đoạn phát triển Selfhost: việc còn lại
+
+Bootstrap đạt (G1 == G2 == G3, `check_gen` 44/44, `errcmp` 238/238 không còn khoảng trống đã biết, `check_blocks` asm 121 byte và rt 1607 byte khớp từng byte). Trạng thái từng việc:
+
+1. **Nạp module người dùng (`Incorporate <tên>`): XONG cho một module người dùng mỗi chương trình.** `cg_find_user_item` lấy mục Incorporate đầu tiên không phải module có sẵn; `cg_main` đọc `modules/<tên>.veldanava`, phân tích, và gọi `tc_register_user` để đăng ký chữ ký các hàm `proclaim` không extern vào `MODB` lúc chạy (typechecker thấy hàm như module có sẵn). `cg_incorporate_user` nạp thân hàm, với nguồn riêng (`usrc`, cờ slot 4 = 2). `sanctioned_only` hoạt động. `math` cùng lúc với module người dùng được hỗ trợ. Kiểm: `check_usermod.py` (4 ca: gọi hai hàm, chọn lọc, cùng math, module thiếu) khớp C++ từng byte ELF và đầu ra. Giới hạn: nhiều module người dùng trong một chương trình chưa hỗ trợ (module thứ hai bị báo không tải được); module người dùng phải có khối Genesis và header `#Pre_Descent` (C++ tự sinh Genesis cho module thiếu khối này; G2 chưa làm).
+2. **Panic (`cataclysm_of_fatality`): XONG.** `cg_panic` trong `cg_core` ghi `panic: <msg>` ra stderr, thoát mã 1, khớp C++ từng byte ELF (`tests/negative/panic_string_literal`).
+3. **Đối chiếu typechecker và ownership: XONG ở mức bộ đối chiếu.** `check_diag.py` so thông báo lỗi và mã thoát của G2 với C++ trên 242 tệp (`tests/negative`, `ownership`, `native_errors`, `positive`, `native`, `native_ffi`, `native_ffi_errors`): 242/242 khớp, mã thoát lệch 0. `parser/check_msgs.py` 34/34; `ownership/check.py` 198/198.
+4. **Thông báo lỗi `cg_main`: XONG.** G2 in đúng định dạng và nội dung của C++ (`[PARSE ERROR]`, `[SANCTION ERROR]`, `[OWNERSHIP ERROR]`, `[TYPE ERROR]`, `[NATIVE ERROR]`, `[ERROR]`, `Error: ...`, `[OK] native executable written to ...`) ra stderr/stdout. `cg_fail` chỉ giữ lỗi đầu tiên, như C++. Thông báo NATIVE khớp 28/28 tệp. Các chữ được dựng từ tên biến, tên hàm, kiểu (`tc_s` trên id kiểu), literal (`cg_lit_text`), số phần tử và kích thước khung.
+5. **Quyền 0755 cho ELF do G2 ghi: XONG.** Intrinsic `revelation<->inscribe_executable(path, heap)` (C++ và selfhost) mở tệp rồi `chmod 0755` (syscall 90). `bootstrap.sh` không còn `chmod`. G2 ghi `-rwxr-xr-x`.
+
+Ghi chú bổ sung:
+- Thông báo lỗi ra stderr dùng intrinsic `revelation<->reveal_fault(s)` (ghi byte của `s` ra fd 2, không cắt tệp). Trước đó dùng `inscribe_archive("/dev/stderr")` làm mỗi thông báo ghi đè thông báo trước khi stderr là tệp.
+- `tc_chr` có thêm mã 10 (dòng mới thật trong chuỗi), để `diag_out` xuống dòng. Parser/ownership độc lập ghép thêm `tc_chr` qua `tc_chr_part.py`.
+- Lệch 19 byte `rt` trong `check_blocks` (trước đây) không còn sau các thay đổi này; chưa xác định nguyên nhân cụ thể.
+- `cg_fail` không còn ghi đè lỗi trước đó.
+
+- Tiền tố module `math` không còn đọc `math_prefix.txt`: dựng trong mã bằng `cg_math_prefix` (xuống dòng bằng `tc_chr(10)`), nên G2 không phụ thuộc thư mục làm việc cho việc này.
+- `bootstrap.sh` chạy thêm `check_usermod.py` và `check_diag.py`.

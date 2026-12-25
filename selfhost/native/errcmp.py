@@ -7,8 +7,7 @@ files=[]
 for d in ['tests/negative','tests/ownership','tests/native_errors','tests/positive','tests/native']:
     files+=sorted(glob.glob(os.path.join(ROOT,d,'*.veldanava')))
 
-# Bộ tự chủ chưa có: builtin cataclysm_of_fatality (thêm vào C++ khi bỏ VM) và FFI (extern).
-KNOWN_GAPS={'panic_string_literal','test_extern_labs'}
+KNOWN_GAPS=set()  # panic (cataclysm_of_fatality) và FFI extern đã có trong tự host: không còn khoảng trống đã biết
 files=[f for f in files if os.path.splitext(os.path.basename(f))[0] not in KNOWN_GAPS]
 ok=bad=0; rows=[]
 for f in files:

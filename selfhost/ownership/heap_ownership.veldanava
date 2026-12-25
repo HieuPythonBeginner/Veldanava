@@ -507,7 +507,7 @@ Omniversal_Providence invoke ho_fail(src: inscription, code: origin_integer32, s
     verdict ho_bad == 0:
         ho_bad = 1;
         verdict ho_quiet == 0:
-            revelation(ho_emit(src, code, s, w));
+            diag_out(ho_emit(src, code, s, w));
         ;
     ;
 ;

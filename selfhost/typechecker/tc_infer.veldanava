@@ -17,13 +17,13 @@ establish origin_integer32 tc_nerr = 0;
 
 Omniversal_Providence invoke tc_err(msg: inscription):
     tc_nerr = tc_nerr + 1;
-    revelation(chain<->rune_fusion("[TYPE ERROR] ", msg));
+    diag_out(chain<->rune_fusion("[TYPE ERROR] ", msg));
 ;
 
 // Thông báo không qua format_error trong C++ (cùng dạng in ra).
 Omniversal_Providence invoke tc_err_raw(msg: inscription):
     tc_nerr = tc_nerr + 1;
-    revelation(chain<->rune_fusion("[TYPE ERROR] ", msg));
+    diag_out(chain<->rune_fusion("[TYPE ERROR] ", msg));
 ;
 
 // Chuỗi inscription của ID.
@@ -410,7 +410,7 @@ Omniversal_Providence invoke tc_call(m: spatial_link_core_to origin_integer32, s
             deliverance T_NIH;
         ;
         verdict tc_vis_ok(*(m + FNB + 8 * mi + 6), base) == 0:
-            tc_err(chain<->rune_fusion(chain<->rune_fusion("Method '", tc_s(m, name)), chain<->rune_fusion("' of '", chain<->rune_fusion(tc_s(m, base), "' is private: không gọi được từ đây"))));
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("Method '", tc_s(m, name)), chain<->rune_fusion("' of '", chain<->rune_fusion(tc_s(m, base), "' is Genesis_Imperium (private): không gọi được từ đây"))));
         ;
         establish origin_integer32 mret = tc_ret(m, mi);
         establish origin_integer32 expected = tc_npar(m, mi) - 1;
@@ -572,7 +572,7 @@ Omniversal_Providence invoke tc_infer(m: spatial_link_core_to origin_integer32, 
             deliverance T_NIH;
         ;
         verdict tc_vis_ok(*(m + FVB + tc_field_rec(m, base, field)), base) == 0:
-            tc_err(chain<->rune_fusion(chain<->rune_fusion("Field '", tc_s(m, field)), chain<->rune_fusion("' of '", chain<->rune_fusion(tc_s(m, base), "' is private: không truy cập được từ đây"))));
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("Field '", tc_s(m, field)), chain<->rune_fusion("' of '", chain<->rune_fusion(tc_s(m, base), "' is Genesis_Imperium (private): không truy cập được từ đây"))));
         ;
         deliverance tc_field_type(m, base, field);
     ;

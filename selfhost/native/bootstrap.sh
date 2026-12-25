@@ -29,11 +29,9 @@ G1="$W/cg.veldanava.bin"
 
 echo "== 2. G1 biên dịch chính trình biên dịch -> G2"
 "$G1" "$W/cg.veldanava" "$W/g2.elf"
-chmod +x "$W/g2.elf"
 
 echo "== 3. G2 biên dịch chính trình biên dịch -> G3"
 "$W/g2.elf" "$W/cg.veldanava" "$W/g3.elf"
-chmod +x "$W/g3.elf"
 
 echo "== 4. kiểm điểm cố định"
 cmp "$G1" "$W/g2.elf" && echo "G1 == G2 (từng byte)"
@@ -42,5 +40,7 @@ cmp "$W/g2.elf" "$W/g3.elf" && echo "G2 == G3 (điểm cố định)"
 echo "== 5. đối chiếu với C++ bằng G2"
 VELDANC="$VELDANC" python3 selfhost/native/check_gen.py "$W/g2.elf"
 VELDANC="$VELDANC" GEN="$W/g2.elf" python3 selfhost/native/errcmp.py
+VELDANC="$VELDANC" GEN="$W/g2.elf" python3 selfhost/native/check_usermod.py
+VELDANC="$VELDANC" GEN="$W/g2.elf" SHOW=20 python3 selfhost/native/check_diag.py
 
 echo "BOOTSTRAP OK: $W/g2.elf"

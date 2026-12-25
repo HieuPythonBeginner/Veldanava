@@ -622,6 +622,37 @@ Omniversal_Providence invoke tc_collect(m: spatial_link_core_to origin_integer32
 
 // ---------- import (C++ type_check, khối IncorporateStmt) ----------
 
+// Đăng ký chữ ký hàm proclaim (không extern) của module người dùng vào bảng MODB lúc chạy (C++: ModuleLoader::get_functions).
+// mname: tên module; usrc/uroot: nguồn và AST của module. Tên đầy đủ: mname<->tên. Kiểu trả về rỗng -> origin_integer32.
+Omniversal_Providence invoke tc_register_user(m: spatial_link_core_to origin_integer32, mname: inscription, usrc: inscription, uroot: origin_integer32):
+    establish origin_integer32 mod_id = tx_lit(m, mname);
+    establish origin_integer32 f = nget(m, uroot, 5);
+    endure f >= 0:
+        verdict nget(m, f, 0) == NK_NamespaceDecl:
+            establish origin_integer32 g = nget(m, f, 5);
+            endure g >= 0:
+                verdict nget(m, g, 0) == NK_FuncDef conjunction nget(m, g, 1) == 2:
+                    establish inscription fname = tc_s(m, tc_name_at(m, usrc, nget(m, g, 4)));
+                    establish origin_integer32 ret = tc_ntype(m, g);
+                    verdict ret == T_EMPTY:
+                        ret = tx_lit(m, "origin_integer32");
+                    ;
+                    tc_mod_begin(m, mod_id, tx_lit(m, chain<->rune_fusion(chain<->rune_fusion(mname, "<->"), fname)), tx_lit(m, fname), ret);
+                    establish origin_integer32 j = 0;
+                    establish origin_integer32 p = nget(m, g, 8);
+                    endure j < nget(m, g, 9):
+                        tc_mod_param(m, tc_ntype(m, p));
+                        p = nget(m, p, 7);
+                        j = j + 1;
+                    ;
+                ;
+                g = nget(m, g, 7);
+            ;
+        ;
+        f = nget(m, f, 7);
+    ;
+;
+
 Omniversal_Providence invoke tc_incorporate_one(m: spatial_link_core_to origin_integer32, src: inscription, item: origin_integer32):
     establish origin_integer32 modn = tc_name_at(m, src, nget(m, item, 4));
     tc_im_add(m, modn, modn);
