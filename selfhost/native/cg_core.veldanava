@@ -73,6 +73,7 @@ establish origin_integer32 CT_Q_SEEK = 0;
 establish origin_integer32 CT_Q_CONC = 0;
 establish origin_integer32 CT_Q_FRAG = 0;
 establish origin_integer32 CT_Q_RUNEAT = 0;
+establish origin_integer32 CT_Q_RUNECHR = 0;  // chain<->rune_from
 
 // Khởi tạo ID cố định và trạng thái (gọi sau tc_text_init).
 // Băm tên đủ điều kiện mod<->fn như parser (p_postfix: hcat(hcat(H(mod), H("<->"), 3), H(fn), L(fn))).
@@ -123,6 +124,7 @@ Omniversal_Providence invoke cg_init(m: spatial_link_core_to origin_integer32):
     CT_Q_CONC = cg_qual("chain", "concordance");
     CT_Q_FRAG = cg_qual("chain", "fragment");
     CT_Q_RUNEAT = cg_qual("chain", "rune_at");
+    CT_Q_RUNECHR = cg_qual("chain", "rune_from");
     cg_gt_n = 0;
     cg_hid_n = 0;
     cg_failed = 0;
@@ -4498,6 +4500,21 @@ Omniversal_Providence invoke cg_io_call(m: spatial_link_core_to origin_integer32
         cg_bind(m, fok2);
         cg_b(m, 72); cg_b(m, 1); cg_b(m, 200);              // add rax, rcx
         cg_b(m, 72); cg_b(m, 41); cg_b(m, 202);             // sub rdx, rcx
+        cg_call_t = T_INS;
+        deliverance 1;
+    ;
+    verdict q == CT_Q_RUNECHR:
+        verdict na != 1:
+            cg_fail(m, chain<->rune_fusion("'chain<->rune_from' cần 1 đối số, nhận ", tc_num(na)));
+        ;
+        ta = cg_expr(m, src, a0);
+        verdict cg_is_int(ta) == 0:
+            cg_fail(m, chain<->rune_fusion("'chain<->rune_from' cần số nguyên, nhận '", chain<->rune_fusion(tc_s(m, ta), "'")));
+        ;
+        verdict ta == T_I32:
+            cg_b(m, 72); cg_b(m, 99); cg_b(m, 192);         // movsxd rax, eax
+        ;
+        cg_call(m, L_char_from);
         cg_call_t = T_INS;
         deliverance 1;
     ;

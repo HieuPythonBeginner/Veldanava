@@ -431,6 +431,7 @@ public:
         L_die_ = a_.new_label();
         L_str_concat_ = a_.new_label();
         L_int_to_str_ = a_.new_label();
+        L_char_from_ = a_.new_label();
         L_str_index_ = a_.new_label();
         L_cstr_ = a_.new_label();
         L_pack_ = a_.new_label();
@@ -508,6 +509,7 @@ public:
         emit_die();
         emit_str_concat();
         emit_int_to_str();
+        emit_char_from();
         emit_str_index();
         emit_cstr();
         emit_pack();
@@ -612,7 +614,7 @@ private:
     std::set<std::string> ret_len_busy_;
     int cur_line_ = 0;
 
-    int L_print_int_ = -1, L_print_uint_ = -1, L_raw_alloc_ = -1, L_raw_free_ = -1, L_die_ = -1, L_str_concat_ = -1, L_int_to_str_ = -1, L_str_index_ = -1, L_cstr_ = -1, L_pack_ = -1, L_write_all_ = -1, L_read_line_ = -1;
+    int L_print_int_ = -1, L_print_uint_ = -1, L_raw_alloc_ = -1, L_raw_free_ = -1, L_die_ = -1, L_str_concat_ = -1, L_int_to_str_ = -1, L_char_from_ = -1, L_str_index_ = -1, L_cstr_ = -1, L_pack_ = -1, L_write_all_ = -1, L_read_line_ = -1;
     long entry_off_ = 0;  // BSS: rsp lúc vào _start (argc ở [rsp], argv ở [rsp+8...])
     std::map<std::string, ClassInfo> classes_;
     bool allow64_ = false;  // cho phép index_addr trên mảng i64 (chỉ đọc/ghi đơn giản đặt cờ này)
@@ -2936,7 +2938,7 @@ private:
         static const std::map<std::string, std::string> pub_to_internal = {
             {"chain<->cardinality", "str_len"}, {"chain<->rune_fusion", "str_concat"},
             {"chain<->concordance", "str_eq"}, {"chain<->fragment", "substr"},
-            {"chain<->seek_rune", "index_of"}, {"chain<->rune_at", "char_at"},
+            {"chain<->seek_rune", "index_of"}, {"chain<->rune_at", "char_at"}, {"chain<->rune_from", "char_from"},
             {"origin_integer<->to_inscription", "int_to_str"}};
         if (q.rfind("chain<->", 0) != 0 && q != "origin_integer<->to_inscription") return false;
         auto found = pub_to_internal.find(q);
@@ -2951,6 +2953,15 @@ private:
             if (!is_int(t)) fail(c, "'" + q + "' cần số nguyên, nhận '" + t + "'");
             if (t == "origin_integer32") bytes({0x48, 0x63, 0xC0});  // movsxd rax, eax
             a_.call(L_int_to_str_);
+            out = "inscription";
+            return true;
+        }
+        if (nm == "char_from") {
+            need(1);
+            std::string t = expr(c->args[0].get());
+            if (!is_int(t)) fail(c, "'" + q + "' cần số nguyên, nhận '" + t + "'");
+            if (t == "origin_integer32") bytes({0x48, 0x63, 0xC0});  // movsxd rax, eax
+            a_.call(L_char_from_);
             out = "inscription";
             return true;
         }
@@ -4022,6 +4033,18 @@ private:
         bytes({0x4C, 0x89, 0xDA});                  // mov rdx, r11
         bytes({0x48, 0x83, 0xC2, 0x20});            // add rdx, 32
         bytes({0x48, 0x29, 0xC2});                  // sub rdx, rax  (độ dài)
+        bytes({0xC3});                              // ret
+    }
+
+    // chain<->rune_from(c): chuỗi một byte có mã là 8 bit thấp của c (ngoài 0..255 lấy modulo 256).
+    void emit_char_from() {
+        a_.bind(L_char_from_);
+        bytes({0x50});                              // push rax (mã)
+        bytes({0xB8, 0x01, 0x00, 0x00, 0x00});      // mov eax, 1
+        a_.call(L_raw_alloc_);                      // rax = bộ đệm 1 byte
+        bytes({0x59});                              // pop rcx (mã)
+        bytes({0x88, 0x08});                        // mov [rax], cl
+        bytes({0xBA, 0x01, 0x00, 0x00, 0x00});      // mov edx, 1 (độ dài)
         bytes({0xC3});                              // ret
     }
 

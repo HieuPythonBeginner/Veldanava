@@ -29,7 +29,7 @@ TC_TEXT = ROOT / "selfhost" / "typechecker" / "tc_text.veldanava"
 EXTRA_SANC = [
     "revelation();", "revelation<->inscribe_heap();", "revelation<->read_archive();",
     "revelation<->inscribe_archive();", "genesis_memory();", "akashic_write();", "akashic_read();",
-    "bare_genesis();", "primordial_release();", "chain<->rune_at();", "chain<->cardinality();",
+    "bare_genesis();", "primordial_release();", "chain<->rune_at();", "chain<->rune_from();", "chain<->cardinality();",
     "chain<->rune_fusion();", "chain<->seek_rune();", "chain<->fragment();", "invocation_arguments();", "invocation_count();",
     "Genesis_Imperium;", "Celestial_Innheritance;", "Omniversal_Providence;", "Existential_Archetype;",
     "unification;", "separation;", "amplification;", "fragmentation;", "modulusesidue;",
@@ -92,7 +92,8 @@ CPP_HELPERS = r'''
     }
     Asm a_;
     int L_print_int_ = -1, L_raw_alloc_ = -1, L_raw_free_ = -1, L_die_ = -1, L_str_concat_ = -1,
-        L_int_to_str_ = -1, L_str_index_ = -1, L_cstr_ = -1, L_pack_ = -1, L_write_all_ = -1, L_read_line_ = -1;
+        L_int_to_str_ = -1, L_str_index_ = -1, L_cstr_ = -1, L_pack_ = -1, L_write_all_ = -1, L_read_line_ = -1,
+        L_char_from_ = -1;
 '''
 
 CPP_HEAD = r'''#include "vel/native/x64_pe.h"
@@ -137,7 +138,7 @@ CPP_RT_MAIN = r'''
 int main() {
     Gen g;
     g.L_print_int_ = g.a_.new_label(); g.L_raw_alloc_ = g.a_.new_label(); g.L_raw_free_ = g.a_.new_label();
-    g.L_die_ = g.a_.new_label(); g.L_str_concat_ = g.a_.new_label(); g.L_int_to_str_ = g.a_.new_label();
+    g.L_die_ = g.a_.new_label(); g.L_str_concat_ = g.a_.new_label(); g.L_int_to_str_ = g.a_.new_label(); g.L_char_from_ = g.a_.new_label();
     g.L_str_index_ = g.a_.new_label(); g.L_cstr_ = g.a_.new_label(); g.L_pack_ = g.a_.new_label();
     g.L_write_all_ = g.a_.new_label(); g.L_read_line_ = g.a_.new_label();
     // Slot BSS như Gen::run (LinuxX64): 6 ô 8 byte liên tiếp từ kGlobalsBase, theo đúng thứ tự.
@@ -145,7 +146,7 @@ int main() {
     g.linux_hdr_base_ = 32; g.linux_hdr_end_ = 40; g.linux_free_head_ = 48;
     g.L_print_int_err_ = g.a_.new_label(); g.L_print_uint_ = g.a_.new_label();
     g.emit_print_int(); g.emit_print_uint(); g.emit_raw_alloc(); g.emit_raw_free(); g.emit_die(); g.emit_str_concat();
-    g.emit_int_to_str(); g.emit_str_index(); g.emit_cstr(); g.emit_pack(); g.emit_write_all(); g.emit_read_line();
+    g.emit_int_to_str(); g.emit_char_from(); g.emit_str_index(); g.emit_cstr(); g.emit_pack(); g.emit_write_all(); g.emit_read_line();
     g.a_.finish();
     std::FILE* f = std::fopen(OUT, "wb");
     std::fwrite(g.a_.code.data(), 1, g.a_.code.size(), f);

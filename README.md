@@ -187,7 +187,7 @@ Standard modules in `modules/`:
 
 - `math`: `abs`, `min`, `max`, `floor`, `ceil`, `sqrt`, `pow`, `sin`, `cos`, `tan`
 - `revelation`: `receive_line`, `read_archive`, `inscribe_archive`, `inscribe_bytes`, `inscribe_heap`
-- `chain`: `cardinality`, `rune_fusion`, `concordance`, `fragment`, `seek_rune`, `rune_at`
+- `chain`: `cardinality`, `rune_fusion`, `concordance`, `fragment`, `seek_rune`, `rune_at`, `rune_from`
 - `origin_integer`: `to_inscription`
 
 Call a module function with `<->`, for example `chain<->cardinality(s)`.

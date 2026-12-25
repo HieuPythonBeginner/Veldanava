@@ -19,7 +19,7 @@ OUT = HERE / "tc_gen.veldanava"
 def gen_chr() -> str:
     lines = []
     lines.append("// Mã ASCII -> chuỗi một ký tự. Sinh bởi gen_tables.py: không sửa tay.")
-    lines.append("// Mã 34 (\") và 92 (\\) không có trong tên hay kiểu, nên bỏ qua (trả chuỗi rỗng).")
+    lines.append("// Mã ngoài bảng (gồm 34, 92 và byte không ASCII) do chain<->rune_from tạo: đúng một byte như C++.")
     lines.append("Omniversal_Providence invoke tc_chr(c: origin_integer32) -> inscription:")
     # Mã 10 (dòng mới): chuỗi chứa ký tự xuống dòng thật (lexer chấp nhận; không có escape \n).
     lines.append("    verdict c == 10:")
@@ -32,7 +32,7 @@ def gen_chr() -> str:
         lines.append(f"    verdict c == {code}:")
         lines.append(f"        deliverance \"{ch}\";")
         lines.append("    ;")
-    lines.append("    deliverance \"\";")
+    lines.append("    deliverance chain<->rune_from(c);")
     lines.append(";")
     return "\n".join(lines) + "\n"
 

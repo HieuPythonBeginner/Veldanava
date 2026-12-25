@@ -194,6 +194,7 @@ int main(int argc, char** argv) {
             typechecker::register_native_function("chain<->fragment", "inscription", 2, false, false, {"inscription", "origin_integer32"});
             typechecker::register_native_function("chain<->seek_rune", "origin_integer32", 2, false, false, {"inscription", "inscription"});
             typechecker::register_native_function("chain<->rune_at", "origin_integer32", 2, false, false, {"inscription", "origin_integer32"});
+            typechecker::register_native_function("chain<->rune_from", "inscription", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("origin_integer<->to_inscription", "inscription", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("revelation<->receive_line", "inscription", 0, false, false, {});
             typechecker::register_native_function("revelation<->inscribe_archive", "origin_integer32", 2, false, false, {"inscription", "inscription"});

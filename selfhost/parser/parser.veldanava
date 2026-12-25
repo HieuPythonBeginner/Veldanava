@@ -61,6 +61,7 @@ Sanction:
     Sanc_invoke pc_report();
     Sanc_invoke diag_out();
     Sanc_invoke tc_chr();
+    chain<->rune_from();
     revelation<->reveal_fault();
     chain<->rune_fusion();
     Sanc_invoke tty();
@@ -507,7 +508,14 @@ Omniversal_Providence invoke lex_all(src: inscription, n: origin_integer32, m: s
         establish origin_integer32 he0 = pos;
         // Chỉ thị và token lỗi: lexeme là từ, dòng là dòng của '#' (không phải dòng sau khi bỏ qua).
         establish origin_integer32 tline = line;
-        verdict t == 1 alternity t == 70 alternity t == 71:
+        // Lỗi chỉ thị (bắt đầu bằng '#'): lexeme là từ chỉ thị (dend). Ký tự lạ thường (t == 1): lexeme là ký tự đó.
+        verdict t == 1:
+            verdict chain<->rune_at(src, hs0) == 35:
+                he0 = dend;
+                tline = tl;
+            ;
+        ;
+        verdict t == 70 alternity t == 71:
             he0 = dend;
             tline = tl;
         ;
@@ -1545,7 +1553,7 @@ Omniversal_Providence invoke pc_chr(c: origin_integer32) -> inscription:
     verdict c == 126:
         deliverance "~";
     ;
-    deliverance "";
+    deliverance chain<->rune_from(c);
 ;
 
 Omniversal_Providence invoke pc_num(n: origin_integer32) -> inscription:
