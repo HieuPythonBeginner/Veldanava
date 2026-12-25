@@ -111,6 +111,7 @@ establish origin_integer32 ho_cnt = 0;
 establish origin_integer32 ho_lst = 0;
 establish origin_integer32 ho_sp = 0;
 establish origin_integer32 ho_nf = 0;
+establish origin_integer32 ho_prog = 0 - 1;   // gốc Program (để tìm lớp có trường con trỏ)
 
 // ---------- chuỗi và tên ----------
 
@@ -424,8 +425,8 @@ Omniversal_Providence invoke ho_where(w: origin_integer32) -> inscription:
 ;
 
 // Dựng thông báo lỗi đầy đủ (cùng nội dung với C++). code: xem ho_fail.
-Omniversal_Providence invoke ho_emit(src: inscription, code: origin_integer32, s: origin_integer32, w: origin_integer32) -> inscription:
-    establish inscription nm = ho_name(src, s);
+Omniversal_Providence invoke ho_emit(m: spatial_link_core_to origin_integer32, src: inscription, code: origin_integer32, s: origin_integer32, w: origin_integer32) -> inscription:
+    establish inscription nm = ho_nm(m, src, s);
     establish inscription out = "[OWNERSHIP ERROR] ";
     verdict code == 1:
         out = chain<->rune_fusion(out, "con trỏ '");
@@ -503,11 +504,178 @@ Omniversal_Providence invoke ho_emit(src: inscription, code: origin_integer32, s
 ;
 
 // Ghi lỗi đầu tiên (ra stdout, mã thoát 1 do ho_check_all báo). Ở chế độ yên lặng chỉ đặt cờ.
-Omniversal_Providence invoke ho_fail(src: inscription, code: origin_integer32, s: origin_integer32, w: origin_integer32):
+// Tên hiển thị của tham chiếu s: s >= 0 là vị trí tên trong nguồn; s <= -2 là ô id = -s-2 ("biến" hoặc "biến.trường").
+Omniversal_Providence invoke ho_nm(m: spatial_link_core_to origin_integer32, src: inscription, e: origin_integer32) -> inscription:
+    verdict e <= 0 - 2:
+        deliverance ho_name_id(m, src, 0 - e - 2);
+    ;
+    deliverance ho_name(src, e);
+;
+
+// Tên ô id. HO_IDS[id] >= 0: vị trí tên biến; HO_IDS[id] = -(vị trí biến)-2: ô trường "biến.trường".
+Omniversal_Providence invoke ho_name_id(m: spatial_link_core_to origin_integer32, src: inscription, id: origin_integer32) -> inscription:
+    establish origin_integer32 hv = *(m + HO_IDS + id);
+    verdict hv >= 0:
+        deliverance ho_name(src, hv);
+    ;
+    establish origin_integer32 fpos = ho_fpos_of(m, id);
+    deliverance chain<->rune_fusion(ho_name(src, 0 - hv - 2), chain<->rune_fusion(".", ho_name(src, fpos)));
+;
+
+// Vị trí tên trường của ô trường id (mục NS có s < 0), -1 nếu không còn trong phạm vi.
+Omniversal_Providence invoke ho_fpos_of(m: spatial_link_core_to origin_integer32, id: origin_integer32) -> origin_integer32:
+    establish origin_integer32 r = ho_nst - 1;
+    endure r >= 0:
+        verdict *(m + HO_NS + 2 * r + 1) == id:
+            verdict *(m + HO_NS + 2 * r) < 0:
+                deliverance 0 - *(m + HO_NS + 2 * r) - 2;
+            ;
+        ;
+        r = r - 1;
+    ;
+    deliverance 0 - 1;
+;
+
+// Đánh dấu dùng ô id (kiểm trạng thái đã move/free), dùng cho cả biến và ô trường.
+Omniversal_Providence invoke ho_use_id(m: spatial_link_core_to origin_integer32, src: inscription, id: origin_integer32):
+    verdict *(m + HO_CS + id) == 2:
+        ho_fail(m, src, 3, 0 - id - 2, 0 - 1);
+    ;
+    verdict *(m + HO_CS + id) == 3:
+        ho_fail(m, src, 4, 0 - id - 2, 0 - 1);
+    ;
+;
+
+// Tên dạng chuỗi (kiểu lưu trong TA) có bằng tên định danh tại s trong nguồn không.
+Omniversal_Providence invoke ho_tyeq(m: spatial_link_core_to origin_integer32, src: inscription, off: origin_integer32, tl: origin_integer32, s: origin_integer32) -> origin_integer32:
+    verdict s < 0:
+        deliverance 0;
+    ;
+    verdict ho_wlen(src, s) != tl:
+        deliverance 0;
+    ;
+    establish origin_integer32 i = 0;
+    endure i < tl:
+        verdict *(m + TA + off + i) != chain<->rune_at(src, s + i):
+            deliverance 0;
+        ;
+        i = i + 1;
+    ;
+    deliverance 1;
+;
+
+// 1 nếu lớp (genus/composaggregate) có ít nhất một trường con trỏ.
+Omniversal_Providence invoke ho_is_class(m: spatial_link_core_to origin_integer32, g: origin_integer32) -> origin_integer32:
+    verdict tc_is_kind(m, g, "genus") == 0:
+        verdict tc_is_kind(m, g, "composaggregate") == 0:
+            deliverance 0;
+        ;
+    ;
+    establish origin_integer32 body = ho_child(m, g, 0);
+    verdict body < 0:
+        deliverance 0;
+    ;
+    verdict nget(m, body, 0) != NK_Block:
+        deliverance 0;
+    ;
+    establish origin_integer32 i = 0;
+    endure i < chlen(m, body):
+        establish origin_integer32 fd = ho_child(m, body, i);
+        verdict nget(m, fd, 0) == NK_VarDecl:
+            verdict ho_isptr(m, fd) == 1:
+                deliverance 1;
+            ;
+        ;
+        i = i + 1;
+    ;
+    deliverance 0;
+;
+
+// Tìm lớp có tên trùng kiểu (tyoff, tl) trong cây (chỉ lớp có trường con trỏ). -1 nếu không có.
+Omniversal_Providence invoke ho_findcls(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32, off: origin_integer32, tl: origin_integer32) -> origin_integer32:
+    verdict n < 0:
+        deliverance 0 - 1;
+    ;
+    establish origin_integer32 k = nget(m, n, 0);
+    verdict k == NK_GenesisDecl:
+        verdict ho_tyeq(m, src, off, tl, nget(m, n, 1)) == 1:
+            verdict ho_is_class(m, n) == 1:
+                deliverance n;
+            ;
+        ;
+        deliverance 0 - 1;
+    ;
+    verdict k == NK_Program alternity k == NK_NamespaceDecl alternity k == NK_ExportDecl:
+        establish origin_integer32 i = 0;
+        endure i < chlen(m, n):
+            establish origin_integer32 r = ho_findcls(m, src, ho_child(m, n, i), off, tl);
+            verdict r >= 0:
+                deliverance r;
+            ;
+            i = i + 1;
+        ;
+    ;
+    deliverance 0 - 1;
+;
+
+// Lớp của biến d nếu kiểu của d là lớp có trường con trỏ; -1 nếu không.
+Omniversal_Providence invoke ho_clsof(m: spatial_link_core_to origin_integer32, src: inscription, d: origin_integer32) -> origin_integer32:
+    establish origin_integer32 tl = nget(m, d, 11);
+    verdict tl < 1:
+        deliverance 0 - 1;
+    ;
+    verdict ho_prog < 0:
+        deliverance 0 - 1;
+    ;
+    deliverance ho_findcls(m, src, ho_prog, nget(m, d, 10), tl);
+;
+
+// id của ô "biến.trường" nếu biểu thức a là h.p đang theo dõi, -1 nếu không.
+Omniversal_Providence invoke ho_fid_of(m: spatial_link_core_to origin_integer32, src: inscription, a: origin_integer32) -> origin_integer32:
+    verdict a < 0:
+        deliverance 0 - 1;
+    ;
+    verdict nget(m, a, 0) != NK_MemberExpr:
+        deliverance 0 - 1;
+    ;
+    establish origin_integer32 ob = ho_child(m, a, 0);
+    verdict ob < 0:
+        deliverance 0 - 1;
+    ;
+    verdict nget(m, ob, 0) != NK_Identifier:
+        deliverance 0 - 1;
+    ;
+    establish origin_integer32 fid = ho_fresolve(m, src, nget(m, ob, 4), nget(m, a, 4));
+    verdict fid >= 0:
+        verdict *(m + HO_CS + fid) >= 0:
+            deliverance fid;
+        ;
+    ;
+    deliverance 0 - 1;
+;
+
+// id của ô trường (vs.fs) trong phạm vi hiện tại, -1 nếu không. Mục trường có s < 0 (s = -(vị trí trường)-2).
+Omniversal_Providence invoke ho_fresolve(m: spatial_link_core_to origin_integer32, src: inscription, vs: origin_integer32, fs: origin_integer32) -> origin_integer32:
+    establish origin_integer32 r = ho_nst - 1;
+    endure r >= 0:
+        verdict *(m + HO_NS + 2 * r) < 0:
+            establish origin_integer32 fid = *(m + HO_NS + 2 * r + 1);
+            verdict ho_neq(src, 0 - *(m + HO_IDS + fid) - 2, vs) == 1:
+                verdict ho_neq(src, 0 - *(m + HO_NS + 2 * r) - 2, fs) == 1:
+                    deliverance fid;
+                ;
+            ;
+        ;
+        r = r - 1;
+    ;
+    deliverance 0 - 1;
+;
+
+Omniversal_Providence invoke ho_fail(m: spatial_link_core_to origin_integer32, src: inscription, code: origin_integer32, s: origin_integer32, w: origin_integer32):
     verdict ho_bad == 0:
         ho_bad = 1;
         verdict ho_quiet == 0:
-            diag_out(ho_emit(src, code, s, w));
+            diag_out(ho_emit(m, src, code, s, w));
         ;
     ;
 ;
@@ -517,7 +685,7 @@ Omniversal_Providence invoke ho_fail(src: inscription, code: origin_integer32, s
 // Chụp CS vào pool; trả về chỉ số tuyệt đối trong khối nhớ.
 Omniversal_Providence invoke ho_snap(m: spatial_link_core_to origin_integer32, src: inscription) -> origin_integer32:
     verdict ho_sp + 512 > HO_SPMAX:
-        ho_fail(src, 16, 0 - 1, 0 - 1);
+        ho_fail(m, src, 16, 0 - 1, 0 - 1);
         ho_sp = 0;
     ;
     establish origin_integer32 off = HO_SP + ho_sp;
@@ -552,7 +720,7 @@ Omniversal_Providence invoke ho_snap_diff(m: spatial_link_core_to origin_integer
 
 Omniversal_Providence invoke ho_lpush(m: spatial_link_core_to origin_integer32, src: inscription, off: origin_integer32):
     verdict ho_lst >= HO_LSTMAX:
-        ho_fail(src, 16, 0 - 1, 0 - 1);
+        ho_fail(m, src, 16, 0 - 1, 0 - 1);
     ;
     verdict ho_lst < HO_LSTMAX:
         *(m + HO_LST + ho_lst) = off;
@@ -566,7 +734,7 @@ Omniversal_Providence invoke ho_lpush(m: spatial_link_core_to origin_integer32, 
 Omniversal_Providence invoke ho_newid(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32) -> origin_integer32:
     establish origin_integer32 id = ho_nid;
     verdict ho_nid >= HO_NIDMAX:
-        ho_fail(src, 16, 0 - 1, 0 - 1);
+        ho_fail(m, src, 16, 0 - 1, 0 - 1);
         id = HO_NIDMAX - 1;
     ;
     verdict ho_nid < HO_NIDMAX:
@@ -578,7 +746,7 @@ Omniversal_Providence invoke ho_newid(m: spatial_link_core_to origin_integer32, 
 
 Omniversal_Providence invoke ho_nspush(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32, id: origin_integer32):
     verdict ho_nst >= HO_NSMAX:
-        ho_fail(src, 16, 0 - 1, 0 - 1);
+        ho_fail(m, src, 16, 0 - 1, 0 - 1);
     ;
     verdict ho_nst < HO_NSMAX:
         *(m + HO_NS + 2 * ho_nst) = s;
@@ -589,7 +757,7 @@ Omniversal_Providence invoke ho_nspush(m: spatial_link_core_to origin_integer32,
 
 Omniversal_Providence invoke ho_owpush(m: spatial_link_core_to origin_integer32, src: inscription, id: origin_integer32):
     verdict ho_owt >= HO_OWMAX:
-        ho_fail(src, 16, 0 - 1, 0 - 1);
+        ho_fail(m, src, 16, 0 - 1, 0 - 1);
     ;
     verdict ho_owt < HO_OWMAX:
         *(m + HO_OW + ho_owt) = id;
@@ -599,7 +767,7 @@ Omniversal_Providence invoke ho_owpush(m: spatial_link_core_to origin_integer32,
 
 Omniversal_Providence invoke ho_push(m: spatial_link_core_to origin_integer32, src: inscription):
     verdict ho_sct >= HO_SCMAX:
-        ho_fail(src, 16, 0 - 1, 0 - 1);
+        ho_fail(m, src, 16, 0 - 1, 0 - 1);
     ;
     verdict ho_sct < HO_SCMAX:
         *(m + HO_SC + 2 * ho_sct) = ho_nst;
@@ -618,7 +786,7 @@ Omniversal_Providence invoke ho_pop(m: spatial_link_core_to origin_integer32, sr
         endure q < ho_owt:
             establish origin_integer32 oid = *(m + HO_OW + q);
             verdict *(m + HO_CS + oid) == 1:
-                ho_fail(src, 1, *(m + HO_IDS + oid), 0 - 1);
+                ho_fail(m, src, 1, 0 - oid - 2, 0 - 1);
             ;
             q = q + 1;
         ;
@@ -648,7 +816,7 @@ Omniversal_Providence invoke ho_leak_from(m: spatial_link_core_to origin_integer
         endure q < oe:
             establish origin_integer32 lid = *(m + HO_OW + q);
             verdict *(m + HO_CS + lid) == 1:
-                ho_fail(src, 2, *(m + HO_IDS + lid), 0 - 1);
+                ho_fail(m, src, 2, 0 - lid - 2, 0 - 1);
             ;
             q = q + 1;
         ;
@@ -660,8 +828,10 @@ Omniversal_Providence invoke ho_leak_from(m: spatial_link_core_to origin_integer
 Omniversal_Providence invoke ho_resolve(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32) -> origin_integer32:
     establish origin_integer32 r = ho_nst - 1;
     endure r >= 0:
-        verdict ho_neq(src, *(m + HO_NS + 2 * r), s) == 1:
-            deliverance *(m + HO_NS + 2 * r + 1);
+        verdict *(m + HO_NS + 2 * r) >= 0:
+            verdict ho_neq(src, *(m + HO_NS + 2 * r), s) == 1:
+                deliverance *(m + HO_NS + 2 * r + 1);
+            ;
         ;
         r = r - 1;
     ;
@@ -682,12 +852,7 @@ Omniversal_Providence invoke ho_tracked(m: spatial_link_core_to origin_integer32
 Omniversal_Providence invoke ho_use_check(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32):
     establish origin_integer32 id = ho_tracked(m, src, s);
     verdict id >= 0:
-        verdict *(m + HO_CS + id) == 2:
-            ho_fail(src, 3, s, 0 - 1);
-        ;
-        verdict *(m + HO_CS + id) == 3:
-            ho_fail(src, 4, s, 0 - 1);
-        ;
+        ho_use_id(m, src, id);
     ;
 ;
 
@@ -744,6 +909,10 @@ Omniversal_Providence invoke ho_eval(m: spatial_link_core_to origin_integer32, s
             ho_eval(m, src, ho_child(m, n, 0));
         ;
         verdict k == NK_MemberExpr:
+            establish origin_integer32 fe = ho_fid_of(m, src, n);
+            verdict fe >= 0:
+                ho_use_id(m, src, fe);
+            ;
             ho_eval(m, src, ho_child(m, n, 0));
         ;
         verdict k == NK_IndexExpr:
@@ -758,7 +927,7 @@ Omniversal_Providence invoke ho_eval(m: spatial_link_core_to origin_integer32, s
         ;
         verdict k == NK_FuncCall:
             verdict ho_call(m, src, n) == 1:
-                ho_fail(src, 6, 0 - 1, 0 - 1);
+                ho_fail(m, src, 6, 0 - 1, 0 - 1);
             ;
         ;
     ;
@@ -770,7 +939,7 @@ Omniversal_Providence invoke ho_andor(m: spatial_link_core_to origin_integer32, 
     establish origin_integer32 off = ho_snap(m, src);
     ho_eval(m, src, ho_child(m, n, 1));
     verdict ho_snap_diff(m, off) == 1:
-        ho_fail(src, 5, 0 - 1, 0 - 1);
+        ho_fail(m, src, 5, 0 - 1, 0 - 1);
     ;
 ;
 
@@ -790,6 +959,17 @@ Omniversal_Providence invoke ho_bind(m: spatial_link_core_to origin_integer32, s
             ;
         ;
         deliverance 0;
+    ;
+    verdict nget(m, n, 0) == NK_MemberExpr:
+        establish origin_integer32 fb = ho_fid_of(m, src, n);
+        verdict fb >= 0:
+            ho_use_id(m, src, fb);
+            verdict *(m + HO_CS + fb) == 1:
+                *(m + HO_CS + fb) = 2;
+                deliverance 1;
+            ;
+            deliverance 0;
+        ;
     ;
     verdict nget(m, n, 0) == NK_FuncCall:
         deliverance ho_call(m, src, n);
@@ -816,19 +996,29 @@ Omniversal_Providence invoke ho_call(m: spatial_link_core_to origin_integer32, s
         verdict ho_is_zero(m, src, a) == 1:
             deliverance 0;
         ;
+        establish origin_integer32 afid = ho_fid_of(m, src, a);
+        verdict afid >= 0:
+            ho_use_id(m, src, afid);
+            verdict *(m + HO_CS + afid) == 0:
+                ho_fail(m, src, 9, 0 - afid - 2, 0 - 1);
+                deliverance 0;
+            ;
+            *(m + HO_CS + afid) = 3;
+            deliverance 0;
+        ;
         verdict nget(m, a, 0) != NK_Identifier:
-            ho_fail(src, 7, 0 - 1, 0 - 1);
+            ho_fail(m, src, 7, 0 - 1, 0 - 1);
             deliverance 0;
         ;
         establish origin_integer32 ax = nget(m, a, 4);
         establish origin_integer32 fid = ho_tracked(m, src, ax);
         verdict fid < 0:
-            ho_fail(src, 8, ax, 0 - 1);
+            ho_fail(m, src, 8, ax, 0 - 1);
             deliverance 0;
         ;
         ho_use_check(m, src, ax);
         verdict *(m + HO_CS + fid) == 0:
-            ho_fail(src, 9, ax, 0 - 1);
+            ho_fail(m, src, 9, ax, 0 - 1);
             deliverance 0;
         ;
         *(m + HO_CS + fid) = 3;
@@ -894,58 +1084,159 @@ Omniversal_Providence invoke ho_is_zero(m: spatial_link_core_to origin_integer32
 // ---------- gán, khai báo ----------
 
 Omniversal_Providence invoke ho_assign(m: spatial_link_core_to origin_integer32, src: inscription, lhs: origin_integer32, rhs: origin_integer32):
-    verdict nget(m, lhs, 0) == NK_Identifier:
-        establish origin_integer32 s = nget(m, lhs, 4);
-        establish origin_integer32 id = ho_tracked(m, src, s);
-        establish origin_integer32 v = ho_bind(m, src, rhs);
-        verdict id < 0:
-            verdict v == 1:
-                ho_fail(src, 10, s, 0 - 1);
-            ;
+    establish origin_integer32 fl = ho_fid_of(m, src, lhs);
+    verdict fl >= 0:
+        establish origin_integer32 vf = ho_bind(m, src, rhs);
+        verdict *(m + HO_CS + fl) == 1:
+            ho_fail(m, src, 11, 0 - fl - 2, 0 - 1);
         ;
-        verdict id >= 0:
-            verdict *(m + HO_CS + id) == 1:
-                ho_fail(src, 11, s, 0 - 1);
-            ;
-            verdict v == 1:
-                *(m + HO_CS + id) = 1;
-            ;
-            verdict v == 0:
-                *(m + HO_CS + id) = 0;
-            ;
+        verdict vf == 1:
+            *(m + HO_CS + fl) = 1;
+        ;
+        verdict vf == 0:
+            *(m + HO_CS + fl) = 0;
         ;
     ;
-    verdict nget(m, lhs, 0) != NK_Identifier:
-        ho_eval(m, src, lhs);
-        verdict ho_bind(m, src, rhs) == 1:
-            ho_fail(src, 12, 0 - 1, 0 - 1);
+    verdict fl < 0:
+        verdict nget(m, lhs, 0) == NK_Identifier:
+            establish origin_integer32 s = nget(m, lhs, 4);
+            establish origin_integer32 id = ho_tracked(m, src, s);
+            establish origin_integer32 v = ho_bind(m, src, rhs);
+            verdict id < 0:
+                verdict v == 1:
+                    ho_fail(m, src, 10, s, 0 - 1);
+                ;
+            ;
+            verdict id >= 0:
+                verdict *(m + HO_CS + id) == 1:
+                    ho_fail(m, src, 11, s, 0 - 1);
+                ;
+                verdict v == 1:
+                    *(m + HO_CS + id) = 1;
+                ;
+                verdict v == 0:
+                    *(m + HO_CS + id) = 0;
+                ;
+            ;
+        ;
+        verdict nget(m, lhs, 0) != NK_Identifier:
+            ho_eval(m, src, lhs);
+            verdict ho_bind(m, src, rhs) == 1:
+                ho_fail(m, src, 12, 0 - 1, 0 - 1);
+            ;
         ;
     ;
 ;
 
 Omniversal_Providence invoke ho_declare(m: spatial_link_core_to origin_integer32, src: inscription, d: origin_integer32):
-    establish origin_integer32 ini = ho_child(m, d, 0);
-    establish origin_integer32 v = ho_bind(m, src, ini);
-    establish origin_integer32 s = nget(m, d, 4);
-    establish origin_integer32 tr = 0;
-    verdict ho_isptr(m, d) == 1:
-        tr = 1;
+    establish origin_integer32 dcls = ho_clsof(m, src, d);
+    verdict dcls >= 0:
+        ho_declare_struct(m, src, d, dcls);
     ;
-    verdict v == 1:
-        tr = 1;
-    ;
-    establish origin_integer32 vid = 0 - 1;
-    verdict tr == 1:
-        vid = ho_newid(m, src, s);
+    verdict dcls < 0:
+        establish origin_integer32 ini = ho_child(m, d, 0);
+        establish origin_integer32 v = ho_bind(m, src, ini);
+        establish origin_integer32 s = nget(m, d, 4);
+        establish origin_integer32 tr = 0;
+        verdict ho_isptr(m, d) == 1:
+            tr = 1;
+        ;
         verdict v == 1:
-            *(m + HO_CS + vid) = 1;
+            tr = 1;
         ;
-        verdict v == 0:
-            *(m + HO_CS + vid) = 0;
+        establish origin_integer32 vid = 0 - 1;
+        verdict tr == 1:
+            vid = ho_newid(m, src, s);
+            verdict v == 1:
+                *(m + HO_CS + vid) = 1;
+            ;
+            verdict v == 0:
+                *(m + HO_CS + vid) = 0;
+            ;
+            ho_owpush(m, src, vid);
         ;
-        ho_owpush(m, src, vid);
+        ho_nspush(m, src, s, vid);
+
     ;
-    ho_nspush(m, src, s, vid);
+;
+
+// Biến lớp có trường con trỏ (C++: declare_struct). Mỗi trường con trỏ là ô "biến.trường";
+// đối số constructor ở vị trí trường con trỏ được chuyển quyền (move).
+Omniversal_Providence invoke ho_declare_struct(m: spatial_link_core_to origin_integer32, src: inscription, d: origin_integer32, g: origin_integer32):
+    establish origin_integer32 ini = ho_child(m, d, 0);
+    establish origin_integer32 body = ho_child(m, g, 0);
+    establish origin_integer32 ctor = 0;
+    verdict ini >= 0:
+        verdict nget(m, ini, 0) == NK_FuncCall:
+            verdict nget(m, ini, 1) != 1:
+                verdict ho_tyeq(m, src, nget(m, d, 10), nget(m, d, 11), nget(m, ini, 4)) == 1:
+                    ctor = 1;
+                ;
+            ;
+        ;
+    ;
+    establish origin_integer32 pbase = ho_nid;
+    verdict ctor == 0:
+        verdict ini >= 0:
+            ho_eval(m, src, ini);
+        ;
+    ;
+    establish origin_integer32 nb = chlen(m, body);
+    establish origin_integer32 k = 0;
+    establish origin_integer32 pk = 0;
+    establish origin_integer32 bi = 0;
+    endure bi < nb:
+        establish origin_integer32 fd = ho_child(m, body, bi);
+        verdict nget(m, fd, 0) == NK_VarDecl:
+            establish origin_integer32 arg = 0 - 1;
+            verdict ctor == 1:
+                verdict k < chlen(m, ini):
+                    arg = ho_child(m, ini, k);
+                ;
+            ;
+            verdict ho_isptr(m, fd) == 1:
+                establish origin_integer32 pid = ho_newid(m, src, nget(m, fd, 4));
+                establish origin_integer32 pv = ho_bind(m, src, arg);
+                verdict pv == 1:
+                    *(m + HO_CS + pid) = 1;
+                ;
+                verdict pv == 0:
+                    *(m + HO_CS + pid) = 0;
+                ;
+                pk = pk + 1;
+            ;
+            verdict ho_isptr(m, fd) == 0:
+                verdict arg >= 0:
+                    ho_eval(m, src, arg);
+                ;
+            ;
+            k = k + 1;
+        ;
+        bi = bi + 1;
+    ;
+    verdict ctor == 1:
+        establish origin_integer32 xi = k;
+        endure xi < chlen(m, ini):
+            ho_eval(m, src, ho_child(m, ini, xi));
+            xi = xi + 1;
+        ;
+    ;
+    ho_nspush(m, src, nget(m, d, 4), 0 - 1);
+    establish origin_integer32 bj = 0;
+    establish origin_integer32 pk2 = 0;
+    endure bj < nb:
+        establish origin_integer32 fd2 = ho_child(m, body, bj);
+        verdict nget(m, fd2, 0) == NK_VarDecl:
+            verdict ho_isptr(m, fd2) == 1:
+                establish origin_integer32 qid = pbase + pk2;
+                *(m + HO_IDS + qid) = 0 - nget(m, d, 4) - 2;
+                ho_owpush(m, src, qid);
+                ho_nspush(m, src, 0 - nget(m, fd2, 4) - 2, qid);
+                pk2 = pk2 + 1;
+            ;
+        ;
+        bj = bj + 1;
+    ;
 ;
 
 // ---------- gộp nhánh và vòng lặp ----------
@@ -973,7 +1264,7 @@ Omniversal_Providence invoke ho_merge(m: spatial_link_core_to origin_integer32, 
                         cv = bv;
                     ;
                     verdict cv != agreed:
-                        ho_fail(src, 13, *(m + HO_IDS + i), w);
+                        ho_fail(m, src, 13, 0 - i - 2, w);
                     ;
                     j = j + 1;
                 ;
@@ -1025,7 +1316,7 @@ Omniversal_Providence invoke ho_if(m: spatial_link_core_to origin_integer32, src
 
 Omniversal_Providence invoke ho_cx_push(m: spatial_link_core_to origin_integer32, src: inscription, isloop: origin_integer32, depth: origin_integer32, bb: origin_integer32, cb: origin_integer32):
     verdict ho_cxt >= HO_CXMAX:
-        ho_fail(src, 16, 0 - 1, 0 - 1);
+        ho_fail(m, src, 16, 0 - 1, 0 - 1);
     ;
     verdict ho_cxt < HO_CXMAX:
         *(m + HO_CX + 4 * ho_cxt) = isloop;
@@ -1047,7 +1338,7 @@ Omniversal_Providence invoke ho_req_cs(m: spatial_link_core_to origin_integer32,
                 cv = bv;
             ;
             verdict cv != bv:
-                ho_fail(src, 14, *(m + HO_IDS + i), w);
+                ho_fail(m, src, 14, 0 - i - 2, w);
             ;
         ;
         i = i + 1;
@@ -1064,7 +1355,7 @@ Omniversal_Providence invoke ho_req_snap(m: spatial_link_core_to origin_integer3
                 cv2 = bv2;
             ;
             verdict cv2 != bv2:
-                ho_fail(src, 14, *(m + HO_IDS + i), w);
+                ho_fail(m, src, 14, 0 - i - 2, w);
             ;
         ;
         i = i + 1;
@@ -1180,7 +1471,7 @@ Omniversal_Providence invoke ho_return(m: spatial_link_core_to origin_integer32,
     establish origin_integer32 v = ho_bind(m, src, ho_child(m, n, 0));
     verdict ho_cur_ret == 1:
         verdict v == 0:
-            ho_fail(src, 15, 0 - 1, 0 - 1);
+            ho_fail(m, src, 15, 0 - 1, 0 - 1);
         ;
     ;
     verdict ho_bad == 0:
@@ -1412,6 +1703,7 @@ Omniversal_Providence invoke ho_check_top(m: spatial_link_core_to origin_integer
 
 // Điểm vào: pass 1 tìm hàm trả về con trỏ sở hữu (lặp tới điểm cố định), pass 2 kiểm tra đầy đủ.
 Omniversal_Providence invoke ho_check_all(m: spatial_link_core_to origin_integer32, src: inscription, prog: origin_integer32):
+    ho_prog = prog;
     ho_nf = 0;
     ho_collect(m, prog);
     establish origin_integer32 i = 0;

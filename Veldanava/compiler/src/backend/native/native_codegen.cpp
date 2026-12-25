@@ -554,6 +554,8 @@ private:
     struct ClassInfo {
         std::vector<std::pair<std::string, std::string>> fields;  // theo thứ tự khai báo
         std::map<std::string, int> index;
+        std::vector<int> off;  // byte offset của từng trường trong khối lớp
+        int size = 0;          // tổng byte: trường i32 8 byte (4 dùng), con trỏ 16 byte (địa chỉ + mô tả)
     };
     ast::Node* toplevel_node_ = nullptr;             // nút đại diện cho main ngầm (nếu không có main)
     std::vector<ast::Node*> toplevel_stmts_;         // lệnh cấp cao nhất, là thân main ngầm
@@ -955,6 +957,16 @@ private:
                 for (auto& arg : c->args) d = std::max(d, stack_depth(arg.get()));
                 return d;
             }
+            case ast::NodeKind::MemberExpr: {  // trường con trỏ của biến lớp: độ sâu được ghi trên biến
+                auto* m = static_cast<ast::MemberExprNode*>(n);
+                if (!m->object || m->object->kind != ast::NodeKind::Identifier) return -1;
+                Local* l = find_local(static_cast<ast::IdentifierNode*>(m->object.get())->name);
+                if (!l || !l->cls) return -1;
+                const ClassInfo& ci = classes_.at(l->type);
+                auto it = ci.index.find(m->field);
+                if (it == ci.index.end() || ci.fields[static_cast<std::size_t>(it->second)].second == "origin_integer32") return -1;
+                return l->stack_depth;
+            }
             default:
                 return -1;
         }
@@ -1148,12 +1160,14 @@ private:
                 if (m->kind == ast::NodeKind::VarDecl) {
                     auto* fd = static_cast<ast::VarDeclNode*>(m.get());
                     std::string ft = norm_type(fd->type);
-                    if (ft != "origin_integer32") {
-                        fail(m.get(), "trường '" + fd->name + "' kiểu '" + ft + "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32)");
+                    if (ft != "origin_integer32" && ft != "spatial_link_core_to origin_integer32") {
+                        fail(m.get(), "trường '" + fd->name + "' kiểu '" + ft + "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, ptr origin_integer32)");
                     }
                     if (ci.index.count(fd->name)) fail(m.get(), "trường '" + fd->name + "' bị khai báo trùng");
                     ci.index[fd->name] = static_cast<int>(ci.fields.size());
                     ci.fields.push_back({fd->name, ft});
+                    ci.off.push_back(ci.size);
+                    ci.size += (ft == "origin_integer32") ? 8 : 16;
                 } else if (m->kind == ast::NodeKind::GenesisDecl &&
                            static_cast<ast::GenesisDeclNode*>(m.get())->kind == "invoke") {
                     auto* md = static_cast<ast::GenesisDeclNode*>(m.get());
@@ -1194,30 +1208,56 @@ private:
         auto it = ci.index.find(f);
         if (it == ci.index.end()) fail(at, "lớp '" + l->type + "' không có trường '" + f + "'");
         ft = ci.fields[static_cast<std::size_t>(it->second)].second;
-        return it->second;
+        return ci.off[static_cast<std::size_t>(it->second)];  // trả về byte offset của trường
     }
     std::string field_read(ast::MemberExprNode* m) {
         Local* l = cls_var(m->object.get(), "truy cập trường", m);
         std::string ft;
-        int idx = cls_field(l, m->field, m, ft);
+        int off = cls_field(l, m->field, m, ft);
         cls_base(l);
-        bytes({0x48, 0x63, 0x80});  // movsxd rax, dword [rax+disp32]
-        a_.imm32(4 * idx);
+        if (ft == "origin_integer32") {
+            bytes({0x48, 0x63, 0x80});  // movsxd rax, dword [rax+disp32]
+            a_.imm32(off);
+        } else {
+            bytes({0x48, 0x8B, 0x90});  // mov rdx, qword [rax+disp32+8] (mô tả, đọc trước khi ghi đè rax)
+            a_.imm32(off + 8);
+            bytes({0x48, 0x8B, 0x80});  // mov rax, qword [rax+disp32] (địa chỉ)
+            a_.imm32(off);
+        }
         return ft;
     }
-    // Ghi trường: giá trị ở rax, đích [base + 4*idx].
+    // Ghi trường: giá trị ở rax (và rdx nếu là con trỏ), đích [base + off].
     std::string field_write(ast::BinaryExprNode* b, ast::MemberExprNode* m) {
         Local* l = cls_var(m->object.get(), "ghi trường", m);
         std::string ft;
-        int idx = cls_field(l, m->field, m, ft);
+        int off = cls_field(l, m->field, m, ft);
         std::string rt = expr(b->right.get());
         if (!assignable(ft, rt)) fail(b, "không gán được kiểu '" + rt + "' cho trường '" + m->field + "' kiểu '" + ft + "'");
-        bytes({0x50});                              // push rax (giá trị)
+        if (ft == "origin_integer32") {
+            bytes({0x50});                              // push rax (giá trị)
+            cls_base(l);
+            bytes({0x59});                              // pop rcx
+            bytes({0x89, 0x88});                        // mov [rax+disp32], ecx
+            a_.imm32(off);
+            bytes({0x48, 0x89, 0xC8});                  // mov rax, rcx
+            return ft;
+        }
+        // Con trỏ: lưu cả địa chỉ và mô tả. Con trỏ tới bộ nhớ của phạm vi trong không được sống lâu hơn lớp.
+        int sd = stack_depth(b->right.get());
+        if (sd > l->depth) {
+            fail(b, "con trỏ tới biến hoặc mảng của phạm vi trong không được gán vào trường '" + m->field + "' của biến ở phạm vi ngoài");
+        }
+        l->stack_depth = std::max(l->stack_depth, sd);
+        bytes({0x52});                                  // push rdx (mô tả)
+        bytes({0x50});                                  // push rax (địa chỉ)
         cls_base(l);
-        bytes({0x59});                              // pop rcx
-        bytes({0x89, 0x88});                        // mov [rax+disp32], ecx
-        a_.imm32(4 * idx);
-        bytes({0x48, 0x89, 0xC8});                  // mov rax, rcx
+        bytes({0x59});                                  // pop rcx (địa chỉ)
+        bytes({0x5A});                                  // pop rdx (mô tả)
+        bytes({0x48, 0x89, 0x88});                      // mov [rax+disp32], rcx
+        a_.imm32(off);
+        bytes({0x48, 0x89, 0x90});                      // mov [rax+disp32+8], rdx
+        a_.imm32(off + 8);
+        bytes({0x48, 0x89, 0xC8});                      // mov rax, rcx
         return ft;
     }
     // Đẩy một biến kiểu lớp làm đối số: địa chỉ khối trường (1 ô).
@@ -1555,20 +1595,31 @@ private:
         if (c->args.size() != ci.fields.size()) {
             fail(n, "hàm dựng '" + type_str + "' cần " + std::to_string(ci.fields.size()) + " đối số, nhận " + std::to_string(c->args.size()));
         }
-        long nslots = (4 * static_cast<long>(ci.fields.size()) + 7) / 8;
+        long nslots = (static_cast<long>(ci.size) + 7) / 8;  // tổng kích thước khối lớp theo ô 8 byte
         slots_ += static_cast<int>(nslots);
         if (slots_ > max_slots_) max_slots_ = slots_;
         long disp = -8L * slots_;
+        int sd_all = -1;
         for (std::size_t i = 0; i < c->args.size(); ++i) {
             std::string t = expr(c->args[i].get());
             if (!assignable(ci.fields[i].second, t)) {
                 fail(n, "đối số " + std::to_string(i + 1) + " của '" + type_str + "' cần '" + ci.fields[i].second + "', nhận '" + t + "'");
             }
-            bytes({0x89, 0x85});  // mov [rbp+disp32], eax
-            a_.imm32(static_cast<std::int32_t>(disp + 4 * static_cast<long>(i)));
+            std::int32_t fo = static_cast<std::int32_t>(disp + ci.off[i]);
+            if (ci.fields[i].second == "origin_integer32") {
+                bytes({0x89, 0x85});  // mov [rbp+disp32], eax
+                a_.imm32(fo);
+            } else {
+                sd_all = std::max(sd_all, stack_depth(c->args[i].get()));
+                bytes({0x48, 0x89, 0x85});  // mov [rbp+disp32], rax (địa chỉ)
+                a_.imm32(fo);
+                bytes({0x48, 0x89, 0x95});  // mov [rbp+disp32+8], rdx (mô tả)
+                a_.imm32(fo + 8);
+            }
         }
         Local l{disp, type_str};
         l.cls = true;
+        l.stack_depth = sd_all;
         scopes_.back()[name] = with_depth(l);
     }
 

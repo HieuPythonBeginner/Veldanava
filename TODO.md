@@ -161,8 +161,10 @@ Chưa có (theo thứ tự ưu tiên):
     - Sở hữu còn sống khi ra khỏi phạm vi (kể cả return/break/continue) là lỗi rò rỉ. Không free ngầm.
     - Con trỏ sở hữu không được để trong biểu thức tạm (phải gán vào biến).
     - Nhánh if/switch và thoát vòng lặp phải cho cùng trạng thái cho mọi biến ngoài. Thân vòng lặp và continue phải trả về đúng trạng thái lúc vào.
-    - Giới hạn đã biết: chỉ theo dõi biến cục bộ và tham số, không theo dõi con trỏ lưu trong struct/mảng/ô nhớ; không theo dõi qua con trỏ tới con trỏ.
-    - Đã kiểm: ghi con trỏ sở hữu vào phần tử mảng (`arr[i] = p`) bị từ chối tĩnh (`tests/ownership/store_owned_in_array`), nên không có lỗ hổng an toàn ở đây. Để theo dõi thật cần làm trước ở backend: trường struct kiểu `spatial_link_core_to` và mảng con trỏ khi biên dịch native (hiện native chỉ hỗ trợ trường `origin_integer32`).
+    - Giới hạn đã biết: theo dõi biến cục bộ, tham số, và trường con trỏ `biến.trường` của biến kiểu lớp (genus/composaggregate) có trường `spatial_link_core_to`. Chưa theo dõi: con trỏ trong phần tử mảng, trường lồng nhiều tầng (`a.b.p`), qua con trỏ tới con trỏ.
+    - Đã kiểm: ghi con trỏ sở hữu vào phần tử mảng (`arr[i] = p`) bị từ chối tĩnh (`tests/ownership/store_owned_in_array`), nên không có lỗ hổng an toàn ở đây.
+    - Trường con trỏ trong struct (đã làm): native lưu con trỏ 16 byte (địa chỉ + mô tả vùng), layout theo byte; ownership theo dõi `biến.trường` (move khi gán/truyền, double free, rò rỉ, ghi đè khi đang sở hữu, escape phạm vi). Kiểm: `tests/ownership/struct_field_*`, `tests/native/struct_ptr_field`, `tests/native_errors/struct_field_escape`; C++ và tự host (G2) khớp thông báo.
+    - Còn mở: theo dõi con trỏ trong phần tử mảng (`arr[i]` có chỉ số hằng/biến), trường lồng nhiều tầng.
     - Phạm vi con trỏ (cả VM và native): con trỏ tới biến hoặc phần tử mảng khai báo trong khối trong không được gán ra biến khai báo ở khối ngoài (`escape_scope`). Return con trỏ tới bộ nhớ cục bộ, kể cả gián tiếp qua biến `ptr`, bị từ chối. Quy tắc bảo thủ: `&a[i]` và biểu thức phức tạp được coi là trỏ vào phạm vi hiện tại.
     - Test: `tests/ownership/*.veldanava` (`tests/ownership_test.py`, đã nối vào ctest), `tests/native/heap_ownership_ok.veldanava`.
 - Con trỏ tới phần tử mảng (`&a[i]`): ĐÃ CÓ ở cả VM và native (VM: `ELEMPTR` mã hóa id mảng + chỉ số; native: địa chỉ thật). Truyền vào hàm `ptr i32`, `*p op= v`, số học `p ± n` đều đã kiểm thử (`tests/native/elem_ptr_*`, `tests/positive/test_elem_ptr_param`).

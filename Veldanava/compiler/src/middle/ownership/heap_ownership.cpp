@@ -29,6 +29,8 @@ namespace {
 
 enum class PtrState { NotOwner, Live, Moved, Freed };
 using Snapshot = std::map<int, PtrState>;
+// Trường của lớp theo thứ tự khai báo: (tên, có phải con trỏ không).
+using ClassFields = std::vector<std::pair<std::string, bool>>;
 enum class Val { Other, Owned };
 
 bool starts_with_ptr(const std::string& type) { return type.compare(0, 21, "spatial_link_core_to ") == 0; }
@@ -48,7 +50,8 @@ struct Ctx {
 
 class Checker {
 public:
-    explicit Checker(const std::map<std::string, bool>& owned_ret) : owned_ret_(owned_ret) {}
+    Checker(const std::map<std::string, bool>& owned_ret, const std::map<std::string, ClassFields>& cls)
+        : owned_ret_(owned_ret), cls_(cls) {}
 
     bool saw_owned() const { return saw_owned_; }
 
@@ -72,6 +75,7 @@ public:
 
 private:
     const std::map<std::string, bool>& owned_ret_;
+    const std::map<std::string, ClassFields>& cls_;  // lớp có trường con trỏ (chỉ những lớp này được theo dõi)
     bool saw_owned_ = false;
     bool cur_owned_ret_ = false;
     bool live_ = true;  // điểm hiện tại có thể tới được không
@@ -141,6 +145,15 @@ private:
         return (id >= 0 && st_.count(id)) ? id : -1;
     }
 
+    // Khóa "biến.trường" nếu `n` là h.p với h là biến struct và h.p đang được theo dõi; "" nếu không.
+    std::string field_key(ast::Node* n) const {
+        if (!n || n->kind != ast::NodeKind::MemberExpr) return "";
+        auto* m = static_cast<ast::MemberExprNode*>(n);
+        if (!m->object || m->object->kind != ast::NodeKind::Identifier) return "";
+        std::string key = static_cast<ast::IdentifierNode*>(m->object.get())->name + "." + m->field;
+        return tracked(key) >= 0 ? key : "";
+    }
+
     void use_check(const std::string& name) const {
         int id = tracked(name);
         if (id < 0) return;
@@ -196,9 +209,12 @@ private:
             case ast::NodeKind::DerefExpr:
                 eval(static_cast<ast::DerefExprNode*>(n)->operand.get());
                 return;
-            case ast::NodeKind::MemberExpr:
+            case ast::NodeKind::MemberExpr: {
+                std::string fk = field_key(n);
+                if (!fk.empty()) use_check(fk);
                 eval(static_cast<ast::MemberExprNode*>(n)->object.get());
                 return;
+            }
             case ast::NodeKind::IndexExpr: {
                 auto* idx = static_cast<ast::IndexExprNode*>(n);
                 eval(idx->object.get());
@@ -237,6 +253,18 @@ private:
             }
             return Val::Other;
         }
+        if (n->kind == ast::NodeKind::MemberExpr) {
+            std::string fk = field_key(n);
+            if (!fk.empty()) {  // chuyển quyền con trỏ ra khỏi trường
+                int id = tracked(fk);
+                use_check(fk);
+                if (st_[id] == PtrState::Live) {
+                    st_[id] = PtrState::Moved;
+                    return Val::Owned;
+                }
+                return Val::Other;
+            }
+        }
         if (n->kind == ast::NodeKind::FuncCall) return call(static_cast<ast::FuncCallNode*>(n));
         eval(n);
         return Val::Other;
@@ -258,10 +286,11 @@ private:
             if (a->kind == ast::NodeKind::Literal && static_cast<ast::LiteralNode*>(a)->value == "0") {
                 return Val::Other;  // free(0): không làm gì
             }
-            if (a->kind != ast::NodeKind::Identifier) {
+            std::string fk = field_key(a);
+            if (a->kind != ast::NodeKind::Identifier && fk.empty()) {
                 fail("raw_free chỉ nhận một biến con trỏ sở hữu");
             }
-            const std::string& name = static_cast<ast::IdentifierNode*>(a)->name;
+            const std::string name = fk.empty() ? static_cast<ast::IdentifierNode*>(a)->name : fk;
             int id = tracked(name);
             if (id < 0) fail("raw_free cần biến con trỏ, '" + name + "' không phải con trỏ theo dõi");
             use_check(name);
@@ -279,8 +308,9 @@ private:
     }
 
     void assign(ast::Node* lhs, ast::Node* rhs) {
-        if (lhs && lhs->kind == ast::NodeKind::Identifier) {
-            const std::string& name = static_cast<ast::IdentifierNode*>(lhs)->name;
+        std::string fk = field_key(lhs);
+        if (!fk.empty() || (lhs && lhs->kind == ast::NodeKind::Identifier)) {
+            const std::string name = fk.empty() ? static_cast<ast::IdentifierNode*>(lhs)->name : fk;
             int id = tracked(name);
             Val v = bind_value(rhs);
             if (id < 0) {
@@ -301,7 +331,43 @@ private:
         }
     }
 
+    // Biến kiểu lớp có trường con trỏ: mỗi trường con trỏ là một ô sở hữu riêng "biến.trường".
+    // Đối số constructor đứng ở vị trí trường con trỏ được chuyển quyền (move).
+    void declare_struct(ast::VarDeclNode* d, const ClassFields& fields) {
+        ast::Node* init = d->initializer.get();
+        bool ctor = init && init->kind == ast::NodeKind::FuncCall;
+        ast::FuncCallNode* c = ctor ? static_cast<ast::FuncCallNode*>(init) : nullptr;
+        ctor = ctor && !c->receiver && c->qualified_name.empty() && c->name == d->type;
+        std::vector<Val> vals(fields.size(), Val::Other);
+        if (ctor) {
+            for (size_t i = 0; i < c->args.size(); ++i) {
+                if (i < fields.size() && fields[i].second) {
+                    vals[i] = bind_value(c->args[i].get());
+                } else {
+                    eval(c->args[i].get());
+                }
+            }
+        } else {
+            eval(init);
+        }
+        scopes_.back().names.push_back({d->name, -1});
+        for (size_t i = 0; i < fields.size(); ++i) {
+            if (!fields[i].second) continue;
+            std::string key = d->name + "." + fields[i].first;
+            int id = next_id_++;
+            st_[id] = vals[i] == Val::Owned ? PtrState::Live : PtrState::NotOwner;
+            name_of_[id] = key;
+            scopes_.back().owners.push_back(id);
+            scopes_.back().names.push_back({key, id});
+        }
+    }
+
     void declare_var(ast::VarDeclNode* d) {
+        auto cit = cls_.find(d->type);
+        if (cit != cls_.end()) {
+            declare_struct(d, cit->second);
+            return;
+        }
         Val v = bind_value(d->initializer.get());
         int id = -1;
         if (starts_with_ptr(d->type) || v == Val::Owned) {
@@ -504,6 +570,42 @@ private:
     }
 };
 
+// Lớp (genus/composaggregate) ở cấp chương trình có ít nhất một trường con trỏ.
+void collect_classes(ast::Node* n, std::map<std::string, ClassFields>& out) {
+    if (!n) return;
+    switch (n->kind) {
+        case ast::NodeKind::Program:
+            for (auto& stmt : static_cast<ast::ProgramNode*>(n)->statements) collect_classes(stmt.get(), out);
+            return;
+        case ast::NodeKind::NamespaceDecl:
+            for (auto& stmt : static_cast<ast::NamespaceDeclNode*>(n)->body) collect_classes(stmt.get(), out);
+            return;
+        case ast::NodeKind::ExportDecl:
+            collect_classes(static_cast<ast::ExportDeclNode*>(n)->declaration.get(), out);
+            return;
+        case ast::NodeKind::GenesisDecl: {
+            auto* g = static_cast<ast::GenesisDeclNode*>(n);
+            if ((g->kind != "genus" && g->kind != "composaggregate") || !g->body ||
+                g->body->kind != ast::NodeKind::Block) {
+                return;
+            }
+            ClassFields fields;
+            bool any_ptr = false;
+            for (auto& m : static_cast<ast::BlockNode*>(g->body.get())->statements) {
+                if (m->kind != ast::NodeKind::VarDecl) continue;
+                auto* fd = static_cast<ast::VarDeclNode*>(m.get());
+                bool is_ptr = starts_with_ptr(fd->type);
+                fields.push_back({fd->name, is_ptr});
+                any_ptr = any_ptr || is_ptr;
+            }
+            if (any_ptr) out[g->name] = fields;
+            return;
+        }
+        default:
+            return;
+    }
+}
+
 void collect_functions(ast::Node* n, std::vector<ast::FuncDefNode*>& out) {
     if (!n) return;
     switch (n->kind) {
@@ -530,6 +632,8 @@ void check_heap(ast::Node* program) {
     if (!program || program->kind != ast::NodeKind::Program) return;
     std::vector<ast::FuncDefNode*> funcs;
     collect_functions(program, funcs);
+    std::map<std::string, ClassFields> cls_ptr;
+    collect_classes(program, cls_ptr);
 
     // Pha 1: hàm nào trả về con trỏ sở hữu. Lặp tới điểm cố định; lỗi ở pha này bị bỏ qua
     // (pha 2 sẽ báo lỗi thật).
@@ -539,7 +643,7 @@ void check_heap(ast::Node* program) {
         bool changed = false;
         for (auto* f : funcs) {
             if (!starts_with_ptr(f->return_type) || owned_ret[f->name]) continue;
-            Checker c(owned_ret);
+            Checker c(owned_ret, cls_ptr);
             try {
                 c.check_function(f);
             } catch (const std::runtime_error&) {
@@ -554,10 +658,10 @@ void check_heap(ast::Node* program) {
 
     // Pha 2: kiểm tra đầy đủ, báo lỗi đầu tiên.
     for (auto* f : funcs) {
-        Checker c(owned_ret);
+        Checker c(owned_ret, cls_ptr);
         c.check_function(f);
     }
-    Checker top(owned_ret);
+    Checker top(owned_ret, cls_ptr);
     top.check_top(static_cast<ast::ProgramNode*>(program));
 }
 

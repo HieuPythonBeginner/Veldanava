@@ -756,6 +756,44 @@ Omniversal_Providence invoke main():
 
 Cần `Sanc_composaggregate Pair();` trong `Sanction:`.
 
+Trường có thể là con trỏ `spatial_link_core_to T` (native: 16 byte, gồm địa chỉ và mô tả vùng). Với lớp có trường con trỏ, ownership theo dõi từng trường như biến `biến.trường`:
+
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+    establish;
+    composaggregate;
+    spatial_link_core_to;
+;
+
+Sanction:
+    Omniversal_Providence;
+    establish;
+    origin_integer32;
+    revelation();
+    bare_genesis();
+    primordial_release();
+    Sanc_composaggregate Holder();
+;
+
+Omniversal_Providence composaggregate Holder:
+    Omniversal_Providence establish spatial_link_core_to origin_integer32 p;
+    Omniversal_Providence establish origin_integer32 n;
+;
+
+Omniversal_Providence invoke main():
+    establish spatial_link_core_to origin_integer32 q = bare_genesis(16);
+    establish Holder h = Holder(q, 41);   // q được chuyển quyền vào h.p
+    revelation(h.n);
+    primordial_release(h.p);              // giải phóng h.p; không được free lần hai
+;
+```
+
+Chưa theo dõi: con trỏ trong phần tử mảng và trường lồng nhiều tầng (`a.b.p`).
+
 ### `spatial_link_core_to`: con trỏ
 
 ```veldanava
