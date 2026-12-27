@@ -52,4 +52,8 @@ jobs:
       - name: Chạy ca windows-x64 trên Windows thật
         run: |
           export VELDANC="$(cygpath -m "$PWD/build/veldanc.exe")"
-          python tests/windows_native_run.py
+          export PYTHONIOENCODING=utf-8
+          python tests/windows_native_run.py > "$RUNNER_TEMP/wn_out.txt" 2>&1
+          rc=$?
+          head -n 150 "$RUNNER_TEMP/wn_out.txt" | while IFS= read -r line; do echo "::notice::$line"; done
+          exit $rc
