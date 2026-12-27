@@ -108,7 +108,7 @@ private:
             for (int id : s.owners) {
                 if (st_[id] == PtrState::Live) {
                     fail("con trỏ '" + name_of_[id] +
-                         "' vẫn sở hữu bộ nhớ khi ra khỏi phạm vi (rò rỉ): hãy raw_free trước khi kết thúc khối");
+                         "' vẫn sở hữu bộ nhớ khi ra khỏi phạm vi (rò rỉ): hãy primordial_release trước khi kết thúc khối");
                 }
             }
         }
@@ -124,7 +124,7 @@ private:
             for (int id : scopes_[i].owners) {
                 if (st_.at(id) == PtrState::Live) {
                     fail("con trỏ '" + name_of_.at(id) +
-                         "' vẫn sở hữu bộ nhớ khi thoát khỏi phạm vi (return/break/continue gây rò rỉ): hãy raw_free trước");
+                         "' vẫn sở hữu bộ nhớ khi thoát khỏi phạm vi (return/break/continue gây rò rỉ): hãy primordial_release trước");
                 }
             }
         }
@@ -241,7 +241,7 @@ private:
                 return;
             case ast::NodeKind::FuncCall:
                 if (call(static_cast<ast::FuncCallNode*>(n)) == Val::Owned) {
-                    fail("con trỏ sở hữu (từ raw_alloc hoặc hàm trả về con trỏ sở hữu) phải được gán vào biến, nếu không sẽ rò rỉ");
+                    fail("con trỏ sở hữu (từ bare_genesis hoặc hàm trả về con trỏ sở hữu) phải được gán vào biến, nếu không sẽ rò rỉ");
                 }
                 return;
             case ast::NodeKind::FormatString:
@@ -303,15 +303,15 @@ private:
             }
             std::string fk = field_key(a);
             if (a->kind != ast::NodeKind::Identifier && fk.empty()) {
-                fail("raw_free chỉ nhận một biến con trỏ sở hữu");
+                fail("primordial_release chỉ nhận một biến con trỏ sở hữu");
             }
             const std::string name = fk.empty() ? static_cast<ast::IdentifierNode*>(a)->name : fk;
             int id = tracked(name);
-            if (id < 0) fail("raw_free cần biến con trỏ, '" + name + "' không phải con trỏ theo dõi");
+            if (id < 0) fail("primordial_release cần biến con trỏ, '" + name + "' không phải con trỏ theo dõi");
             use_check(name);
             if (st_[id] == PtrState::NotOwner) {
-                fail("raw_free: '" + name +
-                     "' không sở hữu bộ nhớ (chỉ free con trỏ từ raw_alloc hoặc hàm trả về con trỏ sở hữu)");
+                fail("primordial_release: '" + name +
+                     "' không sở hữu bộ nhớ (chỉ free con trỏ từ bare_genesis hoặc hàm trả về con trỏ sở hữu)");
             }
             st_[id] = PtrState::Freed;
             return Val::Other;
@@ -337,7 +337,7 @@ private:
                 return;
             }
             if (st_[id] == PtrState::Live) {
-                fail("ghi đè con trỏ '" + name + "' khi đang sở hữu bộ nhớ: rò rỉ, hãy raw_free trước");
+                fail("ghi đè con trỏ '" + name + "' khi đang sở hữu bộ nhớ: rò rỉ, hãy primordial_release trước");
             }
             st_[id] = v == Val::Owned ? PtrState::Live : PtrState::NotOwner;
             return;
@@ -525,7 +525,7 @@ private:
     void do_return(ast::ReturnStmtNode* r) {
         Val v = bind_value(r->value.get());
         if (cur_owned_ret_ && v != Val::Owned) {
-            fail("hàm trả về con trỏ sở hữu: mọi return phải trả về con trỏ sở hữu (raw_alloc, biến sở hữu, hoặc hàm trả về con trỏ sở hữu)");
+            fail("hàm trả về con trỏ sở hữu: mọi return phải trả về con trỏ sở hữu (bare_genesis, biến sở hữu, hoặc hàm trả về con trỏ sở hữu)");
         }
         if (v == Val::Owned) saw_owned_ = true;
         leak_check_from(0);

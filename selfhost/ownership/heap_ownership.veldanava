@@ -431,12 +431,12 @@ Omniversal_Providence invoke ho_emit(m: spatial_link_core_to origin_integer32, s
     verdict code == 1:
         out = chain<->rune_fusion(out, "con trỏ '");
         out = chain<->rune_fusion(out, nm);
-        out = chain<->rune_fusion(out, "' vẫn sở hữu bộ nhớ khi ra khỏi phạm vi (rò rỉ): hãy raw_free trước khi kết thúc khối");
+        out = chain<->rune_fusion(out, "' vẫn sở hữu bộ nhớ khi ra khỏi phạm vi (rò rỉ): hãy primordial_release trước khi kết thúc khối");
     ;
     verdict code == 2:
         out = chain<->rune_fusion(out, "con trỏ '");
         out = chain<->rune_fusion(out, nm);
-        out = chain<->rune_fusion(out, "' vẫn sở hữu bộ nhớ khi thoát khỏi phạm vi (return/break/continue gây rò rỉ): hãy raw_free trước");
+        out = chain<->rune_fusion(out, "' vẫn sở hữu bộ nhớ khi thoát khỏi phạm vi (return/break/continue gây rò rỉ): hãy primordial_release trước");
     ;
     verdict code == 3:
         out = chain<->rune_fusion(out, "con trỏ '");
@@ -452,20 +452,20 @@ Omniversal_Providence invoke ho_emit(m: spatial_link_core_to origin_integer32, s
         out = chain<->rune_fusion(out, "trạng thái con trỏ thay đổi trong vế phải của and/or (có thể không chạy)");
     ;
     verdict code == 6:
-        out = chain<->rune_fusion(out, "con trỏ sở hữu (từ raw_alloc hoặc hàm trả về con trỏ sở hữu) phải được gán vào biến, nếu không sẽ rò rỉ");
+        out = chain<->rune_fusion(out, "con trỏ sở hữu (từ bare_genesis hoặc hàm trả về con trỏ sở hữu) phải được gán vào biến, nếu không sẽ rò rỉ");
     ;
     verdict code == 7:
-        out = chain<->rune_fusion(out, "raw_free chỉ nhận một biến con trỏ sở hữu");
+        out = chain<->rune_fusion(out, "primordial_release chỉ nhận một biến con trỏ sở hữu");
     ;
     verdict code == 8:
-        out = chain<->rune_fusion(out, "raw_free cần biến con trỏ, '");
+        out = chain<->rune_fusion(out, "primordial_release cần biến con trỏ, '");
         out = chain<->rune_fusion(out, nm);
         out = chain<->rune_fusion(out, "' không phải con trỏ theo dõi");
     ;
     verdict code == 9:
-        out = chain<->rune_fusion(out, "raw_free: '");
+        out = chain<->rune_fusion(out, "primordial_release: '");
         out = chain<->rune_fusion(out, nm);
-        out = chain<->rune_fusion(out, "' không sở hữu bộ nhớ (chỉ free con trỏ từ raw_alloc hoặc hàm trả về con trỏ sở hữu)");
+        out = chain<->rune_fusion(out, "' không sở hữu bộ nhớ (chỉ free con trỏ từ bare_genesis hoặc hàm trả về con trỏ sở hữu)");
     ;
     verdict code == 10:
         out = chain<->rune_fusion(out, "con trỏ sở hữu phải được gán vào biến con trỏ, '");
@@ -475,7 +475,7 @@ Omniversal_Providence invoke ho_emit(m: spatial_link_core_to origin_integer32, s
     verdict code == 11:
         out = chain<->rune_fusion(out, "ghi đè con trỏ '");
         out = chain<->rune_fusion(out, nm);
-        out = chain<->rune_fusion(out, "' khi đang sở hữu bộ nhớ: rò rỉ, hãy raw_free trước");
+        out = chain<->rune_fusion(out, "' khi đang sở hữu bộ nhớ: rò rỉ, hãy primordial_release trước");
     ;
     verdict code == 12:
         out = chain<->rune_fusion(out, "con trỏ sở hữu phải được gán vào biến (không ghi vào ô nhớ được)");
@@ -495,7 +495,7 @@ Omniversal_Providence invoke ho_emit(m: spatial_link_core_to origin_integer32, s
         out = chain<->rune_fusion(out, ": vòng lặp phải trả về đúng trạng thái lúc vào");
     ;
     verdict code == 15:
-        out = chain<->rune_fusion(out, "hàm trả về con trỏ sở hữu: mọi return phải trả về con trỏ sở hữu (raw_alloc, biến sở hữu, hoặc hàm trả về con trỏ sở hữu)");
+        out = chain<->rune_fusion(out, "hàm trả về con trỏ sở hữu: mọi return phải trả về con trỏ sở hữu (bare_genesis, biến sở hữu, hoặc hàm trả về con trỏ sở hữu)");
     ;
     verdict code == 16:
         out = chain<->rune_fusion(out, "bộ nhớ kiểm tra quyền sở hữu bị đầy (quá nhiều con trỏ, biến hoặc khối lồng nhau trong một hàm)");

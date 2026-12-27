@@ -56,6 +56,7 @@ Sanction:
     Sanc_invoke pc_msg_dup();
     Sanc_invoke pc_chr();
     Sanc_invoke pc_num();
+    Sanc_invoke pc_out();
     Sanc_invoke pc_lex();
     Sanc_invoke pc_tokmsg();
     Sanc_invoke pc_report();

@@ -316,9 +316,9 @@ Omniversal_Providence invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_in
     cg_b(m, 72); cg_b(m, 131); cg_b(m, 192); cg_b(m, 32); // add rax, 32          (địa chỉ người dùng)
     cg_b(m, 195);
     cg_bind(m, bad);
-    cg_die_with(m, "runtime error: raw_alloc size must be positive");
+    cg_die_with(m, "runtime error: bare_genesis size must be positive");
     cg_bind(m, oom);
-    cg_die_with(m, "runtime error: raw_alloc out of memory");
+    cg_die_with(m, "runtime error: bare_genesis out of memory");
 ;
 
 // raw_free: vào rax = địa chỉ người dùng, rdx = header (mô tả) từ raw_alloc. rax = 0 thì bỏ qua.
@@ -357,7 +357,7 @@ Omniversal_Providence invoke cg_emit_raw_free(m: spatial_link_core_to origin_int
     cg_bind(m, ret);
     cg_b(m, 195);
     cg_bind(m, bad);
-    cg_die_with(m, "runtime error: raw_free of a pointer that is not a live heap block (double free?)");
+    cg_die_with(m, "runtime error: primordial_release of a pointer that is not a live heap block (double free?)");
 ;
 
 // Nối chuỗi. Vào: rsi/r8 = (địa chỉ, độ dài) vế trái; rdi/r9 = vế phải.

@@ -3296,13 +3296,13 @@ Omniversal_Providence invoke cg_for(m: spatial_link_core_to origin_integer32, sr
         ;
     ;
     verdict arg < 0:
-        cg_fail(m, "vòng for khi biên dịch native chỉ hỗ trợ range(n)");
+        cg_fail(m, "vòng traverse khi biên dịch native chỉ hỗ trợ domain_span(n)");
     ;
     verdict arg >= 0:
         cg_sc_push(m);
         establish origin_integer32 bt = cg_expr(m, src, arg);
         verdict cg_is_int(bt) == 0:
-            cg_fail(m, "range() cần số nguyên");
+            cg_fail(m, "domain_span() cần số nguyên");
         ;
         cg_hid_n = cg_hid_n + 1;
         establish origin_integer32 bdisp = cg_new_slot(m);
@@ -3925,13 +3925,13 @@ Omniversal_Providence invoke cg_heap_call(m: spatial_link_core_to origin_integer
     ;
     verdict name == CT_BARE:
         verdict na != 1:
-            cg_fail(m, "raw_alloc cần đúng 1 đối số");
+            cg_fail(m, "bare_genesis cần đúng 1 đối số");
             cg_call_t = T_NIH;
             deliverance 1;
         ;
         establish origin_integer32 ta = cg_expr(m, src, a0);
         verdict cg_is_int(ta) == 0:
-            cg_fail(m, "raw_alloc cần số nguyên");
+            cg_fail(m, "bare_genesis cần số nguyên");
         ;
         cg_call(m, L_raw_alloc);
         cg_call_t = CT_PTR;
@@ -3939,7 +3939,7 @@ Omniversal_Providence invoke cg_heap_call(m: spatial_link_core_to origin_integer
     ;
     verdict name == CT_PRIM:
         verdict na != 1:
-            cg_fail(m, "raw_free cần đúng 1 đối số");
+            cg_fail(m, "primordial_release cần đúng 1 đối số");
             cg_call_t = T_NIH;
             deliverance 1;
         ;
@@ -3949,7 +3949,7 @@ Omniversal_Providence invoke cg_heap_call(m: spatial_link_core_to origin_integer
         ;
         establish origin_integer32 tp = cg_expr(m, src, a0);
         verdict cg_is_ptr(tp) == 0:
-            cg_fail(m, "raw_free cần con trỏ");
+            cg_fail(m, "primordial_release cần con trỏ");
         ;
         cg_call(m, L_raw_free);
         cg_call_t = T_NIH;
@@ -4726,21 +4726,21 @@ Omniversal_Providence invoke cg_stack_depth(m: spatial_link_core_to origin_integ
 // len(a) cho mảng cục bộ hoặc toàn cục (C++: cardinality trong call). Mảng động đọc độ dài lúc chạy.
 Omniversal_Providence invoke cg_cardinality(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
     verdict cg_count_children(m, c) != 1:
-        cg_fail(m, "len khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ");
+        cg_fail(m, "cardinality khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ");
         deliverance T_I32;
     ;
     establish origin_integer32 a = nget(m, c, 5);
     verdict nget(m, a, 0) != NK_Identifier:
-        cg_fail(m, "len khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ");
+        cg_fail(m, "cardinality khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ");
         deliverance T_I32;
     ;
     establish origin_integer32 r = cg_resolve(m, cg_nname(m, src, a));
     verdict r == CG_NONE:
-        cg_fail(m, "len khi biên dịch native chỉ nhận mảng array[origin_integer32]");
+        cg_fail(m, "cardinality khi biên dịch native chỉ nhận mảng array[origin_integer32]");
         deliverance T_I32;
     ;
     verdict cg_var_type(m, r) != CT_ARR:
-        cg_fail(m, "len khi biên dịch native chỉ nhận mảng array[origin_integer32]");
+        cg_fail(m, "cardinality khi biên dịch native chỉ nhận mảng array[origin_integer32]");
         deliverance T_I32;
     ;
     verdict r >= 0:

@@ -1913,11 +1913,11 @@ private:
             call = static_cast<ast::FuncCallNode*>(f->bound.get());
         }
         if (!call || call->name != "domain_span" || call->args.size() != 1) {
-            fail(f, "vòng for khi biên dịch native chỉ hỗ trợ range(n)");
+            fail(f, "vòng traverse khi biên dịch native chỉ hỗ trợ domain_span(n)");
         }
         scopes_.emplace_back();
         std::string bt = expr(call->args[0].get());
-        if (!is_int(bt)) fail(f, "range() cần số nguyên, nhận '" + bt + "'");
+        if (!is_int(bt)) fail(f, "domain_span() cần số nguyên, nhận '" + bt + "'");
         Local bound = new_slot("#for_bound" + std::to_string(hidden_id_++), "origin_integer32");
         store_local(bound.disp);
         Local it = new_slot(f->iterator, "origin_integer32");
@@ -2788,10 +2788,10 @@ private:
         }
         if (c->name == "cardinality" && c->qualified_name.empty()) {
             if (c->args.size() != 1 || c->args[0]->kind != ast::NodeKind::Identifier) {
-                fail(c, "len khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ");
+                fail(c, "cardinality khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ");
             }
             Local* l = find_local(static_cast<ast::IdentifierNode*>(c->args[0].get())->name);
-            if (!l || !is_arr(l->type)) fail(c, "len khi biên dịch native chỉ nhận mảng array[origin_integer32]");
+            if (!l || !is_arr(l->type)) fail(c, "cardinality khi biên dịch native chỉ nhận mảng array[origin_integer32]");
             if (l->dyn) {
                 bytes({0x48, 0x8B, 0x85});               // mov rax, [rbp+len]
                 a_.imm32(static_cast<std::int32_t>(l->len_disp));
@@ -2806,21 +2806,21 @@ private:
         if (io_intrinsic(c, opt_result)) return opt_result;
         if (string_intrinsic(c, opt_result)) return opt_result;
         if (c->name == "bare_genesis") {
-            if (c->args.size() != 1) fail(c, "raw_alloc cần đúng 1 đối số");
+            if (c->args.size() != 1) fail(c, "bare_genesis cần đúng 1 đối số");
             std::string t = expr(c->args[0].get());
-            if (!is_int(t)) fail(c, "raw_alloc cần số nguyên");
+            if (!is_int(t)) fail(c, "bare_genesis cần số nguyên");
             a_.call(L_raw_alloc_);
             return "spatial_link_core_to origin_integer32";
         }
         if (c->name == "primordial_release") {
-            if (c->args.size() != 1) fail(c, "raw_free cần đúng 1 đối số");
+            if (c->args.size() != 1) fail(c, "primordial_release cần đúng 1 đối số");
             const ast::Node* a0 = c->args[0].get();
             if (a0->kind == ast::NodeKind::Literal && static_cast<const ast::LiteralNode*>(a0)->kind == ast::LiteralKind::Int &&
                 static_cast<const ast::LiteralNode*>(a0)->value == "0") {
                 return "nihility";  // free(0): không làm gì
             }
             std::string t = expr(c->args[0].get());
-            if (!is_ptr(t)) fail(c, "raw_free cần con trỏ");
+            if (!is_ptr(t)) fail(c, "primordial_release cần con trỏ");
             a_.call(L_raw_free_);
             return "nihility";
         }
@@ -3775,9 +3775,9 @@ private:
         bytes({0x48, 0x83, 0xC0, 0x20});            // add rax, 32          (địa chỉ người dùng)
         bytes({0xC3});
         a_.bind(bad);
-        die_with("runtime error: raw_alloc size must be positive");
+        die_with("runtime error: bare_genesis size must be positive");
         a_.bind(oom);
-        die_with("runtime error: raw_alloc out of memory");
+        die_with("runtime error: bare_genesis out of memory");
     }
 
     // raw_free: vào rax = địa chỉ người dùng, rdx = header (mô tả) từ raw_alloc. rax = 0 thì bỏ qua.
@@ -3852,7 +3852,7 @@ private:
         a_.bind(ret);
         bytes({0xC3});
         a_.bind(bad);
-        die_with("runtime error: raw_free of a pointer that is not a live heap block (double free?)");
+        die_with("runtime error: primordial_release of a pointer that is not a live heap block (double free?)");
     }
 
     // Nối chuỗi. Vào: rsi/r8 = (địa chỉ, độ dài) vế trái; rdi/r9 = vế phải.
