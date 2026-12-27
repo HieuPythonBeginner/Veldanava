@@ -35,6 +35,20 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build --target veldanc
 
+      - name: Chẩn đoán (ghi qua annotation)
+        continue-on-error: true
+        run: |
+          export VELDANC="$(cygpath -m "$PWD/build/veldanc.exe")"
+          echo "::notice::VELDANC=$VELDANC"
+          ls -la build/veldanc.exe | sed 's/^/::notice::/'
+          python -c "import sys,os;print('::notice::python', sys.version.split()[0], 'os.name=', os.name)"
+          mkdir -p /tmp/diag && cd /tmp/diag
+          "$VELDANC" "$GITHUB_WORKSPACE/tests/native/hello.veldanava" --native --target windows-x64 -o hello.exe > comp.txt 2>&1; echo "::notice::compile rc=$?"
+          cat comp.txt | sed 's/^/::notice::/' | head -5
+          ./hello.exe > run.txt 2>&1; echo "::notice::run rc=$?"
+          head -c 400 run.txt | sed 's/^/::notice::/'
+          python -c "import subprocess;r=subprocess.run(['./hello.exe'],capture_output=True);print('::notice::py rc',r.returncode,r.stdout[:80])" 2>&1 | head -3
+
       - name: Chạy ca windows-x64 trên Windows thật
         run: |
           export VELDANC="$(cygpath -m "$PWD/build/veldanc.exe")"
