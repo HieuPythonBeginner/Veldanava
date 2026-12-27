@@ -45,9 +45,9 @@ Thiết kế đã triển khai trong `native_codegen.cpp` (nhánh `Target::BareM
   `emit_bare_io` giữ quy ước thanh ghi của syscall (rsi, rdx, rdi được khôi phục; rcx, r11, rax
   bị ghi như syscall Linux). `read` dừng ở `\n`, ở Ctrl-D (EOF như tty) hoặc khi đủ số byte yêu cầu.
 - **Thoát:** `exit` nhảy tới `cli; hlt` (lặp). Không có mã thoát để trả về; mã thoát không quan sát được.
-- **Heap:** bump allocator trong BSS (16 MiB). Header 32 byte luôn lấy mới, không dùng lại; khối dữ liệu trống được tái dùng
-  theo kích thước. `primordial_release` đánh dấu header lo = 1 (phát hiện use-after-free qua alias) rồi đưa dữ liệu vào danh sách trống.
-  Kiểm tra double free: lo của header phải bằng địa chỉ người dùng.
+- **Heap:** hai vùng trong BSS (32 MiB): header 16 MiB và dữ liệu 16 MiB, cùng bộ cấp phát như Linux (first-fit, cắt phần dư,
+  gộp khối liền kề theo địa chỉ). Header 32 byte luôn lấy mới, không dùng lại. `primordial_release` đánh dấu header lo = 1
+  (phát hiện use-after-free qua alias) rồi gộp dữ liệu vào danh sách trống. Kiểm tra double free: lo của header phải bằng địa chỉ người dùng.
 - **Stack:** 64 KiB trong BSS, `rsp` đặt ở đầu `_start`.
 - **Builtin cần hệ điều hành:** `revelation<->read_archive`, `revelation<->inscribe_archive`,
   `revelation<->inscribe_bytes`, `revelation<->inscribe_heap`, `invocation_count`,
@@ -63,9 +63,8 @@ Kiểm chứng (`tests/baremetal_test.py`, chạy bằng Python có `unicorn`; k
 
 Giới hạn đã biết (ghi nhận, không sửa trong B1):
 
-- Không có MMU, nên không có bẫy truy cập bộ nhớ đã giải phóng. `test_heap_use_after_free`
-  trên Linux bị SIGSEGV (do `munmap`); trên bare-metal chương trình đọc giá trị cũ (0) và thoát bình thường.
-  Đây là khác biệt có chủ đích cho đến khi có kiểm tra vùng sống.
+- Không có MMU, nên không có bẫy phần cứng khi truy cập bộ nhớ đã giải phóng. Use-after-free được kiểm bằng header
+  (lo = 1) và báo `use after free`, như Linux và Windows.
 - Không có EOF thật trên cổng serial: đọc hết dữ liệu nhập thì người dùng phải gõ Ctrl-D.
 - Selfhost (`selfhost/native/`) chưa có cờ `--target`. Chỉ backend C++ hỗ trợ bare-metal.
 
@@ -82,8 +81,8 @@ Triển khai trong `Veldanava/native/include/vel/native/x64_pe.h` (bộ ghi PE) 
   Code người dùng không đổi; chỉ năm điểm OS đổi.
 - **Console:** `write` tới STD_OUTPUT (fd 1) hoặc STD_ERROR (fd 2); `read` từ STD_INPUT. Ctrl-Z/EOF: `ReadFile` trả 0 byte.
   `read_line` bỏ `\r` của CRLF (chỉ đích Windows, để khớp chế độ text).
-- **Heap:** `VirtualAlloc(MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE)` cho mỗi khối, `VirtualFree(MEM_RELEASE)` khi giải phóng,
-  giữ cùng kích thước làm tròn trang như Linux. Dùng bộ nhớ thật: truy cập sau giải phóng gây lỗi bộ nhớ (như Linux).
+- **Heap:** `VirtualAlloc(MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE)` cho vùng header (64 MiB, bump) và vùng dữ liệu (256 MiB,
+  một lần); bộ cấp phát như Linux (first-fit, cắt, gộp). Khối dữ liệu không còn `VirtualFree` theo từng khối.
 - **Builtin đối số dòng lệnh** (`invocation_count`, `invocation_arguments`): báo `[NATIVE ERROR] ... chưa được hỗ trợ trên windows-x64` lúc biên dịch.
 
 Kiểm chứng (`tests/windows_test.py`, cần `unicorn`; không có thì bỏ qua):

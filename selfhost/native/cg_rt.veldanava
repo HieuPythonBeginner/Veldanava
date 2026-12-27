@@ -203,43 +203,50 @@ Omniversal_Providence invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_in
     establish origin_integer32 oom = cg_new_label(m);
     cg_jcc(m, 142, bad); // jle
     cg_b(m, 80); // push rax (số byte yêu cầu, lấy lại sau syscall)
-    // Linux: dữ liệu lấy từ danh sách trống cùng kích thước, nếu không có thì bump từ vùng dữ liệu.
+    // Linux: dữ liệu lấy từ danh sách trống (first-fit, cắt phần dư), nếu không có thì bump từ vùng dữ liệu.
     // Header luôn lấy mới từ vùng header (không dùng lại) nên con trỏ tới khối đã giải phóng
     // luôn trỏ tới header có lo = 1: phát hiện được use-after-free.
-    // Kích thước dữ liệu làm tròn lên lũy thừa của 2 (tối thiểu 16): các cỡ cùng lớp dùng chung
-    // danh sách trống, nên cấp-giải phóng liên tục với cỡ tăng dần vẫn tái dùng được.
-    establish origin_integer32 pw = cg_new_label(m); establish origin_integer32 pdone = cg_new_label(m);
-    cg_b(m, 72); cg_b(m, 199); cg_b(m, 198); // mov rsi, 16
-    cg_imm32(m, 16);
-    cg_bind(m, pw);
-    cg_b(m, 72); cg_b(m, 57); cg_b(m, 198); // cmp rsi, rax
-    cg_jcc(m, 131, pdone); // jae: rsi >= yêu cầu
-    cg_b(m, 72); cg_b(m, 209); cg_b(m, 230); // shl rsi, 1 (ZF khi tràn về 0)
-    cg_jcc(m, 132, oom); // jz: tràn
-    cg_jmp(m, pw);
-    cg_bind(m, pdone);
-    establish origin_integer32 scan = cg_new_label(m); establish origin_integer32 found = cg_new_label(m); establish origin_integer32 mid = cg_new_label(m); establish origin_integer32 gotd = cg_new_label(m);
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 198); // mov rsi, rax
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 198); // add rsi, 15
+    cg_imm32(m, 15);
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 230); // and rsi, -16 (kích thước dữ liệu)
+    cg_imm32(m, -16);
+    establish origin_integer32 scan = cg_new_label(m); establish origin_integer32 found = cg_new_label(m); establish origin_integer32 nosplit = cg_new_label(m); establish origin_integer32 link = cg_new_label(m);
+    establish origin_integer32 sethead = cg_new_label(m); establish origin_integer32 take = cg_new_label(m);
     establish origin_integer32 bump = cg_new_label(m); establish origin_integer32 have = cg_new_label(m); establish origin_integer32 hdr = cg_new_label(m);
+    // Khối đầu tiên đủ cỡ (first-fit), dư >= 16 byte thì cắt; cùng logic pool_fit_scan của baremetal/Windows.
     cg_b(m, 76); cg_b(m, 139); cg_b(m, 5); cg_bss_ref(m, CG_LINUX_FREE_HEAD); // mov r8, [free_head]
-    cg_b(m, 49); cg_b(m, 255); // xor edi, edi (node trước)
+    cg_b(m, 49); cg_b(m, 255); // xor edi, edi (khối trước)
     cg_bind(m, scan);
     cg_b(m, 77); cg_b(m, 133); cg_b(m, 192); // test r8, r8
     cg_jcc(m, 132, bump); // jz: không có khối đủ cỡ
-    cg_b(m, 73); cg_b(m, 139); cg_b(m, 64); cg_b(m, 8); // mov rax, [r8+8] (kích thước)
-    cg_b(m, 72); cg_b(m, 57); cg_b(m, 240); // cmp rax, rsi
-    cg_jcc(m, 132, found); // je
+    cg_b(m, 73); cg_b(m, 139); cg_b(m, 72); cg_b(m, 8); // mov rcx, [r8+8] (kích thước khối)
+    cg_b(m, 72); cg_b(m, 57); cg_b(m, 241); // cmp rcx, rsi
+    cg_jcc(m, 131, found); // jae: đủ cỡ
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 199); // mov rdi, r8
     cg_b(m, 77); cg_b(m, 139); cg_b(m, 0); // mov r8, [r8] (kế tiếp)
     cg_jmp(m, scan);
     cg_bind(m, found);
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 201); // mov r9, rcx
+    cg_b(m, 73); cg_b(m, 41); cg_b(m, 241); // sub r9, rsi (phần dư)
+    cg_b(m, 73); cg_b(m, 131); cg_b(m, 249); cg_b(m, 16); // cmp r9, 16
+    cg_jcc(m, 130, nosplit); // jb
+    cg_b(m, 77); cg_b(m, 141); cg_b(m, 20); cg_b(m, 48); // lea r10, [r8+rsi] (khối dư)
     cg_b(m, 73); cg_b(m, 139); cg_b(m, 0); // mov rax, [r8] (kế tiếp)
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 2); // mov [r10], rax
+    cg_b(m, 77); cg_b(m, 137); cg_b(m, 74); cg_b(m, 8); // mov [r10+8], r9
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 208); // mov rax, r10
+    cg_jmp(m, link);
+    cg_bind(m, nosplit);
+    cg_b(m, 73); cg_b(m, 139); cg_b(m, 0); // mov rax, [r8] (kế tiếp)
+    cg_bind(m, link);
     cg_b(m, 72); cg_b(m, 133); cg_b(m, 255); // test rdi, rdi
-    cg_jcc(m, 133, mid); // jnz
-    cg_b(m, 72); cg_b(m, 137); cg_b(m, 5); cg_bss_ref(m, CG_LINUX_FREE_HEAD); // mov [free_head], rax
-    cg_jmp(m, gotd);
-    cg_bind(m, mid);
+    cg_jcc(m, 132, sethead);
     cg_b(m, 72); cg_b(m, 137); cg_b(m, 7); // mov [rdi], rax
-    cg_bind(m, gotd);
+    cg_jmp(m, take);
+    cg_bind(m, sethead);
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 5); cg_bss_ref(m, CG_LINUX_FREE_HEAD); // mov [free_head], rax
+    cg_bind(m, take);
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 192); // mov rax, r8 (địa chỉ dữ liệu)
     cg_jmp(m, hdr);
     cg_bind(m, bump);
@@ -354,12 +361,55 @@ Omniversal_Providence invoke cg_emit_raw_free(m: spatial_link_core_to origin_int
     cg_imm32(m, 1);
     cg_b(m, 73); cg_b(m, 199); cg_b(m, 64); cg_b(m, 8); // mov qword [r8+8], 0
     cg_imm32(m, 0);
-    cg_b(m, 73); cg_b(m, 139); cg_b(m, 72); cg_b(m, 16); // mov rcx, [r8+16] (tổng)
-    cg_b(m, 72); cg_b(m, 131); cg_b(m, 233); cg_b(m, 32); // sub rcx, 32 (kích thước dữ liệu)
-    cg_b(m, 72); cg_b(m, 137); cg_b(m, 72); cg_b(m, 8); // mov [rax+8], rcx (kích thước khối trống)
-    cg_b(m, 72); cg_b(m, 139); cg_b(m, 13); cg_bss_ref(m, CG_LINUX_FREE_HEAD); // mov rcx, [free_head]
-    cg_b(m, 72); cg_b(m, 137); cg_b(m, 8); // mov [rax], rcx (kế tiếp)
+    // Gộp theo thứ tự địa chỉ (cùng logic pool_coalesce của baremetal/Windows).
+    establish origin_integer32 walk = cg_new_label(m); establish origin_integer32 atend = cg_new_label(m); establish origin_integer32 insert = cg_new_label(m); establish origin_integer32 sethead = cg_new_label(m);
+    establish origin_integer32 mergecur = cg_new_label(m); establish origin_integer32 fin = cg_new_label(m);
+    cg_b(m, 77); cg_b(m, 139); cg_b(m, 72); cg_b(m, 16); // mov r9, [r8+16] (tổng)
+    cg_b(m, 73); cg_b(m, 131); cg_b(m, 233); cg_b(m, 32); // sub r9, 32 (kích thước dữ liệu S)
+    cg_b(m, 76); cg_b(m, 139); cg_b(m, 5); cg_bss_ref(m, CG_LINUX_FREE_HEAD); // mov r8, [free_head]
+    cg_b(m, 49); cg_b(m, 255); // xor edi, edi (khối trước)
+    cg_bind(m, walk);
+    cg_b(m, 77); cg_b(m, 133); cg_b(m, 192); // test r8, r8
+    cg_jcc(m, 132, atend); // jz
+    cg_b(m, 73); cg_b(m, 57); cg_b(m, 192); // cmp r8, rax
+    cg_jcc(m, 131, atend); // jae: khối này có địa chỉ >= A
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 199); // mov rdi, r8
+    cg_b(m, 77); cg_b(m, 139); cg_b(m, 0); // mov r8, [r8]
+    cg_jmp(m, walk);
+    cg_bind(m, atend);
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 255); // test rdi, rdi
+    cg_jcc(m, 132, insert); // jz: không có khối trước
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 250); // mov r10, rdi
+    cg_b(m, 76); cg_b(m, 3); cg_b(m, 87); cg_b(m, 8); // add r10, [rdi+8] (cuối khối trước)
+    cg_b(m, 73); cg_b(m, 57); cg_b(m, 194); // cmp r10, rax
+    cg_jcc(m, 133, insert); // jne: không kề
+    cg_b(m, 76); cg_b(m, 1); cg_b(m, 79); cg_b(m, 8); // add [rdi+8], r9 (gộp A vào khối trước)
+    cg_b(m, 78); cg_b(m, 141); cg_b(m, 20); cg_b(m, 8); // lea r10, [rax+r9]
+    cg_b(m, 77); cg_b(m, 57); cg_b(m, 194); // cmp r10, r8
+    cg_jcc(m, 133, fin); // jne
+    cg_b(m, 77); cg_b(m, 139); cg_b(m, 80); cg_b(m, 8); // mov r10, [r8+8]
+    cg_b(m, 76); cg_b(m, 1); cg_b(m, 87); cg_b(m, 8); // add [rdi+8], r10 (gộp khối sau)
+    cg_b(m, 77); cg_b(m, 139); cg_b(m, 16); // mov r10, [r8]
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 23); // mov [rdi], r10
+    cg_jmp(m, fin);
+    cg_bind(m, insert);
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 72); cg_b(m, 8); // mov [rax+8], r9 (kích thước)
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 0); // mov [rax], r8 (kế tiếp)
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 255); // test rdi, rdi
+    cg_jcc(m, 132, sethead); // jz
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 7); // mov [rdi], rax
+    cg_jmp(m, mergecur);
+    cg_bind(m, sethead);
     cg_b(m, 72); cg_b(m, 137); cg_b(m, 5); cg_bss_ref(m, CG_LINUX_FREE_HEAD); // mov [free_head], rax
+    cg_bind(m, mergecur);
+    cg_b(m, 78); cg_b(m, 141); cg_b(m, 20); cg_b(m, 8); // lea r10, [rax+r9]
+    cg_b(m, 77); cg_b(m, 57); cg_b(m, 194); // cmp r10, r8
+    cg_jcc(m, 133, fin); // jne
+    cg_b(m, 77); cg_b(m, 139); cg_b(m, 80); cg_b(m, 8); // mov r10, [r8+8]
+    cg_b(m, 76); cg_b(m, 1); cg_b(m, 80); cg_b(m, 8); // add [rax+8], r10 (gộp khối sau vào A)
+    cg_b(m, 77); cg_b(m, 139); cg_b(m, 16); // mov r10, [r8]
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 16); // mov [rax], r10
+    cg_bind(m, fin);
     cg_jmp(m, ret);
     cg_bind(m, ret);
     cg_b(m, 195);
