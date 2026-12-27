@@ -141,9 +141,9 @@ bool Parser::structural_keyword_name(lexer::TokenType type, std::string& kw_out)
 
 bool Parser::structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out) {
     if (!structural_keyword_name(type, kw_out)) return false;
-    if (is_sovereign_) return false;              // @star_king / genesis;
-    if (genesis_keywords_.count(kw_out)) return false;  // Nấc 2: Genesis: block
-    return true;                                   // Nấc 1: cần prefix
+    if (is_sovereign_) return false;              // @star_king mở khóa mọi từ khóa cấu trúc
+    if (genesis_keywords_.count(kw_out)) return false;  // đã khai báo trong Genesis: block
+    return true;                                   // chưa khai báo: báo lỗi
 }
 
 // Từ khóa cấu trúc đứng đầu câu lệnh cần khai báo trong Genesis: block (hoặc @star_king).
@@ -1776,8 +1776,8 @@ std::unique_ptr<ast::Node> Parser::parse_switch() {
 }
 
 std::unique_ptr<ast::Node> Parser::parse_case_body() {
-    // Thân fate/recognition: tiền tố genesis là TÙY CHỌN. Keyword cấu trúc vẫn phải
-    // được khai báo trong Genesis: block (hoặc @star_king), giống thân verdict.
+    // Thân fate/recognition: từ khóa cấu trúc viết trần, phải được khai báo trong
+    // Genesis: block (hoặc @star_king), giống thân verdict.
     auto block = std::make_unique<ast::BlockNode>();
     while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof) &&
            !check(lexer::TokenType::Case) && !check(lexer::TokenType::Default)) {

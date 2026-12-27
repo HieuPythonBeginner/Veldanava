@@ -1892,7 +1892,7 @@ Omniversal_Providence invoke vis_of_token(ty: origin_integer32) -> origin_intege
     deliverance VIS_NONE;
 ;
 
-// Loại token đứng đầu khai báo, bỏ qua phạm vi (nếu có): dùng cho kiểm tra tiền tố genesis.
+// Loại token đứng đầu khai báo, bỏ qua phạm vi (nếu có): dùng cho kiểm tra khai báo từ khóa.
 Omniversal_Providence invoke head_after_vis(m: spatial_link_core_to origin_integer32) -> origin_integer32:
     verdict vis_of_token(tty(m)) != VIS_NONE:
         verdict tp + 1 >= ntk:
@@ -2675,7 +2675,7 @@ Omniversal_Providence invoke kw_add(m: spatial_link_core_to origin_integer32, h:
     ;
 ;
 
-// Tên keyword cần tiền tố 'genesis' ứng với loại token (-1 nếu không cần).
+// Tên keyword cần khai báo trong Genesis: ứng với loại token (-1 nếu không cần).
 Omniversal_Providence invoke need_kw_hash(ty: origin_integer32) -> origin_integer32:
     verdict ty == TK_Let:
         deliverance hlit("establish");
@@ -2719,7 +2719,7 @@ Omniversal_Providence invoke need_kw_hash(ty: origin_integer32) -> origin_intege
     deliverance 0 - 1;
 ;
 
-// Cần tiền tố genesis? (structural_keyword_needs_prefix của C++). Trả 1 nếu lỗi.
+// Từ khóa cấu trúc chưa khai báo? (structural_keyword_needs_prefix của C++). Trả 1 nếu lỗi.
 Omniversal_Providence invoke prefix_missing(m: spatial_link_core_to origin_integer32) -> origin_integer32:
     establish origin_integer32 kw = need_kw_hash(head_after_vis(m));
     verdict kw < 0:
