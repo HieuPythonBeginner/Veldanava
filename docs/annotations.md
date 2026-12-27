@@ -220,16 +220,16 @@ if (match(lexer::TokenType::Annotation)) {
 
 ### CodeGen (`backend/codegen/codegen.cpp`)
 
-Chỉ emit opcode cho built-in:
-- `@dragonoid` → emit `MARK_DRAGONOID` sau `establish`
-- `Initialize_Heaven` → emit `INIT_HEAVEN`
+Chỉ sinh mã cho built-in:
+- `@dragonoid` → đánh dấu biến sau `establish`
+- `Initialize_Heaven` → sinh mã in thông báo reset rồi dừng
 
-Annotation khác → ignored tại codegen, không emit gì.
+Annotation khác → bỏ qua tại codegen, không sinh mã.
 
-### VM (`backend/vm/vm.cpp`)
+### Native (`backend/native/native_codegen.cpp`)
 
-- `INIT_HEAVEN` → wipe tất cả registers NGOẠI TRỪ dragonoid slots, wipe arrays/objects, halt
-- `MARK_DRAGONOID` → lưu register vào `dragonoid_reg_to_value_`
+- `Initialize_Heaven` → in `[Initialize_Heaven] Runtime reset complete (dragonoid values preserved)` rồi dừng
+- `@dragonoid` → giá trị được ghi nhận lúc dừng
 
 ---
 
@@ -259,6 +259,6 @@ Danh sách đầy đủ nằm trong `tests/negative/` (mỗi ca có `.errmsg`). 
 2. **Parser**: thêm `if (ann == "@pure") { ... }` ở nơi xử lý function annotation
 3. **AST**: thêm field `is_pure` vào `FuncDeclNode`
 4. **CodeGen**: emit thông tin vào bytecode nếu cần
-5. **VM**: skip side-effect tracking nếu pure
+5. **Backend**: bỏ qua theo dõi tác dụng phụ nếu pure
 
 User có thể dùng `@pure` ngay. Không cần đăng ký trước.

@@ -2,7 +2,7 @@
 
 Tài liệu này giải thích **mọi từ khóa** của Veldanava: từ khóa đó làm gì, viết thế nào,
 và khi viết sai thì compiler báo gì. Mọi ví dụ trong đây đã được chạy thử bằng
-`veldanc` (cả VM lẫn native khi có ghi chú).
+`veldanc` (chạy trực tiếp hoặc `--native`).
 
 Đọc theo thứ tự:
 
@@ -568,7 +568,7 @@ Sanction:
 @dragonoid establish origin_integer32 persistent = 0;
 ```
 
-Trên VM, thông báo của `Initialize_Heaven` ghi "dragonoid values preserved". Vì chương trình dừng ngay sau đó, ý nghĩa thực tế là giá trị được ghi nhận lúc dừng.
+Thông báo của `Initialize_Heaven` ghi "dragonoid values preserved". Vì chương trình dừng ngay sau đó, ý nghĩa thực tế là giá trị được ghi nhận lúc dừng.
 
 ---
 
@@ -578,8 +578,8 @@ Trên VM, thông báo của `Initialize_Heaven` ghi "dragonoid values preserved"
 |---|---|---|
 | `origin_integer32` | số nguyên 32 bit có dấu | `origin_integer32 n = 5;` |
 | `origin_integer64` | số nguyên 64 bit có dấu | `origin_integer64 big = 5000000000;` |
-| `origin_unsigned32` | số nguyên 32 bit không dấu | `origin_unsigned32 u = 7;` (VM; native báo lỗi với literal) |
-| `origin_unsigned64` | số nguyên 64 bit không dấu | `origin_unsigned64 u = 7;` (VM) |
+| `origin_unsigned32` | số nguyên 32 bit không dấu | `origin_unsigned32 u = 7;` |
+| `origin_unsigned64` | số nguyên 64 bit không dấu | `origin_unsigned64 u = 7;` |
 | `astral_float32` | số thực 32 bit | khai báo kiểu số thực |
 | `astral_float64` | số thực 64 bit | khai báo kiểu số thực (FFI không hỗ trợ) |
 | `judgment` | đúng/sai | `judgment ok = veracious;` |
@@ -871,7 +871,7 @@ revelation(r);          // 1
 
 Ghi chú: đọc qua `bond` được phép. Ghi qua `bond` bị trình kiểm tra sở hữu từ chối (`Cannot dereference immutable reference as mutable`). Nếu cần ghi qua địa chỉ, dùng `spatial_link_core_to` như ví dụ trên.
 
-Các ví dụ trong mục này chạy đúng trên VM. Native chỉ build được khi có hàm `main` (xem mục 14).
+Các ví dụ trong mục này chạy đúng. Native chỉ build được khi có hàm `main` (xem mục 14).
 
 ---
 
@@ -1039,7 +1039,7 @@ realm origin_integer:
 ;
 ```
 
-Ghi chú: thân hàm trong module thường là một khai báo "chữ ký" (ví dụ `deliverance 0;`). Phần thật được cài đặt trong trình biên dịch và VM.
+Ghi chú: thân hàm trong module thường là một khai báo "chữ ký" (ví dụ `deliverance 0;`). Phần thật được cài đặt trong trình biên dịch và backend native.
 
 ### `foreign`: khai báo hàm bên ngoài
 
@@ -1117,7 +1117,7 @@ Omniversal_Providence invoke main():
 ;
 ```
 
-Chạy: `./build/veldanc program.veldanava -- alpha beta` (VM) hoặc `./program alpha beta` (native).
+Chạy: `./build/veldanc program.veldanava -- alpha beta` hoặc `./program alpha beta` (sau `--native -o program`).
 
 ---
 
@@ -1153,12 +1153,12 @@ Lưu ý:
 
 ## 14. Giới hạn của native
 
-Native là trình biên dịch sinh file chạy trực tiếp (`--native`). Đã kiểm chứng: class (`genus`), struct, con trỏ, `bond`, Option/Result, `recognition`, `fate`, mảng, `invocation_count`/`invocation_arguments` và các module `chain`, `origin_integer`, `math` (cả 10 hàm, gồm `math<->tan`) đều cho cùng kết quả trên native và VM. Native chỉ biên dịch được chương trình có hàm `main`. Các chỗ chưa hỗ trợ:
+Native là trình biên dịch sinh file chạy trực tiếp (`--native`). Đã kiểm chứng: class (`genus`), struct, con trỏ, `bond`, Option/Result, `recognition`, `fate`, mảng, `invocation_count`/`invocation_arguments` và các module `chain`, `origin_integer`, `math` (cả 10 hàm, gồm `math<->tan`) đều cho cùng kết quả khi chạy trực tiếp và với `--native`. Native chỉ biên dịch được chương trình có hàm `main`. Các chỗ chưa hỗ trợ:
 
 - Kiểu `rune`. Thông báo: `kiểu 'rune' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, origin_integer64, bool, ptr origin_integer32)`.
 - Literal cho kiểu không dấu (`origin_unsigned32 u = 7;`). Thông báo: `không gán được kiểu 'origin_integer32' cho 'u' kiểu 'origin_unsigned32'`.
 
-Native sẽ báo lỗi rõ ràng thay vì sinh mã sai. Khi không chắc, chạy trên VM trước.
+Native sẽ báo lỗi rõ ràng thay vì sinh mã sai.
 
 ## 15. Lỗi thường gặp
 
@@ -1170,7 +1170,7 @@ Native sẽ báo lỗi rõ ràng thay vì sinh mã sai. Khi không chắc, chạ
 | `Method call on non-class type module<chain>` | Chưa `Incorporate chain;`, hoặc chạy trình biên dịch từ thư mục khác gốc repo | Thêm `Incorporate`, chạy từ gốc repo |
 | `Cannot assign to const variable 'k'` | Gán lại biến `immutable` | Dùng `establish` nếu cần gán lại |
 | `'x()' is a builtin operator, not a language keyword` | Liệt kê hàm dựng sẵn trong `Genesis:` | Chỉ liệt kê từ khóa, hàm dựng sẵn cấp phép trong `Sanction:` |
-| `[NATIVE ERROR] kiểu 'rune' chưa được hỗ trợ` | Native chưa có kiểu này | Chạy trên VM hoặc bỏ kiểu đó |
+| `[NATIVE ERROR] kiểu 'rune' chưa được hỗ trợ` | Native chưa có kiểu này | Bỏ kiểu đó hoặc dùng kiểu được hỗ trợ |
 | `Unknown identifier 'x'` | Dùng tên không khai báo, hoặc tên cũ đã đổi | Kiểm tra mục 13 |
 | `PARSE ERROR ... unexpected ':'` khi viết `foo::bar()` | Dùng `::` đã bỏ | Viết `foo<->bar()` |
 | `'Sanc_invoke f' thiếu '()'` | Viết `Sanc_invoke f;` không ngoặc | Viết `Sanc_invoke f();` (dạng có ngoặc là bắt buộc) |

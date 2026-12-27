@@ -18,8 +18,7 @@ src/
 ├── middle/
 │   └── ownership/ ← OwnershipContext
 └── backend/
-    ├── vm/        ← VM interpreter + opcodes
-    └── codegen/   ← AST → VM opcode
+    └── native/    ← AST → mã máy x86-64 (Linux, Windows PE, baremetal)
 ```
 
 ## Build & Run

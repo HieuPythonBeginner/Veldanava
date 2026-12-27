@@ -24,4 +24,4 @@ Chạy từ gốc repo với `build/veldanc` vừa build:
 Các mục này chưa được xác nhận bằng test riêng và cần kiểm tra trước khi đóng:
 
 - Danh sách hàm dựng sẵn cần `Sanction:` có gồm toán tử và enum không.
-- Mức phủ native so với VM: xem [README.md](../../README.md), mục giới hạn đã biết.
+- Mức phủ native: xem [README.md](../../README.md), mục giới hạn đã biết.
