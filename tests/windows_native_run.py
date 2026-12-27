@@ -37,6 +37,11 @@ class _Out:
         self.stderr = r.stderr.decode("utf-8", "replace")
 
 
+def read_lf(path):
+    """Đọc tệp dạng bytes và đổi CRLF thành LF: runner Windows checkout với autocrlf nên tệp có \\r\\n."""
+    return path.read_bytes().replace(b"\r\n", b"\n")
+
+
 def compile_win(veldanc, src, out):
     r = subprocess.run([veldanc, str(src), "--native", "--target", "windows-x64", "-o", str(out)],
                        capture_output=True, timeout=180, cwd=ROOT)
@@ -78,10 +83,10 @@ def main():
                 failures.append("%s: không biên dịch được: %s" % (src.name, (p.stdout + p.stderr).strip()[-200:]))
                 continue
             stdin_path = src.with_suffix(".stdin")
-            stdin = stdin_path.read_bytes() if stdin_path.exists() else b""
+            stdin = read_lf(stdin_path) if stdin_path.exists() else b""
             out, err, code = run_exe(exe, stdin)
-            if out != exp_path.read_bytes():
-                want = exp_path.read_bytes()
+            if out != read_lf(exp_path):
+                want = read_lf(exp_path)
                 failures.append("%s: stdout khác *.expected (mã %s, dài %d so với %d; ra %r; cần %r; stderr %r)"
                                 % (src.name, code, len(out), len(want), out[:90], want[:90], err[:120]))
             elif code != 0:
@@ -120,7 +125,7 @@ def main():
             exit_path = src.with_suffix(".exitcode")
             want_exit = int(exit_path.read_text().strip()) if exit_path.exists() else 0
             out, err, code = run_exe(exe, b"", prog_args)
-            if out != exp_path.read_bytes() or code != want_exit:
+            if out != read_lf(exp_path) or code != want_exit:
                 failures.append("%s: stdout khác *.expected hoặc mã thoát %s, cần %s" % (src.name, code, want_exit))
             else:
                 passed += 1
@@ -130,9 +135,9 @@ def main():
         if rl.exists() and stdin_file.exists():
             exe = Path(tmp) / "read_line_crlf.exe"
             compile_win(veldanc, rl, exe)
-            stdin = stdin_file.read_bytes().replace(b"\n", b"\r\n")
+            stdin = read_lf(stdin_file).replace(b"\n", b"\r\n")
             out, err, code = run_exe(exe, stdin)
-            if out != (NATIVE_DIR / "read_line.expected").read_bytes() or code != 0:
+            if out != read_lf(NATIVE_DIR / "read_line.expected") or code != 0:
                 failures.append("read_line với CRLF: kết quả khác bản LF")
             else:
                 passed += 1
