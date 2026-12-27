@@ -794,7 +794,6 @@ private:
         if (target_ == Target::WindowsX64) {
             fail(f, "foreign '" + f->name + "' chưa hỗ trợ khi biên dịch native cho Windows (FFI chỉ có trên Linux)");
         }
-        if (f->params.size() > 6) fail(f, "foreign '" + f->name + "': tối đa 6 đối số khi biên dịch native");
         ExternFn ex;
         ex.name = f->name;
         ex.params = f->params;
@@ -808,6 +807,40 @@ private:
             fail(f, "foreign '" + f->name + "': kiểu trả về '" + ex.ret + "' không hỗ trợ cho FFI");
         }
         externs_[f->name] = ex;
+    }
+
+    // Gọi hàm C có n > 6 đối số (SysV): 6 đối số đầu nạp từ ngăn xếp tạm vào rdi..r9 (không pop);
+    // đối số 7 trở đi chép vào vùng stack ngay tại rsp lúc call (tăng dần, đối số 7 ở thấp nhất).
+    // Vùng đó có độ dài 8*kp+8 (kp lẻ để rsp căn 16); ô 8*kp lưu rsp gốc, khôi phục sau call rồi bỏ n đối số đã push.
+    void emit_call_many_args(int slot, std::size_t n) {
+        static const std::uint8_t kReg[6] = {7, 6, 2, 1, 8, 9};  // rdi, rsi, rdx, rcx, r8, r9
+        for (std::size_t i = 0; i < 6; ++i) {
+            const std::uint8_t reg = kReg[i];
+            bytes({static_cast<std::uint8_t>(reg >= 8 ? 0x4C : 0x48), 0x8B,
+                   static_cast<std::uint8_t>(0x80 | ((reg & 7) << 3) | 0x04), 0x24});  // mov reg, [rsp+disp32]
+            a_.imm32(static_cast<std::int32_t>(8 * (n - 1 - i)));
+        }
+        bytes({0x49, 0x89, 0xE2});                    // mov r10, rsp (gốc các đối số đã push)
+        bytes({0x48, 0x89, 0xE0});                    // mov rax, rsp
+        const std::size_t k = n - 6;                  // số đối số nằm trên stack
+        const std::size_t kp = (k % 2 == 1) ? k : k + 1;
+        bytes({0x48, 0x83, 0xE4, 0xF0});              // and rsp, -16
+        bytes({0x48, 0x81, 0xEC});                    // sub rsp, 8*kp+8
+        a_.imm32(static_cast<std::int32_t>(8 * kp + 8));
+        for (std::size_t j = 0; j < k; ++j) {
+            bytes({0x4D, 0x8B, 0x9A});                // mov r11, [r10+disp32]
+            a_.imm32(static_cast<std::int32_t>(8 * (n - 7 - j)));
+            bytes({0x4C, 0x89, 0x9C, 0x24});          // mov [rsp+disp32], r11
+            a_.imm32(static_cast<std::int32_t>(8 * j));
+        }
+        bytes({0x48, 0x89, 0x84, 0x24});              // mov [rsp+8*kp], rax (rsp gốc)
+        a_.imm32(static_cast<std::int32_t>(8 * kp));
+        bytes({0x31, 0xC0});                          // xor eax, eax
+        a_.call_iat(slot);                            // call [rip + GOT[slot]]
+        bytes({0x48, 0x8B, 0xA4, 0x24});              // mov rsp, [rsp+8*kp]
+        a_.imm32(static_cast<std::int32_t>(8 * kp));
+        bytes({0x48, 0x81, 0xC4});                    // add rsp, 8*n (bỏ đối số đã push)
+        a_.imm32(static_cast<std::int32_t>(8 * n));
     }
 
     // Gọi hàm C theo SysV ABI: đối số ở rdi,rsi,rdx,rcx,r8,r9; rsp căn 16 tại lệnh call.
@@ -831,18 +864,22 @@ private:
             }
             push_val(t);
         }
-        static const std::vector<std::vector<std::uint8_t>> kPop = {
-            {0x5F}, {0x5E}, {0x5A}, {0x59}, {0x41, 0x58}, {0x41, 0x59}};  // pop rdi/rsi/rdx/rcx/r8/r9
-        for (std::size_t i = n; i-- > 0;) {
-            for (std::uint8_t b : kPop[i]) bytes({b});
+        if (n <= 6) {
+            static const std::vector<std::vector<std::uint8_t>> kPop = {
+                {0x5F}, {0x5E}, {0x5A}, {0x59}, {0x41, 0x58}, {0x41, 0x59}};  // pop rdi/rsi/rdx/rcx/r8/r9
+            for (std::size_t i = n; i-- > 0;) {
+                for (std::uint8_t b : kPop[i]) bytes({b});
+            }
+            bytes({0x48, 0x89, 0xE0});        // mov rax, rsp
+            bytes({0x48, 0x83, 0xE4, 0xF0});  // and rsp, -16
+            bytes({0x48, 0x83, 0xEC, 0x08});  // sub rsp, 8
+            bytes({0x50});                    // push rax (rsp gốc, khôi phục sau call)
+            bytes({0x31, 0xC0});              // xor eax, eax
+            a_.call_iat(ex.slot);             // call [rip + GOT[slot]]
+            bytes({0x48, 0x8B, 0x24, 0x24});  // mov rsp, [rsp]
+        } else {
+            emit_call_many_args(ex.slot, n);
         }
-        bytes({0x48, 0x89, 0xE0});        // mov rax, rsp
-        bytes({0x48, 0x83, 0xE4, 0xF0});  // and rsp, -16
-        bytes({0x48, 0x83, 0xEC, 0x08});  // sub rsp, 8
-        bytes({0x50});                    // push rax (rsp gốc, khôi phục sau call)
-        bytes({0x31, 0xC0});              // xor eax, eax
-        a_.call_iat(ex.slot);             // call [rip + GOT[slot]]
-        bytes({0x48, 0x8B, 0x24, 0x24});  // mov rsp, [rsp]
         // fflush(NULL) sau mỗi lời gọi C: đầu ra stdio khớp thứ tự với revelation (ghi thẳng ra fd 1).
         bytes({0x50});                    // push rax (kết quả)
         bytes({0x48, 0x89, 0xE0});        // mov rax, rsp

@@ -121,7 +121,7 @@ Implement these missing basics before treating Veldanava as a real system langua
 
 15. FFI / `foreign` / C ABI — partially implemented (Linux x86-64)
     - Khai báo: `Omniversal_Providence foreign invoke labs(v: origin_integer32) -> origin_integer32;` (không có thân). Native tự sinh bảng import ELF (PT_INTERP, `.dynsym`), không dùng `dlsym`. 
-    - Giới hạn: tối đa 6 tham số; kiểu `origin_integer32`/`origin_integer64`/`origin_unsigned32`/`origin_unsigned64`/`judgment`; trả về kiểu nguyên hoặc `nihility`. Windows: báo lỗi biên dịch.
+    - Số tham số: không giới hạn (đối số thứ 7 trở đi đi qua stack theo SysV; kiểm bằng `tests/native_ffi/ffi_many_args`, thư viện phụ nạp bằng LD_PRELOAD). Kiểu `origin_integer32`/`origin_integer64`/`origin_unsigned32`/`origin_unsigned64`/`judgment`; trả về kiểu nguyên hoặc `nihility`. Windows: báo lỗi biên dịch.
     - Ownership: foreign không nhận và không trả con trỏ `spatial_link_core_to`, nên không tham gia kiểm tra ownership (không rò rỉ, không double free qua FFI).
     - Test: `tests/positive/test_extern_labs.veldanava`, `tests/negative/test_extern_bad_type.veldanava`.
     - Main files: `Veldanava/compiler/src/backend/native/native_codegen.cpp`, `Veldanava/compiler/src/main.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`.

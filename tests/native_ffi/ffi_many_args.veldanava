@@ -1,0 +1,31 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+    invoke;
+    foreign;
+;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    Sanc_invoke ffi_sum7();
+    Sanc_invoke ffi_sum10();
+    Sanc_invoke ffi_mix9();
+    establish;
+;
+
+Omniversal_Providence foreign invoke ffi_sum7(a: origin_integer64, b: origin_integer64, c: origin_integer64, d: origin_integer64, e: origin_integer64, f: origin_integer64, g: origin_integer64) -> origin_integer64;
+Omniversal_Providence foreign invoke ffi_sum10(a: origin_integer64, b: origin_integer64, c: origin_integer64, d: origin_integer64, e: origin_integer64, f: origin_integer64, g: origin_integer64, h: origin_integer64, i: origin_integer64, j: origin_integer64) -> origin_integer64;
+Omniversal_Providence foreign invoke ffi_mix9(a: origin_integer32, b: origin_integer64, c: origin_integer64, d: origin_integer64, e: origin_integer64, f: origin_integer64, g: origin_integer64, h: origin_integer32, i: origin_integer64) -> origin_integer64;
+
+Omniversal_Providence invoke main():
+    revelation(ffi_sum7(1, 2, 3, 4, 5, 6, 7));
+    revelation(ffi_sum10(1, 2, 3, 4, 5, 6, 7, 8, 9, 10));
+    revelation(ffi_mix9(-2, 10, 1, 2, 3, 4, 5, -3, 100));
+    revelation(ffi_sum7(1, 1, 1, 1, 1, 1, ffi_sum7(0, 0, 0, 0, 0, 0, 1)));
+    revelation(ffi_sum7(1, 2, 3, 4, 5, 6, 7) + ffi_sum10(0, 0, 0, 0, 0, 0, 0, 0, 0, 1));
+;

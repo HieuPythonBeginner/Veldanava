@@ -458,14 +458,11 @@ Omniversal_Providence invoke tc_validate_func(m: spatial_link_core_to origin_int
     cur_ret = saved;
 ;
 
-// Chữ ký extern: không thân, tối đa 6 tham số, chỉ kiểu nguyên (FFI).
+// Chữ ký extern: không thân, chỉ kiểu nguyên (FFI), số tham số tùy ý.
 Omniversal_Providence invoke tc_check_extern(m: spatial_link_core_to origin_integer32, src: inscription, fn: origin_integer32):
     establish inscription fname = tc_s(m, tc_nname(m, src, fn));
     verdict tc_kid(m, fn, 0) >= 0:
         tc_err(chain<->rune_fusion("foreign '", chain<->rune_fusion(fname, "' must not have a body")));
-    ;
-    verdict tc_nparams(m, fn) > 6:
-        tc_err(chain<->rune_fusion("foreign '", chain<->rune_fusion(fname, "': at most 6 parameters are supported")));
     ;
     establish origin_integer32 k = 0;
     endure k < tc_nparams(m, fn):

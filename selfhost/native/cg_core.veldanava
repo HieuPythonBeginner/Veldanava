@@ -2124,6 +2124,57 @@ Omniversal_Providence invoke cg_ffi_register(m: spatial_link_core_to origin_inte
     ;
 ;
 
+// Nạp đối số thanh ghi từ ngăn xếp: mov reg, [rsp+disp32] (C++: emit_call_many_args, 6 đầu).
+Omniversal_Providence invoke cg_load_arg_reg(m: spatial_link_core_to origin_integer32, reg: origin_integer32, disp: origin_integer32):
+    verdict reg >= 8:
+        cg_b(m, 76);                                              // REX.W + R
+    ;
+    verdict reg < 8:
+        cg_b(m, 72);                                              // REX.W
+    ;
+    cg_b(m, 139);                                                 // 8B /r
+    cg_b(m, 128 + (reg % 8) * 8 + 4);                             // ModRM: mod=10, reg, rm=100 (SIB)
+    cg_b(m, 36);                                                  // SIB rsp
+    cg_imm32(m, disp);
+;
+
+// Gọi hàm C có n > 6 đối số theo SysV (C++: emit_call_many_args). Đối số 7.. chép vào vùng stack căn 16;
+// ô 8*kp lưu rsp gốc; sau call khôi phục rsp và bỏ n đối số đã push.
+Omniversal_Providence invoke cg_call_many(m: spatial_link_core_to origin_integer32, slot: origin_integer32, n: origin_integer32):
+    cg_load_arg_reg(m, 7, 8 * (n - 1));                           // rdi
+    cg_load_arg_reg(m, 6, 8 * (n - 2));                           // rsi
+    cg_load_arg_reg(m, 2, 8 * (n - 3));                           // rdx
+    cg_load_arg_reg(m, 1, 8 * (n - 4));                           // rcx
+    cg_load_arg_reg(m, 8, 8 * (n - 5));                           // r8
+    cg_load_arg_reg(m, 9, 8 * (n - 6));                           // r9
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 226);                      // mov r10, rsp
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 224);                      // mov rax, rsp
+    establish origin_integer32 k = n - 6;
+    establish origin_integer32 kp = k;
+    verdict k % 2 == 0:
+        kp = k + 1;
+    ;
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 228); cg_b(m, 240);        // and rsp, -16
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 236);                      // sub rsp, 8*kp+8
+    cg_imm32(m, 8 * kp + 8);
+    establish origin_integer32 j = 0;
+    endure j < k:
+        cg_b(m, 77); cg_b(m, 139); cg_b(m, 154);                  // mov r11, [r10+disp32]
+        cg_imm32(m, 8 * (n - 7 - j));
+        cg_b(m, 76); cg_b(m, 137); cg_b(m, 156); cg_b(m, 36);     // mov [rsp+disp32], r11
+        cg_imm32(m, 8 * j);
+        j = j + 1;
+    ;
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 132); cg_b(m, 36);         // mov [rsp+disp32], rax (rsp gốc)
+    cg_imm32(m, 8 * kp);
+    cg_b(m, 49); cg_b(m, 192);                                    // xor eax, eax
+    cg_call_ext(m, slot);                                         // call [rip+GOT[slot]]
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 164); cg_b(m, 36);         // mov rsp, [rsp+disp32]
+    cg_imm32(m, 8 * kp);
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 196);                      // add rsp, imm32 (bỏ đối số đã push)
+    cg_imm32(m, 8 * n);
+;
+
 // Lời gọi hàm C theo SysV (C++: extern_call): đối số vào rdi,rsi,rdx,rcx,r8,r9; call [GOT]; fflush(NULL) sau đó.
 Omniversal_Providence invoke cg_extern_call(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32, xi: origin_integer32) -> origin_integer32:
     establish origin_integer32 xb = CG_XT + 6 * xi;
@@ -2162,35 +2213,40 @@ Omniversal_Providence invoke cg_extern_call(m: spatial_link_core_to origin_integ
         p2 = nget(m, p2, 7);
         j = j + 1;
     ;
-    j = np - 1;
-    endure j >= 0:
-        verdict j == 0:
-            cg_b(m, 95);                                          // pop rdi
+    verdict np <= 6:
+        j = np - 1;
+        endure j >= 0:
+            verdict j == 0:
+                cg_b(m, 95);                                          // pop rdi
+            ;
+            verdict j == 1:
+                cg_b(m, 94);                                          // pop rsi
+            ;
+            verdict j == 2:
+                cg_b(m, 90);                                          // pop rdx
+            ;
+            verdict j == 3:
+                cg_b(m, 89);                                          // pop rcx
+            ;
+            verdict j == 4:
+                cg_b(m, 65); cg_b(m, 88);                             // pop r8
+            ;
+            verdict j == 5:
+                cg_b(m, 65); cg_b(m, 89);                             // pop r9
+            ;
+            j = j - 1;
         ;
-        verdict j == 1:
-            cg_b(m, 94);                                          // pop rsi
-        ;
-        verdict j == 2:
-            cg_b(m, 90);                                          // pop rdx
-        ;
-        verdict j == 3:
-            cg_b(m, 89);                                          // pop rcx
-        ;
-        verdict j == 4:
-            cg_b(m, 65); cg_b(m, 88);                             // pop r8
-        ;
-        verdict j == 5:
-            cg_b(m, 65); cg_b(m, 89);                             // pop r9
-        ;
-        j = j - 1;
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 224);                      // mov rax, rsp
+        cg_b(m, 72); cg_b(m, 131); cg_b(m, 228); cg_b(m, 240);        // and rsp, -16
+        cg_b(m, 72); cg_b(m, 131); cg_b(m, 236); cg_b(m, 8);          // sub rsp, 8
+        cg_b(m, 80);                                                  // push rax (rsp gốc)
+        cg_b(m, 49); cg_b(m, 192);                                    // xor eax, eax
+        cg_call_ext(m, xslot);                                        // call [rip+GOT[slot]]
+        cg_b(m, 72); cg_b(m, 139); cg_b(m, 36); cg_b(m, 36);          // mov rsp, [rsp]
     ;
-    cg_b(m, 72); cg_b(m, 137); cg_b(m, 224);                      // mov rax, rsp
-    cg_b(m, 72); cg_b(m, 131); cg_b(m, 228); cg_b(m, 240);        // and rsp, -16
-    cg_b(m, 72); cg_b(m, 131); cg_b(m, 236); cg_b(m, 8);          // sub rsp, 8
-    cg_b(m, 80);                                                  // push rax (rsp gốc)
-    cg_b(m, 49); cg_b(m, 192);                                    // xor eax, eax
-    cg_call_ext(m, xslot);                                        // call [rip+GOT[slot]]
-    cg_b(m, 72); cg_b(m, 139); cg_b(m, 36); cg_b(m, 36);          // mov rsp, [rsp]
+    verdict np > 6:
+        cg_call_many(m, xslot, np);
+    ;
     cg_b(m, 80);                                                  // push rax (kết quả)
     cg_b(m, 72); cg_b(m, 137); cg_b(m, 224);                      // mov rax, rsp
     cg_b(m, 72); cg_b(m, 131); cg_b(m, 228); cg_b(m, 240);        // and rsp, -16

@@ -41,7 +41,13 @@ for tdir, name in CASES:
     stdin_path = os.path.join(ROOT, tdir, name + ".stdin")
     stdin = open(stdin_path, "rb").read() if os.path.exists(stdin_path) else b""
     os.chmod(vel, 0o755)
-    r3 = subprocess.run([vel], input=stdin, capture_output=True, cwd=ROOT, timeout=60)
+    env = None
+    helper = os.path.join(ROOT, tdir, name + ".c")  # thư viện C phụ của ca FFI (nạp bằng LD_PRELOAD)
+    if os.path.exists(helper):
+        lib = os.path.join(tmp, name + "_helper.so")
+        subprocess.run(["gcc", "-shared", "-fPIC", "-O0", "-o", lib, helper], check=True, timeout=60)
+        env = dict(os.environ, LD_PRELOAD=lib)
+    r3 = subprocess.run([vel], input=stdin, capture_output=True, cwd=ROOT, timeout=60, env=env)
     expected = open(os.path.join(ROOT, tdir, name + ".expected"), "rb").read()
     if r3.stdout == expected:
         ok += 1; print(f"[khớp] {name} ({len(a)} byte)")
