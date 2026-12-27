@@ -39,8 +39,8 @@ jobs:
         run: |
           export VELDANC="$(cygpath -m "$PWD/build/veldanc.exe")"
           export PYTHONIOENCODING=utf-8
-          python tests/windows_native_run.py > wn_out.txt 2>&1
-          rc=$?
+          rc=0
+          python tests/windows_native_run.py > wn_out.txt 2>&1 || rc=$?
           # GitHub giới hạn số annotation mỗi bước, nên gộp đầu ra vào MỘT annotation (đọc qua API check-runs).
           echo "::notice title=windows-native-output::$(head -c 3500 wn_out.txt | tr '\r\n' '  ' | sed 's/%/%25/g')"
           exit $rc
