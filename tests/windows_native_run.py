@@ -31,12 +31,14 @@ def compile_win(veldanc, src, out):
 
 
 def run_exe(exe, stdin=b"", args=()):
-    """Chạy PE thật. Trả (stdout, stderr, mã thoát). Lỗi hết giờ được báo như mã thoát -1."""
+    """Chạy PE thật. Trả (stdout, stderr, mã thoát). Hết giờ hoặc loader từ chối file thì mã thoát -1."""
     try:
         r = subprocess.run([str(exe), *args], input=stdin, capture_output=True, timeout=TIMEOUT)
         return r.stdout, r.stderr, r.returncode
     except subprocess.TimeoutExpired:
         return b"", b"timeout", -1
+    except OSError as e:
+        return b"", ("OSError: %s" % e).encode("utf-8", "replace"), -1
 
 
 def main():
@@ -132,5 +134,17 @@ def main():
     return 1 if failures else 0
 
 
+def _main_guarded():
+    try:
+        return main()
+    except Exception:  # lỗi ngoài dự kiến: vẫn báo qua annotation để đọc được qua API
+        import traceback
+        tb = traceback.format_exc()
+        print(tb)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print("::error title=windows-native::exception: %s" % tb.replace("%", "%25").replace("\n", "%0A"))
+        return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(_main_guarded())
