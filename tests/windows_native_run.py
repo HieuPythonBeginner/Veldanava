@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Kiểm thử windows-x64 CHẠY THẬT: biên dịch bằng `veldanc --native --target windows-x64`, rồi chạy
+trực tiếp file .exe trên hệ điều hành Windows (không mô phỏng). Chạy trong CI trên runner windows-latest
+(xem .github/workflows/windows-native.yml). Trên Linux script này không chạy được vì cần PE thật.
+
+Cùng bộ ca với tests/windows_test.py (bản Unicorn):
+- tests/native/*.veldanava có *.expected: stdout phải khớp từng byte, mã thoát 0; có *.stdin thì đưa vào stdin.
+- tests/native_errors/runtime_*.veldanava: thông báo trong *.expected phải có trong stdout/stderr, mã thoát 1.
+- tests/positive/test_io_stdlib.veldanava và test_argv_bytes.veldanava (có *.args, *.exitcode).
+- read_line với đầu vào CRLF (console Windows) phải cho cùng kết quả với bản LF.
+
+Biến môi trường VELDANC trỏ tới veldanc.exe đã biên dịch.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+NATIVE_DIR = ROOT / "tests" / "native"
+ERROR_DIR = ROOT / "tests" / "native_errors"
+FILE_TESTS = [ROOT / "tests" / "positive" / "test_io_stdlib.veldanava"]
+ARGV_TESTS = [ROOT / "tests" / "positive" / "test_argv_bytes.veldanava"]
+TIMEOUT = 60
+
+
+def compile_win(veldanc, src, out):
+    return subprocess.run([veldanc, str(src), "--native", "--target", "windows-x64", "-o", str(out)],
+                          capture_output=True, text=True, timeout=180, cwd=ROOT)
+
+
+def run_exe(exe, stdin=b"", args=()):
+    """Chạy PE thật. Trả (stdout, stderr, mã thoát). Lỗi hết giờ được báo như mã thoát -1."""
+    try:
+        r = subprocess.run([str(exe), *args], input=stdin, capture_output=True, timeout=TIMEOUT)
+        return r.stdout, r.stderr, r.returncode
+    except subprocess.TimeoutExpired:
+        return b"", b"timeout", -1
+
+
+def main():
+    veldanc = os.environ.get("VELDANC")
+    if not veldanc or not Path(veldanc).exists():
+        print("Cần biến VELDANC trỏ tới veldanc.exe đã biên dịch.", file=sys.stderr)
+        return 2
+    if os.name != "nt":
+        print("SKIP windows_native: script này chỉ chạy trên Windows (PE thật).")
+        return 0
+
+    failures = []
+    passed = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        os.chdir(tmp)  # tệp tạm của các ca ghi/đọc nằm trong thư mục tạm
+        for src in sorted(NATIVE_DIR.glob("*.veldanava")):
+            exp_path = src.with_suffix(".expected")
+            if not exp_path.exists():
+                continue
+            exe = Path(tmp) / (src.stem + ".exe")
+            p = compile_win(veldanc, src, exe)
+            if p.returncode != 0:
+                failures.append("%s: không biên dịch được: %s" % (src.name, (p.stdout + p.stderr).strip()[-200:]))
+                continue
+            stdin_path = src.with_suffix(".stdin")
+            stdin = stdin_path.read_bytes() if stdin_path.exists() else b""
+            out, err, code = run_exe(exe, stdin)
+            if out != exp_path.read_bytes():
+                failures.append("%s: stdout khác *.expected (mã %s, stderr %r)" % (src.name, code, err[:120]))
+            elif code != 0:
+                failures.append("%s: mã thoát %s, cần 0" % (src.name, code))
+            else:
+                passed += 1
+
+        for src in sorted(ERROR_DIR.glob("runtime_*.veldanava")):
+            exp_path = src.with_suffix(".expected")
+            if not exp_path.exists():
+                continue
+            exe = Path(tmp) / (src.stem + ".exe")
+            p = compile_win(veldanc, src, exe)
+            if p.returncode != 0:
+                failures.append("%s: không biên dịch được" % src.name)
+                continue
+            out, err, code = run_exe(exe)
+            msg = exp_path.read_text(encoding="utf-8").strip()
+            text = (out + err).decode("utf-8", "replace")
+            if code != 1 or msg not in text:
+                failures.append("%s: cần thông báo %r và mã thoát 1 (có %r, mã %s)" % (src.name, msg, text[:80], code))
+            else:
+                passed += 1
+
+        for src in FILE_TESTS + ARGV_TESTS:
+            exp_path = src.with_suffix(".expected")
+            if not src.exists() or not exp_path.exists():
+                continue
+            exe = Path(tmp) / (src.stem + ".exe")
+            p = compile_win(veldanc, src, exe)
+            if p.returncode != 0:
+                failures.append("%s: không biên dịch được: %s" % (src.name, (p.stdout + p.stderr).strip()[-200:]))
+                continue
+            args_path = src.with_suffix(".args")
+            prog_args = args_path.read_text(encoding="utf-8").split() if args_path.exists() else []
+            exit_path = src.with_suffix(".exitcode")
+            want_exit = int(exit_path.read_text().strip()) if exit_path.exists() else 0
+            out, err, code = run_exe(exe, b"", prog_args)
+            if out != exp_path.read_bytes() or code != want_exit:
+                failures.append("%s: stdout khác *.expected hoặc mã thoát %s, cần %s" % (src.name, code, want_exit))
+            else:
+                passed += 1
+
+        rl = NATIVE_DIR / "read_line.veldanava"
+        stdin_file = NATIVE_DIR / "read_line.stdin"
+        if rl.exists() and stdin_file.exists():
+            exe = Path(tmp) / "read_line_crlf.exe"
+            compile_win(veldanc, rl, exe)
+            stdin = stdin_file.read_bytes().replace(b"\n", b"\r\n")
+            out, err, code = run_exe(exe, stdin)
+            if out != (NATIVE_DIR / "read_line.expected").read_bytes() or code != 0:
+                failures.append("read_line với CRLF: kết quả khác bản LF")
+            else:
+                passed += 1
+
+    for f in failures:
+        print("FAIL", f)
+    print("windows_native: ok %d, lỗi %d" % (passed, len(failures)))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
