@@ -35,7 +35,7 @@ Trạng thái: bước A1, A2, B0, B1, C1, C2 và C3 xong, cộng với tách se
    `CloseHandle`, `VirtualAlloc`, `VirtualFree`, `ExitProcess`). Tuân theo ABI Windows x64:
    tham số rcx, rdx, r8, r9, shadow space 32 byte, stack căn 16. Gọi qua IAT.
    Cross-compile từ Linux chỉ cần bộ ghi PE (không cần máy Windows). Chạy native trên
-   Windows cần thêm kiểm chứng trên máy Windows thật.
+   Chạy native trên Windows được kiểm trong CI trên runner Windows thật (xem mục Giới hạn).
 
 ## Kết quả B1 (bare-metal)
 
@@ -98,7 +98,7 @@ Kiểm chứng (`tests/windows_test.py`, cần `unicorn`; không có thì bỏ q
 
 Giới hạn đã biết (ghi nhận):
 
-- Chưa chạy trên Windows thật. Cần máy Windows để xác nhận `hello.exe` và chương trình native khác chạy đúng.
+- Đã chạy trên Windows thật trong CI (`.github/workflows/windows-native.yml`, runner `windows-latest`): `veldanc.exe` build bằng MSYS2/MinGW; `tests/windows_native_run.py` chạy trực tiếp các `.exe` windows-x64 (64 ca, gồm heap, con trỏ, đọc/ghi tệp, đối số dòng lệnh, CRLF).
 - Section RWX: `pefile` cảnh báo "Both IMAGE_SCN_MEM_WRITE and IMAGE_SCN_MEM_EXECUTE". Đã xử lý ở mục "Kết quả W^X".
 - Không có đối số dòng lệnh trên Windows (2 builtin `invocation_*`; cần đọc `GetCommandLineA` và tách tham số).
 - Không ký số, không manifest, không tài nguyên; không có bảng exception (không cần vì không có C++ EH).
