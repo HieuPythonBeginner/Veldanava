@@ -164,7 +164,7 @@ private:
 
     void add_param(const std::string& name, const std::string& type) {
         if (!starts_with_ptr(type)) {
-            scopes_.back().names.push_back({name, -1});
+            scopes_.back().names.push_back({name, cls_.count(type) ? -2 : -1});  // -2: struct có trường con trỏ
             return;
         }
         int id = next_id_++;
@@ -172,6 +172,21 @@ private:
         name_of_[id] = name;
         scopes_.back().owners.push_back(id);
         scopes_.back().names.push_back({name, id});
+    }
+
+    // Biến struct có trường con trỏ (id -2 trong phạm vi) không được sao chép nguyên giá trị:
+    // gán, khai báo khởi tạo từ biến khác, hoặc truyền làm đối số đều nhân đôi quyền sở hữu.
+    void struct_copy_check(ast::Node* n) const {
+        if (!n || n->kind != ast::NodeKind::Identifier) return;
+        const std::string& name = static_cast<ast::IdentifierNode*>(n)->name;
+        if (resolve(name) == -2) {
+            fail("struct '" + name + "' có trường con trỏ không được sao chép (gán hoặc truyền theo giá trị): quyền sở hữu sẽ bị nhân đôi");
+        }
+    }
+
+    void eval_arg(ast::Node* n) {
+        struct_copy_check(n);
+        eval(n);
     }
 
     // Đánh giá biểu thức ở ngữ cảnh KHÔNG gán: không được tạo con trỏ sở hữu bị bỏ rơi.
@@ -274,12 +289,12 @@ private:
     Val call(ast::FuncCallNode* c) {
         if (c->receiver) {
             eval(c->receiver.get());
-            for (auto& arg : c->args) eval(arg.get());
+            for (auto& arg : c->args) eval_arg(arg.get());
             return Val::Other;
         }
         if (c->name == "primordial_release") {
             if (c->args.size() != 1) {
-                for (auto& arg : c->args) eval(arg.get());
+                for (auto& arg : c->args) eval_arg(arg.get());
                 return Val::Other;
             }
             ast::Node* a = c->args[0].get();
@@ -301,13 +316,15 @@ private:
             st_[id] = PtrState::Freed;
             return Val::Other;
         }
-        for (auto& arg : c->args) eval(arg.get());  // tham số là mượn, không chuyển quyền
+        for (auto& arg : c->args) eval_arg(arg.get());  // tham số là mượn, không chuyển quyền
         if (c->name == "bare_genesis") return Val::Owned;
         if (returns_owned(c->name)) return Val::Owned;
         return Val::Other;
     }
 
     void assign(ast::Node* lhs, ast::Node* rhs) {
+        struct_copy_check(lhs);
+        struct_copy_check(rhs);
         std::string fk = field_key(lhs);
         if (!fk.empty() || (lhs && lhs->kind == ast::NodeKind::Identifier)) {
             const std::string name = fk.empty() ? static_cast<ast::IdentifierNode*>(lhs)->name : fk;
@@ -338,6 +355,11 @@ private:
         bool ctor = init && init->kind == ast::NodeKind::FuncCall;
         ast::FuncCallNode* c = ctor ? static_cast<ast::FuncCallNode*>(init) : nullptr;
         ctor = ctor && !c->receiver && c->qualified_name.empty() && c->name == d->type;
+        if (ctor) {
+            for (auto& a : c->args) struct_copy_check(a.get());
+        } else {
+            struct_copy_check(init);
+        }
         std::vector<Val> vals(fields.size(), Val::Other);
         if (ctor) {
             for (size_t i = 0; i < c->args.size(); ++i) {
@@ -350,7 +372,7 @@ private:
         } else {
             eval(init);
         }
-        scopes_.back().names.push_back({d->name, -1});
+        scopes_.back().names.push_back({d->name, -2});  // struct có trường con trỏ
         for (size_t i = 0; i < fields.size(); ++i) {
             if (!fields[i].second) continue;
             std::string key = d->name + "." + fields[i].first;

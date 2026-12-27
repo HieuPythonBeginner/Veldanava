@@ -792,7 +792,7 @@ Omniversal_Providence invoke main():
 ;
 ```
 
-Chưa theo dõi: con trỏ trong phần tử mảng và trường lồng nhiều tầng (`a.b.p`).
+Struct có trường con trỏ không được sao chép nguyên giá trị: `g = h`, `f(h)` hoặc `establish Holder g = h;` đều là lỗi ownership, vì sẽ nhân đôi quyền sở hữu các trường con trỏ.
 
 ### `spatial_link_core_to`: con trỏ
 

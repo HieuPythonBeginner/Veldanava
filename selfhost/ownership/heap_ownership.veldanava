@@ -500,6 +500,11 @@ Omniversal_Providence invoke ho_emit(m: spatial_link_core_to origin_integer32, s
     verdict code == 16:
         out = chain<->rune_fusion(out, "bộ nhớ kiểm tra quyền sở hữu bị đầy (quá nhiều con trỏ, biến hoặc khối lồng nhau trong một hàm)");
     ;
+    verdict code == 17:
+        out = chain<->rune_fusion(out, "struct '");
+        out = chain<->rune_fusion(out, nm);
+        out = chain<->rune_fusion(out, "' có trường con trỏ không được sao chép (gán hoặc truyền theo giá trị): quyền sở hữu sẽ bị nhân đôi");
+    ;
     deliverance out;
 ;
 
@@ -860,7 +865,12 @@ Omniversal_Providence invoke ho_use_check(m: spatial_link_core_to origin_integer
 Omniversal_Providence invoke ho_add_param(m: spatial_link_core_to origin_integer32, src: inscription, p: origin_integer32):
     establish origin_integer32 s = nget(m, p, 4);
     verdict ho_isptr(m, p) == 0:
-        ho_nspush(m, src, s, 0 - 1);
+        verdict ho_clsof(m, src, p) >= 0:
+            ho_nspush(m, src, s, 0 - 2);   // struct có trường con trỏ: không được sao chép
+        ;
+        verdict ho_clsof(m, src, p) < 0:
+            ho_nspush(m, src, s, 0 - 1);
+        ;
     ;
     verdict ho_isptr(m, p) == 1:
         establish origin_integer32 pid = ho_newid(m, src, s);
@@ -1035,8 +1045,20 @@ Omniversal_Providence invoke ho_eval_args(m: spatial_link_core_to origin_integer
     establish origin_integer32 nc = chlen(m, c);
     establish origin_integer32 k = start;
     endure k < nc:
+        ho_scopy(m, src, ho_child(m, c, k));
         ho_eval(m, src, ho_child(m, c, k));
         k = k + 1;
+    ;
+;
+
+// Biến struct có trường con trỏ (tên có id -2) không được sao chép nguyên giá trị.
+Omniversal_Providence invoke ho_scopy(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    verdict n >= 0:
+        verdict nget(m, n, 0) == NK_Identifier:
+            verdict ho_resolve(m, src, nget(m, n, 4)) == 0 - 2:
+                ho_fail(m, src, 17, nget(m, n, 4), 0 - 1);
+            ;
+        ;
     ;
 ;
 
@@ -1084,6 +1106,8 @@ Omniversal_Providence invoke ho_is_zero(m: spatial_link_core_to origin_integer32
 // ---------- gán, khai báo ----------
 
 Omniversal_Providence invoke ho_assign(m: spatial_link_core_to origin_integer32, src: inscription, lhs: origin_integer32, rhs: origin_integer32):
+    ho_scopy(m, src, lhs);
+    ho_scopy(m, src, rhs);
     establish origin_integer32 fl = ho_fid_of(m, src, lhs);
     verdict fl >= 0:
         establish origin_integer32 vf = ho_bind(m, src, rhs);
@@ -1177,8 +1201,16 @@ Omniversal_Providence invoke ho_declare_struct(m: spatial_link_core_to origin_in
     ;
     establish origin_integer32 pbase = ho_nid;
     verdict ctor == 0:
+        ho_scopy(m, src, ini);
         verdict ini >= 0:
             ho_eval(m, src, ini);
+        ;
+    ;
+    verdict ctor == 1:
+        establish origin_integer32 ca = 0;
+        endure ca < chlen(m, ini):
+            ho_scopy(m, src, ho_child(m, ini, ca));
+            ca = ca + 1;
         ;
     ;
     establish origin_integer32 nb = chlen(m, body);
@@ -1221,7 +1253,7 @@ Omniversal_Providence invoke ho_declare_struct(m: spatial_link_core_to origin_in
             xi = xi + 1;
         ;
     ;
-    ho_nspush(m, src, nget(m, d, 4), 0 - 1);
+    ho_nspush(m, src, nget(m, d, 4), 0 - 2);   // struct có trường con trỏ: không được sao chép
     establish origin_integer32 bj = 0;
     establish origin_integer32 pk2 = 0;
     endure bj < nb:
