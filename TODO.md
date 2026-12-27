@@ -25,9 +25,9 @@
   ;
   ```
 - Duplicate sanction names are rejected within the same shape. `plus;` and `plus();` are allowed because they are different shapes.
-- Lexer keyword mappings were fixed for `and`, `or`, `not`, and `elif`.
+- Lexer keyword mappings were fixed for `and`, `or`, `not`, and `nextlaw`.
 - Codegen now supports `and`, `or`, and `not` boolean-style expressions.
-- `elif` is fully implemented with codegen, AST, and parser support.
+- `nextlaw` is fully implemented with codegen, AST, and parser support.
 - Legacy tests were migrated to current syntax; full `tests/*.veldanava` suite passes.
 - `if (cond):` and `while (cond):` are rejected; use `if cond:` and `while cond:`.
 - Docs updated to current syntax.
@@ -47,10 +47,10 @@ Implement these missing basics before treating Veldanava as a real system langua
    - AST/codegen support added in `Veldanava/compiler/src/frontend/ast/ast.h` and `Veldanava/compiler/src/backend/codegen/codegen.cpp`.
    - `assignment()` now properly parses `=` and creates `BinaryExprNode` with `BinaryOp::Assign`.
 
-2. ~~Complete `elif` codegen~~ ✅ COMPLETE
+2. ~~Complete `nextlaw` codegen~~ ✅ COMPLETE
    - `elif_chain` is fully implemented in `Veldanava/compiler/src/backend/codegen/codegen.cpp`.
    - Parser already stores `elif_chain` in `Veldanava/compiler/src/frontend/ast/ast.h`.
-   - Codegen properly processes elif conditions with condition jumps and body generation.
+   - Codegen properly processes nextlaw conditions with condition jumps and body generation.
 
 3. ~~Array and slice support~~ ✅ COMPLETE
    - `ArrayLit` and `IndexExpr` AST nodes added in `Veldanava/compiler/src/frontend/ast/ast.h`.
@@ -133,7 +133,7 @@ Implement these missing basics before treating Veldanava as a real system langua
 
 Đã có:
 - i32, bool, phép toán số học, so sánh, bit, dịch bit, `and`/`or`/`not` (có short-circuit).
-- `establish` (cú pháp cũ: `let`/`genesis let`), gán, gán ghép (`+=`...), `if`/`elif`/`else`, `while`, `break`, `continue`, `return`.
+- `establish` (cú pháp cũ: `let`/`genesis let`), gán, gán ghép (`+=`...), `verdict`/`nextlaw`/`otherwise`, `endure`, `absolute_severance`, `cycle_shift`, `deliverance`.
 - Hàm người dùng có tham số, đệ quy, gọi chéo (đã kiểm tra độ sâu 100000).
 - `revelation(...)` với số và chuỗi literal (cùng định dạng với VM; `print` là cú pháp cũ).
 - Con trỏ `ptr i32`: `&x` (biến cục bộ), `*p` đọc/ghi, số học `p + i` / `p - i` (đơn vị là i32).
@@ -182,8 +182,8 @@ Giới hạn đã biết của VM (không phải của native):
 - Rủi ro còn lại của VM: tham chiếu chuỗi và tham chiếu phần tử mảng được mã hóa trong dải `Value`, nên một số i64 đúng bằng vùng này (~9.1e18) bị hiểu nhầm là tham chiếu. Giảm rủi ro bằng cách đặt tham chiếu sát đỉnh i64, không loại bỏ hẳn. Hướng triệt để: tag kiểu riêng cho thanh ghi (việc lớn, chưa làm).
 - Độ rộng i64 suy ra tĩnh theo biến, tham số, kết quả hàm, phần tử mảng `array[i64]` và literal (`tests/positive/test_i64_array`). Con trỏ tới i64 chưa được theo dõi độ rộng ở VM.
 - Native đã có mảng i64 làm tham số (`tests/native/i64_array_param`) và mảng i64 cục bộ (tối đa 4096 phần tử).
-- `return q;` với `let ptr q = &x;` (gián tiếp) đã bị chặn ở cả VM và native (`tests/negative/return_elem_indirect`).
-- Chuỗi và số dùng chung một thanh ghi 64 bit: tham chiếu chuỗi nằm ngoài dải i32, nên không còn trùng số nguyên (đã sửa `print(-2147483648)`).
+- `deliverance q;` với `establish spatial_link_core_to origin_integer32 q = &x;` (gián tiếp) đã bị chặn ở cả VM và native (`tests/negative/return_elem_indirect`).
+- Chuỗi và số dùng chung một thanh ghi 64 bit: tham chiếu chuỗi nằm ngoài dải i32, nên không còn trùng số nguyên (đã sửa `revelation(-2147483648)`).
 
 ## Veldanava Hybrid — ĐÃ BỎ
 

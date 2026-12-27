@@ -193,7 +193,7 @@ Omniversal_Providence invoke cg_emit_print_uint(m: spatial_link_core_to origin_i
     cg_b(m, 195);
 ;
 
-// raw_alloc: vào rax = số byte (> 0). Ra: rax = địa chỉ người dùng, rdx = header (mô tả).
+// bare_genesis: vào rax = số byte (> 0). Ra: rax = địa chỉ người dùng, rdx = header (mô tả).
 // Header 32 byte: [0]=lo (đầu vùng người dùng), [8]=hi (lo + số byte yêu cầu),
 // [16]=tổng kích thước mmap, [24]=khối kế tiếp trong danh sách sống. Người dùng bắt đầu tại +32.
 Omniversal_Providence invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_integer32):
@@ -321,7 +321,7 @@ Omniversal_Providence invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_in
     cg_die_with(m, "runtime error: bare_genesis out of memory");
 ;
 
-// raw_free: vào rax = địa chỉ người dùng, rdx = header (mô tả) từ raw_alloc. rax = 0 thì bỏ qua.
+// primordial_release: vào rax = địa chỉ người dùng, rdx = header (mô tả) từ bare_genesis. rax = 0 thì bỏ qua.
 // Header phải là khối còn sống trong danh sách và lo của nó phải bằng rax; ngược lại báo lỗi
 // (double free, con trỏ stack, con trỏ phần tử, ...).
 Omniversal_Providence invoke cg_emit_raw_free(m: spatial_link_core_to origin_integer32):
@@ -361,7 +361,7 @@ Omniversal_Providence invoke cg_emit_raw_free(m: spatial_link_core_to origin_int
 ;
 
 // Nối chuỗi. Vào: rsi/r8 = (địa chỉ, độ dài) vế trái; rdi/r9 = vế phải.
-// Ra: rax = địa chỉ mới, rdx = độ dài. Chuỗi mới cấp bằng raw_alloc (không giải phóng tự động).
+// Ra: rax = địa chỉ mới, rdx = độ dài. Chuỗi mới cấp bằng bare_genesis (không giải phóng tự động).
 Omniversal_Providence invoke cg_emit_str_concat(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_str_concat);
     cg_b(m, 86); // push rsi
@@ -435,7 +435,7 @@ Omniversal_Providence invoke cg_emit_pack(m: spatial_link_core_to origin_integer
 // Routine: revelation<->receive_line. Đọc từng byte từ stdin (fd 0) cho tới '\n' hoặc EOF.
 // Giống std::getline của VM: bỏ '\n', giữ '\r', EOF không có dữ liệu thì trả chuỗi rỗng.
 // Ra: rax = địa chỉ, rdx = độ dài. Khung 48 byte: [0]=bộ đệm, [8]=độ dài, [16]=sức chứa,
-// [24]=byte vừa đọc, [32]=bộ đệm mới khi mở rộng. Mở rộng gấp đôi bằng raw_alloc + rep movsb.
+// [24]=byte vừa đọc, [32]=bộ đệm mới khi mở rộng. Mở rộng gấp đôi bằng bare_genesis + rep movsb.
 Omniversal_Providence invoke cg_emit_read_line(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_read_line);
     establish origin_integer32 loop = cg_new_label(m); establish origin_integer32 eol = cg_new_label(m); establish origin_integer32 store = cg_new_label(m);
@@ -547,7 +547,7 @@ Omniversal_Providence invoke cg_emit_str_index(m: spatial_link_core_to origin_in
 ;
 
 // Số nguyên 64-bit -> chuỗi thập phân. Vào: rax = giá trị. Ra: rax = địa chỉ, rdx = độ dài.
-// Bộ đệm 32 byte cấp bằng raw_alloc; ghi từ cuối lên.
+// Bộ đệm 32 byte cấp bằng bare_genesis; ghi từ cuối lên.
 Omniversal_Providence invoke cg_emit_int_to_str(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_int_to_str);
     cg_b(m, 80); // push rax (giá trị)

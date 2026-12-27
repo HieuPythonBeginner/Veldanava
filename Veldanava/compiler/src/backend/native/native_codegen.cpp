@@ -23,7 +23,7 @@
 //   - Hàm: tham số đẩy lên stack trước khi CALL; biến cục bộ ở [rbp - 8k].
 //   - Mọi giá trị chiếm 8 byte. i32 luôn được mở rộng dấu (movsxd) sau phép toán.
 //   - Con trỏ "ptr i32" là con trỏ "mập" 2 từ: rax = địa chỉ, rdx = con trỏ tới bộ mô tả
-//     {lo, hi} của vùng hợp lệ (mảng cục bộ/toàn cục, khối raw_alloc, hoặc ô trong khung cho &x).
+//     {lo, hi} của vùng hợp lệ (mảng cục bộ/toàn cục, khối bare_genesis, hoặc ô trong khung cho &x).
 //     Mọi lần đọc/ghi qua con trỏ kiểm tra lo <= addr && addr+4 <= hi và rdx != 0.
 //   - Runtime (in số, cấp/giải phóng heap, báo lỗi) được viết bằng chính mã máy này.
 // Chưa có: GC, chuỗi động, class, import, FFI, mảng toàn cục/tham số/trả về.
@@ -223,7 +223,7 @@ private:
 };
 
 // Biến toàn cục của runtime (nằm trong BSS, khởi tạo 0).
-constexpr std::size_t kHeapHead = 0;  // đầu danh sách khối heap còn sống (kiểm tra raw_free)
+constexpr std::size_t kHeapHead = 0;  // đầu danh sách khối heap còn sống (kiểm tra primordial_release)
 constexpr std::size_t kBssSize = 8;
 // Bội của code trên Windows (SectionAlignment của PE): BSS nằm ngay sau code, đúng ranh giới section.
 constexpr std::size_t kPeCodePad = 0x1000;
@@ -2211,7 +2211,7 @@ private:
                 auto* id = static_cast<ast::IdentifierNode*>(n);
                 Local* l = find_local(id->name);
                 if (!l) fail(n, "biến '" + id->name + "' không tồn tại trong phạm vi hiện tại");
-                if (is_arr(l->type)) fail(n, "mảng không dùng được như giá trị khi biên dịch native (chỉ index và len)");
+                if (is_arr(l->type)) fail(n, "mảng không dùng được như giá trị khi biên dịch native (chỉ index và cardinality)");
                 if (l->cls) fail(n, "biến kiểu lớp không dùng được như giá trị khi biên dịch native (chỉ truy cập trường và method)");
                 load_var(l);
                 if (l->bond) {  // đọc tham chiếu = đọc giá trị đích
@@ -3498,7 +3498,7 @@ private:
             sys_insn(Sys::Write);              // syscall
             return;
         }
-        if (!is_scalar(t) && !is_ptr(t)) fail(arg, "print() không hỗ trợ kiểu '" + t + "' khi biên dịch native");
+        if (!is_scalar(t) && !is_ptr(t)) fail(arg, "revelation() không hỗ trợ kiểu '" + t + "' khi biên dịch native");
         if (is_u32(t)) zext_eax();  // in như số không dấu (giá trị đã 0..2^32-1)
         a_.call(is_u64(t) ? L_print_uint_ : L_print_int_);
     }
@@ -3632,7 +3632,7 @@ private:
         bytes({0xC3});
     }
 
-    // raw_alloc: vào rax = số byte (> 0). Ra: rax = địa chỉ người dùng, rdx = header (mô tả).
+    // bare_genesis: vào rax = số byte (> 0). Ra: rax = địa chỉ người dùng, rdx = header (mô tả).
     // Header 32 byte: [0]=lo (đầu vùng người dùng), [8]=hi (lo + số byte yêu cầu),
     // [16]=tổng kích thước mmap, [24]=khối kế tiếp trong danh sách sống. Người dùng bắt đầu tại +32.
     void emit_raw_alloc() {
@@ -3845,7 +3845,7 @@ private:
         die_with("runtime error: bare_genesis out of memory");
     }
 
-    // raw_free: vào rax = địa chỉ người dùng, rdx = header (mô tả) từ raw_alloc. rax = 0 thì bỏ qua.
+    // primordial_release: vào rax = địa chỉ người dùng, rdx = header (mô tả) từ bare_genesis. rax = 0 thì bỏ qua.
     // Header phải là khối còn sống trong danh sách và lo của nó phải bằng rax; ngược lại báo lỗi
     // (double free, con trỏ stack, con trỏ phần tử, ...).
     void emit_raw_free() {
@@ -3927,7 +3927,7 @@ private:
     }
 
     // Nối chuỗi. Vào: rsi/r8 = (địa chỉ, độ dài) vế trái; rdi/r9 = vế phải.
-    // Ra: rax = địa chỉ mới, rdx = độ dài. Chuỗi mới cấp bằng raw_alloc (không giải phóng tự động).
+    // Ra: rax = địa chỉ mới, rdx = độ dài. Chuỗi mới cấp bằng bare_genesis (không giải phóng tự động).
     void emit_str_concat() {
         a_.bind(L_str_concat_);
         bytes({0x56});                      // push rsi
@@ -4001,7 +4001,7 @@ private:
     // Routine: revelation<->receive_line. Đọc từng byte từ stdin (fd 0) cho tới '\n' hoặc EOF.
     // Giống std::getline của VM: bỏ '\n', giữ '\r', EOF không có dữ liệu thì trả chuỗi rỗng.
     // Ra: rax = địa chỉ, rdx = độ dài. Khung 48 byte: [0]=bộ đệm, [8]=độ dài, [16]=sức chứa,
-    // [24]=byte vừa đọc, [32]=bộ đệm mới khi mở rộng. Mở rộng gấp đôi bằng raw_alloc + rep movsb.
+    // [24]=byte vừa đọc, [32]=bộ đệm mới khi mở rộng. Mở rộng gấp đôi bằng bare_genesis + rep movsb.
     void emit_read_line() {
         a_.bind(L_read_line_);
         int loop = a_.new_label(), eol = a_.new_label(), store = a_.new_label();
@@ -4117,7 +4117,7 @@ private:
     }
 
     // Số nguyên 64-bit -> chuỗi thập phân. Vào: rax = giá trị. Ra: rax = địa chỉ, rdx = độ dài.
-    // Bộ đệm 32 byte cấp bằng raw_alloc; ghi từ cuối lên.
+    // Bộ đệm 32 byte cấp bằng bare_genesis; ghi từ cuối lên.
     void emit_int_to_str() {
         a_.bind(L_int_to_str_);
         bytes({0x50});                              // push rax (giá trị)

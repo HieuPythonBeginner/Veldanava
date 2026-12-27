@@ -529,7 +529,7 @@ Omniversal_Providence invoke cg_expr(m: spatial_link_core_to origin_integer32, s
         establish origin_integer32 r = cg_resolve(m, cg_nname(m, src, n));
         verdict r != CG_NONE:
             verdict cg_var_type(m, r) == CT_ARR:
-                cg_fail(m, "mảng không dùng được như giá trị khi biên dịch native (chỉ index và len)");
+                cg_fail(m, "mảng không dùng được như giá trị khi biên dịch native (chỉ index và cardinality)");
                 deliverance T_I32;
             ;
             cg_load_var(m, r);
@@ -1487,7 +1487,7 @@ Omniversal_Providence invoke cg_print_value(m: spatial_link_core_to origin_integ
     ;
     verdict t != T_INS:
         verdict cg_is_scalar(t) == 0 conjunction cg_is_ptr(t) == 0:
-            cg_fail(m, "print() không hỗ trợ kiểu này khi biên dịch native");
+            cg_fail(m, "revelation() không hỗ trợ kiểu này khi biên dịch native");
         ;
         verdict cg_is_scalar(t) == 1 alternity cg_is_ptr(t) == 1:
             verdict t == T_U32:

@@ -800,7 +800,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         while (check(lexer::TokenType::Elif)) {
             advance();
             if (check(lexer::TokenType::LParen)) {
-                throw std::runtime_error("'elif (' không hợp lệ: viết 'elif cond:' không có ngoặc bao quanh điều kiện");
+                throw std::runtime_error("'nextlaw (' không hợp lệ: viết 'nextlaw cond:' không có ngoặc bao quanh điều kiện");
             }
             auto elif_cond = expression();
             if (!match(lexer::TokenType::Colon)) unexpected();
@@ -923,10 +923,10 @@ std::unique_ptr<ast::Node> Parser::genesis_block_body(bool require_semi) {
         match(lexer::TokenType::Dedent);
     }
     if (require_semi) {
-        // Nhánh verdict/elif/otherwise: mỗi nhánh phải đóng bằng ';' đúng mức thụt của tiêu đề.
+        // Nhánh verdict/nextlaw/otherwise: mỗi nhánh phải đóng bằng ';' đúng mức thụt của tiêu đề.
         if (!match(lexer::TokenType::Semi)) {
             throw std::runtime_error(
-                "missing ';' to close this verdict branch: every verdict/elif/otherwise branch "
+                "missing ';' to close this verdict branch: every verdict/nextlaw/otherwise branch "
                 "must end with ';' at the same indentation as its header");
         }
         return block;

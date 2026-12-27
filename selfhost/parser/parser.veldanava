@@ -1693,7 +1693,7 @@ Omniversal_Providence invoke pc_report(m: spatial_link_core_to origin_integer32,
             pc_out(pc_msg_dup(m, src, "composaggregate"));
         ;
         verdict perr_id == 7:
-            pc_out("[PARSE ERROR] missing ';' to close this verdict branch: every verdict/elif/otherwise branch must end with ';' at the same indentation as its header");
+            pc_out("[PARSE ERROR] missing ';' to close this verdict branch: every verdict/nextlaw/otherwise branch must end with ';' at the same indentation as its header");
         ;
         verdict perr_id == 8:
             pc_out("[PARSE ERROR] missing ';' to close this fate/recognition branch: every branch must end with ';' at the same indentation as its header");
@@ -1765,7 +1765,7 @@ Omniversal_Providence invoke pc_report(m: spatial_link_core_to origin_integer32,
             pc_out("[PARSE ERROR] 'verdict (' không hợp lệ: viết 'verdict cond:' không có ngoặc bao quanh điều kiện");
         ;
         verdict perr_id == 23:
-            pc_out("[PARSE ERROR] 'elif (' không hợp lệ: viết 'elif cond:' không có ngoặc bao quanh điều kiện");
+            pc_out("[PARSE ERROR] 'nextlaw (' không hợp lệ: viết 'nextlaw cond:' không có ngoặc bao quanh điều kiện");
         ;
         verdict perr_id == 17:
             pc_out(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' is not a recognized language keyword")));

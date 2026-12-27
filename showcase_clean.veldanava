@@ -129,7 +129,7 @@ Omniversal_Providence invoke main():
     establish inscription s = "Veldanava";
     revelation(s + " " + "Rocks!");
 
-    // --- if / elif / else (elif/else cùng cột với if, không genesis) ---
+    // --- verdict / nextlaw / otherwise (nextlaw/otherwise cùng cột với verdict, không genesis) ---
     establish origin_integer32 score = 75;
     verdict score >= 90:
         revelation("giai SS");
@@ -156,7 +156,7 @@ Omniversal_Providence invoke main():
         ;
     ;
 
-    // --- for + range ---
+    // --- traverse + domain_span ---
     traverse k belong domain_span(3):
         revelation(f"for k={k}");
     ;
