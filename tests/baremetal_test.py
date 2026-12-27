@@ -142,6 +142,22 @@ def main():
             else:
                 passed += 1
 
+        # Ca use-after-free (tests/native_errors/runtime_uaf_*): thông báo phải xuất hiện khi chạy.
+        for src in sorted((ROOT / "tests" / "native_errors").glob("runtime_uaf_*.veldanava")):
+            exp_path = src.with_suffix(".expected")
+            elf = Path(tmp) / (src.stem + ".elf")
+            p = subprocess.run([veldanc, str(src), "--native", "--target", "baremetal-x64", "-o", str(elf)],
+                               capture_output=True, text=True, timeout=120, cwd=ROOT)
+            if p.returncode != 0:
+                failures.append("%s: không biên dịch được: %s" % (src.name, (p.stdout + p.stderr).strip()[-200:]))
+                continue
+            out, halted, bad = emulate(elf, b"")
+            msg = exp_path.read_text(encoding="utf-8").strip()
+            if not halted or msg not in out.decode("utf-8", "replace"):
+                failures.append("%s: cần thông báo %r (có %r, %s)" % (src.name, msg, out[:80], bad))
+            else:
+                passed += 1
+
     for f in failures:
         print("FAIL", f)
     print("baremetal: ok %d, lỗi %d" % (passed, len(failures)))

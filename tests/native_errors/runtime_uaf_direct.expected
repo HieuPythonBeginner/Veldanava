@@ -1,0 +1,1 @@
+runtime error: con trỏ dùng sau khi giải phóng (use after free)

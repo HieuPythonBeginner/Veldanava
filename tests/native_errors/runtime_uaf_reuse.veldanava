@@ -1,0 +1,29 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+    invoke;
+;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    separation;
+    unification;
+    bare_genesis();
+    primordial_release();
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish spatial_link_core_to origin_integer32 p = bare_genesis(16);
+    *p = 41;
+    establish spatial_link_core_to origin_integer32 q = p + 0;
+    primordial_release(p);
+    establish spatial_link_core_to origin_integer32 r = bare_genesis(16);
+    *r = 99;
+    revelation(*q);
+    primordial_release(r);
+;

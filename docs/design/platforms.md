@@ -45,8 +45,9 @@ Thiết kế đã triển khai trong `native_codegen.cpp` (nhánh `Target::BareM
   `emit_bare_io` giữ quy ước thanh ghi của syscall (rsi, rdx, rdi được khôi phục; rcx, r11, rax
   bị ghi như syscall Linux). `read` dừng ở `\n`, ở Ctrl-D (EOF như tty) hoặc khi đủ số byte yêu cầu.
 - **Thoát:** `exit` nhảy tới `cli; hlt` (lặp). Không có mã thoát để trả về; mã thoát không quan sát được.
-- **Heap:** bump allocator trong BSS (4 MiB), cộng danh sách khối trống first-fit. `primordial_release` đưa khối
-  vào danh sách trống thay cho `munmap`. Kiểm tra double free vẫn hoạt động (danh sách khối sống).
+- **Heap:** bump allocator trong BSS (16 MiB). Header 32 byte luôn lấy mới, không dùng lại; khối dữ liệu trống được tái dùng
+  theo kích thước. `primordial_release` đánh dấu header lo = 1 (phát hiện use-after-free qua alias) rồi đưa dữ liệu vào danh sách trống.
+  Kiểm tra double free: lo của header phải bằng địa chỉ người dùng.
 - **Stack:** 64 KiB trong BSS, `rsp` đặt ở đầu `_start`.
 - **Builtin cần hệ điều hành:** `revelation<->read_archive`, `revelation<->inscribe_archive`,
   `revelation<->inscribe_bytes`, `revelation<->inscribe_heap`, `invocation_count`,
