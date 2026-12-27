@@ -81,7 +81,9 @@ def main():
             stdin = stdin_path.read_bytes() if stdin_path.exists() else b""
             out, err, code = run_exe(exe, stdin)
             if out != exp_path.read_bytes():
-                failures.append("%s: stdout khác *.expected (mã %s, stderr %r)" % (src.name, code, err[:120]))
+                want = exp_path.read_bytes()
+                failures.append("%s: stdout khác *.expected (mã %s, dài %d so với %d; ra %r; cần %r; stderr %r)"
+                                % (src.name, code, len(out), len(want), out[:90], want[:90], err[:120]))
             elif code != 0:
                 failures.append("%s: mã thoát %s, cần 0" % (src.name, code))
             else:
