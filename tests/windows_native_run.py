@@ -29,9 +29,18 @@ ARGV_TESTS = [ROOT / "tests" / "positive" / "test_argv_bytes.veldanava"]
 TIMEOUT = 60
 
 
+class _Out:
+    """Kết quả biên dịch (đầu ra dạng bytes, giải mã UTF-8 có thay thế để không lỗi trên console cp1252)."""
+    def __init__(self, r):
+        self.returncode = r.returncode
+        self.stdout = r.stdout.decode("utf-8", "replace")
+        self.stderr = r.stderr.decode("utf-8", "replace")
+
+
 def compile_win(veldanc, src, out):
-    return subprocess.run([veldanc, str(src), "--native", "--target", "windows-x64", "-o", str(out)],
-                          capture_output=True, text=True, timeout=180, cwd=ROOT)
+    r = subprocess.run([veldanc, str(src), "--native", "--target", "windows-x64", "-o", str(out)],
+                       capture_output=True, timeout=180, cwd=ROOT)
+    return _Out(r)
 
 
 def run_exe(exe, stdin=b"", args=()):
@@ -57,7 +66,7 @@ def main():
 
     failures = []
     passed = 0
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         os.chdir(tmp)  # tệp tạm của các ca ghi/đọc nằm trong thư mục tạm
         for src in sorted(NATIVE_DIR.glob("*.veldanava")):
             exp_path = src.with_suffix(".expected")
