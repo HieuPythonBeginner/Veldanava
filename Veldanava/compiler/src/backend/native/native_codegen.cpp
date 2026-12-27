@@ -344,7 +344,7 @@ public:
             ast::Node* s = stmt.get();
             if (s->kind == ast::NodeKind::FuncDef) {
                 auto* f = static_cast<ast::FuncDefNode*>(s);
-                // extern func cần liên kết động (dlsym) của VM, đã bỏ: native không hỗ trợ.
+                // foreign cần liên kết động (dlsym) của VM, đã bỏ: native không hỗ trợ.
                 if (f->is_extern) {
                     register_extern(f);  // FFI: gọi hàm C qua GOT của ELF động (libc/libm)
                     continue;
@@ -364,7 +364,7 @@ public:
                         fail(child.get(), "khai báo trong realm (không phải hàm) chưa được hỗ trợ khi biên dịch native");
                     }
                     auto* f = static_cast<ast::FuncDefNode*>(child.get());
-                    if (f->is_extern) fail(child.get(), "extern trong realm chưa được hỗ trợ khi biên dịch native");
+                    if (f->is_extern) fail(child.get(), "foreign trong realm chưa được hỗ trợ khi biên dịch native");
                     const std::string qname = ns->name + "<->" + f->name;
                     if (funcs_.count(qname)) fail(child.get(), "hàm '" + qname + "' bị khai báo trùng");
                     qual_names_[f] = qname;
@@ -792,20 +792,20 @@ private:
 
     void register_extern(ast::FuncDefNode* f) {
         if (target_ == Target::WindowsX64) {
-            fail(f, "extern '" + f->name + "' chưa hỗ trợ khi biên dịch native cho Windows (FFI chỉ có trên Linux)");
+            fail(f, "foreign '" + f->name + "' chưa hỗ trợ khi biên dịch native cho Windows (FFI chỉ có trên Linux)");
         }
-        if (f->params.size() > 6) fail(f, "extern '" + f->name + "': tối đa 6 đối số khi biên dịch native");
+        if (f->params.size() > 6) fail(f, "foreign '" + f->name + "': tối đa 6 đối số khi biên dịch native");
         ExternFn ex;
         ex.name = f->name;
         ex.params = f->params;
         for (const auto& pr : f->params) {
             if (!is_ffi_type(norm_type(pr.second))) {
-                fail(f, "extern '" + f->name + "': kiểu '" + pr.second + "' không hỗ trợ cho FFI");
+                fail(f, "foreign '" + f->name + "': kiểu '" + pr.second + "' không hỗ trợ cho FFI");
             }
         }
         ex.ret = f->return_type.empty() ? std::string("origin_integer32") : f->return_type;
         if (ex.ret != "nihility" && !is_ffi_type(ex.ret)) {
-            fail(f, "extern '" + f->name + "': kiểu trả về '" + ex.ret + "' không hỗ trợ cho FFI");
+            fail(f, "foreign '" + f->name + "': kiểu trả về '" + ex.ret + "' không hỗ trợ cho FFI");
         }
         externs_[f->name] = ex;
     }
@@ -882,7 +882,7 @@ private:
             for (const auto& a : type_args_of(t)) ok = ok && is_int(a);
             if (ok && (starts_with(t, "uncertainty<") ? type_args_of(t).size() == 1 : type_args_of(t).size() == 2)) return;
         }
-        fail(n, "kiểu '" + t + "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, origin_integer64, bool, ptr origin_integer32)");
+        fail(n, "kiểu '" + t + "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, origin_integer64, judgment, spatial_link_core_to origin_integer32)");
     }
 
     // i32 → i64 là mở rộng không mất dữ liệu (kể cả hằng số). i64 → i32 bị từ chối.
@@ -1184,7 +1184,7 @@ private:
                     auto* fd = static_cast<ast::VarDeclNode*>(m.get());
                     std::string ft = norm_type(fd->type);
                     if (ft != "origin_integer32" && ft != "spatial_link_core_to origin_integer32") {
-                        fail(m.get(), "trường '" + fd->name + "' kiểu '" + ft + "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, ptr origin_integer32)");
+                        fail(m.get(), "trường '" + fd->name + "' kiểu '" + ft + "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, spatial_link_core_to origin_integer32)");
                     }
                     if (ci.index.count(fd->name)) fail(m.get(), "trường '" + fd->name + "' bị khai báo trùng");
                     ci.index[fd->name] = static_cast<int>(ci.fields.size());
@@ -1902,7 +1902,7 @@ private:
             }
             if (init) {
                 std::string it = expr(init);
-                if (it != "spatial_link_core_to origin_integer32") fail(g, "con trỏ toàn cục cần 'ptr origin_integer32', nhận '" + it + "'");
+                if (it != "spatial_link_core_to origin_integer32") fail(g, "con trỏ toàn cục cần 'spatial_link_core_to origin_integer32', nhận '" + it + "'");
             } else {
                 mov_rax_imm(0);
                 bytes({0x31, 0xD2});  // xor edx, edx
@@ -2433,7 +2433,7 @@ private:
 
     std::string deref(ast::Node* n, ast::Node* operand) {
         std::string t = expr(operand);
-        if (!is_ptr(t) || t != "spatial_link_core_to origin_integer32") fail(n, "'*' cần con trỏ 'ptr origin_integer32', nhận '" + t + "'");
+        if (!is_ptr(t) || t != "spatial_link_core_to origin_integer32") fail(n, "'*' cần con trỏ 'spatial_link_core_to origin_integer32', nhận '" + t + "'");
         check_access();
         bytes({0x48, 0x63, 0x00});  // movsxd rax, dword [rax]
         return "origin_integer32";
@@ -2739,7 +2739,7 @@ private:
         if (!is_int(rt)) fail(b, "chỉ ghi được giá trị origin_integer32/bool qua con trỏ, nhận '" + rt + "'");
         bytes({0x50});                       // push rax (giá trị)
         std::string pt = expr(target);
-        if (pt != "spatial_link_core_to origin_integer32") fail(b, "'*' cần con trỏ 'ptr origin_integer32', nhận '" + pt + "'");
+        if (pt != "spatial_link_core_to origin_integer32") fail(b, "'*' cần con trỏ 'spatial_link_core_to origin_integer32', nhận '" + pt + "'");
         check_access();
         bytes({0x59});                       // pop rcx (giá trị)
         bytes({0x89, 0x08});                 // mov [rax], ecx
@@ -2778,7 +2778,7 @@ private:
             Op base = b->op == Op::AddAssign ? Op::Add : b->op == Op::SubAssign ? Op::Sub
                     : b->op == Op::MulAssign ? Op::Mul : b->op == Op::DivAssign ? Op::Div : Op::Mod;
             std::string pt = expr(deref_target);
-            if (pt != "spatial_link_core_to origin_integer32") fail(b, "'*' cần con trỏ 'ptr origin_integer32', nhận '" + pt + "'");
+            if (pt != "spatial_link_core_to origin_integer32") fail(b, "'*' cần con trỏ 'spatial_link_core_to origin_integer32', nhận '" + pt + "'");
             check_access();
             bytes({0x50});                                  // push addr
             bytes({0x48, 0x63, 0x00});                      // movsxd rax, dword [rax]: giá trị cũ

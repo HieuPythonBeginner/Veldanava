@@ -30,9 +30,9 @@ cmake --build build --target veldanc
 
 ## Syntax indent-based
 - Block bằng indent, kết thúc bằng `;`
-- Keywords: `if/else/while/for/func/let/const/return`
+- Từ khóa: xem [KEYWORDS.md](../../docs/KEYWORDS.md) (`establish`, `endure`, `verdict`, `nextlaw`, `deliverance`, `invoke`)
 
 ## File tham khảo
 1. `docs/LANGUAGE_RULES.md` — Cú pháp Veldanava
 2. `src/frontend/ast/ast.h` — AST node types
-3. `src/backend/codegen/codegen.cpp` — Codegen
+3. `Veldanava/compiler/src/backend/native/native_codegen.cpp` — Codegen native

@@ -462,23 +462,23 @@ Omniversal_Providence invoke tc_validate_func(m: spatial_link_core_to origin_int
 Omniversal_Providence invoke tc_check_extern(m: spatial_link_core_to origin_integer32, src: inscription, fn: origin_integer32):
     establish inscription fname = tc_s(m, tc_nname(m, src, fn));
     verdict tc_kid(m, fn, 0) >= 0:
-        tc_err(chain<->rune_fusion("extern func '", chain<->rune_fusion(fname, "' must not have a body")));
+        tc_err(chain<->rune_fusion("foreign '", chain<->rune_fusion(fname, "' must not have a body")));
     ;
     verdict tc_nparams(m, fn) > 6:
-        tc_err(chain<->rune_fusion("extern func '", chain<->rune_fusion(fname, "': at most 6 parameters are supported")));
+        tc_err(chain<->rune_fusion("foreign '", chain<->rune_fusion(fname, "': at most 6 parameters are supported")));
     ;
     establish origin_integer32 k = 0;
     endure k < tc_nparams(m, fn):
         establish origin_integer32 pr = tc_aux_at(m, fn, k);
         establish origin_integer32 pt = tc_ntype(m, pr);
         verdict tc_ffi_ok(m, pt) == 0:
-            tc_err(chain<->rune_fusion(chain<->rune_fusion("extern func '", chain<->rune_fusion(fname, "': parameter '")), chain<->rune_fusion(tc_s(m, tc_nname(m, src, pr)), chain<->rune_fusion("' has type ", chain<->rune_fusion(tc_s(m, pt), "; FFI supports only origin_integer32, origin_integer64, origin_unsigned32, origin_unsigned64, bool")))));
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("foreign '", chain<->rune_fusion(fname, "': parameter '")), chain<->rune_fusion(tc_s(m, tc_nname(m, src, pr)), chain<->rune_fusion("' has type ", chain<->rune_fusion(tc_s(m, pt), "; FFI supports only origin_integer32, origin_integer64, origin_unsigned32, origin_unsigned64, judgment")))));
         ;
         k = k + 1;
     ;
     establish origin_integer32 rt = tc_ntype(m, fn);
     verdict rt != T_EMPTY conjunction rt != tx_lit(m, "nihility") conjunction tc_ffi_ok(m, rt) == 0:
-        tc_err(chain<->rune_fusion(chain<->rune_fusion("extern func '", chain<->rune_fusion(fname, "': return type ")), chain<->rune_fusion(tc_s(m, rt), " is not supported by FFI")));
+        tc_err(chain<->rune_fusion(chain<->rune_fusion("foreign '", chain<->rune_fusion(fname, "': return type ")), chain<->rune_fusion(tc_s(m, rt), " is not supported by FFI")));
     ;
 ;
 

@@ -220,7 +220,7 @@ struct FuncDefNode : Node {
     std::string return_type;
     std::unique_ptr<Node> body;
     bool is_exported = false;
-    // extern func: khai báo hàm C-ABI (không có thân), gọi qua dlsym.
+    // foreign: khai báo hàm C-ABI (không có thân), gọi qua dlsym.
     bool is_extern = false;
     FuncDefNode() : Node(NodeKind::FuncDef) {}
 };

@@ -1071,7 +1071,7 @@ Omniversal_Providence invoke main():
 ;
 ```
 
-FFI chỉ hỗ trợ các kiểu: `origin_integer32`, `origin_integer64`, `origin_unsigned32`, `origin_unsigned64`, `judgment`. Dùng kiểu khác sẽ báo lỗi `extern func ... FFI supports only ...`.
+FFI chỉ hỗ trợ các kiểu: `origin_integer32`, `origin_integer64`, `origin_unsigned32`, `origin_unsigned64`, `judgment`. Dùng kiểu khác sẽ báo lỗi `foreign '…': parameter '…' has type …; FFI supports only …`.
 
 ---
 
@@ -1155,7 +1155,7 @@ Lưu ý:
 
 Native là trình biên dịch sinh file chạy trực tiếp (`--native`). Đã kiểm chứng: class (`genus`), struct, con trỏ, `bond`, Option/Result, `recognition`, `fate`, mảng, `invocation_count`/`invocation_arguments` và các module `chain`, `origin_integer`, `math` (cả 10 hàm, gồm `math<->tan`) đều cho cùng kết quả khi chạy trực tiếp và với `--native`. Native chỉ biên dịch được chương trình có hàm `main`. Các chỗ chưa hỗ trợ:
 
-- Kiểu `rune`. Thông báo: `kiểu 'rune' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, origin_integer64, bool, ptr origin_integer32)`.
+- Kiểu `rune`. Thông báo: `kiểu 'rune' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, origin_integer64, judgment, spatial_link_core_to origin_integer32)`.
 - Literal cho kiểu không dấu (`origin_unsigned32 u = 7;`). Thông báo: `không gán được kiểu 'origin_integer32' cho 'u' kiểu 'origin_unsigned32'`.
 
 Native sẽ báo lỗi rõ ràng thay vì sinh mã sai.

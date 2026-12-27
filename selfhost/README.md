@@ -102,7 +102,7 @@ Kiểm chứng (từ gốc repo, cần `VELDANC`):
 Phần đã port trong `cg_core.veldanava`: số học 32/64 bit, so sánh, logic, hàm người dùng, biến cục bộ
 và toàn cục (vô hướng, con trỏ, mảng literal), mảng cục bộ tĩnh `array[origin_integer32]` và
 `array[origin_integer64]` (chỉ đọc/ghi đơn giản `a[i]`), mảng động (tham số, lời gọi trả mảng), `cardinality`,
-con trỏ `ptr` (`&`, `*`, số học, kiểm tra truy cập, kiểm tra phạm vi), `bond` cục bộ, heap
+con trỏ `spatial_link_core_to` (`&`, `*`, số học, kiểm tra truy cập, kiểm tra phạm vi), `bond` cục bộ, heap
 (`bare_genesis`, `primordial_release`, `genesis_memory`, `spatial_measure`, `manifest`, `akashic_read/write`),
 `revelation` (in, `receive_line`, `read_archive`, `inscribe_archive`, `inscribe_bytes`, `inscribe_heap`),
 chuỗi (`chain<->*`, `origin_integer<->to_inscription`, nối `+`, f-string), in con trỏ, `invocation_count`,
@@ -122,7 +122,7 @@ Mảng `array[origin_integer64]` làm tham số đã được port (ca `tests/na
 Đã port thêm: hàm trong `realm` cùng file (`ns<->f`, gọi qua Sanc_invoke `ns<->f();`); parser kiểm Sanction của hàm realm như C++.
 
 Khoảng trống còn lại của bản tự host (đã biết, chưa làm):
-- FFI (`foreign`/`extern`) đã có trong tự host: ELF động libc/libm (`elf_dyn_build`, GOT, DT_NEEDED), gọi SysV, `fflush(NULL)` trước mọi điểm thoát (`cg_exit_flush`). Khớp từng byte với C++ trên `tests/native_ffi`. Extern cùng tên với intrinsic io (`labs`, `invocation_*`) thì extern thắng, như C++.
+- FFI (`foreign`) đã có trong tự host: ELF động libc/libm (`elf_dyn_build`, GOT, DT_NEEDED), gọi SysV, `fflush(NULL)` trước mọi điểm thoát (`cg_exit_flush`). Khớp từng byte với C++ trên `tests/native_ffi`. Hàm foreign cùng tên với intrinsic io (`labs`, `invocation_*`) thì foreign thắng, như C++.
 - `cataclysm_of_fatality` (panic) chưa có trong tự host; C++ có (in `panic: <msg>`, thoát 1).
 - File ELF do G2 ghi không có quyền thực thi (C++ đặt 0755). `bootstrap.sh` tự chmod; người dùng chạy G2 cần `chmod +x`.
 - Module người dùng (`modules/<tên>.veldanava` với thân realm thật) chưa được nạp trong G2; chỉ `math` được nạp. C++ thì đã nạp mọi hàm `proclaim` của module không đi kèm repo (khớp VM cũ), nên G2 và C++ khác nhau ở ca này.

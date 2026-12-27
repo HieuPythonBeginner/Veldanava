@@ -886,7 +886,7 @@ Omniversal_Providence invoke cg_check_type(m: spatial_link_core_to origin_intege
         ok = 1;
     ;
     verdict ok == 0:
-        cg_fail(m, chain<->rune_fusion("kiểu '", chain<->rune_fusion(tc_s(m, t), "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, origin_integer64, bool, ptr origin_integer32)")));
+        cg_fail(m, chain<->rune_fusion("kiểu '", chain<->rune_fusion(tc_s(m, t), "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, origin_integer64, judgment, spatial_link_core_to origin_integer32)")));
     ;
 ;
 
@@ -2638,7 +2638,7 @@ Omniversal_Providence invoke cg_assign(m: spatial_link_core_to origin_integer32,
             cg_b(m, 80);                                    // push rax (giá trị)
             establish origin_integer32 pt2 = cg_expr(m, src, nget(m, lhs, 5));
             verdict pt2 != CT_PTR:
-                cg_fail(m, "'*' cần con trỏ 'ptr origin_integer32'");
+                cg_fail(m, "'*' cần con trỏ 'spatial_link_core_to origin_integer32'");
             ;
             cg_check_access(m, 0);
             cg_b(m, 89);                                    // pop rcx
@@ -2962,7 +2962,7 @@ Omniversal_Providence invoke cg_compound(m: spatial_link_core_to origin_integer3
         verdict nget(m, lhs, 1) == UO_Deref:
             establish origin_integer32 pt = cg_expr(m, src, nget(m, lhs, 5));
             verdict pt != CT_PTR:
-                cg_fail(m, "'*' cần con trỏ 'ptr origin_integer32'");
+                cg_fail(m, "'*' cần con trỏ 'spatial_link_core_to origin_integer32'");
                 deliverance T_I32;
             ;
             cg_check_access(m, 0);
@@ -3896,7 +3896,7 @@ Omniversal_Providence invoke cg_check_access(m: spatial_link_core_to origin_inte
 Omniversal_Providence invoke cg_deref(m: spatial_link_core_to origin_integer32, src: inscription, operand: origin_integer32) -> origin_integer32:
     establish origin_integer32 t = cg_expr(m, src, operand);
     verdict t != CT_PTR:
-        cg_fail(m, "'*' cần con trỏ 'ptr origin_integer32'");
+        cg_fail(m, "'*' cần con trỏ 'spatial_link_core_to origin_integer32'");
     ;
     cg_check_access(m, 0);
     cg_b(m, 72); cg_b(m, 99); cg_b(m, 0);                   // movsxd rax, dword [rax]
@@ -3975,7 +3975,7 @@ Omniversal_Providence invoke cg_param_slots(m: spatial_link_core_to origin_integ
     deliverance total;
 ;
 
-// Con trỏ ptr origin_integer32 (C++: is_ptr).
+// Con trỏ spatial_link_core_to origin_integer32 (C++: is_ptr).
 Omniversal_Providence invoke cg_is_ptr(t: origin_integer32) -> origin_integer32:
     verdict t == CT_PTR:
         deliverance 1;
@@ -5335,7 +5335,7 @@ Omniversal_Providence invoke cg_global_ptr(m: spatial_link_core_to origin_intege
         ;
         establish origin_integer32 it = cg_expr(m, src, init);
         verdict it != CT_PTR:
-            cg_fail(m, "con trỏ toàn cục cần 'ptr origin_integer32'");
+            cg_fail(m, "con trỏ toàn cục cần 'spatial_link_core_to origin_integer32'");
         ;
     ;
     verdict init < 0:

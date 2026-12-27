@@ -174,7 +174,7 @@ Không thuộc nền tảng nhưng đổi cú pháp chung, nên ghi ở đây đ
 
 - Phạm vi truy cập bắt buộc: `Genesis_Imperium` (private), `Celestial_Innheritance` (protected), `Omniversal_Providence` (public). Áp dụng cho `invoke`, `genus`, `composaggregate`, `proclaim` và thành viên trong class/struct. Thiếu phạm vi là lỗi cú pháp, không có mặc định. `proclaim` giữ nguyên, không thay thế.
 - Kiểm truy cập (cả C++ và bộ tự biên dịch): `private` thành viên chỉ dùng được trong class sở hữu; `protected` dùng được trong class sở hữu hoặc cùng realm. Hàm, genus và composaggregate cấp cao nhất cũng phải ghi phạm vi (đã kiểm: `invoke helper()` không có phạm vi báo `thiếu phạm vi truy cập cho invoke 'helper'`, cả C++ và bộ tự biên dịch).
-- `#Beginning_Eden` là bắt buộc: thiếu thì không dùng được gì (Sanction, genesis, toán tử, từ khóa). Cổng này có ở cả C++ và bộ tự biên dịch.
+- `#Beginning_Eden` là bắt buộc: thiếu thì không dùng được gì (Sanction, Genesis, toán tử, từ khóa). Cổng này có ở cả C++ và bộ tự biên dịch.
 - Cầu nối `sanction ->+<- genesis` đã bỏ: không còn khai báo ngầm, mọi khai báo nằm trong `Genesis:`/`Sanction:`.
 - Ba từ khóa nhóm trong khối `Sanction:` (cấp phép cả nhóm):
   - `Primordial_Actuation;`: mọi toán tử (cộng, trừ, nhân, chia, so sánh…).

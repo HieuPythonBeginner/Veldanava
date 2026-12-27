@@ -1,1 +1,1 @@
-extern func 'bad': parameter 'v' has type astral_f
+foreign 'bad': parameter 'v' has type astral_f

@@ -369,7 +369,7 @@ std::unique_ptr<ast::Node> Parser::genesis_declaration() {
             func->return_type = parse_type_name();
         }
         if (is_extern) {
-            // extern func f(a: i32) -> i32;  — chỉ khai báo, không có thân.
+            // Omniversal_Providence foreign invoke f(a: origin_integer32) -> origin_integer32;  — chỉ khai báo, không có thân.
             if (!match(lexer::TokenType::Semi)) unexpected();
             return func;
         }

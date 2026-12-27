@@ -218,7 +218,7 @@ if (match(lexer::TokenType::Annotation)) {
 }
 ```
 
-### CodeGen (`backend/codegen/codegen.cpp`)
+### CodeGen (`backend/native/native_codegen.cpp`)
 
 Chỉ sinh mã cho built-in:
 - `@dragonoid` → đánh dấu biến sau `establish`

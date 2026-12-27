@@ -353,7 +353,7 @@ static std::string recognition_payload_type(const std::string& subject, const st
 }
 
 
-// ---- FFI: chữ ký của `extern func` ------------------------------------------
+// ---- FFI: chữ ký của hàm `foreign` ------------------------------------------
 // Chỉ hỗ trợ kiểu nguyên (đi qua thanh ghi integer của C ABI), tối đa 6 tham số.
 static bool is_ffi_integer_type(const std::string& t) {
     return t == "origin_integer32" || t == "origin_integer64" || t == "origin_unsigned32" || t == "origin_unsigned64" || t == "judgment";
@@ -361,20 +361,20 @@ static bool is_ffi_integer_type(const std::string& t) {
 
 static void check_extern_signature(ast::FuncDefNode* func, TypeContext& ctx) {
     if (func->body) {
-        ctx.errors.push_back(format_error("extern func '" + func->name + "' must not have a body", func));
+        ctx.errors.push_back(format_error("foreign '" + func->name + "' must not have a body", func));
     }
     if (func->params.size() > 6) {
-        ctx.errors.push_back(format_error("extern func '" + func->name + "': at most 6 parameters are supported", func));
+        ctx.errors.push_back(format_error("foreign '" + func->name + "': at most 6 parameters are supported", func));
     }
     for (const auto& [pname, ptype] : func->params) {
         if (!is_ffi_integer_type(ptype)) {
-            ctx.errors.push_back(format_error("extern func '" + func->name + "': parameter '" + pname +
-                "' has type " + ptype + "; FFI supports only origin_integer32, origin_integer64, origin_unsigned32, origin_unsigned64, bool", func));
+            ctx.errors.push_back(format_error("foreign '" + func->name + "': parameter '" + pname +
+                "' has type " + ptype + "; FFI supports only origin_integer32, origin_integer64, origin_unsigned32, origin_unsigned64, judgment", func));
         }
     }
     const std::string& rt = func->return_type;
     if (!rt.empty() && rt != "nihility" && !is_ffi_integer_type(rt)) {
-        ctx.errors.push_back(format_error("extern func '" + func->name + "': return type " + rt +
+        ctx.errors.push_back(format_error("foreign '" + func->name + "': return type " + rt +
             " is not supported by FFI", func));
     }
 }

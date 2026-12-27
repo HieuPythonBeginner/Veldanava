@@ -57,7 +57,7 @@ Implement these missing basics before treating Veldanava as a real system langua
    - Lexer token support (`LBracket`/`RBracket`) and parser support for array literals and index expressions in `Veldanava/compiler/src/frontend/parser/parser.cpp`.
    - Codegen emits `ARR_NEW`, `ARR_GET`, `ARR_SET`, `ARR_LEN` opcodes in `Veldanava/compiler/src/backend/native/native_codegen.cpp`.
    - Mảng được cấp phát, đọc/ghi và lấy độ dài trong `Veldanava/compiler/src/backend/native/native_codegen.cpp`.
-   - Type syntax `T[]` (cú pháp cũ: `genesis let origin_integer32[] arr = [1, 2, 3];`; nay viết `establish` trần và khai báo quyền trong `Sanction:`), index assignment `arr[i] = v`, builtin `len(arr)`.
+   - Type syntax `T[]` (viết `establish` trần và khai báo quyền trong `Sanction:`), index assignment `arr[i] = v`, builtin `len(arr)`.
    - Out-of-bounds reads/writes are runtime errors (no silent 0 / ignored write). Array length is read from the size register (`ARR_NEW`).
    - Tests: `tests/positive/test_array_basic.veldanava`, `tests/negative/array_*.veldanava`, `index_non_array`, `len_non_array`.
 
@@ -104,7 +104,7 @@ Implement these missing basics before treating Veldanava as a real system langua
     - `ref` giữ borrow chia sẻ theo scope; borrow được giải phóng khi thoát scope.
     - Ghi trực tiếp vào biến đang bị `ref` giữ bị chặn; ghi qua `*p` vào `ref` immutable bị chặn.
     - Pass ownership nay cũng kiểm tra code top-level (trước đây bị bỏ qua).
-    - `ptr` là con trỏ thô, không khóa.
+    - `spatial_link_core_to T` là con trỏ thô, không khóa.
     - Added const variable mutation rejection in ownership module.
     - Tests: `tests/negative/test_ref_assign_while_borrowed*.veldanava`, `tests/positive/test_ref_scope_release.veldanava`.
     - Main files: `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
@@ -119,10 +119,10 @@ Implement these missing basics before treating Veldanava as a real system langua
     - Memory block management with `add_memory_block`, `free_memory_block`, `get_memory_block`.
     - Main files: `Veldanava/compiler/src/backend/native/native_codegen.cpp`, `Veldanava/compiler/src/main.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`.
 
-15. FFI / `extern` / C ABI — partially implemented (Linux x86-64)
-    - Khai báo: `Omniversal_Providence foreign invoke labs(v: origin_integer32) -> origin_integer32;` (không có thân). Native tự sinh bảng import ELF (PT_INTERP, `.dynsym`), không dùng `dlsym`. Cú pháp cũ `extern func` và tiền tố `genesis` đã bỏ.
-    - Giới hạn: tối đa 6 tham số; kiểu `origin_integer32`/`origin_integer64`/`origin_unsigned32`/`origin_unsigned64`/`judgment`; trả về kiểu nguyên hoặc `void`. Windows: báo lỗi biên dịch.
-    - Ownership: extern không nhận và không trả `ptr`, nên không tham gia kiểm tra ownership (không rò rỉ, không double free qua FFI).
+15. FFI / `foreign` / C ABI — partially implemented (Linux x86-64)
+    - Khai báo: `Omniversal_Providence foreign invoke labs(v: origin_integer32) -> origin_integer32;` (không có thân). Native tự sinh bảng import ELF (PT_INTERP, `.dynsym`), không dùng `dlsym`. 
+    - Giới hạn: tối đa 6 tham số; kiểu `origin_integer32`/`origin_integer64`/`origin_unsigned32`/`origin_unsigned64`/`judgment`; trả về kiểu nguyên hoặc `nihility`. Windows: báo lỗi biên dịch.
+    - Ownership: foreign không nhận và không trả con trỏ `spatial_link_core_to`, nên không tham gia kiểm tra ownership (không rò rỉ, không double free qua FFI).
     - Test: `tests/positive/test_extern_labs.veldanava`, `tests/negative/test_extern_bad_type.veldanava`.
     - Main files: `Veldanava/compiler/src/backend/native/native_codegen.cpp`, `Veldanava/compiler/src/main.cpp`, `Veldanava/compiler/src/middle/typechecker/typechecker.cpp`.
 
@@ -132,7 +132,7 @@ Implement these missing basics before treating Veldanava as a real system langua
 
 Đã có:
 - `origin_integer32`, `judgment`, phép toán số học, so sánh, bit, dịch bit, `and`/`or`/`not` (có short-circuit).
-- `establish` (cú pháp cũ: `let`/`genesis let`), gán, gán ghép (`+=`...), `verdict`/`nextlaw`/`otherwise`, `endure`, `absolute_severance`, `cycle_shift`, `deliverance`.
+- `establish`, gán, gán ghép (`+=`...), `verdict`/`nextlaw`/`otherwise`, `endure`, `absolute_severance`, `cycle_shift`, `deliverance`.
 - Hàm người dùng có tham số, đệ quy, gọi chéo (đã kiểm tra độ sâu 100000).
 - `revelation(...)` với số và chuỗi literal (`print` là cú pháp cũ).
 - Con trỏ `spatial_link_core_to origin_integer32`: `&x` (biến cục bộ), `*p` đọc/ghi, số học `p + i` / `p - i` (đơn vị là `origin_integer32`).
@@ -141,7 +141,7 @@ Implement these missing basics before treating Veldanava as a real system langua
 - `-2147483648` là literal hợp lệ (chỉ ngay sau dấu trừ). `INT_MIN / -1` wrap về `INT_MIN`, không crash.
 - `origin_integer64` 64 bit: `establish origin_integer64 x = 5;` (`origin_integer32` → `origin_integer64` là mở rộng), hằng ngoài dải `origin_integer32` có kiểu `origin_integer64`, phép số học 64 bit không bị cắt. `origin_integer64` → `origin_integer32` bị từ chối lúc biên dịch (không mất dữ liệu ngầm).
 - Gọi hàm định nghĩa sau (forward call) hoạt động.
-- Biến toàn cục (top-level `establish`; cú pháp cũ: `let`/`genesis let`) đọc và ghi được từ mọi hàm. Native dùng BSS.
+- Biến toàn cục (top-level `establish`) đọc và ghi được từ mọi hàm. Native dùng BSS.
 - `traverse x belong domain_span(n)` và `switch`/`case`/`default` (không fallthrough, `break` thoát switch, `continue` vào vòng lặp bao ngoài) trong native.
 - Mảng `array[origin_integer32]` cục bộ khởi tạo bằng literal (độ dài cố định): `a[i]` đọc/ghi, `cardinality(a)`, kiểm tra biên lúc chạy. Native hỗ trợ mảng cục bộ, mảng toàn cục và tham số mảng (xem `tests/native/global_array_ptr`, `tests/native/i64_array_param`).
 - Không được trả về `&x` với `x` là biến cục bộ (bắt cả dạng trực tiếp và gián tiếp qua biến con trỏ).
@@ -152,10 +152,10 @@ Implement these missing basics before treating Veldanava as a real system langua
 
 Chưa có (theo thứ tự ưu tiên):
 - Quản lý bộ nhớ: KHÔNG dùng GC. Quản lý theo ownership, kiểm tra tĩnh tại `Veldanava/compiler/src/middle/ownership/heap_ownership.cpp` (chạy cho native):
-    - Con trỏ sở hữu: biến `ptr T` nhận giá trị từ `bare_genesis(...)`, từ biến sở hữu khác (move), hoặc từ hàm trả về con trỏ sở hữu. Tham số `ptr T` là mượn: dùng được, không free.
+    - Con trỏ sở hữu: biến `spatial_link_core_to T` nhận giá trị từ `bare_genesis(...)`, từ biến sở hữu khác (move), hoặc từ hàm trả về con trỏ sở hữu. Tham số `spatial_link_core_to T` là mượn: dùng được, không free.
     - `establish spatial_link_core_to T q = p;` và `q = p;` là move: `p` không dùng lại được.
     - `primordial_release(p)` chỉ nhận biến sở hữu (hoặc `0`). Sau đó `p` đã free.
-    - `return p;` chuyển quyền. Hàm có return trả về con trỏ sở hữu thì mọi return ptr của hàm đó phải trả về con trỏ sở hữu.
+    - `return p;` chuyển quyền. Hàm có return trả về con trỏ sở hữu thì mọi return con trỏ của hàm đó phải trả về con trỏ sở hữu.
     - Sở hữu còn sống khi ra khỏi phạm vi (kể cả return/break/continue) là lỗi rò rỉ. Không free ngầm.
     - Con trỏ sở hữu không được để trong biểu thức tạm (phải gán vào biến).
     - Nhánh if/switch và thoát vòng lặp phải cho cùng trạng thái cho mọi biến ngoài. Thân vòng lặp và continue phải trả về đúng trạng thái lúc vào.
