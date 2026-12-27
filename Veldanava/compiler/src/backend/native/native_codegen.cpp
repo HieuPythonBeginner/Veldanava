@@ -1559,6 +1559,28 @@ private:
     }
 
     // establish origin_integer32[] b = f(); với f trả về mảng: b là mảng động (ptr + len từ lời gọi).
+    // Lời gọi hàm trả về mảng làm giá trị tạm (cardinality(f()), g(f())): cấp ô khung làm đích,
+    // sau đó rax = con trỏ, rdx = độ dài. Cùng cơ chế với khai báo establish ... = f(...).
+    void eval_array_call(ast::Node* arg) {
+        auto* fc = static_cast<ast::FuncCallNode*>(arg);
+        const std::string cn = fc->qualified_name.empty() ? fc->name : fc->qualified_name;
+        auto it = funcs_.find(cn);
+        if (fc->receiver || it == funcs_.end() || norm_type(it->second.ret) != "array[origin_integer32]") {
+            fail(arg, "biểu thức mảng khi biên dịch native chỉ nhận lời gọi hàm trả về array[origin_integer32]");
+        }
+        PendingDst pd;
+        long L = array_ret_len(cn, arg);
+        if (L > 0) {
+            slots_ += static_cast<int>((4 * L + 7) / 8);
+            if (slots_ > max_slots_) max_slots_ = slots_;
+            pd = PendingDst{true, false, -8L * slots_};
+        }
+        pending_dst_ = pd;
+        std::string t = expr(arg);  // rax = ptr, rdx = len
+        pending_dst_ = PendingDst{};
+        if (t != "array[origin_integer32]") fail(arg, "không dùng được kiểu '" + t + "' như mảng array[origin_integer32]");
+    }
+
     void declare_array_from_call(ast::Node* n, const std::string& name, ast::Node* init) {
         // Hàm trả về mảng cục bộ theo giá trị: cấp L phần tử trong khung này làm đích.
         PendingDst pd;
@@ -2795,8 +2817,13 @@ private:
             return "inscription";
         }
         if (c->name == "cardinality" && c->qualified_name.empty()) {
+            if (c->args.size() == 1 && c->args[0]->kind == ast::NodeKind::FuncCall) {
+                eval_array_call(c->args[0].get());
+                bytes({0x48, 0x89, 0xD0});  // mov rax, rdx (độ dài)
+                return "origin_integer32";
+            }
             if (c->args.size() != 1 || c->args[0]->kind != ast::NodeKind::Identifier) {
-                fail(c, "cardinality khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ");
+                fail(c, "cardinality khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ hoặc lời gọi hàm trả về mảng");
             }
             Local* l = find_local(static_cast<ast::IdentifierNode*>(c->args[0].get())->name);
             if (!l || !is_arr(l->type)) fail(c, "cardinality khi biên dịch native chỉ nhận mảng array[origin_integer32]");
@@ -3506,7 +3533,13 @@ private:
     // Đẩy một mảng làm đối số: con trỏ tới phần tử, rồi độ dài.
     void push_array_arg(ast::FuncCallNode* c, std::size_t i) {
         ast::Node* arg = c->args[i].get();
-        if (arg->kind != ast::NodeKind::Identifier) fail(arg, "đối số mảng phải là tên một mảng array[origin_integer32]");
+        if (arg->kind == ast::NodeKind::FuncCall) {
+            eval_array_call(arg);
+            bytes({0x50});  // push rax (con trỏ)
+            bytes({0x52});  // push rdx (độ dài)
+            return;
+        }
+        if (arg->kind != ast::NodeKind::Identifier) fail(arg, "đối số mảng phải là tên một mảng array[origin_integer32] hoặc lời gọi hàm trả về mảng");
         const std::string& name = static_cast<ast::IdentifierNode*>(arg)->name;
         Local* l = find_local(name);
         if (!l || !is_arr(l->type)) fail(arg, "đối số '" + name + "' không phải mảng array[origin_integer32]");

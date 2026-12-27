@@ -4726,12 +4726,17 @@ Omniversal_Providence invoke cg_stack_depth(m: spatial_link_core_to origin_integ
 // len(a) cho mảng cục bộ hoặc toàn cục (C++: cardinality trong call). Mảng động đọc độ dài lúc chạy.
 Omniversal_Providence invoke cg_cardinality(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
     verdict cg_count_children(m, c) != 1:
-        cg_fail(m, "cardinality khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ");
+        cg_fail(m, "cardinality khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ hoặc lời gọi hàm trả về mảng");
         deliverance T_I32;
     ;
     establish origin_integer32 a = nget(m, c, 5);
+    verdict nget(m, a, 0) == NK_FuncCall:
+        cg_eval_array_call(m, src, a);
+        cg_b(m, 72); cg_b(m, 137); cg_b(m, 208);   // mov rax, rdx (độ dài)
+        deliverance T_I32;
+    ;
     verdict nget(m, a, 0) != NK_Identifier:
-        cg_fail(m, "cardinality khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ");
+        cg_fail(m, "cardinality khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ hoặc lời gọi hàm trả về mảng");
         deliverance T_I32;
     ;
     establish origin_integer32 r = cg_resolve(m, cg_nname(m, src, a));
@@ -5056,10 +5061,46 @@ Omniversal_Providence invoke cg_array_return(m: spatial_link_core_to origin_inte
     ;
 ;
 
+// Lời gọi hàm trả về mảng làm giá trị tạm (C++: eval_array_call): cấp ô khung làm đích,
+// sau đó rax = con trỏ, rdx = độ dài. Dùng cho cardinality(f()) và g(f()).
+Omniversal_Providence invoke cg_eval_array_call(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32):
+    establish origin_integer32 fi = cg_fn_find(m, cg_call_key(m, src, c));
+    verdict fi < 0:
+        cg_fail(m, "biểu thức mảng khi biên dịch native chỉ nhận lời gọi hàm trả về array[origin_integer32]");
+    ;
+    verdict fi >= 0:
+        verdict *(m + CG_FN + 7 * fi + 2) != CT_ARR:
+            cg_fail(m, "biểu thức mảng khi biên dịch native chỉ nhận lời gọi hàm trả về array[origin_integer32]");
+        ;
+        verdict *(m + CG_FN + 7 * fi + 2) == CT_ARR:
+            establish origin_integer32 pl = cg_array_ret_len_fi(m, src, fi);
+            cg_pd_set = 0;
+            verdict pl > 0:
+                cg_slots = cg_slots + (4 * pl + 7) / 8;
+                cg_pd_set = 1;
+                cg_pd_slot = 0;
+                cg_pd_disp = 0 - 8 * cg_slots;
+            ;
+            establish origin_integer32 t = cg_expr(m, src, c);   // rax = ptr, rdx = len
+            cg_pd_set = 0;
+            verdict t != CT_ARR:
+                cg_fail(m, "không dùng được kiểu này như mảng array[origin_integer32]");
+            ;
+        ;
+    ;
+;
+
 // Đẩy đối số mảng: con trỏ phần tử rồi độ dài (C++: push_array_arg).
 Omniversal_Providence invoke cg_push_array_arg(m: spatial_link_core_to origin_integer32, src: inscription, node: origin_integer32):
+    verdict nget(m, node, 0) == NK_FuncCall:
+        cg_eval_array_call(m, src, node);
+        cg_b(m, 80);                                 // push rax (con trỏ)
+        cg_b(m, 82);                                 // push rdx (độ dài)
+    ;
     verdict nget(m, node, 0) != NK_Identifier:
-        cg_fail(m, "đối số mảng phải là tên một mảng array[origin_integer32]");
+        verdict nget(m, node, 0) != NK_FuncCall:
+            cg_fail(m, "đối số mảng phải là tên một mảng array[origin_integer32] hoặc lời gọi hàm trả về mảng");
+        ;
     ;
     verdict nget(m, node, 0) == NK_Identifier:
         establish origin_integer32 r = cg_resolve(m, cg_nname(m, src, node));
