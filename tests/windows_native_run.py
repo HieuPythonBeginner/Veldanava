@@ -41,6 +41,7 @@ def run_exe(exe, stdin=b"", args=()):
 
 def main():
     veldanc = os.environ.get("VELDANC")
+    print("windows_native: os=%s VELDANC=%s tồn tại=%s" % (os.name, veldanc, bool(veldanc and Path(veldanc).exists())))
     if not veldanc or not Path(veldanc).exists():
         print("Cần biến VELDANC trỏ tới veldanc.exe đã biên dịch.", file=sys.stderr)
         return 2
@@ -119,9 +120,15 @@ def main():
             else:
                 passed += 1
 
+    # GitHub Actions: mỗi lỗi thành một annotation (đọc được qua API check-runs, không cần tải log).
+    gha = os.environ.get("GITHUB_ACTIONS") == "true"
     for f in failures:
         print("FAIL", f)
+        if gha:
+            print("::error title=windows-native::%s" % f.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))
     print("windows_native: ok %d, lỗi %d" % (passed, len(failures)))
+    if gha:
+        print("::notice title=windows-native::ok %d, lỗi %d" % (passed, len(failures)))
     return 1 if failures else 0
 
 
