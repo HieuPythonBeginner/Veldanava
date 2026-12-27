@@ -1,0 +1,37 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    deliverance;
+    traverse;
+    establish;
+    invoke;
+    spatial_link_core_to;
+;
+
+Sanction:
+    domain_span();
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    separation;
+    establish;
+    amplification;
+    bare_genesis();
+    primordial_release();
+;
+
+Omniversal_Providence invoke main():
+    traverse i belong domain_span(3000):
+        establish origin_integer32 s = 1048576 + i * 64;
+        establish spatial_link_core_to origin_integer32 a = bare_genesis(s);
+        establish spatial_link_core_to origin_integer32 b = bare_genesis(s);
+        primordial_release(a);
+        primordial_release(b);
+        establish spatial_link_core_to origin_integer32 c = bare_genesis(s + s);
+        *c = i;
+        primordial_release(c);
+    ;
+    revelation(1);
+;

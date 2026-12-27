@@ -1,11 +1,11 @@
 // Kiểm tra ownership / borrow theo phạm vi từ vựng (lexical scope).
 //
 // Mô hình (ghi chú cho người đọc, cũng là hợp đồng ngôn ngữ):
-//   - `let ref T r = &x;`  tạo borrow CHIA SẺ (đọc) của x. Trong khi r còn sống,
+//   - `establish bond T r = &x;`  tạo borrow CHIA SẺ (đọc) của x. Trong khi r còn sống,
 //     gán trực tiếp vào x (x = ..., x++, x += ...) là lỗi.
 //   - Borrow sống đến hết scope chứa biến giữ nó (r), rồi được giải phóng.
 //   - Biến giữ borrow không được sống lâu hơn biến được tham chiếu (dangling).
-//   - `let ptr T p = &x;` là con trỏ thô: không khóa, không kiểm tra alias
+//   - `establish spatial_link_core_to T p = &x;` là con trỏ thô: không khóa, không kiểm tra alias
 //     (giữ nguyên ngữ nghĩa cũ). Vẫn bị chặn nếu x chết trước p.
 //   - Ghi qua `*p` khi có ref còn sống được phép (ref là view của x).
 #include "ownership.h"
@@ -277,7 +277,7 @@ static void validate_expression(ast::Node* node) {
     }
 }
 
-// Tạo borrow khi khai báo `let T x = &y;`.
+// Tạo borrow khi khai báo `establish T x = &y;`.
 static void register_declaration_borrow(const std::string& holder, const std::string& holder_type,
                                         ast::Node* initializer) {
     if (!initializer || initializer->kind != ast::NodeKind::UnaryExpr) return;

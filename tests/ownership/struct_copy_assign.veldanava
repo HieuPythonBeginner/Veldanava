@@ -1,0 +1,39 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    deliverance;
+    endure;
+    establish;
+    invoke;
+    verdict;
+    composaggregate;
+;
+Incorporate revelation;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    amplification;
+    bare_genesis();
+    primordial_release();
+    establish;
+    Sanc_composaggregate Holder();
+    Sanc_invoke take();
+;
+Omniversal_Providence composaggregate Holder:
+    Omniversal_Providence establish spatial_link_core_to origin_integer32 p;
+    Omniversal_Providence establish origin_integer32 n;
+;
+
+Omniversal_Providence invoke main():
+    establish spatial_link_core_to origin_integer32 q = bare_genesis(16);
+    establish spatial_link_core_to origin_integer32 q2 = bare_genesis(16);
+    establish Holder h = Holder(q, 1);
+    establish Holder g = Holder(q2, 2);
+    g = h;
+    primordial_release(h.p);
+    revelation(0);
+;

@@ -101,7 +101,7 @@ Kiểm chứng (từ gốc repo, cần `VELDANC`):
 
 Phần đã port trong `cg_core.veldanava`: số học 32/64 bit, so sánh, logic, hàm người dùng, biến cục bộ
 và toàn cục (vô hướng, con trỏ, mảng literal), mảng cục bộ tĩnh `array[origin_integer32]` và
-`array[origin_integer64]` (chỉ đọc/ghi đơn giản `a[i]`), mảng động (tham số, lời gọi trả mảng), `len`,
+`array[origin_integer64]` (chỉ đọc/ghi đơn giản `a[i]`), mảng động (tham số, lời gọi trả mảng), `cardinality`,
 con trỏ `ptr` (`&`, `*`, số học, kiểm tra truy cập, kiểm tra phạm vi), `bond` cục bộ, heap
 (`bare_genesis`, `primordial_release`, `genesis_memory`, `spatial_measure`, `manifest`, `akashic_read/write`),
 `revelation` (in, `receive_line`, `read_archive`, `inscribe_archive`, `inscribe_bytes`, `inscribe_heap`),

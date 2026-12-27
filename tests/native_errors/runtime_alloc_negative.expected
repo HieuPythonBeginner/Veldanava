@@ -1,1 +1,1 @@
-raw_alloc size must be positive
+runtime error: bare_genesis size must be positive

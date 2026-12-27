@@ -23,7 +23,7 @@
 //   - Hàm: tham số đẩy lên stack trước khi CALL; biến cục bộ ở [rbp - 8k].
 //   - Mọi giá trị chiếm 8 byte. i32 luôn được mở rộng dấu (movsxd) sau phép toán.
 //   - Con trỏ "ptr i32" là con trỏ "mập" 2 từ: rax = địa chỉ, rdx = con trỏ tới bộ mô tả
-//     {lo, hi} của vùng hợp lệ (mảng cục bộ/toàn cục, khối raw_alloc, hoặc ô trong khung cho &x).
+//     {lo, hi} của vùng hợp lệ (mảng cục bộ/toàn cục, khối bare_genesis, hoặc ô trong khung cho &x).
 //     Mọi lần đọc/ghi qua con trỏ kiểm tra lo <= addr && addr+4 <= hi và rdx != 0.
 //   - Runtime (in số, cấp/giải phóng heap, báo lỗi) được viết bằng chính mã máy này.
 // Chưa có: GC, chuỗi động, class, import, FFI, mảng toàn cục/tham số/trả về.
@@ -223,14 +223,16 @@ private:
 };
 
 // Biến toàn cục của runtime (nằm trong BSS, khởi tạo 0).
-constexpr std::size_t kHeapHead = 0;  // đầu danh sách khối heap còn sống (kiểm tra raw_free)
+constexpr std::size_t kHeapHead = 0;  // đầu danh sách khối heap còn sống (kiểm tra primordial_release)
 constexpr std::size_t kBssSize = 8;
 // Bội của code trên Windows (SectionAlignment của PE): BSS nằm ngay sau code, đúng ranh giới section.
 constexpr std::size_t kPeCodePad = 0x1000;
 // Biến toàn cục nằm trong BSS ngay sau kHeapHead, mỗi biến 8 byte.
 constexpr std::size_t kGlobalsBase = 8;
-// Baremetal: heap bump 4 MiB và stack 64 KiB nằm trong BSS.
-constexpr std::size_t kBareHeapSize = 4u << 20;
+// Baremetal: heap 32 MiB (nửa đầu 16 MiB cho header, nửa sau cho dữ liệu) và stack 64 KiB nằm trong BSS.
+// Header và dữ liệu tách vùng để các khối dữ liệu liền kề nhau, nhờ đó gộp được khối trống.
+constexpr std::size_t kBareHeapSize = 32u << 20;
+constexpr std::size_t kBareHdrSize = 16u << 20;
 constexpr std::size_t kBareStackSize = 64u << 10;
 
 // Mã điều kiện cho setcc/jcc (second opcode byte = 0x80 | cc, setcc = 0x90 | cc).
@@ -449,6 +451,8 @@ public:
             bss_next_ += 8;
             bare_heap_ptr_ = bss_next_;
             bss_next_ += 8;
+            bare_hdr_ptr_ = bss_next_;
+            bss_next_ += 8;
             bss_next_ = (bss_next_ + 15) & ~15L;
             bare_heap_base_ = bss_next_;
             bss_next_ += static_cast<long>(kBareHeapSize);
@@ -464,6 +468,18 @@ public:
         if (target_ == Target::WindowsX64) {
             L_win_argv_ = a_.new_label();
             argv_flag_ = bss_next_;
+            bss_next_ += 8;
+            win_hdr_base_ = bss_next_;
+            bss_next_ += 8;
+            win_hdr_ptr_ = bss_next_;
+            bss_next_ += 8;
+            win_hdr_end_ = bss_next_;
+            bss_next_ += 8;
+            win_data_ptr_ = bss_next_;
+            bss_next_ += 8;
+            win_data_end_ = bss_next_;
+            bss_next_ += 8;
+            win_free_head_ = bss_next_;
             bss_next_ += 8;
             a_.win_write_ = a_.new_label();
             a_.win_read_ = a_.new_label();
@@ -554,6 +570,8 @@ private:
     struct ClassInfo {
         std::vector<std::pair<std::string, std::string>> fields;  // theo thứ tự khai báo
         std::map<std::string, int> index;
+        std::vector<int> off;  // byte offset của từng trường trong khối lớp
+        int size = 0;          // tổng byte: trường i32 8 byte (4 dùng), con trỏ 16 byte (địa chỉ + mô tả)
     };
     ast::Node* toplevel_node_ = nullptr;             // nút đại diện cho main ngầm (nếu không có main)
     std::vector<ast::Node*> toplevel_stmts_;         // lệnh cấp cao nhất, là thân main ngầm
@@ -578,9 +596,14 @@ private:
     int L_win_argv_ = -1;   // Windows: tách GetCommandLineA thành khối kiểu argv (lần gọi đầu)
     long argv_flag_ = 0;    // Windows: ô BSS đánh dấu đã tách đối số
     long bare_heap_ptr_ = 0, bare_heap_base_ = 0, bare_heap_end_ = 0, bare_stack_top_ = 0, bare_free_head_ = 0;
-    // Heap Linux (BSS): vùng dữ liệu (bump + danh sách trống cùng kích thước) và vùng header (bump, không dùng lại).
+    long bare_hdr_ptr_ = 0;  // baremetal: con trỏ bump vùng header (nửa đầu heap)
+    // Heap Linux (BSS): vùng dữ liệu (bump + danh sách trống theo địa chỉ, có cắt và gộp) và vùng header (bump, không dùng lại).
     long linux_heap_ptr_ = 0, linux_heap_end_ = 0, linux_hdr_ptr_ = 0, linux_hdr_base_ = 0, linux_hdr_end_ = 0,
          linux_free_head_ = 0;
+    // Windows: vùng header (bump, không dùng lại) cấp một lần 64 MiB.
+    long win_hdr_ptr_ = 0, win_hdr_base_ = 0, win_hdr_end_ = 0;
+    // Windows: vùng dữ liệu (cấp 256 MiB một lần) và danh sách trống của pool.
+    long win_data_ptr_ = 0, win_data_end_ = 0, win_free_head_ = 0;
     int L_print_int_err_ = -1;                                             // in số ra stderr
     long bss_next_ = static_cast<long>(kGlobalsBase);  // đầu vùng trống tiếp theo trong BSS
     long static_base_ = 0;  // đầu phần BSS được tính vào kMaxStaticBytes (sau vùng heap/stack baremetal)
@@ -955,6 +978,16 @@ private:
                 for (auto& arg : c->args) d = std::max(d, stack_depth(arg.get()));
                 return d;
             }
+            case ast::NodeKind::MemberExpr: {  // trường con trỏ của biến lớp: độ sâu được ghi trên biến
+                auto* m = static_cast<ast::MemberExprNode*>(n);
+                if (!m->object || m->object->kind != ast::NodeKind::Identifier) return -1;
+                Local* l = find_local(static_cast<ast::IdentifierNode*>(m->object.get())->name);
+                if (!l || !l->cls) return -1;
+                const ClassInfo& ci = classes_.at(l->type);
+                auto it = ci.index.find(m->field);
+                if (it == ci.index.end() || ci.fields[static_cast<std::size_t>(it->second)].second == "origin_integer32") return -1;
+                return l->stack_depth;
+            }
             default:
                 return -1;
         }
@@ -1148,12 +1181,14 @@ private:
                 if (m->kind == ast::NodeKind::VarDecl) {
                     auto* fd = static_cast<ast::VarDeclNode*>(m.get());
                     std::string ft = norm_type(fd->type);
-                    if (ft != "origin_integer32") {
-                        fail(m.get(), "trường '" + fd->name + "' kiểu '" + ft + "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32)");
+                    if (ft != "origin_integer32" && ft != "spatial_link_core_to origin_integer32") {
+                        fail(m.get(), "trường '" + fd->name + "' kiểu '" + ft + "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, ptr origin_integer32)");
                     }
                     if (ci.index.count(fd->name)) fail(m.get(), "trường '" + fd->name + "' bị khai báo trùng");
                     ci.index[fd->name] = static_cast<int>(ci.fields.size());
                     ci.fields.push_back({fd->name, ft});
+                    ci.off.push_back(ci.size);
+                    ci.size += (ft == "origin_integer32") ? 8 : 16;
                 } else if (m->kind == ast::NodeKind::GenesisDecl &&
                            static_cast<ast::GenesisDeclNode*>(m.get())->kind == "invoke") {
                     auto* md = static_cast<ast::GenesisDeclNode*>(m.get());
@@ -1194,30 +1229,56 @@ private:
         auto it = ci.index.find(f);
         if (it == ci.index.end()) fail(at, "lớp '" + l->type + "' không có trường '" + f + "'");
         ft = ci.fields[static_cast<std::size_t>(it->second)].second;
-        return it->second;
+        return ci.off[static_cast<std::size_t>(it->second)];  // trả về byte offset của trường
     }
     std::string field_read(ast::MemberExprNode* m) {
         Local* l = cls_var(m->object.get(), "truy cập trường", m);
         std::string ft;
-        int idx = cls_field(l, m->field, m, ft);
+        int off = cls_field(l, m->field, m, ft);
         cls_base(l);
-        bytes({0x48, 0x63, 0x80});  // movsxd rax, dword [rax+disp32]
-        a_.imm32(4 * idx);
+        if (ft == "origin_integer32") {
+            bytes({0x48, 0x63, 0x80});  // movsxd rax, dword [rax+disp32]
+            a_.imm32(off);
+        } else {
+            bytes({0x48, 0x8B, 0x90});  // mov rdx, qword [rax+disp32+8] (mô tả, đọc trước khi ghi đè rax)
+            a_.imm32(off + 8);
+            bytes({0x48, 0x8B, 0x80});  // mov rax, qword [rax+disp32] (địa chỉ)
+            a_.imm32(off);
+        }
         return ft;
     }
-    // Ghi trường: giá trị ở rax, đích [base + 4*idx].
+    // Ghi trường: giá trị ở rax (và rdx nếu là con trỏ), đích [base + off].
     std::string field_write(ast::BinaryExprNode* b, ast::MemberExprNode* m) {
         Local* l = cls_var(m->object.get(), "ghi trường", m);
         std::string ft;
-        int idx = cls_field(l, m->field, m, ft);
+        int off = cls_field(l, m->field, m, ft);
         std::string rt = expr(b->right.get());
         if (!assignable(ft, rt)) fail(b, "không gán được kiểu '" + rt + "' cho trường '" + m->field + "' kiểu '" + ft + "'");
-        bytes({0x50});                              // push rax (giá trị)
+        if (ft == "origin_integer32") {
+            bytes({0x50});                              // push rax (giá trị)
+            cls_base(l);
+            bytes({0x59});                              // pop rcx
+            bytes({0x89, 0x88});                        // mov [rax+disp32], ecx
+            a_.imm32(off);
+            bytes({0x48, 0x89, 0xC8});                  // mov rax, rcx
+            return ft;
+        }
+        // Con trỏ: lưu cả địa chỉ và mô tả. Con trỏ tới bộ nhớ của phạm vi trong không được sống lâu hơn lớp.
+        int sd = stack_depth(b->right.get());
+        if (sd > l->depth) {
+            fail(b, "con trỏ tới biến hoặc mảng của phạm vi trong không được gán vào trường '" + m->field + "' của biến ở phạm vi ngoài");
+        }
+        l->stack_depth = std::max(l->stack_depth, sd);
+        bytes({0x52});                                  // push rdx (mô tả)
+        bytes({0x50});                                  // push rax (địa chỉ)
         cls_base(l);
-        bytes({0x59});                              // pop rcx
-        bytes({0x89, 0x88});                        // mov [rax+disp32], ecx
-        a_.imm32(4 * idx);
-        bytes({0x48, 0x89, 0xC8});                  // mov rax, rcx
+        bytes({0x59});                                  // pop rcx (địa chỉ)
+        bytes({0x5A});                                  // pop rdx (mô tả)
+        bytes({0x48, 0x89, 0x88});                      // mov [rax+disp32], rcx
+        a_.imm32(off);
+        bytes({0x48, 0x89, 0x90});                      // mov [rax+disp32+8], rdx
+        a_.imm32(off + 8);
+        bytes({0x48, 0x89, 0xC8});                      // mov rax, rcx
         return ft;
     }
     // Đẩy một biến kiểu lớp làm đối số: địa chỉ khối trường (1 ô).
@@ -1510,7 +1571,29 @@ private:
         return d;
     }
 
-    // let i32[] b = f(); với f trả về mảng: b là mảng động (ptr + len từ lời gọi).
+    // establish origin_integer32[] b = f(); với f trả về mảng: b là mảng động (ptr + len từ lời gọi).
+    // Lời gọi hàm trả về mảng làm giá trị tạm (cardinality(f()), g(f())): cấp ô khung làm đích,
+    // sau đó rax = con trỏ, rdx = độ dài. Cùng cơ chế với khai báo establish ... = f(...).
+    void eval_array_call(ast::Node* arg) {
+        auto* fc = static_cast<ast::FuncCallNode*>(arg);
+        const std::string cn = fc->qualified_name.empty() ? fc->name : fc->qualified_name;
+        auto it = funcs_.find(cn);
+        if (fc->receiver || it == funcs_.end() || norm_type(it->second.ret) != "array[origin_integer32]") {
+            fail(arg, "biểu thức mảng khi biên dịch native chỉ nhận lời gọi hàm trả về array[origin_integer32]");
+        }
+        PendingDst pd;
+        long L = array_ret_len(cn, arg);
+        if (L > 0) {
+            slots_ += static_cast<int>((4 * L + 7) / 8);
+            if (slots_ > max_slots_) max_slots_ = slots_;
+            pd = PendingDst{true, false, -8L * slots_};
+        }
+        pending_dst_ = pd;
+        std::string t = expr(arg);  // rax = ptr, rdx = len
+        pending_dst_ = PendingDst{};
+        if (t != "array[origin_integer32]") fail(arg, "không dùng được kiểu '" + t + "' như mảng array[origin_integer32]");
+    }
+
     void declare_array_from_call(ast::Node* n, const std::string& name, ast::Node* init) {
         // Hàm trả về mảng cục bộ theo giá trị: cấp L phần tử trong khung này làm đích.
         PendingDst pd;
@@ -1555,20 +1638,31 @@ private:
         if (c->args.size() != ci.fields.size()) {
             fail(n, "hàm dựng '" + type_str + "' cần " + std::to_string(ci.fields.size()) + " đối số, nhận " + std::to_string(c->args.size()));
         }
-        long nslots = (4 * static_cast<long>(ci.fields.size()) + 7) / 8;
+        long nslots = (static_cast<long>(ci.size) + 7) / 8;  // tổng kích thước khối lớp theo ô 8 byte
         slots_ += static_cast<int>(nslots);
         if (slots_ > max_slots_) max_slots_ = slots_;
         long disp = -8L * slots_;
+        int sd_all = -1;
         for (std::size_t i = 0; i < c->args.size(); ++i) {
             std::string t = expr(c->args[i].get());
             if (!assignable(ci.fields[i].second, t)) {
                 fail(n, "đối số " + std::to_string(i + 1) + " của '" + type_str + "' cần '" + ci.fields[i].second + "', nhận '" + t + "'");
             }
-            bytes({0x89, 0x85});  // mov [rbp+disp32], eax
-            a_.imm32(static_cast<std::int32_t>(disp + 4 * static_cast<long>(i)));
+            std::int32_t fo = static_cast<std::int32_t>(disp + ci.off[i]);
+            if (ci.fields[i].second == "origin_integer32") {
+                bytes({0x89, 0x85});  // mov [rbp+disp32], eax
+                a_.imm32(fo);
+            } else {
+                sd_all = std::max(sd_all, stack_depth(c->args[i].get()));
+                bytes({0x48, 0x89, 0x85});  // mov [rbp+disp32], rax (địa chỉ)
+                a_.imm32(fo);
+                bytes({0x48, 0x89, 0x95});  // mov [rbp+disp32+8], rdx (mô tả)
+                a_.imm32(fo + 8);
+            }
         }
         Local l{disp, type_str};
         l.cls = true;
+        l.stack_depth = sd_all;
         scopes_.back()[name] = with_depth(l);
     }
 
@@ -1856,21 +1950,94 @@ private:
         }
     }
 
+    // traverse x belong arr: x là giá trị phần tử của mảng array[origin_integer32] (lặp theo chỉ số 0..len-1).
+    // Chỉ số luôn nằm trong biên nên không kiểm tra lại; phần tử đọc trực tiếp: [base + idx*4].
+    void array_for_stmt(ast::ForStmtNode* f) {
+        const std::string an = static_cast<ast::IdentifierNode*>(f->bound.get())->name;
+        Local* al = find_local(an);
+        if (!al || !is_arr(al->type)) fail(f, "traverse x belong chỉ nhận mảng array[origin_integer32] hoặc domain_span(n)");
+        if (arr_esz(al->type) == 8) fail(f, "traverse trên mảng array[origin_integer64] chưa hỗ trợ khi biên dịch native");
+        const Local arr = *al;
+        scopes_.emplace_back();
+        if (arr.dyn) {
+            bytes({0x48, 0x8B, 0x85});                   // mov rax, [rbp+len]
+            a_.imm32(static_cast<std::int32_t>(arr.len_disp));
+        } else {
+            mov_rax_imm(arr.len);
+        }
+        Local bound = new_slot("#for_bound" + std::to_string(hidden_id_++), "origin_integer32");
+        store_local(bound.disp);
+        Local idx = new_slot("#for_idx" + std::to_string(hidden_id_++), "origin_integer32");
+        mov_rax_imm(0);
+        store_local(idx.disp);
+        Local it = new_slot(f->iterator, "origin_integer32");
+
+        int top = a_.new_label();
+        int cont = a_.new_label();
+        int end = a_.new_label();
+        a_.bind(top);
+        load_local(idx.disp);
+        bytes({0x48, 0x8B, 0x8D});  // mov rcx, [rbp+bound]
+        a_.imm32(static_cast<std::int32_t>(bound.disp));
+        bytes({0x48, 0x39, 0xC8});  // cmp rax, rcx
+        a_.jcc(0x8D, end);          // jge
+        if (arr.global) {
+            a_.rip_bss({0x48, 0x8D, 0x05}, static_cast<std::size_t>(arr.disp));  // lea rax, [rip+bss]
+        } else if (arr.dyn) {
+            bytes({0x48, 0x8B, 0x85});  // mov rax, [rbp+base] (con trỏ tham số)
+            a_.imm32(static_cast<std::int32_t>(arr.disp));
+        } else {
+            lea_local(arr.disp);        // lea rax, [rbp+disp]
+        }
+        bytes({0x48, 0x8B, 0x8D});      // mov rcx, [rbp+idx]
+        a_.imm32(static_cast<std::int32_t>(idx.disp));
+        bytes({0x48, 0x63, 0x04, 0x88});  // movsxd rax, dword [rax+rcx*4]
+        store_local(it.disp);
+        loops_.push_back({end, cont});
+        stmt(f->body.get());
+        loops_.pop_back();
+        a_.bind(cont);
+        load_local(idx.disp);
+        bytes({0x48, 0x83, 0xC0, 0x01});  // add rax, 1
+        store_local(idx.disp);
+        a_.jmp(top);
+        a_.bind(end);
+        scopes_.pop_back();
+    }
+
     void for_stmt(ast::ForStmtNode* f) {
+        if (f->bound && f->bound->kind == ast::NodeKind::Identifier) {
+            array_for_stmt(f);
+            return;
+        }
         ast::FuncCallNode* call = nullptr;
         if (f->bound && f->bound->kind == ast::NodeKind::FuncCall) {
             call = static_cast<ast::FuncCallNode*>(f->bound.get());
         }
-        if (!call || call->name != "domain_span" || call->args.size() != 1) {
-            fail(f, "vòng for khi biên dịch native chỉ hỗ trợ range(n)");
+        if (!call || call->name != "domain_span" || call->args.size() < 1 || call->args.size() > 2) {
+            fail(f, "vòng traverse khi biên dịch native chỉ hỗ trợ domain_span(n), domain_span(lo, hi) hoặc traverse x belong arr");
         }
         scopes_.emplace_back();
-        std::string bt = expr(call->args[0].get());
-        if (!is_int(bt)) fail(f, "range() cần số nguyên, nhận '" + bt + "'");
+        // domain_span(n): dãy 0..n-1; domain_span(lo, hi): dãy lo..hi-1. Vế lo được tính trước vế hi.
+        long lo_disp = 0;
+        if (call->args.size() == 2) {
+            std::string lt = expr(call->args[0].get());
+            if (!is_int(lt)) fail(f, "domain_span() cần số nguyên, nhận '" + lt + "'");
+            Local lo = new_slot("#for_lo" + std::to_string(hidden_id_++), "origin_integer32");
+            store_local(lo.disp);
+            lo_disp = lo.disp;
+        }
+        ast::Node* hi_node = call->args.back().get();
+        std::string bt = expr(hi_node);
+        if (!is_int(bt)) fail(f, "domain_span() cần số nguyên, nhận '" + bt + "'");
         Local bound = new_slot("#for_bound" + std::to_string(hidden_id_++), "origin_integer32");
         store_local(bound.disp);
         Local it = new_slot(f->iterator, "origin_integer32");
-        mov_rax_imm(0);
+        if (lo_disp != 0) {
+            load_local(lo_disp);
+        } else {
+            mov_rax_imm(0);
+        }
         store_local(it.disp);
 
         int top = a_.new_label();
@@ -2152,7 +2319,7 @@ private:
                 auto* id = static_cast<ast::IdentifierNode*>(n);
                 Local* l = find_local(id->name);
                 if (!l) fail(n, "biến '" + id->name + "' không tồn tại trong phạm vi hiện tại");
-                if (is_arr(l->type)) fail(n, "mảng không dùng được như giá trị khi biên dịch native (chỉ index và len)");
+                if (is_arr(l->type)) fail(n, "mảng không dùng được như giá trị khi biên dịch native (chỉ index và cardinality)");
                 if (l->cls) fail(n, "biến kiểu lớp không dùng được như giá trị khi biên dịch native (chỉ truy cập trường và method)");
                 load_var(l);
                 if (l->bond) {  // đọc tham chiếu = đọc giá trị đích
@@ -2736,11 +2903,16 @@ private:
             return "inscription";
         }
         if (c->name == "cardinality" && c->qualified_name.empty()) {
+            if (c->args.size() == 1 && c->args[0]->kind == ast::NodeKind::FuncCall) {
+                eval_array_call(c->args[0].get());
+                bytes({0x48, 0x89, 0xD0});  // mov rax, rdx (độ dài)
+                return "origin_integer32";
+            }
             if (c->args.size() != 1 || c->args[0]->kind != ast::NodeKind::Identifier) {
-                fail(c, "len khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ");
+                fail(c, "cardinality khi biên dịch native chỉ nhận tên một mảng array[origin_integer32] cục bộ hoặc lời gọi hàm trả về mảng");
             }
             Local* l = find_local(static_cast<ast::IdentifierNode*>(c->args[0].get())->name);
-            if (!l || !is_arr(l->type)) fail(c, "len khi biên dịch native chỉ nhận mảng array[origin_integer32]");
+            if (!l || !is_arr(l->type)) fail(c, "cardinality khi biên dịch native chỉ nhận mảng array[origin_integer32]");
             if (l->dyn) {
                 bytes({0x48, 0x8B, 0x85});               // mov rax, [rbp+len]
                 a_.imm32(static_cast<std::int32_t>(l->len_disp));
@@ -2755,21 +2927,21 @@ private:
         if (io_intrinsic(c, opt_result)) return opt_result;
         if (string_intrinsic(c, opt_result)) return opt_result;
         if (c->name == "bare_genesis") {
-            if (c->args.size() != 1) fail(c, "raw_alloc cần đúng 1 đối số");
+            if (c->args.size() != 1) fail(c, "bare_genesis cần đúng 1 đối số");
             std::string t = expr(c->args[0].get());
-            if (!is_int(t)) fail(c, "raw_alloc cần số nguyên");
+            if (!is_int(t)) fail(c, "bare_genesis cần số nguyên");
             a_.call(L_raw_alloc_);
             return "spatial_link_core_to origin_integer32";
         }
         if (c->name == "primordial_release") {
-            if (c->args.size() != 1) fail(c, "raw_free cần đúng 1 đối số");
+            if (c->args.size() != 1) fail(c, "primordial_release cần đúng 1 đối số");
             const ast::Node* a0 = c->args[0].get();
             if (a0->kind == ast::NodeKind::Literal && static_cast<const ast::LiteralNode*>(a0)->kind == ast::LiteralKind::Int &&
                 static_cast<const ast::LiteralNode*>(a0)->value == "0") {
                 return "nihility";  // free(0): không làm gì
             }
             std::string t = expr(c->args[0].get());
-            if (!is_ptr(t)) fail(c, "raw_free cần con trỏ");
+            if (!is_ptr(t)) fail(c, "primordial_release cần con trỏ");
             a_.call(L_raw_free_);
             return "nihility";
         }
@@ -3421,7 +3593,7 @@ private:
         bytes({0x58});                                            // pop rax (địa chỉ gốc)
         bytes({0x5A});                                            // pop rdx (mô tả)
         bytes({0x48, 0x8D, 0x04, 0x88});                          // lea rax, [rax+rcx*4]
-        check_access("mem_set");
+        check_access("akashic_write");
         bytes({0x89, 0x30});                                      // mov [rax], esi
         bytes({0x31, 0xC0});                                      // xor eax, eax (kết quả 0)
         out = "nihility";
@@ -3439,7 +3611,7 @@ private:
             sys_insn(Sys::Write);              // syscall
             return;
         }
-        if (!is_scalar(t) && !is_ptr(t)) fail(arg, "print() không hỗ trợ kiểu '" + t + "' khi biên dịch native");
+        if (!is_scalar(t) && !is_ptr(t)) fail(arg, "revelation() không hỗ trợ kiểu '" + t + "' khi biên dịch native");
         if (is_u32(t)) zext_eax();  // in như số không dấu (giá trị đã 0..2^32-1)
         a_.call(is_u64(t) ? L_print_uint_ : L_print_int_);
     }
@@ -3447,7 +3619,13 @@ private:
     // Đẩy một mảng làm đối số: con trỏ tới phần tử, rồi độ dài.
     void push_array_arg(ast::FuncCallNode* c, std::size_t i) {
         ast::Node* arg = c->args[i].get();
-        if (arg->kind != ast::NodeKind::Identifier) fail(arg, "đối số mảng phải là tên một mảng array[origin_integer32]");
+        if (arg->kind == ast::NodeKind::FuncCall) {
+            eval_array_call(arg);
+            bytes({0x50});  // push rax (con trỏ)
+            bytes({0x52});  // push rdx (độ dài)
+            return;
+        }
+        if (arg->kind != ast::NodeKind::Identifier) fail(arg, "đối số mảng phải là tên một mảng array[origin_integer32] hoặc lời gọi hàm trả về mảng");
         const std::string& name = static_cast<ast::IdentifierNode*>(arg)->name;
         Local* l = find_local(name);
         if (!l || !is_arr(l->type)) fail(arg, "đối số '" + name + "' không phải mảng array[origin_integer32]");
@@ -3573,7 +3751,104 @@ private:
         bytes({0xC3});
     }
 
-    // raw_alloc: vào rax = số byte (> 0). Ra: rax = địa chỉ người dùng, rdx = header (mô tả).
+    // Danh sách trống của pool (baremetal và Windows). Linux dùng cùng trình tự inline trong emit_raw_*
+    // (gen_runtime.py chỉ đọc emit_*, không đọc helper này).
+    // pool_fit_scan: vào rsi = cỡ dữ liệu (bội 16, >= 16). Tìm khối đầu tiên có kích thước >= rsi (first-fit);
+    // dư >= 16 byte thì cắt: phần dư nằm ngay chỗ khối cũ trong danh sách. Ra: rax = địa chỉ dữ liệu, nhảy tới
+    // gotd. Không có khối đủ cỡ thì nhảy tới nofit.
+    void pool_fit_scan(long head, int nofit, int gotd) {
+        int scan = a_.new_label(), found = a_.new_label(), nosplit = a_.new_label(), link = a_.new_label();
+        int sethead = a_.new_label(), take = a_.new_label();
+        a_.rip_bss({0x4C, 0x8B, 0x05}, static_cast<std::size_t>(head));  // mov r8, [head]
+        bytes({0x31, 0xFF});                        // xor edi, edi (khối trước)
+        a_.bind(scan);
+        bytes({0x4D, 0x85, 0xC0});                  // test r8, r8
+        a_.jcc(0x84, nofit);                        // jz: không có khối đủ cỡ
+        bytes({0x49, 0x8B, 0x48, 0x08});            // mov rcx, [r8+8] (kích thước khối)
+        bytes({0x48, 0x39, 0xF1});                  // cmp rcx, rsi
+        a_.jcc(0x83, found);                        // jae: đủ cỡ
+        bytes({0x4C, 0x89, 0xC7});                  // mov rdi, r8
+        bytes({0x4D, 0x8B, 0x00});                  // mov r8, [r8] (kế tiếp)
+        a_.jmp(scan);
+        a_.bind(found);
+        bytes({0x49, 0x89, 0xC9});                  // mov r9, rcx
+        bytes({0x49, 0x29, 0xF1});                  // sub r9, rsi (phần dư)
+        bytes({0x49, 0x83, 0xF9, 0x10});            // cmp r9, 16
+        a_.jcc(0x82, nosplit);                      // jb: dư dưới 16 byte thì lấy nguyên khối
+        bytes({0x4D, 0x8D, 0x14, 0x30});            // lea r10, [r8+rsi] (khối dư)
+        bytes({0x49, 0x8B, 0x00});                  // mov rax, [r8] (kế tiếp)
+        bytes({0x49, 0x89, 0x02});                  // mov [r10], rax
+        bytes({0x4D, 0x89, 0x4A, 0x08});            // mov [r10+8], r9
+        bytes({0x4C, 0x89, 0xD0});                  // mov rax, r10 (thay khối cũ trong danh sách)
+        a_.jmp(link);
+        a_.bind(nosplit);
+        bytes({0x49, 0x8B, 0x00});                  // mov rax, [r8] (kế tiếp)
+        a_.bind(link);
+        bytes({0x48, 0x85, 0xFF});                  // test rdi, rdi
+        a_.jcc(0x84, sethead);                      // jz: khối đầu danh sách
+        bytes({0x48, 0x89, 0x07});                  // mov [rdi], rax
+        a_.jmp(take);
+        a_.bind(sethead);
+        a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(head));  // mov [head], rax
+        a_.bind(take);
+        bytes({0x4C, 0x89, 0xC0});                  // mov rax, r8 (địa chỉ dữ liệu)
+        a_.jmp(gotd);
+    }
+
+    // pool_coalesce: vào rax = địa chỉ dữ liệu A, r8 = header (đã đánh dấu lo = 1). Cỡ S = [r8+16] - 32.
+    // Chèn khối vào danh sách trống theo thứ tự địa chỉ, gộp với khối kề trước và kề sau nếu liền kề.
+    void pool_coalesce(long head) {
+        int walk = a_.new_label(), atend = a_.new_label(), insert = a_.new_label(), sethead = a_.new_label();
+        int mergecur = a_.new_label(), fin = a_.new_label();
+        bytes({0x4D, 0x8B, 0x48, 0x10});            // mov r9, [r8+16] (tổng)
+        bytes({0x49, 0x83, 0xE9, 0x20});            // sub r9, 32 (kích thước dữ liệu S)
+        a_.rip_bss({0x4C, 0x8B, 0x05}, static_cast<std::size_t>(head));  // mov r8, [head]
+        bytes({0x31, 0xFF});                        // xor edi, edi (khối trước)
+        a_.bind(walk);
+        bytes({0x4D, 0x85, 0xC0});                  // test r8, r8
+        a_.jcc(0x84, atend);                        // jz
+        bytes({0x49, 0x39, 0xC0});                  // cmp r8, rax
+        a_.jcc(0x83, atend);                        // jae: khối này có địa chỉ >= A
+        bytes({0x4C, 0x89, 0xC7});                  // mov rdi, r8
+        bytes({0x4D, 0x8B, 0x00});                  // mov r8, [r8]
+        a_.jmp(walk);
+        a_.bind(atend);
+        bytes({0x48, 0x85, 0xFF});                  // test rdi, rdi
+        a_.jcc(0x84, insert);                       // jz: không có khối trước
+        bytes({0x49, 0x89, 0xFA});                  // mov r10, rdi
+        bytes({0x4C, 0x03, 0x57, 0x08});            // add r10, [rdi+8] (cuối khối trước)
+        bytes({0x49, 0x39, 0xC2});                  // cmp r10, rax
+        a_.jcc(0x85, insert);                       // jne: không kề
+        bytes({0x4C, 0x01, 0x4F, 0x08});            // add [rdi+8], r9 (gộp A vào khối trước)
+        bytes({0x4E, 0x8D, 0x14, 0x08});            // lea r10, [rax+r9] (cuối khối vừa gộp)
+        bytes({0x4D, 0x39, 0xC2});                  // cmp r10, r8
+        a_.jcc(0x85, fin);                          // jne: khối sau không kề
+        bytes({0x4D, 0x8B, 0x50, 0x08});            // mov r10, [r8+8]
+        bytes({0x4C, 0x01, 0x57, 0x08});            // add [rdi+8], r10 (gộp khối sau)
+        bytes({0x4D, 0x8B, 0x10});                  // mov r10, [r8]
+        bytes({0x4C, 0x89, 0x17});                  // mov [rdi], r10
+        a_.jmp(fin);
+        a_.bind(insert);
+        bytes({0x4C, 0x89, 0x48, 0x08});            // mov [rax+8], r9 (kích thước)
+        bytes({0x4C, 0x89, 0x00});                  // mov [rax], r8 (kế tiếp)
+        bytes({0x48, 0x85, 0xFF});                  // test rdi, rdi
+        a_.jcc(0x84, sethead);                      // jz: khối đầu danh sách
+        bytes({0x48, 0x89, 0x07});                  // mov [rdi], rax
+        a_.jmp(mergecur);
+        a_.bind(sethead);
+        a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(head));  // mov [head], rax
+        a_.bind(mergecur);
+        bytes({0x4E, 0x8D, 0x14, 0x08});            // lea r10, [rax+r9]
+        bytes({0x4D, 0x39, 0xC2});                  // cmp r10, r8
+        a_.jcc(0x85, fin);                          // jne: khối sau không kề
+        bytes({0x4D, 0x8B, 0x50, 0x08});            // mov r10, [r8+8]
+        bytes({0x4C, 0x01, 0x50, 0x08});            // add [rax+8], r10 (gộp khối sau vào A)
+        bytes({0x4D, 0x8B, 0x10});                  // mov r10, [r8]
+        bytes({0x4C, 0x89, 0x10});                  // mov [rax], r10
+        a_.bind(fin);
+    }
+
+    // bare_genesis: vào rax = số byte (> 0). Ra: rax = địa chỉ người dùng, rdx = header (mô tả).
     // Header 32 byte: [0]=lo (đầu vùng người dùng), [8]=hi (lo + số byte yêu cầu),
     // [16]=tổng kích thước mmap, [24]=khối kế tiếp trong danh sách sống. Người dùng bắt đầu tại +32.
     void emit_raw_alloc() {
@@ -3584,61 +3859,124 @@ private:
         a_.jcc(0x8E, bad);                          // jle
         bytes({0x50});                              // push rax (số byte yêu cầu, lấy lại sau syscall)
         if (target_ == Target::BareMetalX64) {
+            // Dữ liệu lấy từ danh sách trống (pool_fit_scan), nếu không thì bump.
+            // Header luôn bump mới (32 byte) và không dùng lại: con trỏ tới khối đã giải phóng luôn trỏ tới
+            // header có lo = 1, nên phát hiện được use-after-free (giống Linux).
             bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax
-            bytes({0x48, 0x81, 0xC6});                  // add rsi, 47 (32 + làm tròn 16)
-            a_.imm32(47);
-            bytes({0x48, 0x81, 0xE6});                  // and rsi, -16
+            bytes({0x48, 0x81, 0xC6});                  // add rsi, 15
+            a_.imm32(15);
+            bytes({0x48, 0x81, 0xE6});                  // and rsi, -16 (kích thước dữ liệu)
             a_.imm32(-16);
-            int bump = a_.new_label(), fit = a_.new_label(), scan = a_.new_label();
-            int head_case = a_.new_label(), fit_done = a_.new_label(), have_block = a_.new_label();
-            // Tìm khối trống (free list) đủ lớn: r8 = khối đang xét, rdi = khối trước nó.
-            a_.rip_bss({0x4C, 0x8B, 0x05}, static_cast<std::size_t>(bare_free_head_));  // mov r8, [free_head]
-            bytes({0x31, 0xFF});                        // xor edi, edi
-            a_.bind(scan);
-            bytes({0x4D, 0x85, 0xC0});                  // test r8, r8
-            a_.jcc(0x84, bump);                         // jz: không còn khối nào, bump
-            bytes({0x49, 0x8B, 0x40, 0x10});            // mov rax, [r8+16]  (tổng kích thước)
-            bytes({0x48, 0x39, 0xF0});                  // cmp rax, rsi
-            a_.jcc(0x83, fit);                          // jae: đủ lớn
-            bytes({0x4C, 0x89, 0xC7});                  // mov rdi, r8
-            bytes({0x4D, 0x8B, 0x40, 0x18});            // mov r8, [r8+24]
-            a_.jmp(scan);
-            a_.bind(fit);
-            bytes({0x49, 0x8B, 0x40, 0x18});            // mov rax, [r8+24]  (kế tiếp)
-            bytes({0x48, 0x85, 0xFF});                  // test rdi, rdi
-            a_.jcc(0x84, head_case);                    // jz: khối là đầu danh sách
-            bytes({0x48, 0x89, 0x47, 0x18});            // mov [rdi+24], rax
-            a_.jmp(fit_done);
-            a_.bind(head_case);
-            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(bare_free_head_));  // mov [free_head], rax
-            a_.bind(fit_done);
-            bytes({0x4C, 0x89, 0xC0});                  // mov rax, r8       (header)
-            bytes({0x48, 0x8B, 0x70, 0x10});            // mov rsi, [rax+16] (tổng kích thước thật)
-            a_.jmp(have_block);
-            a_.bind(bump);
+            int hhave = a_.new_label(), dbump = a_.new_label(), hdone = a_.new_label(), dhave = a_.new_label();
+            // Header: bump 32 byte; r11 = địa chỉ header.
+            a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(bare_hdr_ptr_));  // mov rax, [hdr_ptr]
+            bytes({0x48, 0x85, 0xC0});                  // test rax, rax
+            a_.jcc(0x85, hhave);                        // jnz: đã có vùng header
+            a_.rip_bss({0x48, 0x8D, 0x05}, static_cast<std::size_t>(bare_heap_base_));  // lea rax, [heap_base]
+            a_.bind(hhave);
+            bytes({0x48, 0x8D, 0x50, 0x20});            // lea rdx, [rax+32]
+            a_.rip_bss({0x48, 0x8D, 0x0D}, static_cast<std::size_t>(bare_heap_base_));  // lea rcx, [heap_base]
+            bytes({0x48, 0x81, 0xC1});                  // add rcx, 16 MiB (hết vùng header)
+            a_.imm32(0x1000000);
+            bytes({0x48, 0x39, 0xCA});                  // cmp rdx, rcx
+            a_.jcc(0x87, oom);                          // ja: hết vùng header
+            a_.rip_bss({0x48, 0x89, 0x15}, static_cast<std::size_t>(bare_hdr_ptr_));   // mov [hdr_ptr], rdx
+            bytes({0x49, 0x89, 0xC3});                  // mov r11, rax (header)
+            pool_fit_scan(bare_free_head_, dbump, hdone);
+            a_.bind(dbump);
             a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(bare_heap_ptr_));  // mov rax, [heap_ptr]
             bytes({0x48, 0x85, 0xC0});                  // test rax, rax
-            int have = a_.new_label();
-            a_.jcc(0x85, have);                         // jnz: đã có heap
+            a_.jcc(0x85, dhave);                        // jnz: đã có vùng dữ liệu
             a_.rip_bss({0x48, 0x8D, 0x05}, static_cast<std::size_t>(bare_heap_base_));  // lea rax, [heap_base]
-            a_.bind(have);
+            bytes({0x48, 0x05});                        // add rax, 16 MiB (vùng dữ liệu sau vùng header)
+            a_.imm32(0x1000000);
+            a_.bind(dhave);
             bytes({0x48, 0x8D, 0x14, 0x30});            // lea rdx, [rax+rsi]
             a_.rip_bss({0x48, 0x8D, 0x0D}, static_cast<std::size_t>(bare_heap_end_));   // lea rcx, [heap_end]
             bytes({0x48, 0x39, 0xCA});                  // cmp rdx, rcx
             a_.jcc(0x87, oom);                          // ja: hết heap
             a_.rip_bss({0x48, 0x89, 0x15}, static_cast<std::size_t>(bare_heap_ptr_));   // mov [heap_ptr], rdx
-            a_.bind(have_block);
+            a_.bind(hdone);
+            // Điền header (r11): lo = dữ liệu, hi = dữ liệu + n, tổng = kích thước dữ liệu + 32.
+            bytes({0x49, 0x89, 0x03});                  // mov [r11], rax
+            bytes({0x48, 0x8B, 0x0C, 0x24});            // mov rcx, [rsp] (số byte yêu cầu)
+            bytes({0x4C, 0x8D, 0x0C, 0x08});            // lea r9, [rax+rcx]
+            bytes({0x4D, 0x89, 0x4B, 0x08});            // mov [r11+8], r9 (hi)
+            bytes({0x4C, 0x8D, 0x4E, 0x20});            // lea r9, [rsi+32]
+            bytes({0x4D, 0x89, 0x4B, 0x10});            // mov [r11+16], r9 (tổng)
+            bytes({0x4C, 0x89, 0xDA});                  // mov rdx, r11 (mô tả = header)
+            bytes({0x59});                              // pop rcx (bỏ số byte yêu cầu)
+            bytes({0xC3});                              // ret: rax = dữ liệu, rdx = header
         } else if (target_ == Target::WindowsX64) {
+            // Header từ vùng header (64 MiB, bump 32 byte, không dùng lại). Dữ liệu: danh sách trống (first-fit, cắt,
+            // gộp như Linux), nếu không có thì bump trong vùng dữ liệu 256 MiB cấp một lần bằng VirtualAlloc.
+            // Giải phóng: header còn lại với lo = 1 nên con trỏ alias vẫn bị phát hiện.
             bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax
-            bytes({0x48, 0x81, 0xC6});                  // add rsi, 4127 (làm tròn trang như Linux)
-            a_.imm32(4127);
-            bytes({0x48, 0x81, 0xE6});                  // and rsi, -4096
-            a_.imm32(-4096);
-            sys_insn(Sys::Mmap);                        // VirtualAlloc(0, rsi, MEM_RESERVE|MEM_COMMIT, RW)
+            bytes({0x48, 0x81, 0xC6});                  // add rsi, 15
+            a_.imm32(15);
+            bytes({0x48, 0x81, 0xE6});                  // and rsi, -16 (kích thước dữ liệu)
+            a_.imm32(-16);
+            int hhave = a_.new_label(), dbump = a_.new_label(), have = a_.new_label(), gotd = a_.new_label();
+            a_.rip_bss({0x48, 0x8B, 0x15}, static_cast<std::size_t>(win_hdr_ptr_));  // mov rdx, [hdr_ptr]
+            bytes({0x48, 0x85, 0xD2});                  // test rdx, rdx
+            a_.jcc(0x85, hhave);                        // jnz: đã có vùng header
+            bytes({0x50});                              // push rax (số byte yêu cầu)
+            bytes({0x56});                              // push rsi (kích thước dữ liệu)
+            bytes({0x48, 0xBE});                        // mov rsi, 64 MiB
+            imm64(0x4000000);
+            sys_nr(Sys::Mmap);
+            sys_insn(Sys::Mmap);                        // VirtualAlloc(0, 64 MiB, RESERVE|COMMIT, RW)
             test_rax();
             a_.jcc(0x84, oom);                          // jz: VirtualAlloc lỗi trả NULL
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(win_hdr_base_));  // mov [hdr_base], rax
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(win_hdr_ptr_));   // mov [hdr_ptr], rax
+            bytes({0x48, 0x8D, 0x88});                  // lea rcx, [rax+64 MiB]
+            a_.imm32(0x4000000);
+            a_.rip_bss({0x48, 0x89, 0x0D}, static_cast<std::size_t>(win_hdr_end_));   // mov [hdr_end], rcx
+            bytes({0x5E});                              // pop rsi
+            bytes({0x58});                              // pop rax (số byte yêu cầu)
+            a_.rip_bss({0x48, 0x8B, 0x15}, static_cast<std::size_t>(win_hdr_ptr_));   // mov rdx, [hdr_ptr]
+            a_.bind(hhave);
+            bytes({0x4C, 0x8D, 0x52, 0x20});            // lea r10, [rdx+32]
+            a_.rip_bss({0x4C, 0x3B, 0x15}, static_cast<std::size_t>(win_hdr_end_));   // cmp r10, [hdr_end]
+            a_.jcc(0x87, oom);                          // ja: hết vùng header
+            a_.rip_bss({0x4C, 0x89, 0x15}, static_cast<std::size_t>(win_hdr_ptr_));   // mov [hdr_ptr], r10
+            bytes({0x52});                              // push rdx (header, giữ qua phần dữ liệu)
+            pool_fit_scan(win_free_head_, dbump, gotd);
+            a_.bind(dbump);
+            a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(win_data_ptr_));  // mov rax, [data_ptr]
+            bytes({0x48, 0x85, 0xC0});                  // test rax, rax
+            a_.jcc(0x85, have);                         // jnz: đã có vùng dữ liệu
+            bytes({0x56});                              // push rsi
+            bytes({0x48, 0xBE});                        // mov rsi, 256 MiB
+            imm64(0x10000000);
+            sys_nr(Sys::Mmap);
+            sys_insn(Sys::Mmap);                        // VirtualAlloc(0, 256 MiB, RESERVE|COMMIT, RW): vùng dữ liệu
+            bytes({0x5E});                              // pop rsi
+            test_rax();
+            a_.jcc(0x84, oom);
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(win_data_ptr_));  // mov [data_ptr], rax
+            bytes({0x48, 0x8D, 0x88});                  // lea rcx, [rax+256 MiB]
+            a_.imm32(0x10000000);
+            a_.rip_bss({0x48, 0x89, 0x0D}, static_cast<std::size_t>(win_data_end_));  // mov [data_end], rcx
+            a_.rip_bss({0x48, 0x8B, 0x05}, static_cast<std::size_t>(win_data_ptr_));  // mov rax, [data_ptr]
+            a_.bind(have);
+            bytes({0x48, 0x8D, 0x14, 0x30});            // lea rdx, [rax+rsi]
+            a_.rip_bss({0x48, 0x3B, 0x15}, static_cast<std::size_t>(win_data_end_));  // cmp rdx, [data_end]
+            a_.jcc(0x87, oom);                          // ja: hết vùng dữ liệu
+            a_.rip_bss({0x48, 0x89, 0x15}, static_cast<std::size_t>(win_data_ptr_));  // mov [data_ptr], rdx
+            a_.bind(gotd);
+            bytes({0x5A});                              // pop rdx (header)
+            bytes({0x48, 0x89, 0x02});                  // mov [rdx], rax (lo = dữ liệu)
+            bytes({0x48, 0x8B, 0x0C, 0x24});            // mov rcx, [rsp] (số byte yêu cầu)
+            bytes({0x4C, 0x8D, 0x0C, 0x08});            // lea r9, [rax+rcx]
+            bytes({0x4C, 0x89, 0x4A, 0x08});            // mov [rdx+8], r9 (hi)
+            bytes({0x4C, 0x8D, 0x4E, 0x20});            // lea r9, [rsi+32]
+            bytes({0x4C, 0x89, 0x4A, 0x10});            // mov [rdx+16], r9 (tổng = dữ liệu + 32)
+            bytes({0x59});                              // pop rcx (bỏ số byte yêu cầu)
+            bytes({0xC3});                              // ret: rax = dữ liệu, rdx = header
         } else {
-            // Linux: dữ liệu lấy từ danh sách trống cùng kích thước, nếu không có thì bump từ vùng dữ liệu.
+            // Linux: dữ liệu lấy từ danh sách trống (first-fit, cắt phần dư), nếu không có thì bump từ vùng dữ liệu.
             // Header luôn lấy mới từ vùng header (không dùng lại) nên con trỏ tới khối đã giải phóng
             // luôn trỏ tới header có lo = 1: phát hiện được use-after-free.
             bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax
@@ -3646,28 +3984,42 @@ private:
             a_.imm32(15);
             bytes({0x48, 0x81, 0xE6});                  // and rsi, -16 (kích thước dữ liệu)
             a_.imm32(-16);
-            int scan = a_.new_label(), found = a_.new_label(), mid = a_.new_label(), gotd = a_.new_label();
+            int scan = a_.new_label(), found = a_.new_label(), nosplit = a_.new_label(), link = a_.new_label();
+            int sethead = a_.new_label(), take = a_.new_label();
             int bump = a_.new_label(), have = a_.new_label(), hdr = a_.new_label();
+            // Khối đầu tiên đủ cỡ (first-fit), dư >= 16 byte thì cắt; cùng logic pool_fit_scan của baremetal/Windows.
             a_.rip_bss({0x4C, 0x8B, 0x05}, static_cast<std::size_t>(linux_free_head_));  // mov r8, [free_head]
-            bytes({0x31, 0xFF});                        // xor edi, edi (node trước)
+            bytes({0x31, 0xFF});                        // xor edi, edi (khối trước)
             a_.bind(scan);
             bytes({0x4D, 0x85, 0xC0});                  // test r8, r8
             a_.jcc(0x84, bump);                         // jz: không có khối đủ cỡ
-            bytes({0x49, 0x8B, 0x40, 0x08});            // mov rax, [r8+8] (kích thước)
-            bytes({0x48, 0x39, 0xF0});                  // cmp rax, rsi
-            a_.jcc(0x84, found);                        // je
+            bytes({0x49, 0x8B, 0x48, 0x08});            // mov rcx, [r8+8] (kích thước khối)
+            bytes({0x48, 0x39, 0xF1});                  // cmp rcx, rsi
+            a_.jcc(0x83, found);                        // jae: đủ cỡ
             bytes({0x4C, 0x89, 0xC7});                  // mov rdi, r8
             bytes({0x4D, 0x8B, 0x00});                  // mov r8, [r8] (kế tiếp)
             a_.jmp(scan);
             a_.bind(found);
+            bytes({0x49, 0x89, 0xC9});                  // mov r9, rcx
+            bytes({0x49, 0x29, 0xF1});                  // sub r9, rsi (phần dư)
+            bytes({0x49, 0x83, 0xF9, 0x10});            // cmp r9, 16
+            a_.jcc(0x82, nosplit);                      // jb
+            bytes({0x4D, 0x8D, 0x14, 0x30});            // lea r10, [r8+rsi] (khối dư)
             bytes({0x49, 0x8B, 0x00});                  // mov rax, [r8] (kế tiếp)
+            bytes({0x49, 0x89, 0x02});                  // mov [r10], rax
+            bytes({0x4D, 0x89, 0x4A, 0x08});            // mov [r10+8], r9
+            bytes({0x4C, 0x89, 0xD0});                  // mov rax, r10
+            a_.jmp(link);
+            a_.bind(nosplit);
+            bytes({0x49, 0x8B, 0x00});                  // mov rax, [r8] (kế tiếp)
+            a_.bind(link);
             bytes({0x48, 0x85, 0xFF});                  // test rdi, rdi
-            a_.jcc(0x85, mid);                          // jnz
-            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_free_head_));  // mov [free_head], rax
-            a_.jmp(gotd);
-            a_.bind(mid);
+            a_.jcc(0x84, sethead);
             bytes({0x48, 0x89, 0x07});                  // mov [rdi], rax
-            a_.bind(gotd);
+            a_.jmp(take);
+            a_.bind(sethead);
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_free_head_));  // mov [free_head], rax
+            a_.bind(take);
             bytes({0x4C, 0x89, 0xC0});                  // mov rax, r8 (địa chỉ dữ liệu)
             a_.jmp(hdr);
             a_.bind(bump);
@@ -3724,12 +4076,12 @@ private:
         bytes({0x48, 0x83, 0xC0, 0x20});            // add rax, 32          (địa chỉ người dùng)
         bytes({0xC3});
         a_.bind(bad);
-        die_with("runtime error: raw_alloc size must be positive");
+        die_with("runtime error: bare_genesis size must be positive");
         a_.bind(oom);
-        die_with("runtime error: raw_alloc out of memory");
+        die_with("runtime error: bare_genesis out of memory");
     }
 
-    // raw_free: vào rax = địa chỉ người dùng, rdx = header (mô tả) từ raw_alloc. rax = 0 thì bỏ qua.
+    // primordial_release: vào rax = địa chỉ người dùng, rdx = header (mô tả) từ bare_genesis. rax = 0 thì bỏ qua.
     // Header phải là khối còn sống trong danh sách và lo của nó phải bằng rax; ngược lại báo lỗi
     // (double free, con trỏ stack, con trỏ phần tử, ...).
     void emit_raw_free() {
@@ -3756,56 +4108,98 @@ private:
             a_.imm32(1);
             bytes({0x49, 0xC7, 0x40, 0x08});        // mov qword [r8+8], 0
             a_.imm32(0);
-            bytes({0x49, 0x8B, 0x48, 0x10});        // mov rcx, [r8+16] (tổng)
-            bytes({0x48, 0x83, 0xE9, 0x20});        // sub rcx, 32 (kích thước dữ liệu)
-            bytes({0x48, 0x89, 0x48, 0x08});        // mov [rax+8], rcx (kích thước khối trống)
-            a_.rip_bss({0x48, 0x8B, 0x0D}, static_cast<std::size_t>(linux_free_head_));  // mov rcx, [free_head]
-            bytes({0x48, 0x89, 0x08});              // mov [rax], rcx (kế tiếp)
-            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_free_head_));  // mov [free_head], rax
-            a_.jmp(ret);
-        } else {
-            bytes({0x49, 0x89, 0xD0});                  // mov r8, rdx       (header)
-            bytes({0x31, 0xD2});                        // xor edx, edx      (prev)
-            a_.rip_bss({0x48, 0x8B, 0x3D}, kHeapHead);  // mov rdi, [heap_head]
-            a_.bind(loop);
+            // Gộp theo thứ tự địa chỉ (cùng logic pool_coalesce của baremetal/Windows).
+            int walk = a_.new_label(), atend = a_.new_label(), insert = a_.new_label(), sethead = a_.new_label();
+            int mergecur = a_.new_label(), fin = a_.new_label();
+            bytes({0x4D, 0x8B, 0x48, 0x10});            // mov r9, [r8+16] (tổng)
+            bytes({0x49, 0x83, 0xE9, 0x20});            // sub r9, 32 (kích thước dữ liệu S)
+            a_.rip_bss({0x4C, 0x8B, 0x05}, static_cast<std::size_t>(linux_free_head_));  // mov r8, [free_head]
+            bytes({0x31, 0xFF});                        // xor edi, edi (khối trước)
+            a_.bind(walk);
+            bytes({0x4D, 0x85, 0xC0});                  // test r8, r8
+            a_.jcc(0x84, atend);                        // jz
+            bytes({0x49, 0x39, 0xC0});                  // cmp r8, rax
+            a_.jcc(0x83, atend);                        // jae: khối này có địa chỉ >= A
+            bytes({0x4C, 0x89, 0xC7});                  // mov rdi, r8
+            bytes({0x4D, 0x8B, 0x00});                  // mov r8, [r8]
+            a_.jmp(walk);
+            a_.bind(atend);
             bytes({0x48, 0x85, 0xFF});                  // test rdi, rdi
-            a_.jcc(0x84, bad);
-            bytes({0x4C, 0x39, 0xC7});                  // cmp rdi, r8
-            a_.jcc(0x84, found);                        // je
-            bytes({0x48, 0x89, 0xFA});                  // mov rdx, rdi
-            bytes({0x48, 0x8B, 0x7F, 0x18});            // mov rdi, [rdi+24]
-            a_.jmp(loop);
-            a_.bind(found);
-            bytes({0x49, 0x3B, 0x00});                  // cmp rax, [r8]    (lo phải bằng địa chỉ)
+            a_.jcc(0x84, insert);                       // jz: không có khối trước
+            bytes({0x49, 0x89, 0xFA});                  // mov r10, rdi
+            bytes({0x4C, 0x03, 0x57, 0x08});            // add r10, [rdi+8] (cuối khối trước)
+            bytes({0x49, 0x39, 0xC2});                  // cmp r10, rax
+            a_.jcc(0x85, insert);                       // jne: không kề
+            bytes({0x4C, 0x01, 0x4F, 0x08});            // add [rdi+8], r9 (gộp A vào khối trước)
+            bytes({0x4E, 0x8D, 0x14, 0x08});            // lea r10, [rax+r9]
+            bytes({0x4D, 0x39, 0xC2});                  // cmp r10, r8
+            a_.jcc(0x85, fin);                          // jne
+            bytes({0x4D, 0x8B, 0x50, 0x08});            // mov r10, [r8+8]
+            bytes({0x4C, 0x01, 0x57, 0x08});            // add [rdi+8], r10 (gộp khối sau)
+            bytes({0x4D, 0x8B, 0x10});                  // mov r10, [r8]
+            bytes({0x4C, 0x89, 0x17});                  // mov [rdi], r10
+            a_.jmp(fin);
+            a_.bind(insert);
+            bytes({0x4C, 0x89, 0x48, 0x08});            // mov [rax+8], r9 (kích thước)
+            bytes({0x4C, 0x89, 0x00});                  // mov [rax], r8 (kế tiếp)
+            bytes({0x48, 0x85, 0xFF});                  // test rdi, rdi
+            a_.jcc(0x84, sethead);                      // jz
+            bytes({0x48, 0x89, 0x07});                  // mov [rdi], rax
+            a_.jmp(mergecur);
+            a_.bind(sethead);
+            a_.rip_bss({0x48, 0x89, 0x05}, static_cast<std::size_t>(linux_free_head_));  // mov [free_head], rax
+            a_.bind(mergecur);
+            bytes({0x4E, 0x8D, 0x14, 0x08});            // lea r10, [rax+r9]
+            bytes({0x4D, 0x39, 0xC2});                  // cmp r10, r8
+            a_.jcc(0x85, fin);                          // jne
+            bytes({0x4D, 0x8B, 0x50, 0x08});            // mov r10, [r8+8]
+            bytes({0x4C, 0x01, 0x50, 0x08});            // add [rax+8], r10 (gộp khối sau vào A)
+            bytes({0x4D, 0x8B, 0x10});                  // mov r10, [r8]
+            bytes({0x4C, 0x89, 0x10});                  // mov [rax], r10
+            a_.bind(fin);
+            a_.jmp(ret);
+        } else if (target_ == Target::BareMetalX64) {
+            // Header nằm trong vùng header và không bao giờ dùng lại: rdx phải nằm trong [heap_base, hdr_ptr) và lo == rax.
+            // Đánh dấu header đã giải phóng (lo = 1, hi = 0); phần dữ liệu (tổng - 32) vào free list.
+            bytes({0x49, 0x89, 0xD0});                  // mov r8, rdx       (header)
+            a_.rip_bss({0x48, 0x8D, 0x0D}, static_cast<std::size_t>(bare_heap_base_));  // lea rcx, [heap_base]
+            bytes({0x48, 0x39, 0xCA});                  // cmp rdx, rcx
+            a_.jcc(0x82, bad);                          // jb: header ngoài heap (con trỏ stack, ...)
+            a_.rip_bss({0x48, 0x3B, 0x15}, static_cast<std::size_t>(bare_hdr_ptr_));   // cmp rdx, [hdr_ptr]
+            a_.jcc(0x83, bad);                          // jae: header chưa cấp
+            bytes({0x49, 0x3B, 0x00});                  // cmp rax, [r8] (đã giải phóng thì lo = 1 ≠ rax)
             a_.jcc(0x85, bad);                          // jne
-            bytes({0x48, 0x8B, 0x4F, 0x18});            // mov rcx, [rdi+24]  (kế tiếp)
-            bytes({0x48, 0x85, 0xD2});                  // test rdx, rdx
-            a_.jcc(0x85, mid);
-            a_.rip_bss({0x48, 0x89, 0x0D}, kHeapHead);  // mov [heap_head], rcx
-            a_.jmp(unmap);
-            a_.bind(mid);
-            bytes({0x48, 0x89, 0x4A, 0x18});            // mov [rdx+24], rcx
-            a_.bind(unmap);
-            bytes({0x49, 0x8B, 0x70, 0x10});            // mov rsi, [r8+16]  (tổng kích thước)
-            bytes({0x4C, 0x89, 0xC7});                  // mov rdi, r8       (địa chỉ header)
-            if (target_ == Target::BareMetalX64) {
-                // Không có munmap: khối được đưa vào free list để raw_alloc dùng lại.
-                a_.rip_bss({0x48, 0x8B, 0x0D}, static_cast<std::size_t>(bare_free_head_));  // mov rcx, [free_head]
-                bytes({0x49, 0x89, 0x48, 0x18});            // mov [r8+24], rcx
-                a_.rip_bss({0x4C, 0x89, 0x05}, static_cast<std::size_t>(bare_free_head_));  // mov [free_head], r8
-            } else {
-                sys_nr(Sys::Munmap);      // mov eax, 11 (munmap)
-                sys_insn(Sys::Munmap);                        // syscall
-            }
+            bytes({0x49, 0xC7, 0x00});                  // mov qword [r8], 1
+            a_.imm32(1);
+            bytes({0x49, 0xC7, 0x40, 0x08});            // mov qword [r8+8], 0
+            a_.imm32(0);
+            pool_coalesce(bare_free_head_);
+            a_.jmp(ret);
+        } else if (target_ == Target::WindowsX64) {
+            // Header phải nằm trong vùng header (rdx trong [hdr_base, hdr_ptr)) và lo == rax; đánh dấu đã giải phóng
+            // (lo = 1, hi = 0), rồi gộp khối dữ liệu vào danh sách trống (vùng dữ liệu được dùng lại, không VirtualFree).
+            bytes({0x49, 0x89, 0xD0});                  // mov r8, rdx       (header)
+            a_.rip_bss({0x48, 0x3B, 0x15}, static_cast<std::size_t>(win_hdr_base_));  // cmp rdx, [hdr_base]
+            a_.jcc(0x82, bad);                          // jb
+            a_.rip_bss({0x48, 0x3B, 0x15}, static_cast<std::size_t>(win_hdr_ptr_));   // cmp rdx, [hdr_ptr]
+            a_.jcc(0x83, bad);                          // jae
+            bytes({0x49, 0x3B, 0x00});                  // cmp rax, [r8] (đã giải phóng thì lo = 1 ≠ rax)
+            a_.jcc(0x85, bad);                          // jne
+            bytes({0x49, 0xC7, 0x00});                  // mov qword [r8], 1
+            a_.imm32(1);
+            bytes({0x49, 0xC7, 0x40, 0x08});            // mov qword [r8+8], 0
+            a_.imm32(0);
+            pool_coalesce(win_free_head_);
+            a_.jmp(ret);
         }
         a_.bind(ret);
         bytes({0xC3});
         a_.bind(bad);
-        die_with("runtime error: raw_free of a pointer that is not a live heap block (double free?)");
+        die_with("runtime error: primordial_release of a pointer that is not a live heap block (double free?)");
     }
 
     // Nối chuỗi. Vào: rsi/r8 = (địa chỉ, độ dài) vế trái; rdi/r9 = vế phải.
-    // Ra: rax = địa chỉ mới, rdx = độ dài. Chuỗi mới cấp bằng raw_alloc (không giải phóng tự động).
+    // Ra: rax = địa chỉ mới, rdx = độ dài. Chuỗi mới cấp bằng bare_genesis (không giải phóng tự động).
     void emit_str_concat() {
         a_.bind(L_str_concat_);
         bytes({0x56});                      // push rsi
@@ -3879,7 +4273,7 @@ private:
     // Routine: revelation<->receive_line. Đọc từng byte từ stdin (fd 0) cho tới '\n' hoặc EOF.
     // Giống std::getline của VM: bỏ '\n', giữ '\r', EOF không có dữ liệu thì trả chuỗi rỗng.
     // Ra: rax = địa chỉ, rdx = độ dài. Khung 48 byte: [0]=bộ đệm, [8]=độ dài, [16]=sức chứa,
-    // [24]=byte vừa đọc, [32]=bộ đệm mới khi mở rộng. Mở rộng gấp đôi bằng raw_alloc + rep movsb.
+    // [24]=byte vừa đọc, [32]=bộ đệm mới khi mở rộng. Mở rộng gấp đôi bằng bare_genesis + rep movsb.
     void emit_read_line() {
         a_.bind(L_read_line_);
         int loop = a_.new_label(), eol = a_.new_label(), store = a_.new_label();
@@ -3995,7 +4389,7 @@ private:
     }
 
     // Số nguyên 64-bit -> chuỗi thập phân. Vào: rax = giá trị. Ra: rax = địa chỉ, rdx = độ dài.
-    // Bộ đệm 32 byte cấp bằng raw_alloc; ghi từ cuối lên.
+    // Bộ đệm 32 byte cấp bằng bare_genesis; ghi từ cuối lên.
     void emit_int_to_str() {
         a_.bind(L_int_to_str_);
         bytes({0x50});                              // push rax (giá trị)

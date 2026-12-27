@@ -56,6 +56,7 @@ Sanction:
     Sanc_invoke pc_msg_dup();
     Sanc_invoke pc_chr();
     Sanc_invoke pc_num();
+    Sanc_invoke pc_out();
     Sanc_invoke pc_lex();
     Sanc_invoke pc_tokmsg();
     Sanc_invoke pc_report();
@@ -1692,7 +1693,7 @@ Omniversal_Providence invoke pc_report(m: spatial_link_core_to origin_integer32,
             pc_out(pc_msg_dup(m, src, "composaggregate"));
         ;
         verdict perr_id == 7:
-            pc_out("[PARSE ERROR] missing ';' to close this verdict branch: every verdict/elif/otherwise branch must end with ';' at the same indentation as its header");
+            pc_out("[PARSE ERROR] missing ';' to close this verdict branch: every verdict/nextlaw/otherwise branch must end with ';' at the same indentation as its header");
         ;
         verdict perr_id == 8:
             pc_out("[PARSE ERROR] missing ';' to close this fate/recognition branch: every branch must end with ';' at the same indentation as its header");
@@ -1764,7 +1765,7 @@ Omniversal_Providence invoke pc_report(m: spatial_link_core_to origin_integer32,
             pc_out("[PARSE ERROR] 'verdict (' không hợp lệ: viết 'verdict cond:' không có ngoặc bao quanh điều kiện");
         ;
         verdict perr_id == 23:
-            pc_out("[PARSE ERROR] 'elif (' không hợp lệ: viết 'elif cond:' không có ngoặc bao quanh điều kiện");
+            pc_out("[PARSE ERROR] 'nextlaw (' không hợp lệ: viết 'nextlaw cond:' không có ngoặc bao quanh điều kiện");
         ;
         verdict perr_id == 17:
             pc_out(chain<->rune_fusion("[PARSE ERROR] '", chain<->rune_fusion(pc_tokname(m, src, perr_tok), "' is not a recognized language keyword")));
@@ -1891,7 +1892,7 @@ Omniversal_Providence invoke vis_of_token(ty: origin_integer32) -> origin_intege
     deliverance VIS_NONE;
 ;
 
-// Loại token đứng đầu khai báo, bỏ qua phạm vi (nếu có): dùng cho kiểm tra tiền tố genesis.
+// Loại token đứng đầu khai báo, bỏ qua phạm vi (nếu có): dùng cho kiểm tra khai báo từ khóa.
 Omniversal_Providence invoke head_after_vis(m: spatial_link_core_to origin_integer32) -> origin_integer32:
     verdict vis_of_token(tty(m)) != VIS_NONE:
         verdict tp + 1 >= ntk:
@@ -2674,7 +2675,7 @@ Omniversal_Providence invoke kw_add(m: spatial_link_core_to origin_integer32, h:
     ;
 ;
 
-// Tên keyword cần tiền tố 'genesis' ứng với loại token (-1 nếu không cần).
+// Tên keyword cần khai báo trong Genesis: ứng với loại token (-1 nếu không cần).
 Omniversal_Providence invoke need_kw_hash(ty: origin_integer32) -> origin_integer32:
     verdict ty == TK_Let:
         deliverance hlit("establish");
@@ -2718,7 +2719,7 @@ Omniversal_Providence invoke need_kw_hash(ty: origin_integer32) -> origin_intege
     deliverance 0 - 1;
 ;
 
-// Cần tiền tố genesis? (structural_keyword_needs_prefix của C++). Trả 1 nếu lỗi.
+// Từ khóa cấu trúc chưa khai báo? (structural_keyword_needs_prefix của C++). Trả 1 nếu lỗi.
 Omniversal_Providence invoke prefix_missing(m: spatial_link_core_to origin_integer32) -> origin_integer32:
     establish origin_integer32 kw = need_kw_hash(head_after_vis(m));
     verdict kw < 0:
@@ -3500,7 +3501,7 @@ Omniversal_Providence invoke p_block(src: inscription, m: spatial_link_core_to o
     deliverance blk;
 ;
 
-// Khai báo biến let/const (không gồm tiền tố chú thích; caller đã tiêu thụ từ khóa).
+// Khai báo biến establish/immutable (không gồm tiền tố chú thích; caller đã tiêu thụ từ khóa).
 Omniversal_Providence invoke p_vardecl(src: inscription, m: spatial_link_core_to origin_integer32, mut: origin_integer32, dragon: origin_integer32, holder: origin_integer32, nann: origin_integer32) -> origin_integer32:
     verdict mut == 1:
         vk_use(1);
@@ -3554,7 +3555,7 @@ Omniversal_Providence invoke p_statement(src: inscription, m: spatial_link_core_
             tp = tp + 1;
             deliverance p_vardecl(src, m, 0, dg2, holder, nann);
         ;
-        // Chỉ có chú thích, không có let/const: mỗi chú thích khác đóng bằng ';' và trả câu lệnh rỗng.
+        // Chỉ có chú thích, không có establish/immutable: mỗi chú thích khác đóng bằng ';' và trả câu lệnh rỗng.
         establish origin_integer32 cur = nget(m, holder, 8);
         endure cur != 0 - 1:
             establish origin_integer32 ah = nget(m, cur, 2);
@@ -3639,7 +3640,7 @@ Omniversal_Providence invoke p_statement(src: inscription, m: spatial_link_core_
             deliverance 0;
         ;
     ;
-    // (4) let / const
+    // (4) establish / immutable
     verdict accept(m, TK_Let) == 1:
         deliverance p_vardecl(src, m, 1, 0, holder, 0);
     ;
@@ -3691,7 +3692,7 @@ Omniversal_Providence invoke p_statement(src: inscription, m: spatial_link_core_
         ;
         deliverance ifn;
     ;
-    // (6) endure (while)
+    // (6) endure
     verdict accept(m, TK_While) == 1:
         need_basic(m);
         establish origin_integer32 wn = mk(m, NK_WhileStmt, 0, 0);

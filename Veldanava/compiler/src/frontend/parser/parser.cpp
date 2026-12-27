@@ -141,9 +141,9 @@ bool Parser::structural_keyword_name(lexer::TokenType type, std::string& kw_out)
 
 bool Parser::structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out) {
     if (!structural_keyword_name(type, kw_out)) return false;
-    if (is_sovereign_) return false;              // @star_king / genesis;
-    if (genesis_keywords_.count(kw_out)) return false;  // Nấc 2: Genesis: block
-    return true;                                   // Nấc 1: cần prefix
+    if (is_sovereign_) return false;              // @star_king mở khóa mọi từ khóa cấu trúc
+    if (genesis_keywords_.count(kw_out)) return false;  // đã khai báo trong Genesis: block
+    return true;                                   // chưa khai báo: báo lỗi
 }
 
 // Từ khóa cấu trúc đứng đầu câu lệnh cần khai báo trong Genesis: block (hoặc @star_king).
@@ -800,7 +800,7 @@ std::unique_ptr<ast::Node> Parser::genesis_statement() {
         while (check(lexer::TokenType::Elif)) {
             advance();
             if (check(lexer::TokenType::LParen)) {
-                throw std::runtime_error("'elif (' không hợp lệ: viết 'elif cond:' không có ngoặc bao quanh điều kiện");
+                throw std::runtime_error("'nextlaw (' không hợp lệ: viết 'nextlaw cond:' không có ngoặc bao quanh điều kiện");
             }
             auto elif_cond = expression();
             if (!match(lexer::TokenType::Colon)) unexpected();
@@ -923,10 +923,10 @@ std::unique_ptr<ast::Node> Parser::genesis_block_body(bool require_semi) {
         match(lexer::TokenType::Dedent);
     }
     if (require_semi) {
-        // Nhánh verdict/elif/otherwise: mỗi nhánh phải đóng bằng ';' đúng mức thụt của tiêu đề.
+        // Nhánh verdict/nextlaw/otherwise: mỗi nhánh phải đóng bằng ';' đúng mức thụt của tiêu đề.
         if (!match(lexer::TokenType::Semi)) {
             throw std::runtime_error(
-                "missing ';' to close this verdict branch: every verdict/elif/otherwise branch "
+                "missing ';' to close this verdict branch: every verdict/nextlaw/otherwise branch "
                 "must end with ';' at the same indentation as its header");
         }
         return block;
@@ -1776,8 +1776,8 @@ std::unique_ptr<ast::Node> Parser::parse_switch() {
 }
 
 std::unique_ptr<ast::Node> Parser::parse_case_body() {
-    // Thân fate/recognition: tiền tố genesis là TÙY CHỌN. Keyword cấu trúc vẫn phải
-    // được khai báo trong Genesis: block (hoặc @star_king), giống thân verdict.
+    // Thân fate/recognition: từ khóa cấu trúc viết trần, phải được khai báo trong
+    // Genesis: block (hoặc @star_king), giống thân verdict.
     auto block = std::make_unique<ast::BlockNode>();
     while (!check(lexer::TokenType::Dedent) && !check(lexer::TokenType::Eof) &&
            !check(lexer::TokenType::Case) && !check(lexer::TokenType::Default)) {

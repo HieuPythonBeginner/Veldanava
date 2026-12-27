@@ -291,7 +291,8 @@ Omniversal_Providence invoke tc_chr(c: origin_integer32) -> inscription:
 Omniversal_Providence invoke tc_init_natives(m: spatial_link_core_to origin_integer32):
     tc_nat_begin(m, tx_lit(m, "revelation"), tx_lit(m, "nihility"), 1, 1, 1);
     tc_nat_begin(m, tx_lit(m, "akashic_record"), tx_lit(m, "nihility"), 1, 1, 1);
-    tc_nat_begin(m, tx_lit(m, "domain_span"), tx_lit(m, "origin_integer32"), 1, 0, 0);
+    tc_nat_begin(m, tx_lit(m, "domain_span"), tx_lit(m, "origin_integer32"), 1, 1, 0);
+    tc_nat_param(m, tx_lit(m, "origin_integer32"));
     tc_nat_param(m, tx_lit(m, "origin_integer32"));
     tc_nat_begin(m, tx_lit(m, "cardinality"), tx_lit(m, "origin_integer32"), 1, 0, 0);
     tc_nat_param(m, tx_lit(m, "array"));

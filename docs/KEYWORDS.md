@@ -263,7 +263,34 @@ Omniversal_Providence invoke main():
 ;
 ```
 
-- `domain_span(n)` tạo dãy `0 .. n-1`. Đây là builtin (mục 12).
+- `domain_span(n)` tạo dãy `0 .. n-1`; `domain_span(lo, hi)` tạo dãy `lo .. hi-1` (rỗng nếu `lo >= hi`). Đây là builtin (mục 12).
+- `traverse x belong arr` lặp qua mảng `array[origin_integer32]`: `x` nhận giá trị từng phần tử theo thứ tự chỉ số, tương đương `for x in arr`. Mảng có thể là biến cục bộ, tham số mảng, mảng trả về từ hàm hoặc mảng toàn cục. Chưa hỗ trợ mảng `array[origin_integer64]` khi biên dịch native.
+
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    traverse;
+    belong;
+    establish;
+    invoke;
+;
+
+Sanction:
+    revelation();
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32[] a = [4, 5, 6];
+    traverse x belong a:
+        revelation(x);     // 4, 5, 6
+    ;
+;
+```
 
 ### `absolute_severance`: thoát vòng lặp ngay
 
@@ -756,6 +783,44 @@ Omniversal_Providence invoke main():
 
 Cần `Sanc_composaggregate Pair();` trong `Sanction:`.
 
+Trường có thể là con trỏ `spatial_link_core_to T` (native: 16 byte, gồm địa chỉ và mô tả vùng). Với lớp có trường con trỏ, ownership theo dõi từng trường như biến `biến.trường`:
+
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    invoke;
+    establish;
+    composaggregate;
+    spatial_link_core_to;
+;
+
+Sanction:
+    Omniversal_Providence;
+    establish;
+    origin_integer32;
+    revelation();
+    bare_genesis();
+    primordial_release();
+    Sanc_composaggregate Holder();
+;
+
+Omniversal_Providence composaggregate Holder:
+    Omniversal_Providence establish spatial_link_core_to origin_integer32 p;
+    Omniversal_Providence establish origin_integer32 n;
+;
+
+Omniversal_Providence invoke main():
+    establish spatial_link_core_to origin_integer32 q = bare_genesis(16);
+    establish Holder h = Holder(q, 41);   // q được chuyển quyền vào h.p
+    revelation(h.n);
+    primordial_release(h.p);              // giải phóng h.p; không được free lần hai
+;
+```
+
+Struct có trường con trỏ không được sao chép nguyên giá trị: `g = h`, `f(h)` hoặc `establish Holder g = h;` đều là lỗi ownership, vì sẽ nhân đôi quyền sở hữu các trường con trỏ.
+
 ### `spatial_link_core_to`: con trỏ
 
 ```veldanava
@@ -1017,7 +1082,7 @@ Hàm dựng sẵn không cần `Incorporate`, nhưng **bắt buộc** phải c�
 | Hàm | Nghĩa |
 |---|---|
 | `revelation(a, b, ...)` | in các giá trị, mỗi giá trị một dòng |
-| `domain_span(n)` | dãy `0 .. n-1`, dùng với `traverse` |
+| `domain_span(n)` / `domain_span(lo, hi)` | dãy `0 .. n-1` hoặc `lo .. hi-1`, dùng với `traverse` |
 | `cardinality(a)` | độ dài của **mảng** (chuỗi dùng `chain<->cardinality`) |
 | `invocation_count()` | số tham số dòng lệnh (sau `--`). Cần `invocation_count();` trong `Sanction:` |
 | `invocation_arguments(i)` | tham số dòng lệnh thứ `i` (chuỗi rỗng nếu ngoài phạm vi). Cần `invocation_arguments();` trong `Sanction:` |

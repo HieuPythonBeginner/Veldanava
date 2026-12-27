@@ -48,7 +48,7 @@ private:
     void note_var_kind(lexer::TokenType kw);
     bool granted_ops_ = false;
     lexer::Token peek_at(std::size_t k) const;
-    // Loại token đứng đầu khai báo, bỏ qua phạm vi (nếu có) để kiểm tra tiền tố genesis.
+    // Loại token đứng đầu khai báo, bỏ qua phạm vi (nếu có) để kiểm tra khai báo từ khóa.
     lexer::TokenType head_type_after_visibility() const;
     [[noreturn]] void missing_visibility(const std::string& what, const std::string& name) const;
 
@@ -78,12 +78,10 @@ private:
     bool keyword_uses_allowed() const;
     [[noreturn]] void reject_genesis_prefix() const;
 
-    // Thiết kế Genesis "luật hai nấc":
-    //   Nấc 1 — statement cấu trúc mặc định PHẢI có prefix `genesis`.
-    //   Nấc 2 — block `Genesis:` khai báo keyword một lần → viết trần được.
-    //           (Sovereign @star_king / genesis; cũng mở khóa viết tràn.)
-    // Trả về true nếu statement bắt đầu bằng token `type` cần prefix mà
-    // chưa được cấp; đồng thời xuất tên keyword cần báo lỗi.
+    // Luật khai báo từ khóa (không còn tiền tố): từ khóa cấu trúc viết trần, nhưng phải
+    // được khai báo một lần trong block `Genesis:`; @star_king (Sovereign) mở khóa tất cả.
+    // Trả về true nếu statement bắt đầu bằng token `type` mà từ khóa đó chưa được khai báo;
+    // đồng thời xuất tên keyword cần báo lỗi.
     bool structural_keyword_needs_prefix(lexer::TokenType type, std::string& kw_out);
     bool structural_keyword_name(lexer::TokenType type, std::string& kw_out);
     bool keyword_prefix_missing(std::string& need_kw);
