@@ -263,7 +263,7 @@ Omniversal_Providence invoke main():
 ;
 ```
 
-- `domain_span(n)` tạo dãy `0 .. n-1`. Đây là builtin (mục 12).
+- `domain_span(n)` tạo dãy `0 .. n-1`; `domain_span(lo, hi)` tạo dãy `lo .. hi-1` (rỗng nếu `lo >= hi`). Đây là builtin (mục 12).
 - `traverse x belong arr` lặp qua mảng `array[origin_integer32]`: `x` nhận giá trị từng phần tử theo thứ tự chỉ số, tương đương `for x in arr`. Mảng có thể là biến cục bộ, tham số mảng, mảng trả về từ hàm hoặc mảng toàn cục. Chưa hỗ trợ mảng `array[origin_integer64]` khi biên dịch native.
 
 ```veldanava
@@ -1082,7 +1082,7 @@ Hàm dựng sẵn không cần `Incorporate`, nhưng **bắt buộc** phải c�
 | Hàm | Nghĩa |
 |---|---|
 | `revelation(a, b, ...)` | in các giá trị, mỗi giá trị một dòng |
-| `domain_span(n)` | dãy `0 .. n-1`, dùng với `traverse` |
+| `domain_span(n)` / `domain_span(lo, hi)` | dãy `0 .. n-1` hoặc `lo .. hi-1`, dùng với `traverse` |
 | `cardinality(a)` | độ dài của **mảng** (chuỗi dùng `chain<->cardinality`) |
 | `invocation_count()` | số tham số dòng lệnh (sau `--`). Cần `invocation_count();` trong `Sanction:` |
 | `invocation_arguments(i)` | tham số dòng lệnh thứ `i` (chuỗi rỗng nếu ngoài phạm vi). Cần `invocation_arguments();` trong `Sanction:` |

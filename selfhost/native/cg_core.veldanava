@@ -3380,23 +3380,44 @@ Omniversal_Providence invoke cg_for_arr(m: spatial_link_core_to origin_integer32
 
 Omniversal_Providence invoke cg_for_range(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
     establish origin_integer32 bound = nget(m, n, 5);
-    establish origin_integer32 arg = 0 - 1;
+    establish origin_integer32 arg = 0 - 1;      // đối số cuối: n hoặc hi
+    establish origin_integer32 lon = 0 - 1;      // đối số đầu lo khi domain_span(lo, hi)
     verdict bound >= 0:
         verdict nget(m, bound, 0) == NK_FuncCall:
             verdict cg_nname(m, src, bound) == CT_DOMAIN:
                 verdict nget(m, bound, 5) >= 0:
-                    verdict nget(m, nget(m, bound, 5), 7) < 0:
-                        arg = nget(m, bound, 5);
+                    establish origin_integer32 a0 = nget(m, bound, 5);
+                    establish origin_integer32 a1 = nget(m, a0, 7);
+                    verdict a1 < 0:
+                        arg = a0;
+                    ;
+                    verdict a1 >= 0:
+                        verdict nget(m, a1, 7) < 0:
+                            lon = a0;
+                            arg = a1;
+                        ;
                     ;
                 ;
             ;
         ;
     ;
     verdict arg < 0:
-        cg_fail(m, "vòng traverse khi biên dịch native chỉ hỗ trợ domain_span(n)");
+        cg_fail(m, "vòng traverse khi biên dịch native chỉ hỗ trợ domain_span(n), domain_span(lo, hi) hoặc traverse x belong arr");
     ;
     verdict arg >= 0:
         cg_sc_push(m);
+        // lo (nếu có) được tính trước hi và giữ trong ô khung
+        establish origin_integer32 hasl = 0;
+        establish origin_integer32 ldisp = 0;
+        verdict lon >= 0:
+            establish origin_integer32 lt = cg_expr(m, src, lon);
+            verdict cg_is_int(lt) == 0:
+                cg_fail(m, "domain_span() cần số nguyên");
+            ;
+            hasl = 1;
+            ldisp = cg_new_slot(m);
+            cg_store_local(m, ldisp);
+        ;
         establish origin_integer32 bt = cg_expr(m, src, arg);
         verdict cg_is_int(bt) == 0:
             cg_fail(m, "domain_span() cần số nguyên");
@@ -3406,7 +3427,12 @@ Omniversal_Providence invoke cg_for_range(m: spatial_link_core_to origin_integer
         cg_store_local(m, bdisp);
         cg_lt_add(m, 0 - cg_hid_n, T_I32, bdisp);
         establish origin_integer32 idisp = cg_new_slot(m);
-        cg_mov_rax_imm(m, 0);
+        verdict hasl == 1:
+            cg_load_local(m, ldisp);
+        ;
+        verdict hasl == 0:
+            cg_mov_rax_imm(m, 0);
+        ;
         cg_store_local(m, idisp);
         cg_lt_add(m, cg_tname(m, src, n), T_I32, idisp);
         establish origin_integer32 top = cg_new_label(m);

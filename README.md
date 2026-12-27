@@ -195,7 +195,7 @@ Call a module function with `<->`, for example `chain<->cardinality(s)`.
 ## Built-in functions
 
 - `revelation(value)`: print a value
-- `domain_span(n)`: the sequence `0 .. n-1` for `traverse`
+- `domain_span(n)`: the sequence `0 .. n-1` for `traverse`; `domain_span(lo, hi)`: `lo .. hi-1`
 - `invocation_count()`: number of program arguments (after `--`)
 - `invocation_arguments(i)`: program argument `i` as a string (empty string if out of range)
 

@@ -2001,16 +2001,30 @@ private:
         if (f->bound && f->bound->kind == ast::NodeKind::FuncCall) {
             call = static_cast<ast::FuncCallNode*>(f->bound.get());
         }
-        if (!call || call->name != "domain_span" || call->args.size() != 1) {
-            fail(f, "vòng traverse khi biên dịch native chỉ hỗ trợ domain_span(n) hoặc traverse x belong arr");
+        if (!call || call->name != "domain_span" || call->args.size() < 1 || call->args.size() > 2) {
+            fail(f, "vòng traverse khi biên dịch native chỉ hỗ trợ domain_span(n), domain_span(lo, hi) hoặc traverse x belong arr");
         }
         scopes_.emplace_back();
-        std::string bt = expr(call->args[0].get());
+        // domain_span(n): dãy 0..n-1; domain_span(lo, hi): dãy lo..hi-1. Vế lo được tính trước vế hi.
+        long lo_disp = 0;
+        if (call->args.size() == 2) {
+            std::string lt = expr(call->args[0].get());
+            if (!is_int(lt)) fail(f, "domain_span() cần số nguyên, nhận '" + lt + "'");
+            Local lo = new_slot("#for_lo" + std::to_string(hidden_id_++), "origin_integer32");
+            store_local(lo.disp);
+            lo_disp = lo.disp;
+        }
+        ast::Node* hi_node = call->args.back().get();
+        std::string bt = expr(hi_node);
         if (!is_int(bt)) fail(f, "domain_span() cần số nguyên, nhận '" + bt + "'");
         Local bound = new_slot("#for_bound" + std::to_string(hidden_id_++), "origin_integer32");
         store_local(bound.disp);
         Local it = new_slot(f->iterator, "origin_integer32");
-        mov_rax_imm(0);
+        if (lo_disp != 0) {
+            load_local(lo_disp);
+        } else {
+            mov_rax_imm(0);
+        }
         store_local(it.disp);
 
         int top = a_.new_label();
@@ -3738,11 +3752,18 @@ private:
             // Dữ liệu lấy từ danh sách trống cùng kích thước (nút: [0]=kế tiếp, [8]=kích thước), nếu không thì bump.
             // Header luôn bump mới (32 byte) và không dùng lại: con trỏ tới khối đã giải phóng luôn trỏ tới
             // header có lo = 1, nên phát hiện được use-after-free (giống Linux).
-            bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax
-            bytes({0x48, 0x81, 0xC6});                  // add rsi, 15
-            a_.imm32(15);
-            bytes({0x48, 0x81, 0xE6});                  // and rsi, -16 (kích thước dữ liệu)
-            a_.imm32(-16);
+            // Kích thước dữ liệu làm tròn lên lũy thừa của 2 (tối thiểu 16): các cỡ cùng lớp dùng chung
+            // danh sách trống, nên cấp-giải phóng liên tục với cỡ tăng dần vẫn tái dùng được.
+            int pw = a_.new_label(), pdone = a_.new_label();
+            bytes({0x48, 0xC7, 0xC6});                  // mov rsi, 16
+            a_.imm32(16);
+            a_.bind(pw);
+            bytes({0x48, 0x39, 0xC6});                  // cmp rsi, rax
+            a_.jcc(0x83, pdone);                        // jae: rsi >= yêu cầu
+            bytes({0x48, 0xD1, 0xE6});                  // shl rsi, 1 (ZF khi tràn về 0)
+            a_.jcc(0x84, oom);                          // jz: tràn
+            a_.jmp(pw);
+            a_.bind(pdone);
             int hhave = a_.new_label(), scan = a_.new_label(), found = a_.new_label(), mid = a_.new_label();
             int gotd = a_.new_label(), dbump = a_.new_label(), hdone = a_.new_label();
             // Header: bump 32 byte; r11 = địa chỉ header.
@@ -3849,11 +3870,18 @@ private:
             // Linux: dữ liệu lấy từ danh sách trống cùng kích thước, nếu không có thì bump từ vùng dữ liệu.
             // Header luôn lấy mới từ vùng header (không dùng lại) nên con trỏ tới khối đã giải phóng
             // luôn trỏ tới header có lo = 1: phát hiện được use-after-free.
-            bytes({0x48, 0x89, 0xC6});                  // mov rsi, rax
-            bytes({0x48, 0x81, 0xC6});                  // add rsi, 15
-            a_.imm32(15);
-            bytes({0x48, 0x81, 0xE6});                  // and rsi, -16 (kích thước dữ liệu)
-            a_.imm32(-16);
+            // Kích thước dữ liệu làm tròn lên lũy thừa của 2 (tối thiểu 16): các cỡ cùng lớp dùng chung
+            // danh sách trống, nên cấp-giải phóng liên tục với cỡ tăng dần vẫn tái dùng được.
+            int pw = a_.new_label(), pdone = a_.new_label();
+            bytes({0x48, 0xC7, 0xC6});                  // mov rsi, 16
+            a_.imm32(16);
+            a_.bind(pw);
+            bytes({0x48, 0x39, 0xC6});                  // cmp rsi, rax
+            a_.jcc(0x83, pdone);                        // jae: rsi >= yêu cầu
+            bytes({0x48, 0xD1, 0xE6});                  // shl rsi, 1 (ZF khi tràn về 0)
+            a_.jcc(0x84, oom);                          // jz: tràn
+            a_.jmp(pw);
+            a_.bind(pdone);
             int scan = a_.new_label(), found = a_.new_label(), mid = a_.new_label(), gotd = a_.new_label();
             int bump = a_.new_label(), have = a_.new_label(), hdr = a_.new_label();
             a_.rip_bss({0x4C, 0x8B, 0x05}, static_cast<std::size_t>(linux_free_head_));  // mov r8, [free_head]

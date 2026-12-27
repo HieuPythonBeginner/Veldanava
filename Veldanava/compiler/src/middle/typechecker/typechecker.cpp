@@ -233,7 +233,7 @@ static void collect_class_body(TypeContext& ctx, const std::string& class_name, 
             ctx.class_fields[class_name + "." + decl->name] = field_type;
             ctx.member_vis[class_name + "." + decl->name] = decl->visibility;
         } else if (stmt->kind == ast::NodeKind::FuncDef) {
-            // `genesis invoke name(...)` inside a class body is parsed into a
+            // `invoke name(...)` inside a class body is parsed into a
             // FuncDefNode (see Parser::genesis_declaration). It is NOT a
             // GenesisDeclNode — casting it to one is UB and made
             // decl->kind read the function's *name* instead of "func",
@@ -880,6 +880,9 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
                       ctx.errors.push_back(format_error("Native function '" + call->name + "' expects " + std::to_string(nf.min_args) + " argument(s), got " + std::to_string(call->args.size()), call));
                   } else if (nf.variadic && static_cast<int>(call->args.size()) < nf.min_args) {
                       ctx.errors.push_back(format_error("Native function '" + call->name + "' expects at least " + std::to_string(nf.min_args) + " argument(s), got " + std::to_string(call->args.size()), call));
+                  } else if (nf.variadic && !nf.accepts_any && !nf.param_types.empty() &&
+                             call->args.size() > nf.param_types.size()) {
+                      ctx.errors.push_back(format_error("Native function '" + call->name + "' expects at most " + std::to_string(nf.param_types.size()) + " argument(s), got " + std::to_string(call->args.size()), call));
                   }
                   if (!nf.accepts_any && !nf.param_types.empty()) {
                       for (size_t i = 0; i < call->args.size() && i < nf.param_types.size(); i++) {

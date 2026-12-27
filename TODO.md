@@ -110,7 +110,7 @@ Implement these missing basics before treating Veldanava as a real system langua
     - Main files: `Veldanava/compiler/src/middle/ownership/ownership.cpp`.
 
 14. Runtime memory model — partially implemented (handle-based)
-    - `malloc` trả về handle; `mem_get`/`mem_set`/`mem_len` đọc/ghi theo chỉ số, kiểm tra biên.
+    - Thiết kế ban đầu: cấp phát bằng handle. Nay đã thay bằng `bare_genesis` / `primordial_release` (con trỏ native, xem mục Native backend); các builtin cũ đã bỏ.
     - Khối có trạng thái: double free, use-after-free, handle không hợp lệ đều là runtime error.
     - Khối còn sống khi kết thúc chương trình được cảnh báo `[WARNING] ... leak`.
     - Quản lý bộ nhớ: KHÔNG dùng GC; đã có kiểm tra ownership tĩnh (`heap_ownership.cpp`, xem mục Native backend).
@@ -137,8 +137,8 @@ Implement these missing basics before treating Veldanava as a real system langua
 - Hàm người dùng có tham số, đệ quy, gọi chéo (đã kiểm tra độ sâu 100000).
 - `revelation(...)` với số và chuỗi literal (cùng định dạng với VM; `print` là cú pháp cũ).
 - Con trỏ `ptr i32`: `&x` (biến cục bộ), `*p` đọc/ghi, số học `p + i` / `p - i` (đơn vị là i32).
-- Heap địa chỉ thô: `bare_genesis(n)` (mmap) và `primordial_release(p)` (munmap). Lỗi: kích thước <= 0, hết bộ nhớ, chia cho 0, free con trỏ không phải khối đang sống (double free).
-- Mỗi khối heap có header 16 byte (kích thước, khối kế tiếp) để `primordial_release` kiểm tra double free và con trỏ sai.
+- Heap địa chỉ thô: `bare_genesis(n)` và `primordial_release(p)` (khối trả về danh sách trống; không munmap). Lỗi: kích thước <= 0, hết bộ nhớ, chia cho 0, free con trỏ không phải khối đang sống (double free).
+- Mỗi khối heap có header 32 byte (lo, hi, tổng kích thước, khối kế tiếp) để `primordial_release` kiểm tra double free và con trỏ sai.
 - `-2147483648` là literal hợp lệ (chỉ ngay sau dấu trừ). `INT_MIN / -1` wrap về `INT_MIN`, không crash.
 - `i64` 64 bit: `establish origin_integer64 x = 5;` (i32 → i64 là mở rộng), hằng ngoài dải i32 có kiểu i64, phép số học i64 không bị cắt. i64 → i32 bị từ chối lúc biên dịch (không mất dữ liệu ngầm).
 - Gọi hàm định nghĩa sau (forward call) hoạt động cho cả VM và native.
@@ -171,10 +171,10 @@ Chưa có (theo thứ tự ưu tiên):
 - Con trỏ native là "mập" 2 từ (địa chỉ + mô tả vùng hợp lệ {lo, hi}): mọi lần đọc/ghi qua con trỏ được kiểm biên và báo lỗi "out of bounds" (kể cả `*(p+5)`, `p-3`, con trỏ heap ra ngoài khối). Mô tả nằm trong khung (mảng cục bộ, `&x`, tham số mảng), trong BSS (mảng toàn cục) hoặc trong header heap (`bare_genesis`, header 32 byte). Con trỏ null (chưa khởi tạo) báo lỗi. Test: `tests/native_errors/runtime_*ptr*`, `tests/native/fat_ptr_mix`.
 - Đã làm: hiệu hai con trỏ cùng vùng (native kiểm tra mô tả, VM kiểm tra cùng mảng; khác vùng báo lỗi lúc chạy). Con trỏ toàn cục (chỉ trỏ vào mảng toàn cục). Mảng trả về từ hàm (chỉ mảng toàn cục hoặc lời gọi khác; `establish origin_integer32[] b = f();`).
 - Use-after-free qua alias (đọc/ghi con trỏ sau `primordial_release`, kể cả khi khối đã được `bare_genesis` cấp lại): ĐÃ SỬA trên cả ba đích (Linux, baremetal-x64, windows-x64). Header không bao giờ dùng lại; `primordial_release` đánh dấu header lo = 1 nên mọi alias báo "use after free". Kiểm: `tests/native_errors/runtime_uaf_*`, `tests/baremetal_test.py`, `tests/windows_test.py`. Đánh đổi: mỗi lần `bare_genesis` tốn thêm 32 byte header không thu hồi (baremetal: heap 16 MiB; Windows: vùng header 64 MiB cấp sẵn). Thu hồi header cần mục pool bên dưới.
-- Native: `traverse` chỉ nhận `traverse i belong domain_span(n)` (một đối số). `traverse x belong arr` ĐÃ HỖ TRỢ (C++ và G2, `tests/native/traverse_array_ok`); `domain_span(lo, hi)` chưa có (typechecker chỉ nhận 1 đối số). `cardinality(f())` và `g(f())` (mảng trả về làm giá trị tạm) ĐÃ HỖ TRỢ: `tests/native/array_call_value_ok`. Con trỏ toàn cục chỉ nhận địa chỉ phần tử mảng toàn cục (không sở hữu).
+- Native: `traverse` nhận `traverse i belong domain_span(n)` hoặc `domain_span(lo, hi)`. `traverse x belong arr` ĐÃ HỖ TRỢ (C++ và G2, `tests/native/traverse_array_ok`); `domain_span(lo, hi)` ĐÃ HỖ TRỢ (C++ và G2, `tests/native/domain_span_range_ok`; ca lỗi `tests/negative/domain_span_three_args`). `cardinality(f())` và `g(f())` (mảng trả về làm giá trị tạm) ĐÃ HỖ TRỢ: `tests/native/array_call_value_ok`. Con trỏ toàn cục chỉ nhận địa chỉ phần tử mảng toàn cục (không sở hữu).
 - Ownership phần tử mảng (`arr[i]`): mượn phần tử (`bond r = &a[i]`) khóa ghi vào mảng gốc (kể cả tham số và mảng toàn cục); gán lại mảng khi đang mượn bị chặn; con trỏ thô `&a[i]` không khóa (thiết kế có sẵn, `escape_scope` vẫn chặn thoát phạm vi). Kiểm: `tests/ownership/index_borrow_*`.
 - Trường lớp khi biên dịch native chỉ hỗ trợ `origin_integer32` (xem `docs/KEYWORDS.md` mục 14).
-- Gom nhiều cấp phát vào pool. Hiện mỗi `bare_genesis` là một `mmap` riêng, tối thiểu 4 KB.
+- Pool heap: ĐÃ GOM. Mọi `bare_genesis` cấp từ một vùng bump (Linux: 3 GiB dữ liệu + 1 GiB header; baremetal: 16 MiB; Windows: VirtualAlloc). Cỡ dữ liệu làm tròn lên lũy thừa của 2 (tối thiểu 16 byte) và khối trống được tái dùng cho cùng lớp, nên cấp-giải phóng liên tục với cỡ tăng dần không hết bộ nhớ (`tests/native/heap_reuse_ok`). Còn mở: chưa tách/gộp khối (khối lớp lớn không trả lại cho lớp nhỏ).
 - Kiểu f32/f64 khi biên dịch native.
 - FFI (`extern`) chỉ trên Linux; Windows báo lỗi biên dịch rõ ràng.
 

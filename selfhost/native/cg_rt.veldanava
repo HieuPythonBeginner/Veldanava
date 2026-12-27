@@ -206,11 +206,18 @@ Omniversal_Providence invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_in
     // Linux: dữ liệu lấy từ danh sách trống cùng kích thước, nếu không có thì bump từ vùng dữ liệu.
     // Header luôn lấy mới từ vùng header (không dùng lại) nên con trỏ tới khối đã giải phóng
     // luôn trỏ tới header có lo = 1: phát hiện được use-after-free.
-    cg_b(m, 72); cg_b(m, 137); cg_b(m, 198); // mov rsi, rax
-    cg_b(m, 72); cg_b(m, 129); cg_b(m, 198); // add rsi, 15
-    cg_imm32(m, 15);
-    cg_b(m, 72); cg_b(m, 129); cg_b(m, 230); // and rsi, -16 (kích thước dữ liệu)
-    cg_imm32(m, -16);
+    // Kích thước dữ liệu làm tròn lên lũy thừa của 2 (tối thiểu 16): các cỡ cùng lớp dùng chung
+    // danh sách trống, nên cấp-giải phóng liên tục với cỡ tăng dần vẫn tái dùng được.
+    establish origin_integer32 pw = cg_new_label(m); establish origin_integer32 pdone = cg_new_label(m);
+    cg_b(m, 72); cg_b(m, 199); cg_b(m, 198); // mov rsi, 16
+    cg_imm32(m, 16);
+    cg_bind(m, pw);
+    cg_b(m, 72); cg_b(m, 57); cg_b(m, 198); // cmp rsi, rax
+    cg_jcc(m, 131, pdone); // jae: rsi >= yêu cầu
+    cg_b(m, 72); cg_b(m, 209); cg_b(m, 230); // shl rsi, 1 (ZF khi tràn về 0)
+    cg_jcc(m, 132, oom); // jz: tràn
+    cg_jmp(m, pw);
+    cg_bind(m, pdone);
     establish origin_integer32 scan = cg_new_label(m); establish origin_integer32 found = cg_new_label(m); establish origin_integer32 mid = cg_new_label(m); establish origin_integer32 gotd = cg_new_label(m);
     establish origin_integer32 bump = cg_new_label(m); establish origin_integer32 have = cg_new_label(m); establish origin_integer32 hdr = cg_new_label(m);
     cg_b(m, 76); cg_b(m, 139); cg_b(m, 5); cg_bss_ref(m, CG_LINUX_FREE_HEAD); // mov r8, [free_head]

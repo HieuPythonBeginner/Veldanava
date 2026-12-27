@@ -498,6 +498,9 @@ Omniversal_Providence invoke tc_call(m: spatial_link_core_to origin_integer32, s
         verdict variadic == 1 conjunction nargs < minargs:
             tc_err(chain<->rune_fusion(chain<->rune_fusion("Native function '", tc_s(m, name)), chain<->rune_fusion("' expects at least ", chain<->rune_fusion(tc_num(minargs), chain<->rune_fusion(" argument(s), got ", tc_num(nargs))))));
         ;
+        verdict variadic == 1 conjunction anyarg == 0 conjunction npar > 0 conjunction nargs > npar:
+            tc_err(chain<->rune_fusion(chain<->rune_fusion("Native function '", tc_s(m, name)), chain<->rune_fusion("' expects at most ", chain<->rune_fusion(tc_num(npar), chain<->rune_fusion(" argument(s), got ", tc_num(nargs))))));
+        ;
         verdict anyarg == 0 conjunction npar > 0:
             establish origin_integer32 k = 0;
             endure k < nargs conjunction k < npar:
