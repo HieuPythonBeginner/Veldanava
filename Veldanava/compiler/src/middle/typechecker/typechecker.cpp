@@ -151,7 +151,7 @@ static std::vector<std::string> type_args(const std::string& type) {
 
 static bool is_known_type(const TypeContext& ctx, const std::string& type) {
     if (is_primitive_type(type)) return true;
-    if (type == "heap") return true;  // handle từ malloc()
+    if (type == "heap") return true;  // con trỏ heap (genesis_memory / bare_genesis)
     if (ctx.class_names.find(type) != ctx.class_names.end()) return true;
     if (is_pointer_type(type) || is_reference_type(type)) {
         return is_known_type(ctx, pointee_type(type));

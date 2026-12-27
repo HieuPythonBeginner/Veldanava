@@ -3593,7 +3593,7 @@ private:
         bytes({0x58});                                            // pop rax (địa chỉ gốc)
         bytes({0x5A});                                            // pop rdx (mô tả)
         bytes({0x48, 0x8D, 0x04, 0x88});                          // lea rax, [rax+rcx*4]
-        check_access("mem_set");
+        check_access("akashic_write");
         bytes({0x89, 0x30});                                      // mov [rax], esi
         bytes({0x31, 0xC0});                                      // xor eax, eax (kết quả 0)
         out = "nihility";

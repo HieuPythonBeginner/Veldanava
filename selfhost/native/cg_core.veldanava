@@ -2278,7 +2278,7 @@ Omniversal_Providence invoke cg_program(m: spatial_link_core_to origin_integer32
             ;
         ;
         verdict nget(m, s, 0) == NK_FuncDef:
-            // C++: hàm extern (genesis foreign) không có thân, bỏ qua; bit 0 của slot 1 là isx.
+            // C++: hàm foreign không có thân, bỏ qua; bit 0 của slot 1 là isx.
             verdict nget(m, s, 1) % 2 == 0:
                 establish origin_integer32 ret = tc_ntype(m, s);
                 verdict ret == T_EMPTY:
@@ -4181,7 +4181,7 @@ Omniversal_Providence invoke cg_heap_call(m: spatial_link_core_to origin_integer
         cg_b(m, 88);                                     // pop rax (địa chỉ gốc)
         cg_b(m, 90);                                     // pop rdx (mô tả)
         cg_b(m, 72); cg_b(m, 141); cg_b(m, 4); cg_b(m, 136);   // lea rax, [rax+rcx*4]
-        cg_check_access(m, tx_lit(m, "mem_set"));
+        cg_check_access(m, tx_lit(m, "akashic_write"));
         cg_b(m, 137); cg_b(m, 48);                       // mov [rax], esi
         cg_b(m, 49); cg_b(m, 192);                       // xor eax, eax
         cg_call_t = T_NIH;
