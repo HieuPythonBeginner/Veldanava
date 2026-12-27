@@ -193,7 +193,7 @@ static bool is_compatible(const std::string& expected, const std::string& actual
     // Encoded string: i32 value holding a string-pool index can be assigned to a string variable.
     // The string module functions (str_concat, substr, read_line, etc.) return i32 with the
     // high bit set (>= 1000) indicating it's a string reference. Let users write
-    // `let string s = read_line()` instead of forcing `let i32 s = read_line()`.
+    // `establish inscription s = read_line()` instead of forcing `establish origin_integer32 s = read_line()`.
     if (expected == "inscription" && actual == "origin_integer32") return true;
     return false;
 }
@@ -233,7 +233,7 @@ static void collect_class_body(TypeContext& ctx, const std::string& class_name, 
             ctx.class_fields[class_name + "." + decl->name] = field_type;
             ctx.member_vis[class_name + "." + decl->name] = decl->visibility;
         } else if (stmt->kind == ast::NodeKind::FuncDef) {
-            // `genesis func name(...)` inside a class body is parsed into a
+            // `genesis invoke name(...)` inside a class body is parsed into a
             // FuncDefNode (see Parser::genesis_declaration). It is NOT a
             // GenesisDeclNode — casting it to one is UB and made
             // decl->kind read the function's *name* instead of "func",

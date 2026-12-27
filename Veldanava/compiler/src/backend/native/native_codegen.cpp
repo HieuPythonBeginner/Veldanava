@@ -1558,7 +1558,7 @@ private:
         return d;
     }
 
-    // let i32[] b = f(); với f trả về mảng: b là mảng động (ptr + len từ lời gọi).
+    // establish origin_integer32[] b = f(); với f trả về mảng: b là mảng động (ptr + len từ lời gọi).
     void declare_array_from_call(ast::Node* n, const std::string& name, ast::Node* init) {
         // Hàm trả về mảng cục bộ theo giá trị: cấp L phần tử trong khung này làm đích.
         PendingDst pd;

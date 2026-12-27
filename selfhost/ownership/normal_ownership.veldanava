@@ -468,7 +468,7 @@ Omniversal_Providence invoke no_type_of(m: spatial_link_core_to origin_integer32
     deliverance 0;
 ;
 
-// ---------- borrow khi khai báo `let T x = &y;` ----------
+// ---------- borrow khi khai báo `establish T x = &y;` ----------
 
 Omniversal_Providence invoke no_reg_borrow(m: spatial_link_core_to origin_integer32, src: inscription, holder: origin_integer32, hty: origin_integer32, init: origin_integer32):
     endure 1 == 1:

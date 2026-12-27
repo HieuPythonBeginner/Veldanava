@@ -5077,7 +5077,7 @@ Omniversal_Providence invoke cg_push_array_arg(m: spatial_link_core_to origin_in
     ;
 ;
 
-// let mảng = f(): mảng động từ kết quả lời gọi (C++: declare_array_from_call).
+// establish origin_integer32[] mảng = f(): mảng động từ kết quả lời gọi (C++: declare_array_from_call).
 Omniversal_Providence invoke cg_declare_array_call(m: spatial_link_core_to origin_integer32, src: inscription, name: origin_integer32, init: origin_integer32):
     // Hàm trả về mảng cục bộ: cấp L phần tử trong khung này làm đích (C++: declare_array_from_call).
     establish origin_integer32 pl = 0;

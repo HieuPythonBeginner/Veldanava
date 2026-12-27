@@ -18,16 +18,16 @@ Sanction:
 ;
 
 Omniversal_Providence invoke main():
-    revelation("for-loop Veldanava");
+    revelation("traverse-loop Veldanava");
     revelation("------");
     traverse i belong domain_span(5):
-        revelation("for-loop");
+        revelation("traverse-loop");
     ;
-    revelation("while-loop Veldanava");
+    revelation("endure-loop Veldanava");
     revelation("------");
     establish origin_integer32 n = 0;
     endure n < 5:
-        revelation("while-loop");
+        revelation("endure-loop");
         establish origin_integer32 n = n + 1;
     ;
 ;

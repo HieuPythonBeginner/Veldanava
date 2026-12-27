@@ -4,7 +4,7 @@
 //   - Con trỏ SỞ HỮU: biến `ptr T` nhận giá trị từ bare_genesis(...), từ biến sở hữu khác
 //     (move), hoặc từ hàm trả về con trỏ sở hữu. Con trỏ KHÔNG sở hữu: &x, p + i,
 //     tham số `ptr T` (mượn), hoặc con trỏ khác không xuất phát từ bare_genesis.
-//   - `let ptr T q = p;` và `q = p;` là MOVE: p không dùng lại được.
+//   - `establish spatial_link_core_to T q = p;` và `q = p;` là MOVE: p không dùng lại được.
 //   - primordial_release(p) chỉ nhận biến sở hữu. Sau đó p đã free, không dùng lại được.
 //   - `return p;` trong hàm trả về con trỏ sở hữu là chuyển quyền cho người gọi.
 //     Khi một hàm có return trả về con trỏ sở hữu thì mọi return ptr của hàm đó phải
