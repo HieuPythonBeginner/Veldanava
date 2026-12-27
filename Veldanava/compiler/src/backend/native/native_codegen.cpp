@@ -47,14 +47,14 @@ const std::set<std::string> kModuleBodyFuncs = {
 
 // Thao tác hệ điều hành mà backend dùng. Số hiệu nằm ở một chỗ (sys_nr); đổi hệ điều hành thì đổi bảng này.
 // Hiện chỉ có số hiệu Linux x86-64. Read dùng xor eax,eax (2 byte) như mã cũ, để ELF không đổi.
-enum class Sys : std::int32_t { Read = 0, Write = 1, Open = 2, Close = 3, Lseek = 8, Mmap = 9, Munmap = 11, Chmod = 90, Exit = 60 };
+enum class Sys : std::int32_t { Read = 0, Write = 1, Open = 2, Close = 3, Lseek = 8, Mmap = 9, Munmap = 11, Madvise = 28, Chmod = 90, Exit = 60 };
 
 class Asm {
 public:
     std::vector<std::uint8_t> code;
     Target target_ = Target::LinuxX64;
     int bare_write_ = -1, bare_read_ = -1, bare_halt_ = -1;  // routine thay syscall (baremetal)
-    int win_write_ = -1, win_read_ = -1, win_exit_ = -1, win_mmap_ = -1, win_munmap_ = -1;  // routine Windows
+    int win_write_ = -1, win_read_ = -1, win_exit_ = -1, win_mmap_ = -1, win_munmap_ = -1, win_madvise_ = -1;  // routine Windows
     int win_open_ = -1, win_close_ = -1, win_lseek_ = -1;
     std::vector<vel::native::PeExtRef> ext_refs_;  // lệnh call [IAT] cần vá khi ghi PE
 
@@ -84,6 +84,7 @@ public:
                 case Sys::Exit: call(win_exit_); break;
                 case Sys::Mmap: call(win_mmap_); break;
                 case Sys::Munmap: call(win_munmap_); break;
+                case Sys::Madvise: call(win_madvise_); break;
                 case Sys::Open: call(win_open_); break;
                 case Sys::Close: call(win_close_); break;
                 case Sys::Lseek: call(win_lseek_); break;
@@ -486,6 +487,7 @@ public:
             a_.win_exit_ = a_.new_label();
             a_.win_mmap_ = a_.new_label();
             a_.win_munmap_ = a_.new_label();
+            a_.win_madvise_ = a_.new_label();
             a_.win_open_ = a_.new_label();
             a_.win_close_ = a_.new_label();
             a_.win_lseek_ = a_.new_label();
@@ -4108,6 +4110,29 @@ private:
             a_.imm32(1);
             bytes({0x49, 0xC7, 0x40, 0x08});        // mov qword [r8+8], 0
             a_.imm32(0);
+            // Trả các trang trọn vẹn của khối về hệ điều hành: madvise(align_up(A+16), align_down(A+S) - start, MADV_DONTNEED).
+            // 16 byte đầu của khối (nút danh sách trống) không bị đụng tới. Địa chỉ không đổi; đọc lại trang sẽ là 0.
+            int dec_skip = a_.new_label();
+            bytes({0x50});                              // push rax (địa chỉ A)
+            bytes({0x52});                              // push rdx (header)
+            bytes({0x49, 0x8B, 0x70, 0x10});            // mov rsi, [r8+16] (tổng)
+            bytes({0x48, 0x83, 0xEE, 0x20});            // sub rsi, 32 (S)
+            bytes({0x48, 0x01, 0xC6});                  // add rsi, rax (A+S)
+            bytes({0x48, 0x81, 0xE6, 0x00, 0xF0, 0xFF, 0xFF});  // and rsi, -4096 (kết thúc)
+            bytes({0x48, 0x8D, 0xB8});                  // lea rdi, [rax+disp32] (A+16+4095)
+            a_.imm32(4111);                             // 16 + 4095
+            bytes({0x48, 0x81, 0xE7, 0x00, 0xF0, 0xFF, 0xFF});  // and rdi, -4096 (bắt đầu)
+            bytes({0x48, 0x39, 0xFE});                  // cmp rsi, rdi
+            a_.jcc(0x86, dec_skip);                     // jbe: không có trang trọn vẹn
+            bytes({0x48, 0x29, 0xFE});                  // sub rsi, rdi (độ dài)
+            bytes({0xBA});                              // mov edx, 4 (MADV_DONTNEED)
+            a_.imm32(4);
+            bytes({0xB8});                              // mov eax, 28 (SYS_madvise)
+            a_.imm32(28);
+            sys_insn(Sys::Madvise);
+            a_.bind(dec_skip);
+            bytes({0x5A});                              // pop rdx
+            bytes({0x58});                              // pop rax
             // Gộp theo thứ tự địa chỉ (cùng logic pool_coalesce của baremetal/Windows).
             int walk = a_.new_label(), atend = a_.new_label(), insert = a_.new_label(), sethead = a_.new_label();
             int mergecur = a_.new_label(), fin = a_.new_label();
@@ -4189,6 +4214,24 @@ private:
             a_.imm32(1);
             bytes({0x49, 0xC7, 0x40, 0x08});            // mov qword [r8+8], 0
             a_.imm32(0);
+            // Trả các trang trọn vẹn về hệ điều hành (MEM_RESET), như Linux; 16 byte đầu của khối giữ nguyên.
+            int dec_skip_w = a_.new_label();
+            bytes({0x50});                              // push rax (địa chỉ A; win routine giữ rdx, r8)
+            bytes({0x49, 0x8B, 0x70, 0x10});            // mov rsi, [r8+16] (tổng)
+            bytes({0x48, 0x83, 0xEE, 0x20});            // sub rsi, 32 (S)
+            bytes({0x48, 0x01, 0xC6});                  // add rsi, rax (A+S)
+            bytes({0x48, 0x81, 0xE6, 0x00, 0xF0, 0xFF, 0xFF});  // and rsi, -4096 (kết thúc)
+            bytes({0x48, 0x8D, 0xB8});                  // lea rdi, [rax+disp32] (A+16+4095)
+            a_.imm32(4111);                             // 16 + 4095
+            bytes({0x48, 0x81, 0xE7, 0x00, 0xF0, 0xFF, 0xFF});  // and rdi, -4096 (bắt đầu)
+            bytes({0x48, 0x39, 0xFE});                  // cmp rsi, rdi
+            a_.jcc(0x86, dec_skip_w);                   // jbe: không có trang trọn vẹn
+            bytes({0x48, 0x29, 0xFE});                  // sub rsi, rdi (độ dài)
+            bytes({0xBA});                              // mov edx, 4 (advice, win routine bỏ qua)
+            a_.imm32(4);
+            sys_insn(Sys::Madvise);
+            a_.bind(dec_skip_w);
+            bytes({0x58});                              // pop rax
             pool_coalesce(win_free_head_);
             a_.jmp(ret);
         }
@@ -4608,6 +4651,18 @@ private:
         bytes({0x41, 0xB8});                            // mov r8d, 0x8000 (MEM_RELEASE)
         a_.imm32(0x8000);
         a_.call_iat(5);                                 // VirtualFree
+        win_epilogue();
+        // madvise(rdi=địa chỉ, rsi=độ dài, rdx=advice bỏ qua) -> VirtualAlloc(địa chỉ, độ dài, MEM_RESET, PAGE_READWRITE).
+        // MEM_RESET: nội dung trang bị bỏ, trang vẫn được cam kết; hệ điều hành lấy lại RAM vật lý của trang đó.
+        a_.bind(a_.win_madvise_);
+        win_prologue(48);
+        bytes({0x48, 0x8B, 0x4D, 0xF8});                // mov rcx, [rbp-8]   (địa chỉ)
+        bytes({0x48, 0x8B, 0x55, 0xF0});                // mov rdx, [rbp-16]  (độ dài)
+        bytes({0x41, 0xB8});                            // mov r8d, 0x80000 (MEM_RESET)
+        a_.imm32(0x80000);
+        bytes({0x41, 0xB9});                            // mov r9d, 4 (PAGE_READWRITE)
+        a_.imm32(4);
+        a_.call_iat(4);                                 // VirtualAlloc
         win_epilogue();
         // open(path=rdi, flags=rsi, mode=rdx) -> CreateFileA; ra HANDLE hoặc -1 (INVALID_HANDLE_VALUE).
         // Quyền: O_RDONLY -> GENERIC_READ, O_WRONLY -> GENERIC_WRITE, O_RDWR -> cả hai.

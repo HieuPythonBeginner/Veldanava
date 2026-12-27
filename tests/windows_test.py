@@ -207,6 +207,18 @@ def run(path, stdin=b'', max_insn=200_000_000, cmdline=b''):
         elif name == 'ExitProcess':
             st['exit'] = arg(uc, 0) & 0xFFFFFFFF
             uc.emu_stop()
+        elif name == 'VirtualAlloc' and (arg(uc, 2) & 0xFFFFFFFF) == 0x80000:
+            # MEM_RESET: trang trong vùng đã cấp vẫn được cam kết, nội dung bị bỏ.
+            # Mô phỏng ghi mẫu 0xAB (không phải 0) để mọi lần đọc lại trang đã trả đều lộ ra.
+            addr, size = arg(uc, 0), arg(uc, 1)
+            owner = [b for b, sz in st.get('regions', {}).items() if b <= addr and addr + size <= b + sz]
+            if (arg(uc, 3) & 0xFFFFFFFF) != 4 or size <= 0 or addr % PAGE or size % PAGE or not owner:
+                st['unsupported'] = 'VirtualAlloc MEM_RESET tham số lạ'
+                ret(uc, 0)
+                return
+            uc.mem_write(addr, b'\xAB' * size)
+            st.setdefault('reset', []).append((addr, size))
+            ret(uc, addr)
         elif name == 'VirtualAlloc':
             size = arg(uc, 1)
             if arg(uc, 0) != 0 or (arg(uc, 2) & 0xFFFFFFFF) != 0x3000 or (arg(uc, 3) & 0xFFFFFFFF) != 4:

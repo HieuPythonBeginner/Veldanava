@@ -50,7 +50,7 @@ def dec(tok: str) -> str:
 
 
 # Số hiệu Sys của Linux (native_codegen.cpp: enum class Sys).
-SYS_NR = {"Read": 0, "Write": 1, "Open": 2, "Close": 3, "Lseek": 8, "Mmap": 9, "Munmap": 11, "Exit": 60}
+SYS_NR = {"Read": 0, "Write": 1, "Open": 2, "Close": 3, "Lseek": 8, "Mmap": 9, "Munmap": 11, "Madvise": 28, "Exit": 60}
 # Routine chỉ dành cho đích khác (bare-metal, Windows): không sinh vào cg_rt của ELF Linux.
 ROUTINES_SKIPPED = {"bare_io", "win_io", "win_argv"}
 

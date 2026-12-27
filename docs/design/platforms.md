@@ -8,7 +8,7 @@ Trạng thái: bước A1, A2, B0, B1, C1, C2 và C3 xong, cộng với tách se
   `PT_LOAD`, không libc, không `PT_INTERP`. Chương trình đã "freestanding" theo nghĩa không
   dùng thư viện C, nhưng vẫn gọi kernel Linux trực tiếp.
 - Các lệnh `syscall` nằm ở khoảng 18 vị trí. Số hiệu đang dùng: 0 (read), 1 (write),
-  2 (open), 3 (close), 8 (lseek), 9 (mmap), 11 (munmap), 32, 60 (exit), và một số lệnh gán
+  2 (open), 3 (close), 8 (lseek), 9 (mmap), 11 (munmap), 28 (madvise), 32, 60 (exit), và một số lệnh gán
   `mov eax, N` còn cần xác minh ngữ cảnh.
 - Hàm sinh sẵn (`emit_print_int`, `emit_raw_alloc`, `emit_raw_free`, `emit_die`,
   `emit_str_concat`, `emit_int_to_str`, `emit_str_index`, ...) đều dùng syscall trực tiếp.
@@ -74,15 +74,17 @@ Triển khai trong `Veldanava/native/include/vel/native/x64_pe.h` (bộ ghi PE) 
 
 - **Định dạng:** PE32+ (AMD64), console subsystem, không ASLR (không có bảng reloc), entry là `_start`.
   Một section `.veld` RWX gồm: bảng import (IDT, ILT, IAT, tên hàm), code, rồi BSS (vùng ảo, loader điền 0).
-- **Import:** chỉ `kernel32.dll`: `GetStdHandle`, `WriteFile`, `ReadFile`, `ExitProcess`, `VirtualAlloc`, `VirtualFree`.
+- **Import:** chỉ `kernel32.dll`: `GetStdHandle`, `WriteFile`, `ReadFile`, `ExitProcess`, `VirtualAlloc`, `VirtualFree` (IAT slot 0-5).
   Mọi lệnh gọi là `call qword [rip+IAT]`; bộ ghi vá disp32 theo vị trí IAT.
-- **ABI:** mỗi routine (`win_write`, `win_read`, `win_exit`, `win_mmap`, `win_munmap`) nhận đối số theo quy ước
+- **ABI:** mỗi routine (`win_write`, `win_read`, `win_exit`, `win_mmap`, `win_munmap`, `win_madvise`) nhận đối số theo quy ước
   syscall Linux (rdi, rsi, rdx), tự căn stack 16 byte, cấp shadow space 32 byte, và khôi phục rdi, rsi, rdx, r8, r9, r10.
-  Code người dùng không đổi; chỉ năm điểm OS đổi.
+  Code người dùng không đổi; chỉ các điểm OS đổi.
 - **Console:** `write` tới STD_OUTPUT (fd 1) hoặc STD_ERROR (fd 2); `read` từ STD_INPUT. Ctrl-Z/EOF: `ReadFile` trả 0 byte.
   `read_line` bỏ `\r` của CRLF (chỉ đích Windows, để khớp chế độ text).
 - **Heap:** `VirtualAlloc(MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE)` cho vùng header (64 MiB, bump) và vùng dữ liệu (256 MiB,
   một lần); bộ cấp phát như Linux (first-fit, cắt, gộp). Khối dữ liệu không còn `VirtualFree` theo từng khối.
+  Trả trang: `win_madvise` gọi `VirtualAlloc(addr, len, MEM_RESET=0x80000, PAGE_READWRITE)` (IAT slot 4) cho các trang
+  trọn vẹn của khối khi `primordial_release`; địa chỉ và cam kết giữ nguyên, nội dung trang bị bỏ.
 - **Builtin đối số dòng lệnh** (`invocation_count`, `invocation_arguments`): báo `[NATIVE ERROR] ... chưa được hỗ trợ trên windows-x64` lúc biên dịch.
 
 Kiểm chứng (`tests/windows_test.py`, cần `unicorn`; không có thì bỏ qua):

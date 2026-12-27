@@ -361,6 +361,29 @@ Omniversal_Providence invoke cg_emit_raw_free(m: spatial_link_core_to origin_int
     cg_imm32(m, 1);
     cg_b(m, 73); cg_b(m, 199); cg_b(m, 64); cg_b(m, 8); // mov qword [r8+8], 0
     cg_imm32(m, 0);
+    // Trả các trang trọn vẹn của khối về hệ điều hành: madvise(align_up(A+16), align_down(A+S) - start, MADV_DONTNEED).
+    // 16 byte đầu của khối (nút danh sách trống) không bị đụng tới. Địa chỉ không đổi; đọc lại trang sẽ là 0.
+    establish origin_integer32 dec_skip = cg_new_label(m);
+    cg_b(m, 80); // push rax (địa chỉ A)
+    cg_b(m, 82); // push rdx (header)
+    cg_b(m, 73); cg_b(m, 139); cg_b(m, 112); cg_b(m, 16); // mov rsi, [r8+16] (tổng)
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 238); cg_b(m, 32); // sub rsi, 32 (S)
+    cg_b(m, 72); cg_b(m, 1); cg_b(m, 198); // add rsi, rax (A+S)
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 230); cg_b(m, 0); cg_b(m, 240); cg_b(m, 255); cg_b(m, 255); // and rsi, -4096 (kết thúc)
+    cg_b(m, 72); cg_b(m, 141); cg_b(m, 184); // lea rdi, [rax+disp32] (A+16+4095)
+    cg_imm32(m, 4111); // 16 + 4095
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 231); cg_b(m, 0); cg_b(m, 240); cg_b(m, 255); cg_b(m, 255); // and rdi, -4096 (bắt đầu)
+    cg_b(m, 72); cg_b(m, 57); cg_b(m, 254); // cmp rsi, rdi
+    cg_jcc(m, 134, dec_skip); // jbe: không có trang trọn vẹn
+    cg_b(m, 72); cg_b(m, 41); cg_b(m, 254); // sub rsi, rdi (độ dài)
+    cg_b(m, 186); // mov edx, 4 (MADV_DONTNEED)
+    cg_imm32(m, 4);
+    cg_b(m, 184); // mov eax, 28 (SYS_madvise)
+    cg_imm32(m, 28);
+    cg_b(m, 15); cg_b(m, 5);
+    cg_bind(m, dec_skip);
+    cg_b(m, 90); // pop rdx
+    cg_b(m, 88); // pop rax
     // Gộp theo thứ tự địa chỉ (cùng logic pool_coalesce của baremetal/Windows).
     establish origin_integer32 walk = cg_new_label(m); establish origin_integer32 atend = cg_new_label(m); establish origin_integer32 insert = cg_new_label(m); establish origin_integer32 sethead = cg_new_label(m);
     establish origin_integer32 mergecur = cg_new_label(m); establish origin_integer32 fin = cg_new_label(m);
