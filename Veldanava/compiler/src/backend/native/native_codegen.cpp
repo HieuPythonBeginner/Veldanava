@@ -1937,13 +1937,72 @@ private:
         }
     }
 
+    // traverse x belong arr: x là giá trị phần tử của mảng array[origin_integer32] (lặp theo chỉ số 0..len-1).
+    // Chỉ số luôn nằm trong biên nên không kiểm tra lại; phần tử đọc trực tiếp: [base + idx*4].
+    void array_for_stmt(ast::ForStmtNode* f) {
+        const std::string an = static_cast<ast::IdentifierNode*>(f->bound.get())->name;
+        Local* al = find_local(an);
+        if (!al || !is_arr(al->type)) fail(f, "traverse x belong chỉ nhận mảng array[origin_integer32] hoặc domain_span(n)");
+        if (arr_esz(al->type) == 8) fail(f, "traverse trên mảng array[origin_integer64] chưa hỗ trợ khi biên dịch native");
+        const Local arr = *al;
+        scopes_.emplace_back();
+        if (arr.dyn) {
+            bytes({0x48, 0x8B, 0x85});                   // mov rax, [rbp+len]
+            a_.imm32(static_cast<std::int32_t>(arr.len_disp));
+        } else {
+            mov_rax_imm(arr.len);
+        }
+        Local bound = new_slot("#for_bound" + std::to_string(hidden_id_++), "origin_integer32");
+        store_local(bound.disp);
+        Local idx = new_slot("#for_idx" + std::to_string(hidden_id_++), "origin_integer32");
+        mov_rax_imm(0);
+        store_local(idx.disp);
+        Local it = new_slot(f->iterator, "origin_integer32");
+
+        int top = a_.new_label();
+        int cont = a_.new_label();
+        int end = a_.new_label();
+        a_.bind(top);
+        load_local(idx.disp);
+        bytes({0x48, 0x8B, 0x8D});  // mov rcx, [rbp+bound]
+        a_.imm32(static_cast<std::int32_t>(bound.disp));
+        bytes({0x48, 0x39, 0xC8});  // cmp rax, rcx
+        a_.jcc(0x8D, end);          // jge
+        if (arr.global) {
+            a_.rip_bss({0x48, 0x8D, 0x05}, static_cast<std::size_t>(arr.disp));  // lea rax, [rip+bss]
+        } else if (arr.dyn) {
+            bytes({0x48, 0x8B, 0x85});  // mov rax, [rbp+base] (con trỏ tham số)
+            a_.imm32(static_cast<std::int32_t>(arr.disp));
+        } else {
+            lea_local(arr.disp);        // lea rax, [rbp+disp]
+        }
+        bytes({0x48, 0x8B, 0x8D});      // mov rcx, [rbp+idx]
+        a_.imm32(static_cast<std::int32_t>(idx.disp));
+        bytes({0x48, 0x63, 0x04, 0x88});  // movsxd rax, dword [rax+rcx*4]
+        store_local(it.disp);
+        loops_.push_back({end, cont});
+        stmt(f->body.get());
+        loops_.pop_back();
+        a_.bind(cont);
+        load_local(idx.disp);
+        bytes({0x48, 0x83, 0xC0, 0x01});  // add rax, 1
+        store_local(idx.disp);
+        a_.jmp(top);
+        a_.bind(end);
+        scopes_.pop_back();
+    }
+
     void for_stmt(ast::ForStmtNode* f) {
+        if (f->bound && f->bound->kind == ast::NodeKind::Identifier) {
+            array_for_stmt(f);
+            return;
+        }
         ast::FuncCallNode* call = nullptr;
         if (f->bound && f->bound->kind == ast::NodeKind::FuncCall) {
             call = static_cast<ast::FuncCallNode*>(f->bound.get());
         }
         if (!call || call->name != "domain_span" || call->args.size() != 1) {
-            fail(f, "vòng traverse khi biên dịch native chỉ hỗ trợ domain_span(n)");
+            fail(f, "vòng traverse khi biên dịch native chỉ hỗ trợ domain_span(n) hoặc traverse x belong arr");
         }
         scopes_.emplace_back();
         std::string bt = expr(call->args[0].get());

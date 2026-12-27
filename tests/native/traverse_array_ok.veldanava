@@ -1,0 +1,68 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    deliverance;
+    traverse;
+    belong;
+    establish;
+    invoke;
+    verdict;
+    endure;
+    absolute_severance;
+    cycle_shift;
+;
+
+Sanction:
+    cardinality();
+    domain_span();
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    separation;
+    amplification;
+    Sanc_invoke mk();
+    Sanc_invoke tot();
+    establish;
+;
+
+establish origin_integer32[] gA = [10, 20];
+
+Omniversal_Providence invoke mk(k: origin_integer32) -> origin_integer32[]:
+    establish origin_integer32[] a = [1, 2, 3];
+    deliverance a;
+;
+
+Omniversal_Providence invoke tot(a: origin_integer32[]) -> origin_integer32:
+    establish origin_integer32 t = 0;
+    traverse x belong a:
+        t += x;
+    ;
+    deliverance t;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32[] a = [4, 5, 6];
+    a[1] = 50;
+    traverse x belong a:
+        revelation(x);
+    ;
+    revelation(tot(a));
+    establish origin_integer32[] b = mk(1);
+    traverse y belong b:
+        verdict y == 2:
+            cycle_shift;
+        ;
+        revelation(y * 2);
+    ;
+    traverse g belong gA:
+        revelation(g);
+    ;
+    traverse q belong b:
+        verdict q == 3:
+            absolute_severance;
+        ;
+        revelation(q + 100);
+    ;
+;

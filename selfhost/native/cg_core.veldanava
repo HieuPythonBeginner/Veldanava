@@ -3281,7 +3281,104 @@ Omniversal_Providence invoke cg_global_inits(m: spatial_link_core_to origin_inte
 ;
 
 // traverse i belong domain_span(n) (C++: for_stmt). Chỉ hỗ trợ range(n) với một đối số.
+// Bộ điều phối vòng traverse (C++: for_stmt): mảng định danh -> cg_for_arr; còn lại -> domain_span.
 Omniversal_Providence invoke cg_for(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
+    establish origin_integer32 bnd0 = nget(m, n, 5);
+    establish origin_integer32 isarr = 0;
+    verdict bnd0 >= 0:
+        verdict nget(m, bnd0, 0) == NK_Identifier:
+            isarr = 1;
+        ;
+    ;
+    verdict isarr == 1:
+        establish origin_integer32 rr = cg_resolve(m, cg_nname(m, src, bnd0));
+        verdict rr == CG_NONE:
+            cg_fail(m, "traverse x belong chỉ nhận mảng array[origin_integer32] hoặc domain_span(n)");
+        ;
+        verdict rr != CG_NONE:
+            cg_for_arr(m, src, n, rr);
+        ;
+    ;
+    verdict isarr == 0:
+        cg_for_range(m, src, n);
+    ;
+;
+
+// traverse x belong arr (C++: array_for_stmt): x là giá trị phần tử, lặp theo chỉ số 0..len-1.
+Omniversal_Providence invoke cg_for_arr(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32, r: origin_integer32):
+    verdict cg_var_type(m, r) != CT_ARR:
+        cg_fail(m, "traverse x belong chỉ nhận mảng array[origin_integer32] hoặc domain_span(n)");
+    ;
+    verdict cg_var_type(m, r) == CT_ARR:
+        establish origin_integer32 base = cg_r_base(m, r);
+        verdict r >= 0:
+            verdict *(m + base + 7) == 2 alternity *(m + base + 7) == 3:
+                cg_fail(m, "traverse trên mảng array[origin_integer64] chưa hỗ trợ khi biên dịch native");
+            ;
+        ;
+        cg_sc_push(m);
+        // độ dài -> ô giới hạn
+        verdict r < 0:
+            cg_mov_rax_imm(m, *(m + base + 4));
+        ;
+        verdict r >= 0:
+            verdict *(m + base + 7) == 1 alternity *(m + base + 7) == 3:
+                cg_b(m, 72); cg_b(m, 139); cg_b(m, 133); cg_imm32(m, *(m + base + 4));   // mov rax, [rbp+len]
+            ;
+            verdict *(m + base + 7) != 1 conjunction *(m + base + 7) != 3:
+                cg_mov_rax_imm(m, *(m + base + 4));
+            ;
+        ;
+        establish origin_integer32 bdisp = cg_new_slot(m);
+        cg_store_local(m, bdisp);
+        establish origin_integer32 idisp = cg_new_slot(m);
+        cg_mov_rax_imm(m, 0);
+        cg_store_local(m, idisp);
+        establish origin_integer32 itdisp = cg_new_slot(m);
+        cg_lt_add(m, cg_tname(m, src, n), T_I32, itdisp);
+        establish origin_integer32 top = cg_new_label(m);
+        establish origin_integer32 cont = cg_new_label(m);
+        establish origin_integer32 end_l = cg_new_label(m);
+        cg_bind(m, top);
+        cg_load_local(m, idisp);
+        cg_b(m, 72); cg_b(m, 139); cg_b(m, 141);            // mov rcx, [rbp+bound]
+        cg_imm32(m, bdisp);
+        cg_b(m, 72); cg_b(m, 57); cg_b(m, 200);             // cmp rax, rcx
+        cg_jcc(m, 141, end_l);                              // jge
+        *(m + CG_LP + 2 * cg_lp_n) = end_l;
+        *(m + CG_LP + 2 * cg_lp_n + 1) = cont;
+        cg_lp_n = cg_lp_n + 1;
+        // rax = địa chỉ nền của mảng (không kiểm biên: chỉ số luôn trong 0..len-1)
+        verdict r < 0:
+            cg_b(m, 72); cg_b(m, 141); cg_b(m, 5);          // lea rax, [rip+bss]
+            cg_bss_ref(m, *(m + base + 2));
+        ;
+        verdict r >= 0:
+            verdict *(m + base + 7) == 1 alternity *(m + base + 7) == 3:
+                cg_b(m, 72); cg_b(m, 139); cg_b(m, 133);    // mov rax, [rbp+base]
+                cg_imm32(m, *(m + base + 2));
+            ;
+            verdict *(m + base + 7) != 1 conjunction *(m + base + 7) != 3:
+                cg_lea_local(m, *(m + base + 2));           // lea rax, [rbp+disp]
+            ;
+        ;
+        cg_b(m, 72); cg_b(m, 139); cg_b(m, 141);            // mov rcx, [rbp+idx]
+        cg_imm32(m, idisp);
+        cg_b(m, 72); cg_b(m, 99); cg_b(m, 4); cg_b(m, 136); // movsxd rax, dword [rax+rcx*4]
+        cg_store_local(m, itdisp);
+        cg_stmt(m, src, nget(m, nget(m, n, 5), 7));
+        cg_lp_n = cg_lp_n - 1;
+        cg_bind(m, cont);
+        cg_load_local(m, idisp);
+        cg_b(m, 72); cg_b(m, 131); cg_b(m, 192); cg_b(m, 1);   // add rax, 1
+        cg_store_local(m, idisp);
+        cg_jmp(m, top);
+        cg_bind(m, end_l);
+        cg_sc_pop(m);
+    ;
+;
+
+Omniversal_Providence invoke cg_for_range(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32):
     establish origin_integer32 bound = nget(m, n, 5);
     establish origin_integer32 arg = 0 - 1;
     verdict bound >= 0:

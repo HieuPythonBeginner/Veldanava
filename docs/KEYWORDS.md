@@ -264,6 +264,33 @@ Omniversal_Providence invoke main():
 ```
 
 - `domain_span(n)` tạo dãy `0 .. n-1`. Đây là builtin (mục 12).
+- `traverse x belong arr` lặp qua mảng `array[origin_integer32]`: `x` nhận giá trị từng phần tử theo thứ tự chỉ số, tương đương `for x in arr`. Mảng có thể là biến cục bộ, tham số mảng, mảng trả về từ hàm hoặc mảng toàn cục. Chưa hỗ trợ mảng `array[origin_integer64]` khi biên dịch native.
+
+```veldanava
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    traverse;
+    belong;
+    establish;
+    invoke;
+;
+
+Sanction:
+    revelation();
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32[] a = [4, 5, 6];
+    traverse x belong a:
+        revelation(x);     // 4, 5, 6
+    ;
+;
+```
 
 ### `absolute_severance`: thoát vòng lặp ngay
 
