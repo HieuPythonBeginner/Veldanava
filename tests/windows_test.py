@@ -47,6 +47,10 @@ STACK_SIZE = 1 << 20
 VA_NEXT = 0x40000000
 
 
+# Ca nặng chỉ chạy native (Linux, Windows CI thật): 40 triệu vòng vượt ngân sách lệnh khi mô phỏng.
+EMU_SKIP_STEMS = {"heap_header_reuse_40m"}
+
+
 def run(path, stdin=b'', max_insn=200_000_000, cmdline=b''):
     data = open(path, 'rb').read()
     assert data[:2] == b'MZ', 'không phải PE'
@@ -356,8 +360,8 @@ def main():
         os.chdir(tmp)  # tệp tạm của các ca ghi/đọc nằm trong thư mục tạm
         for src in sorted(NATIVE_DIR.glob("*.veldanava")):
             exp_path = src.with_suffix(".expected")
-            if not exp_path.exists():
-                continue
+            if not exp_path.exists() or src.stem in EMU_SKIP_STEMS:
+                continue  # ca nặng (40 triệu vòng) chỉ chạy native, xem EMU_SKIP_STEMS
             exe = Path(tmp) / (src.stem + ".exe")
             p = compile_win(veldanc, src, exe)
             if p.returncode != 0:

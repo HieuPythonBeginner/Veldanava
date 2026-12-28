@@ -636,7 +636,7 @@ Omniversal_Providence invoke tc_infer(m: spatial_link_core_to origin_integer32, 
         verdict op == UO_Not:
             establish origin_integer32 ot = tc_infer(m, src, tc_kid(m, n, 0));
             verdict ot != T_JUDG:
-                tc_err_raw(chain<->rune_fusion("Logical not requires bool, got ", tc_s(m, ot)));
+                tc_err_raw(chain<->rune_fusion("Logical not requires judgment, got ", tc_s(m, ot)));
             ;
             deliverance T_JUDG;
         ;

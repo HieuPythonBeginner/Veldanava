@@ -25,7 +25,7 @@ LABELS = ["print_int", "print_int_err", "print_uint", "raw_alloc", "raw_free", "
 
 # Ô BSS của runtime Linux: cấp ngay sau kHeapHead (0), theo đúng thứ tự trong Gen::run().
 LINUX_BSS = ["linux_heap_ptr", "linux_heap_end", "linux_hdr_ptr", "linux_hdr_base", "linux_hdr_end",
-             "linux_free_head"]
+             "linux_free_head", "linux_hfree_head"]
 
 
 def bss_const(name: str) -> str:

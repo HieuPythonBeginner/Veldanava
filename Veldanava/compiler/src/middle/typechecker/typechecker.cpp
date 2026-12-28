@@ -709,7 +709,7 @@ static std::string infer_type(ast::Node* node, TypeContext& ctx) {
             if (unary->op == ast::UnaryOp::Not) {
                 std::string operand_type = infer_type(unary->operand.get(), ctx);
                 if (operand_type != "judgment") {
-                    ctx.errors.push_back("Logical not requires bool, got " + operand_type);
+                    ctx.errors.push_back("Logical not requires judgment, got " + operand_type);
                 }
                 return "judgment";
             }
@@ -991,7 +991,7 @@ static void validate_statement(ast::Node* node, TypeContext& ctx) {
                 validate_expression(cond.get(), ctx);
                 std::string elif_type = infer_type(cond.get(), ctx);
                 if (elif_type != "judgment") {
-                    ctx.errors.push_back(format_error("Elif condition must be bool, got " + elif_type, cond.get()));
+                    ctx.errors.push_back(format_error("Elif condition must be judgment, got " + elif_type, cond.get()));
                 }
                 validate_statement(body.get(), ctx);
             }

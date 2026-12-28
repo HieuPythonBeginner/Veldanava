@@ -46,7 +46,7 @@ Thiết kế đã triển khai trong `native_codegen.cpp` (nhánh `Target::BareM
   bị ghi như syscall Linux). `read` dừng ở `\n`, ở Ctrl-D (EOF như tty) hoặc khi đủ số byte yêu cầu.
 - **Thoát:** `exit` nhảy tới `cli; hlt` (lặp). Không có mã thoát để trả về; mã thoát không quan sát được.
 - **Heap:** hai vùng trong BSS (32 MiB): header 16 MiB và dữ liệu 16 MiB, cùng bộ cấp phát như Linux (first-fit, cắt phần dư,
-  gộp khối liền kề theo địa chỉ). Header 32 byte luôn lấy mới, không dùng lại. `primordial_release` đánh dấu header lo = 1
+  gộp khối liền kề theo địa chỉ). Header 32 byte được dùng lại qua danh sách header trống, kèm gen 16 bit ở +24 (con trỏ mang gen ở bit 48..63). `primordial_release` đánh dấu header lo = 1
   (phát hiện use-after-free qua alias) rồi gộp dữ liệu vào danh sách trống. Kiểm tra double free: lo của header phải bằng địa chỉ người dùng.
 - **Stack:** 64 KiB trong BSS, `rsp` đặt ở đầu `_start`.
 - **Builtin cần hệ điều hành:** `revelation<->read_archive`, `revelation<->inscribe_archive`,

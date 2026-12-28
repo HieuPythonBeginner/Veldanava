@@ -133,8 +133,8 @@ Omniversal_Providence invoke cg_init(m: spatial_link_core_to origin_integer32):
     cg_xt_n = 0;
     cg_im_n = 0;
     cg_ffi = 0;
-    // C++ cấp 6 ô runtime Linux (8..48: linux_heap_ptr..linux_free_head) trước ô entry (56).
-    cg_bss_next = 56;
+    // C++ cấp 7 ô runtime Linux (8..56: linux_heap_ptr..linux_hfree_head) trước ô entry (64).
+    cg_bss_next = 64;
     cg_entry_off = cg_bss_next;
     cg_bss_next = cg_bss_next + 8;
     cg_bss_size = cg_bss_next;
@@ -732,7 +732,7 @@ Omniversal_Providence invoke cg_unary(m: spatial_link_core_to origin_integer32, 
     verdict op == UO_Not:
         establish origin_integer32 tn = cg_expr(m, src, operand);
         verdict cg_is_int(tn) == 0:
-            cg_fail(m, "toán tử '!' cần bool hoặc số nguyên");
+            cg_fail(m, "toán tử '!' cần judgment hoặc số nguyên");
             deliverance T_JUDG;
         ;
         cg_test_rax(m);
@@ -2497,7 +2497,7 @@ Omniversal_Providence invoke cg_assignable(m: spatial_link_core_to origin_intege
 Omniversal_Providence invoke cg_cond_false(m: spatial_link_core_to origin_integer32, src: inscription, cond: origin_integer32, lbl: origin_integer32):
     establish origin_integer32 t = cg_expr(m, src, cond);
     verdict cg_is_int(t) == 0:
-        cg_fail(m, "điều kiện phải là số nguyên hoặc bool");
+        cg_fail(m, "điều kiện phải là số nguyên hoặc judgment");
     ;
     cg_test_rax(m);
     cg_jcc(m, 132, lbl);
@@ -2650,7 +2650,7 @@ Omniversal_Providence invoke cg_logical(m: spatial_link_core_to origin_integer32
     establish origin_integer32 left = nget(m, b, 5);
     establish origin_integer32 lt = cg_expr(m, src, left);
     verdict cg_is_int(lt) == 0:
-        cg_fail(m, "toán tử logic cần bool");
+        cg_fail(m, "toán tử logic cần judgment");
     ;
     cg_test_rax(m);
     verdict is_and == 1:
@@ -2661,7 +2661,7 @@ Omniversal_Providence invoke cg_logical(m: spatial_link_core_to origin_integer32
     ;
     establish origin_integer32 rt = cg_expr(m, src, nget(m, left, 7));
     verdict cg_is_int(rt) == 0:
-        cg_fail(m, "toán tử logic cần bool");
+        cg_fail(m, "toán tử logic cần judgment");
     ;
     cg_test_rax(m);
     cg_b(m, 15); cg_b(m, 149); cg_b(m, 192);                 // setne al
@@ -2689,7 +2689,7 @@ Omniversal_Providence invoke cg_assign(m: spatial_link_core_to origin_integer32,
         verdict nget(m, lhs, 1) == UO_Deref:
             establish origin_integer32 dv = cg_expr(m, src, rhs);
             verdict cg_is_int(dv) == 0:
-                cg_fail(m, "chỉ ghi được giá trị origin_integer32/bool qua con trỏ");
+                cg_fail(m, "chỉ ghi được giá trị origin_integer32/judgment qua con trỏ");
             ;
             cg_b(m, 80);                                    // push rax (giá trị)
             establish origin_integer32 pt2 = cg_expr(m, src, nget(m, lhs, 5));
@@ -3906,7 +3906,10 @@ Omniversal_Providence invoke cg_die_text(m: spatial_link_core_to origin_integer3
 // Mô tả đã giải phóng có lo = 1, hi = 0 (C++: emit_bounds_fail).
 Omniversal_Providence invoke cg_emit_bounds_fail(m: spatial_link_core_to origin_integer32, op: origin_integer32):
     establish origin_integer32 not_freed = cg_new_label(m);
-    cg_b(m, 72); cg_b(m, 131); cg_b(m, 58); cg_b(m, 1);     // cmp qword [rdx], 1
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 208);                // mov r8, rdx
+    cg_b(m, 73); cg_b(m, 193); cg_b(m, 224); cg_b(m, 16);   // shl r8, 16
+    cg_b(m, 73); cg_b(m, 193); cg_b(m, 232); cg_b(m, 16);   // shr r8, 16 (r8 = header)
+    cg_b(m, 73); cg_b(m, 131); cg_b(m, 56); cg_b(m, 1);     // cmp qword [r8], 1
     cg_jcc(m, 133, not_freed);                              // jne
     verdict op == 0:
         cg_die_text(m, tx_lit(m, "runtime error: con trỏ dùng sau khi giải phóng (use after free)"));
@@ -3920,15 +3923,26 @@ Omniversal_Providence invoke cg_emit_bounds_fail(m: spatial_link_core_to origin_
     ;
     verdict op != 0:
         cg_b(m, 72); cg_b(m, 137); cg_b(m, 200);            // mov rax, rcx (chỉ số)
-        cg_b(m, 72); cg_b(m, 139); cg_b(m, 74); cg_b(m, 8); // mov rcx, [rdx+8] (hi)
-        cg_b(m, 72); cg_b(m, 43); cg_b(m, 10);              // sub rcx, [rdx] (lo)
+        cg_b(m, 73); cg_b(m, 139); cg_b(m, 72); cg_b(m, 8); // mov rcx, [r8+8] (hi)
+        cg_b(m, 73); cg_b(m, 43); cg_b(m, 8);               // sub rcx, [r8] (lo)
         cg_b(m, 72); cg_b(m, 193); cg_b(m, 233); cg_b(m, 2);// shr rcx, 2 (độ dài theo phần tử i32)
         cg_die_index(m, tx_cat(m, tx_lit(m, "runtime error: "), tx_cat(m, op, tx_lit(m, " index "))), tx_lit(m, " out of bounds for heap block of length "));
     ;
 ;
 
 // Kiểm tra truy cập i32 qua con trỏ: rax = địa chỉ, rdx = mô tả {lo, hi}, op = tên thao tác hoặc 0 (C++: check_access).
+// Con trỏ dùng sau khi header đã cấp lại cho khối khác (gen khác): báo use after free (C++: emit_uaf_die).
+Omniversal_Providence invoke cg_emit_uaf(m: spatial_link_core_to origin_integer32, op: origin_integer32):
+    verdict op == 0:
+        cg_die_text(m, tx_lit(m, "runtime error: con trỏ dùng sau khi giải phóng (use after free)"));
+    ;
+    verdict op != 0:
+        cg_die_text(m, tx_cat(m, tx_lit(m, "runtime error: "), tx_cat(m, op, tx_lit(m, ": use after free of heap block"))));
+    ;
+;
+
 Omniversal_Providence invoke cg_check_access(m: spatial_link_core_to origin_integer32, op: origin_integer32):
+    establish origin_integer32 gen_ok = cg_new_label(m);
     establish origin_integer32 ok1 = cg_new_label(m);
     establish origin_integer32 ok2 = cg_new_label(m);
     establish origin_integer32 ok3 = cg_new_label(m);
@@ -3936,13 +3950,23 @@ Omniversal_Providence invoke cg_check_access(m: spatial_link_core_to origin_inte
     cg_jcc(m, 133, ok1);                                    // jne
     cg_die_with(m, "runtime error: con trỏ null được dùng để đọc/ghi");
     cg_bind(m, ok1);
-    cg_b(m, 76); cg_b(m, 139); cg_b(m, 2);                  // mov r8, [rdx]   (lo)
-    cg_b(m, 76); cg_b(m, 57); cg_b(m, 192);                 // cmp rax, r8
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 208);                // mov r8, rdx
+    cg_b(m, 73); cg_b(m, 193); cg_b(m, 224); cg_b(m, 16);   // shl r8, 16
+    cg_b(m, 73); cg_b(m, 193); cg_b(m, 232); cg_b(m, 16);   // shr r8, 16 (r8 = header)
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 209);                // mov r9, rdx
+    cg_b(m, 73); cg_b(m, 193); cg_b(m, 233); cg_b(m, 48);   // shr r9, 48 (gen; 0 = mô tả tĩnh)
+    cg_b(m, 77); cg_b(m, 133); cg_b(m, 201);                // test r9, r9
+    cg_jcc(m, 132, gen_ok);                                 // jz: không kiểm gen
+    cg_b(m, 77); cg_b(m, 59); cg_b(m, 72); cg_b(m, 24);     // cmp r9, [r8+24] (gen)
+    cg_jcc(m, 132, gen_ok);                                 // je: đúng thế hệ
+    cg_emit_uaf(m, op);                                     // header đã cấp lại cho khối khác
+    cg_bind(m, gen_ok);
+    cg_b(m, 73); cg_b(m, 59); cg_b(m, 0);                   // cmp rax, [r8]        (lo)
     cg_jcc(m, 131, ok2);                                    // jae: addr >= lo
     cg_emit_bounds_fail(m, op);
     cg_bind(m, ok2);
-    cg_b(m, 76); cg_b(m, 141); cg_b(m, 64); cg_b(m, 4);     // lea r8, [rax+4]
-    cg_b(m, 76); cg_b(m, 59); cg_b(m, 66); cg_b(m, 8);      // cmp r8, [rdx+8] (hi)
+    cg_b(m, 76); cg_b(m, 141); cg_b(m, 72); cg_b(m, 4);     // lea r9, [rax+4]
+    cg_b(m, 77); cg_b(m, 59); cg_b(m, 72); cg_b(m, 8);      // cmp r9, [r8+8] (hi)
     cg_jcc(m, 134, ok3);                                    // jbe: addr+4 <= hi
     cg_emit_bounds_fail(m, op);
     cg_bind(m, ok3);
@@ -4162,8 +4186,11 @@ Omniversal_Providence invoke cg_heap_call(m: spatial_link_core_to origin_integer
         verdict ts != T_HEAP:
             cg_fail(m, "spatial_measure cần heap");
         ;
-        cg_b(m, 72); cg_b(m, 139); cg_b(m, 66); cg_b(m, 8);   // mov rax, [rdx+8]
-        cg_b(m, 72); cg_b(m, 43); cg_b(m, 2);                 // sub rax, [rdx]
+        cg_b(m, 73); cg_b(m, 137); cg_b(m, 208);              // mov r8, rdx
+        cg_b(m, 73); cg_b(m, 193); cg_b(m, 224); cg_b(m, 16); // shl r8, 16
+        cg_b(m, 73); cg_b(m, 193); cg_b(m, 232); cg_b(m, 16); // shr r8, 16 (r8 = header)
+        cg_b(m, 73); cg_b(m, 139); cg_b(m, 64); cg_b(m, 8);   // mov rax, [r8+8]
+        cg_b(m, 73); cg_b(m, 43); cg_b(m, 0);                 // sub rax, [r8]
         cg_b(m, 72); cg_b(m, 193); cg_b(m, 232); cg_b(m, 2);  // shr rax, 2
         cg_call_t = T_I32;
         deliverance 1;
@@ -4488,8 +4515,11 @@ Omniversal_Providence invoke cg_io_call(m: spatial_link_core_to origin_integer32
             cg_fail(m, "revelation<->inscribe_heap cần heap ở đối số 2");
         ;
         cg_b(m, 72); cg_b(m, 137); cg_b(m, 198);            // mov rsi, rax (base)
-        cg_b(m, 72); cg_b(m, 139); cg_b(m, 66); cg_b(m, 8); // mov rax, [rdx+8] (hi)
-        cg_b(m, 72); cg_b(m, 43); cg_b(m, 2);               // sub rax, [rdx] (lo)
+        cg_b(m, 73); cg_b(m, 137); cg_b(m, 208);            // mov r8, rdx
+        cg_b(m, 73); cg_b(m, 193); cg_b(m, 224); cg_b(m, 16); // shl r8, 16
+        cg_b(m, 73); cg_b(m, 193); cg_b(m, 232); cg_b(m, 16); // shr r8, 16 (r8 = header)
+        cg_b(m, 73); cg_b(m, 139); cg_b(m, 64); cg_b(m, 8); // mov rax, [r8+8] (hi)
+        cg_b(m, 73); cg_b(m, 43); cg_b(m, 0);               // sub rax, [r8] (lo)
         cg_b(m, 72); cg_b(m, 193); cg_b(m, 232); cg_b(m, 2); // shr rax, 2
         cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);            // mov rcx, rax (số phần tử)
         cg_call(m, L_pack);                                 // rax = buf byte, rdx = 1 nếu mọi phần tử 0..255
@@ -4538,8 +4568,11 @@ Omniversal_Providence invoke cg_io_call(m: spatial_link_core_to origin_integer32
             cg_fail(m, "revelation<->inscribe_executable cần heap ở đối số 2");
         ;
         cg_b(m, 72); cg_b(m, 137); cg_b(m, 198);            // mov rsi, rax (base)
-        cg_b(m, 72); cg_b(m, 139); cg_b(m, 66); cg_b(m, 8); // mov rax, [rdx+8] (hi)
-        cg_b(m, 72); cg_b(m, 43); cg_b(m, 2);               // sub rax, [rdx] (lo)
+        cg_b(m, 73); cg_b(m, 137); cg_b(m, 208);            // mov r8, rdx
+        cg_b(m, 73); cg_b(m, 193); cg_b(m, 224); cg_b(m, 16); // shl r8, 16
+        cg_b(m, 73); cg_b(m, 193); cg_b(m, 232); cg_b(m, 16); // shr r8, 16 (r8 = header)
+        cg_b(m, 73); cg_b(m, 139); cg_b(m, 64); cg_b(m, 8); // mov rax, [r8+8] (hi)
+        cg_b(m, 73); cg_b(m, 43); cg_b(m, 0);               // sub rax, [r8] (lo)
         cg_b(m, 72); cg_b(m, 193); cg_b(m, 232); cg_b(m, 2); // shr rax, 2
         cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);            // mov rcx, rax (số phần tử)
         cg_call(m, L_pack);                                 // rax = buf byte, rdx = 1 nếu mọi phần tử 0..255

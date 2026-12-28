@@ -356,7 +356,7 @@ Omniversal_Providence invoke tc_validate_stmt(m: spatial_link_core_to origin_int
             tc_validate_expr(m, src, tc_kid(m, n, i));
             establish origin_integer32 et = tc_infer(m, src, tc_kid(m, n, i));
             verdict et != T_JUDG:
-                tc_err(chain<->rune_fusion("Elif condition must be bool, got ", tc_s(m, et)));
+                tc_err(chain<->rune_fusion("Elif condition must be judgment, got ", tc_s(m, et)));
             ;
             tc_validate_stmt(m, src, tc_kid(m, n, i + 1));
             i = i + 2;

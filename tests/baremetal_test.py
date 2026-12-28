@@ -27,6 +27,8 @@ MAX_INSN = 200_000_000
 # Builtin cần hệ điều hành: phải bị từ chối khi nhắm baremetal-x64.
 OS_ONLY_TESTS = ["heap_inscribe", "../positive/test_argv_bytes", "../positive/test_io_stdlib"]
 OS_ONLY_STEMS = {"heap_inscribe"}  # nằm trong tests/native nhưng cần hệ điều hành
+# Ca nặng chỉ chạy native (Linux, Windows CI thật): 40 triệu vòng vượt MAX_INSN khi mô phỏng.
+EMU_SKIP_STEMS = {"heap_header_reuse_40m"}
 
 
 def emulate(elf_path, stdin: bytes):
@@ -112,7 +114,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         for src in sorted(NATIVE_DIR.glob("*.veldanava")):
             exp_path = src.with_suffix(".expected")
-            if not exp_path.exists() or src.stem in OS_ONLY_STEMS:
+            if not exp_path.exists() or src.stem in OS_ONLY_STEMS or src.stem in EMU_SKIP_STEMS:
                 continue
             elf = Path(tmp) / (src.stem + ".elf")
             p = subprocess.run([veldanc, str(src), "--native", "--target", "baremetal-x64", "-o", str(elf)],
