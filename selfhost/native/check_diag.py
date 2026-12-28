@@ -54,7 +54,7 @@ def main() -> int:
             files += sorted((ROOT / d).glob("*.veldanava")) if (ROOT / d).is_dir() else []
     # Khoảng trống có chủ đích (cùng danh sách với check_gen.py, errcmp.py): số thực chưa có trong bộ sinh tự chủ.
     KNOWN_GAPS = {"float_basic", "float_single", "float_assign_type", "float_lit_range", "float_mix_type",
-                  "float_modulo", "float_return_type"}
+                  "float_modulo", "float_return_type", "float_print", "runtime_float_range"}
     files = [f for f in files if f.stem not in KNOWN_GAPS]
     stats = {}   # nhóm -> [số tệp có nhóm, số tệp khớp]
     rc_bad = []

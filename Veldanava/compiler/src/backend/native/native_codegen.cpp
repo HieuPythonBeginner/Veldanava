@@ -276,7 +276,10 @@ bool is_heap(const std::string& t) { return t == "heap"; }
 bool is_str(const std::string& t) { return t == "inscription"; }
 // Số thực: astral_float32 (bit f32 ở 32 bit thấp của rax) và astral_float64 (bit f64).
 bool is_flt(const std::string& t) { return t == "astral_float32" || t == "astral_float64"; }
+// Literal số thực, kể cả dạng có dấu trừ (-2.5): dấu được giữ khi nạp thành bit f32.
 bool is_float_lit(const ast::Node* n) {
+    if (n && n->kind == ast::NodeKind::UnaryExpr && static_cast<const ast::UnaryExprNode*>(n)->op == ast::UnaryOp::Neg)
+        n = static_cast<const ast::UnaryExprNode*>(n)->operand.get();
     return n && n->kind == ast::NodeKind::Literal && static_cast<const ast::LiteralNode*>(n)->kind == ast::LiteralKind::Float;
 }
 bool is_pair(const std::string& t) { return is_ptr(t) || is_opt(t) || is_heap(t) || is_str(t); }
@@ -2605,8 +2608,14 @@ private:
     }
     // reg 0 = eax, 1 = ecx: mov reg32, bit f32 của literal.
     void emit_f32_lit(ast::Node* n, int reg) {
+        bool neg = false;
+        if (n->kind == ast::NodeKind::UnaryExpr) {
+            neg = true;
+            n = static_cast<ast::UnaryExprNode*>(n)->operand.get();
+        }
         auto* lit = static_cast<ast::LiteralNode*>(n);
         float f = std::strtof(lit->value.c_str(), nullptr);
+        if (neg) f = -f;
         if (std::isinf(f)) fail(n, "literal '" + lit->value + "' vượt quá dải astral_float32");
         std::uint32_t bits = 0;
         std::memcpy(&bits, &f, 4);
@@ -3813,9 +3822,113 @@ private:
             sys_insn(Sys::Write);              // syscall
             return;
         }
+        if (is_flt(t)) {
+            print_float(t);
+            return;
+        }
         if (!is_scalar(t) && !is_ptr(t)) fail(arg, "revelation() không hỗ trợ kiểu '" + t + "' khi biên dịch native");
         if (is_u32(t)) zext_eax();  // in như số không dấu (giá trị đã 0..2^32-1)
         a_.call(is_u64(t) ? L_print_uint_ : L_print_int_);
+    }
+
+    // In số thực (revelation/akashic_record): cố định 6 chữ số thập phân, làm tròn nửa ra xa 0.
+    // Phần nguyên P = trunc(|x|) (chính xác); phần lẻ |x| - P là phép trừ chính xác, nhân 10^6 rồi làm tròn.
+    // Bit dấu và P == F == 0: không in dấu (-0.0 và -1e-9 đều in 0.000000). nan, inf, -inf in đúng chữ.
+    // |x| >= 2^63 báo lỗi lúc chạy (không vừa phần nguyên 64 bit), không in sai âm thầm.
+    // rax = bit pattern của t (f32 ở 32 bit thấp).
+    void print_float(const std::string& t) {
+        auto dbits = [](double d) {
+            std::uint64_t b = 0;
+            std::memcpy(&b, &d, 8);
+            return static_cast<std::int64_t>(b);
+        };
+        auto write_data = [&](const std::string& s) {  // ghi hằng chuỗi ra stdout
+            a_.lea_rsi_data(a_.data_string(s));
+            bytes({0xBA}); a_.imm32(static_cast<std::int32_t>(s.size()));  // mov edx, len
+            bytes({0xBF}); a_.imm32(1);                                    // mov edi, 1
+            sys_nr(Sys::Write);
+            sys_insn(Sys::Write);
+        };
+        auto write_regs = [&]() {  // rax = địa chỉ, rdx = độ dài
+            bytes({0x48, 0x89, 0xC6});              // mov rsi, rax
+            bytes({0xBF, 0x01, 0x00, 0x00, 0x00});  // mov edi, 1
+            sys_nr(Sys::Write);
+            sys_insn(Sys::Write);
+        };
+        const int L_nan = a_.new_label(), L_inf = a_.new_label(), L_pinf = a_.new_label();
+        const int L_nomin = a_.new_label(), L_ok = a_.new_label(), L_end = a_.new_label();
+        const int L_nocarry = a_.new_label();
+        if (t == "astral_float32") {
+            bytes({0x66, 0x0F, 0x6E, 0xC0});        // movd xmm0, eax
+            bytes({0xF3, 0x0F, 0x5A, 0xC0});        // cvtss2sd xmm0, xmm0
+            bytes({0x66, 0x48, 0x0F, 0x7E, 0xC0});  // movq rax, xmm0
+        }
+        bytes({0x49, 0x89, 0xC0});              // mov r8, rax
+        bytes({0x49, 0xC1, 0xE8, 0x3F});        // shr r8, 63  (r8 = bit dấu)
+        bytes({0x48, 0x89, 0xC1});              // mov rcx, rax
+        bytes({0x48, 0x0F, 0xBA, 0xF1, 0x3F});  // btr rcx, 63 (rcx = |x|)
+        bytes({0x48, 0xBA}); a_.imm64(static_cast<std::int64_t>(0x7FF0000000000000ULL));  // movabs rdx, +inf
+        bytes({0x48, 0x39, 0xD1});              // cmp rcx, rdx
+        a_.jcc(0x87, L_nan);                    // ja: |x| > inf (NaN)
+        a_.jcc(0x84, L_inf);                    // je: |x| == inf
+        bytes({0x48, 0xBA}); a_.imm64(dbits(9223372036854775808.0));  // 2^63
+        bytes({0x48, 0x39, 0xD1});              // cmp rcx, rdx
+        a_.jcc(0x82, L_ok);                     // jb: |x| < 2^63
+        die_with("runtime error: số thực ngoài dải khi in (|x| >= 2^63)");
+        a_.bind(L_ok);
+        // P = trunc(|x|) (rax); phần lẻ = |x| - P (xmm0), trong [0, 1)
+        bytes({0x66, 0x48, 0x0F, 0x6E, 0xC1});  // movq xmm0, rcx
+        bytes({0xF2, 0x48, 0x0F, 0x2C, 0xC0});  // cvttsd2si rax, xmm0
+        bytes({0xF2, 0x48, 0x0F, 0x2A, 0xC8});  // cvtsi2sd xmm1, rax
+        bytes({0xF2, 0x0F, 0x5C, 0xC1});        // subsd xmm0, xmm1
+        // F = trunc(phần lẻ * 10^6 + 0.5) (rcx), trong [0, 10^6]
+        bytes({0x48, 0xBA}); a_.imm64(dbits(1e6));
+        bytes({0x66, 0x48, 0x0F, 0x6E, 0xCA});  // movq xmm1, rdx
+        bytes({0xF2, 0x0F, 0x59, 0xC1});        // mulsd xmm0, xmm1
+        bytes({0x48, 0xBA}); a_.imm64(dbits(0.5));
+        bytes({0x66, 0x48, 0x0F, 0x6E, 0xCA});  // movq xmm1, rdx
+        bytes({0xF2, 0x0F, 0x58, 0xC1});        // addsd xmm0, xmm1
+        bytes({0xF2, 0x48, 0x0F, 0x2C, 0xC8});  // cvttsd2si rcx, xmm0
+        // F == 10^6: nhớ vào P
+        bytes({0x48, 0x81, 0xF9}); a_.imm32(1000000);  // cmp rcx, 10^6
+        a_.jcc(0x85, L_nocarry);                       // jne
+        bytes({0x31, 0xC9});                           // xor ecx, ecx
+        bytes({0x48, 0xFF, 0xC0});                     // inc rax
+        a_.bind(L_nocarry);
+        // in dấu khi bit dấu = 1 và (P, F) khác 0: r8 &= ((P | F) != 0)
+        bytes({0x48, 0x89, 0xC2});              // mov rdx, rax
+        bytes({0x48, 0x09, 0xCA});              // or rdx, rcx
+        bytes({0x0F, 0x95, 0xC2});              // setnz dl
+        bytes({0x48, 0x0F, 0xB6, 0xD2});        // movzx rdx, dl
+        bytes({0x49, 0x21, 0xD0});              // and r8, rdx
+        bytes({0x51});                          // push rcx (F)
+        bytes({0x50});                          // push rax (P)
+        bytes({0x4D, 0x85, 0xC0});              // test r8, r8
+        a_.jcc(0x84, L_nomin);
+        write_data("-");
+        a_.bind(L_nomin);
+        bytes({0x58});                          // pop rax (P)
+        a_.call(L_int_to_str_);                 // rax = địa chỉ, rdx = độ dài
+        write_regs();
+        write_data(".");
+        bytes({0x58});                          // pop rax (F)
+        bytes({0x48, 0x05}); a_.imm32(1000000); // add rax, 10^6: 7 chữ số, bỏ chữ số đầu
+        a_.call(L_int_to_str_);
+        bytes({0x48, 0xFF, 0xC0});              // inc rax
+        bytes({0x48, 0xFF, 0xCA});              // dec rdx
+        write_regs();
+        a_.jmp(L_end);
+        a_.bind(L_nan);
+        write_data("nan");
+        a_.jmp(L_end);
+        a_.bind(L_inf);
+        bytes({0x4D, 0x85, 0xC0});              // test r8, r8
+        a_.jcc(0x84, L_pinf);
+        write_data("-inf");
+        a_.jmp(L_end);
+        a_.bind(L_pinf);
+        write_data("inf");
+        a_.bind(L_end);
     }
 
     // Đẩy một mảng làm đối số: con trỏ tới phần tử, rồi độ dài.
