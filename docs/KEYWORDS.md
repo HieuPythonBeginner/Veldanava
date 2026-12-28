@@ -580,8 +580,8 @@ Thông báo của `Initialize_Heaven` ghi "dragonoid values preserved". Vì chư
 | `origin_integer64` | số nguyên 64 bit có dấu | `origin_integer64 big = 5000000000;` |
 | `origin_unsigned32` | số nguyên 32 bit không dấu | `origin_unsigned32 u = 7;` |
 | `origin_unsigned64` | số nguyên 64 bit không dấu | `origin_unsigned64 u = 7;` |
-| `astral_float32` | số thực 32 bit | khai báo kiểu số thực |
-| `astral_float64` | số thực 64 bit | khai báo kiểu số thực (FFI không hỗ trợ) |
+| `astral_float32` | số thực 32 bit | khai báo kiểu số thực; native: `+ - * /`, so sánh, phủ định; chưa in được bằng `revelation` |
+| `astral_float64` | số thực 64 bit | khai báo kiểu số thực (mặc định của literal như `1.5`); FFI không hỗ trợ |
 | `judgment` | đúng/sai | `judgment ok = veracious;` |
 | `veracious` | giá trị đúng (kiểu `judgment`) | |
 | `fallacious` | giá trị sai (kiểu `judgment`) | |

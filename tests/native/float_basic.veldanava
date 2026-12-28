@@ -1,0 +1,53 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    deliverance;
+    establish;
+    invoke;
+    endure;
+    verdict;
+;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    amplification;
+    separation;
+    fragmentation;
+    Sanc_invoke half();
+    Sanc_invoke pick();
+    establish;
+;
+
+Omniversal_Providence invoke half(x: astral_float64) -> astral_float64:
+    deliverance x * 0.5;
+;
+
+Omniversal_Providence invoke pick(f: astral_float32) -> astral_float32:
+    deliverance f + 0.25;
+;
+
+Omniversal_Providence invoke main():
+    establish astral_float64 x = 1.5;
+    establish astral_float64 y = half(x + 2.5);
+    revelation(y == 2.0);
+    establish astral_float64 z = -y;
+    revelation(z < 0.0);
+    revelation(z >= -2.0);
+    revelation(y != z);
+    establish astral_float64 nan = 0.0;
+    nan = nan / nan;
+    revelation(nan == nan);
+    revelation(nan != nan);
+    revelation(nan < 1.0);
+    establish astral_float32 f = 0.1;
+    establish astral_float32 g = f * 10.0;
+    revelation(g == 1.0);
+    revelation(f < 0.1);
+    f = pick(f);
+    revelation(f > 0.3);
+    revelation(-f < 0.0);
+;

@@ -3,8 +3,10 @@
 #include "vel/native/x64_pe.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <initializer_list>
 #include <map>
@@ -272,6 +274,11 @@ bool is_opt(const std::string& t) { return starts_with(t, "uncertainty<") || sta
 bool is_heap(const std::string& t) { return t == "heap"; }
 // inscription: chuỗi là cặp (rax = địa chỉ, rdx = độ dài byte).
 bool is_str(const std::string& t) { return t == "inscription"; }
+// Số thực: astral_float32 (bit f32 ở 32 bit thấp của rax) và astral_float64 (bit f64).
+bool is_flt(const std::string& t) { return t == "astral_float32" || t == "astral_float64"; }
+bool is_float_lit(const ast::Node* n) {
+    return n && n->kind == ast::NodeKind::Literal && static_cast<const ast::LiteralNode*>(n)->kind == ast::LiteralKind::Float;
+}
 bool is_pair(const std::string& t) { return is_ptr(t) || is_opt(t) || is_heap(t) || is_str(t); }
 bool is_arr64(const std::string& t) { return t == "array[origin_integer64]"; }
 bool is_arr(const std::string& t) { return t == "array[origin_integer32]" || is_arr64(t); }
@@ -919,18 +926,20 @@ private:
     void check_type(const ast::Node* n, const std::string& t) {
         if (is_cls(t)) return;
         if (t == "origin_integer32" || t == "origin_integer64" || t == "judgment" || t == "rune" || t == "origin_unsigned32" || t == "origin_unsigned64" || t == "spatial_link_core_to origin_integer32") return;
+        if (is_flt(t)) return;
         if (is_heap(t) || is_str(t)) return;
         if (is_opt(t)) {  // Option/Result chỉ mang payload nguyên
             bool ok = true;
             for (const auto& a : type_args_of(t)) ok = ok && is_int(a);
             if (ok && (starts_with(t, "uncertainty<") ? type_args_of(t).size() == 1 : type_args_of(t).size() == 2)) return;
         }
-        fail(n, "kiểu '" + t + "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, origin_integer64, judgment, spatial_link_core_to origin_integer32)");
+        fail(n, "kiểu '" + t + "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, origin_integer64, origin_unsigned32, origin_unsigned64, astral_float32, astral_float64, judgment, spatial_link_core_to origin_integer32)");
     }
 
     // i32 → i64 là mở rộng không mất dữ liệu (kể cả hằng số). i64 → i32 bị từ chối.
     bool assignable(const std::string& to, const std::string& from) {
         if (to == from) return true;
+        if (is_flt(to) || is_flt(from)) return false;  // số thực không tự đổi kiểu (literal: conv_lit)
         if (is_opt(to) || is_opt(from)) return opt_match(to, from);
         // u64 chỉ gán cho u64 (không tràn xuống i32/i64 hay u32 một cách ngầm).
         if (from == "origin_unsigned64") return to == "origin_unsigned64";
@@ -1408,7 +1417,7 @@ private:
                 continue;
             }
             std::string t = expr(c->args[i].get());
-            if (!assignable(pt, t)) fail(c, "đối số " + std::to_string(i + 2) + " của '" + key + "' cần '" + pt + "', nhận '" + t + "'");
+            if (!conv_lit(c->args[i].get(), pt, t) && !assignable(pt, t)) fail(c, "đối số " + std::to_string(i + 2) + " của '" + key + "' cần '" + pt + "', nhận '" + t + "'");
             push_val(t);
             slots += is_pair(pt) ? 2 : 1;
         }
@@ -1542,7 +1551,9 @@ private:
                     if (is_ptr(cur_ret_) && stack_depth(r->value.get()) >= 0) {
                         fail(n, "không được trả về con trỏ tới biến cục bộ hoặc phần tử mảng cục bộ");
                     }
-                    expr(r->value.get());
+                    std::string rt = expr(r->value.get());
+                    if ((is_flt(cur_ret_) || is_flt(rt)) && !conv_lit(r->value.get(), cur_ret_, rt) && cur_ret_ != rt)
+                        fail(n, "trả về '" + rt + "' từ hàm kiểu '" + cur_ret_ + "'");
                 } else {
                     bytes({0x31, 0xC0});
                     bytes({0x31, 0xD2});
@@ -2314,7 +2325,7 @@ private:
             if (it == "nihility") fail(n, "không thể gán kết quả của hàm không trả về");
             if (t.empty()) {
                 t = it;
-            } else if (!assignable(norm_type(t), it)) {
+            } else if (!conv_lit(init, norm_type(t), it) && !assignable(norm_type(t), it)) {
                 std::string hint = (it == "origin_integer64" && norm_type(t) == "origin_integer32") ? " (giá trị ngoài phạm vi origin_integer32)" : "";
                 fail(n, "không gán được kiểu " + it + " cho '" + name + "' kiểu " + t + hint);
             }
@@ -2404,6 +2415,14 @@ private:
                     a_.imm32(static_cast<std::int32_t>(lit->value.size()));
                     return "inscription";
                 }
+                if (lit->kind == ast::LiteralKind::Float) {
+                    double d = std::strtod(lit->value.c_str(), nullptr);
+                    if (std::isinf(d)) fail(n, "literal '" + lit->value + "' vượt quá dải astral_float64");
+                    std::uint64_t bits = 0;
+                    std::memcpy(&bits, &d, 8);
+                    mov_rax_imm(static_cast<long long>(bits));  // literal mặc định là astral_float64
+                    return std::string("astral_float64");
+                }
                 fail(n, "biểu thức literal này chưa được hỗ trợ khi biên dịch native");
             }
             case ast::NodeKind::FormatString:
@@ -2461,6 +2480,11 @@ private:
                     return "origin_integer32";
                 }
                 std::string t = expr(operand);
+                if (is_flt(t)) {  // lật bit dấu
+                    if (t == "astral_float64") bytes({0x48, 0x0F, 0xBA, 0xF8, 0x3F});  // btc rax, 63
+                    else bytes({0x0F, 0xBA, 0xF8, 0x1F});                              // btc eax, 31
+                    return t;
+                }
                 if (!is_int(t)) fail(n, "toán tử '-' cần số nguyên");
                 bytes({0x48, 0xF7, 0xD8});  // neg rax
                 if (t == "origin_integer32") movsxd_eax();
@@ -2571,9 +2595,91 @@ private:
         return arith(b, op, lt, rt);
     }
 
+    // ------------------------------------------------------- số thực ----
+    // Literal số thực không có kiểu cố định (mặc định astral_float64). Khi đích là astral_float32,
+    // nạp lại đúng bit f32 của chuỗi (strtof, không làm tròn hai lần). Trả về true nếu đã nạp.
+    bool conv_lit(ast::Node* n, const std::string& to, const std::string& from) {
+        if (to != "astral_float32" || from != "astral_float64" || !is_float_lit(n)) return false;
+        emit_f32_lit(n, 0);
+        return true;
+    }
+    // reg 0 = eax, 1 = ecx: mov reg32, bit f32 của literal.
+    void emit_f32_lit(ast::Node* n, int reg) {
+        auto* lit = static_cast<ast::LiteralNode*>(n);
+        float f = std::strtof(lit->value.c_str(), nullptr);
+        if (std::isinf(f)) fail(n, "literal '" + lit->value + "' vượt quá dải astral_float32");
+        std::uint32_t bits = 0;
+        std::memcpy(&bits, &f, 4);
+        bytes({static_cast<std::uint8_t>(reg == 0 ? 0xB8 : 0xB9)});  // mov eax/ecx, imm32
+        a_.imm32(static_cast<std::int32_t>(bits));
+    }
+    // rax = vế trái, rcx = vế phải (bit pattern). Số học: + - * /. So sánh cho kết quả judgment.
+    // Hai vế phải cùng kiểu; literal bên còn lại nhận kiểu của vế kia. So sánh với NaN luôn sai, trừ !=.
+    std::string float_arith(ast::Node* n, ast::BinaryOp op, const std::string& lt_in, const std::string& rt_in) {
+        using Op = ast::BinaryOp;
+        std::string lt = lt_in, rt = rt_in;
+        auto* bn = (n && n->kind == ast::NodeKind::BinaryExpr) ? static_cast<ast::BinaryExprNode*>(n) : nullptr;
+        if (lt != rt) {
+            if (bn && lt == "astral_float64" && rt == "astral_float32" && is_float_lit(bn->left.get())) {
+                emit_f32_lit(bn->left.get(), 0);
+                lt = rt;
+            } else if (bn && lt == "astral_float32" && rt == "astral_float64" && is_float_lit(bn->right.get())) {
+                emit_f32_lit(bn->right.get(), 1);
+                rt = lt;
+            } else {
+                fail(n, "toán hạng số thực phải cùng kiểu, nhận '" + lt + "' và '" + rt + "'");
+            }
+        }
+        const bool f32 = lt == "astral_float32";
+        // xmm0 = rax, xmm1 = rcx
+        if (f32) bytes({0x66, 0x0F, 0x6E, 0xC0, 0x66, 0x0F, 0x6E, 0xC9});                  // movd xmm0, eax; movd xmm1, ecx
+        else bytes({0x66, 0x48, 0x0F, 0x6E, 0xC0, 0x66, 0x48, 0x0F, 0x6E, 0xC9});          // movq xmm0, rax; movq xmm1, rcx
+        // ucomi: swap = so sánh xmm1 với xmm0, để Lt/Le dùng seta/setae cùng chiều với Gt/Ge.
+        auto ucomi = [&](bool swap) {
+            std::uint8_t modrm = swap ? 0xC8 : 0xC1;
+            if (f32) bytes({0x0F, 0x2E, modrm});
+            else bytes({0x66, 0x0F, 0x2E, modrm});
+        };
+        switch (op) {
+            case Op::Add: case Op::Sub: case Op::Mul: case Op::Div: {
+                std::uint8_t opc = op == Op::Add ? 0x58 : op == Op::Sub ? 0x5C : op == Op::Mul ? 0x59 : 0x5E;
+                if (f32) bytes({0xF3, 0x0F, opc, 0xC1});  // addss/subss/mulss/divss xmm0, xmm1
+                else bytes({0xF2, 0x0F, opc, 0xC1});      // addsd/subsd/mulsd/divsd xmm0, xmm1
+                if (f32) bytes({0x66, 0x0F, 0x7E, 0xC0});    // movd eax, xmm0
+                else bytes({0x66, 0x48, 0x0F, 0x7E, 0xC0});  // movq rax, xmm0
+                return lt;
+            }
+            case Op::Lt: case Op::Le:
+                ucomi(true);
+                bytes({0x0F, static_cast<std::uint8_t>(op == Op::Lt ? 0x97 : 0x93), 0xC0});  // seta/setae al
+                break;
+            case Op::Gt: case Op::Ge:
+                ucomi(false);
+                bytes({0x0F, static_cast<std::uint8_t>(op == Op::Gt ? 0x97 : 0x93), 0xC0});
+                break;
+            case Op::Eq:
+                ucomi(false);
+                bytes({0x0F, 0x94, 0xC0});  // sete al
+                bytes({0x0F, 0x9B, 0xC1});  // setnp cl (NaN: ZF=1 nhưng PF=1)
+                bytes({0x20, 0xC8});        // and al, cl
+                break;
+            case Op::Ne:
+                ucomi(false);
+                bytes({0x0F, 0x95, 0xC0});  // setne al
+                bytes({0x0F, 0x9A, 0xC1});  // setp cl
+                bytes({0x08, 0xC8});        // or al, cl
+                break;
+            default:
+                fail(n, "toán tử này chưa hỗ trợ cho số thực khi biên dịch native (chỉ + - * / và so sánh)");
+        }
+        bytes({0x0F, 0xB6, 0xC0});  // movzx eax, al
+        return "judgment";
+    }
+
     // rax = lhs, rcx = rhs. Kết quả vào rax.
     std::string arith(ast::Node* n, ast::BinaryOp op, const std::string& lt_in, const std::string& rt_in) {
         using Op = ast::BinaryOp;
+        if (is_flt(lt_in) || is_flt(rt_in)) return float_arith(n, op, lt_in, rt_in);
         std::string lt = lt_in, rt = rt_in;
         // Literal (kiểu i64 vì lớn hơn i32) đặt cạnh biến u32 thì nhận kiểu u32, như VM.
         if (n && n->kind == ast::NodeKind::BinaryExpr) {
@@ -2787,7 +2893,7 @@ private:
             std::string rt = expr(b->right.get());
             check_u32_lit(b->right.get(), lt);
             if (lt == "origin_integer32" && is_u32(rt)) movsxd_eax();  // u32 → i32
-            if (!assignable(lt, rt)) {
+            if (!conv_lit(b->right.get(), lt, rt) && !assignable(lt, rt)) {
                 std::string hint = (rt == "origin_integer64" && lt == "origin_integer32") ? " (giá trị ngoài phạm vi origin_integer32)" : "";
                 fail(b, "không gán được kiểu " + rt + " cho '" + id->name + "' kiểu " + lt + hint);
             }
@@ -3068,7 +3174,7 @@ private:
             }
             check_u32_lit(c->args[i].get(), pt);
             std::string t = expr(c->args[i].get());
-            if (!assignable(pt, t)) fail(c, "đối số " + std::to_string(i + 1) + " của '" + callee + "' cần '" + pt + "', nhận '" + t + "'");
+            if (!conv_lit(c->args[i].get(), pt, t) && !assignable(pt, t)) fail(c, "đối số " + std::to_string(i + 1) + " của '" + callee + "' cần '" + pt + "', nhận '" + t + "'");
             push_val(t);
         }
         if (norm_type(f.ret) == "array[origin_integer32]" && array_ret_len(callee, c) > 0) {

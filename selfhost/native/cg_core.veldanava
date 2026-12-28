@@ -886,7 +886,7 @@ Omniversal_Providence invoke cg_check_type(m: spatial_link_core_to origin_intege
         ok = 1;
     ;
     verdict ok == 0:
-        cg_fail(m, chain<->rune_fusion("kiểu '", chain<->rune_fusion(tc_s(m, t), "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, origin_integer64, judgment, spatial_link_core_to origin_integer32)")));
+        cg_fail(m, chain<->rune_fusion("kiểu '", chain<->rune_fusion(tc_s(m, t), "' chưa được hỗ trợ khi biên dịch native (chỉ origin_integer32, origin_integer64, origin_unsigned32, origin_unsigned64, astral_float32, astral_float64, judgment, spatial_link_core_to origin_integer32)")));
     ;
 ;
 
