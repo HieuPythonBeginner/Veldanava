@@ -1073,6 +1073,8 @@ Omniversal_Providence invoke main():
 
 FFI chỉ hỗ trợ các kiểu: `origin_integer32`, `origin_integer64`, `origin_unsigned32`, `origin_unsigned64`, `judgment`. Dùng kiểu khác sẽ báo lỗi `foreign '…': parameter '…' has type …; FFI supports only …`.
 
+Trên Windows x64, `foreign` chỉ dùng được cho hàm trong bảng nội bộ: `abs`, `labs`, `llabs`, `putchar`, `rand`, `srand`, `fflush`, `getpid` (là `_getpid` trong ucrtbase.dll), `htonl` (ws2_32.dll). Hàm khác báo `foreign '…' chưa có trong bảng FFI của Windows`. Khai báo DLL trong cú pháp `foreign` chưa có.
+
 ---
 
 ## 12. Hàm dựng sẵn (builtin)

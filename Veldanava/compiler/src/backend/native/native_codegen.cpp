@@ -317,6 +317,43 @@ bool opt_match(const std::string& to, const std::string& from) {
     return true;
 }
 
+// Hàm kernel32 dùng cho runtime Windows; thứ tự phải khớp với slot trong emit_win_io().
+const std::vector<std::string>& win_kernel32() {
+    static const std::vector<std::string> v = {"GetStdHandle", "WriteFile", "ReadFile", "ExitProcess", "VirtualAlloc",
+                                               "VirtualFree", "CreateFileA", "CloseHandle", "SetFilePointerEx",
+                                               "GetCommandLineA"};
+    return v;
+}
+
+// Bảng FFI Windows: tên foreign -> (DLL, tên export). Chỉ gồm hàm có tham số/kết quả là số nguyên;
+// sqrt bị loại vì bản C nhận double (truyền int64 sẽ sai ABI).
+struct WinFfiFn {
+    const char* name;
+    const char* dll;
+    const char* export_name;
+};
+const WinFfiFn kWinFfi[] = {
+    {"abs", "ucrtbase.dll", "abs"},         {"labs", "ucrtbase.dll", "labs"},       {"llabs", "ucrtbase.dll", "llabs"},
+    {"putchar", "ucrtbase.dll", "putchar"}, {"rand", "ucrtbase.dll", "rand"},       {"srand", "ucrtbase.dll", "srand"},
+    {"fflush", "ucrtbase.dll", "fflush"},   {"getpid", "ucrtbase.dll", "_getpid"},  {"htonl", "ws2_32.dll", "htonl"},
+};
+
+const WinFfiFn* find_win_ffi(const std::string& name) {
+    for (const auto& f : kWinFfi) {
+        if (name == f.name) return &f;
+    }
+    return nullptr;
+}
+
+std::string win_ffi_names() {
+    std::string out;
+    for (const auto& f : kWinFfi) {
+        if (!out.empty()) out += ", ";
+        out += f.name;
+    }
+    return out;
+}
+
 class Gen {
 public:
     explicit Gen(ast::ProgramNode* program, Target target = Target::LinuxX64) : prog_(program) {
@@ -324,9 +361,8 @@ public:
         a_.target_ = target;
     }
 
-    // Gọi trước run(): bật chế độ FFI nếu có extern (không áp dụng cho Windows, xem register_extern).
+    // Gọi trước run(): bật chế độ FFI nếu có extern (Windows: chỉ hàm trong bảng kWinFfi, xem register_extern).
     void enable_ffi_if_declared() {
-        if (target_ == Target::WindowsX64) return;
         for (auto& stmt : prog_->statements) {
             ast::Node* s = stmt.get();
             if (s->kind == ast::NodeKind::FuncDef && static_cast<ast::FuncDefNode*>(s)->is_extern) ffi_ = true;
@@ -336,18 +372,26 @@ public:
     // Trước mọi điểm thoát (khi ffi_): fflush(NULL) rồi khôi phục rdi (mã thoát).
     void emit_exit_flush() {
         if (!ffi_) return;
+        if (target_ == Target::WindowsX64) {
+            bytes({0x57});  // push rdi (mã thoát; rdi là thanh ghi được bảo toàn qua lời gọi)
+            emit_win_fflush();
+            bytes({0x5F});  // pop rdi
+            return;
+        }
         bytes({0x57});                // push rdi
         bytes({0x48, 0x89, 0xE3});    // mov rbx, rsp (thoát nên không cần giữ rbx)
         bytes({0x48, 0x83, 0xE4, 0xF0});  // and rsp, -16
         bytes({0x31, 0xFF});          // xor edi, edi (NULL: flush mọi stream)
         bytes({0x31, 0xC0});          // xor eax, eax
-        a_.call_iat(kFflushSlot);     // call [GOT fflush]
+        a_.call_iat(fflush_slot_);    // call [GOT fflush]
         bytes({0x48, 0x89, 0xDC});    // mov rsp, rbx
         bytes({0x5F});                // pop rdi
     }
 
     std::vector<std::uint8_t> run() {
-        if (ffi_) import_names_.push_back("fflush");  // slot kFflushSlot
+        if (target_ == Target::WindowsX64) import_names_ = win_kernel32();  // slot 0..9 cho runtime
+        fflush_slot_ = import_names_.size();
+        if (ffi_) import_names_.push_back("fflush");
         // 1. Thu thập hàm; kiểm tra cấu trúc top-level.
         std::vector<ast::Node*> funcs;
         for (auto& stmt : prog_->statements) {
@@ -637,10 +681,10 @@ private:
     };
     std::map<std::string, ExternFn> externs_;
     std::vector<std::string> import_names_;
-    // ffi_: chương trình có khai báo extern (Linux). Khi bật, slot 0 của GOT là fflush và mọi
+    // ffi_: chương trình có khai báo foreign (Linux và Windows). Linux: slot 0 của GOT là fflush và mọi
     // điểm thoát gọi fflush(NULL) để không mất đầu ra đệm của stdio (printf/putchar của libc).
     bool ffi_ = false;
-    static constexpr std::size_t kFflushSlot = 0;
+    std::size_t fflush_slot_ = 0;  // slot GOT/IAT của fflush (Linux: 0; Windows: sau 10 slot kernel32)
     // Mảng cục bộ trả về theo giá trị: bên gọi cấp đích trong khung của nó, rồi đặt địa chỉ vào ô BSS ret_dst.
     struct PendingDst { bool set = false; bool slot = false; long disp = 0; };  // slot: đích lưu trong ô khung
     PendingDst pending_dst_;                 // đích cho lời gọi hàm kế tiếp (chỉ lời gọi hàm người dùng)
@@ -807,8 +851,8 @@ private:
     }
 
     void register_extern(ast::FuncDefNode* f) {
-        if (target_ == Target::WindowsX64) {
-            fail(f, "foreign '" + f->name + "' chưa hỗ trợ khi biên dịch native cho Windows (FFI chỉ có trên Linux)");
+        if (target_ == Target::WindowsX64 && find_win_ffi(f->name) == nullptr) {
+            fail(f, "foreign '" + f->name + "' chưa có trong bảng FFI của Windows (hỗ trợ: " + win_ffi_names() + ")");
         }
         ExternFn ex;
         ex.name = f->name;
@@ -859,6 +903,51 @@ private:
         a_.imm32(static_cast<std::int32_t>(8 * n));
     }
 
+    // fflush(NULL) theo Win64: shadow space 32 byte, rsp căn 16 tại call. Không giữ giá trị nào qua lời gọi.
+    void emit_win_fflush() {
+        bytes({0x49, 0x89, 0xE3});              // mov r11, rsp
+        bytes({0x48, 0x83, 0xE4, 0xF0});        // and rsp, -16
+        bytes({0x48, 0x83, 0xEC, 0x30});        // sub rsp, 48 (shadow 32 + ô lưu rsp + căn 16)
+        bytes({0x4C, 0x89, 0x5C, 0x24, 0x28});  // mov [rsp+40], r11
+        bytes({0x31, 0xC9});                    // xor ecx, ecx (NULL: flush mọi stream)
+        bytes({0x31, 0xC0});                    // xor eax, eax
+        a_.call_iat(fflush_slot_);
+        bytes({0x48, 0x8B, 0x64, 0x24, 0x28});  // mov rsp, [rsp+40]
+    }
+
+    // Gọi hàm C theo ABI Win64: đối số 1–4 ở rcx, rdx, r8, r9; đối số 5 trở đi ở [rsp+32], [rsp+40], …
+    // (sau shadow space 32 byte); rsp căn 16 tại lệnh call. Đối số đã push: đối số i ở [base + 8*(n-1-i)].
+    void emit_win_call(std::size_t slot, std::size_t n) {
+        const std::size_t m = n > 4 ? n - 4 : 0;
+        const std::size_t frame = (40 + 8 * m + 15) / 16 * 16;  // shadow + đối số phụ + ô lưu rsp gốc, căn 16
+        static const std::uint8_t kRegIdx[4] = {1, 2, 8, 9};  // rcx, rdx, r8, r9
+        bytes({0x49, 0x89, 0xE3});                  // mov r11, rsp (gốc các đối số đã push)
+        bytes({0x48, 0x83, 0xE4, 0xF0});            // and rsp, -16
+        bytes({0x48, 0x81, 0xEC});                  // sub rsp, frame
+        a_.imm32(static_cast<std::int32_t>(frame));
+        bytes({0x4C, 0x89, 0x9C, 0x24});            // mov [rsp+frame-8], r11
+        a_.imm32(static_cast<std::int32_t>(frame - 8));
+        for (std::size_t i = 0; i < n; ++i) {
+            const auto disp = static_cast<std::int32_t>(8 * (n - 1 - i));
+            if (i < 4) {
+                const std::uint8_t reg = kRegIdx[i];
+                bytes({static_cast<std::uint8_t>(reg >= 8 ? 0x4D : 0x49), 0x8B,
+                       static_cast<std::uint8_t>(0x80 | ((reg & 7) << 3) | 3)});  // mov reg, [r11+disp32]
+                a_.imm32(disp);
+            } else {
+                bytes({0x4D, 0x8B, 0x93});          // mov r10, [r11+disp32]
+                a_.imm32(disp);
+                bytes({0x4C, 0x89, 0x94, 0x24});    // mov [rsp+disp32], r10
+                a_.imm32(static_cast<std::int32_t>(32 + 8 * (i - 4)));
+            }
+        }
+        a_.call_iat(slot);                          // call [rip + IAT[slot]]
+        bytes({0x48, 0x8B, 0xA4, 0x24});            // mov rsp, [rsp+frame-8]
+        a_.imm32(static_cast<std::int32_t>(frame - 8));
+        bytes({0x48, 0x81, 0xC4});                  // add rsp, 8*n (bỏ đối số đã push)
+        a_.imm32(static_cast<std::int32_t>(8 * n));
+    }
+
     // Gọi hàm C theo SysV ABI: đối số ở rdi,rsi,rdx,rcx,r8,r9; rsp căn 16 tại lệnh call.
     std::string extern_call(ast::FuncCallNode* c, const std::string& callee) {
         ExternFn& ex = externs_[callee];
@@ -880,7 +969,9 @@ private:
             }
             push_val(t);
         }
-        if (n <= 6) {
+        if (target_ == Target::WindowsX64) {
+            emit_win_call(ex.slot, n);
+        } else if (n <= 6) {
             static const std::vector<std::vector<std::uint8_t>> kPop = {
                 {0x5F}, {0x5E}, {0x5A}, {0x59}, {0x41, 0x58}, {0x41, 0x59}};  // pop rdi/rsi/rdx/rcx/r8/r9
             for (std::size_t i = n; i-- > 0;) {
@@ -896,17 +987,23 @@ private:
         } else {
             emit_call_many_args(ex.slot, n);
         }
-        // fflush(NULL) sau mỗi lời gọi C: đầu ra stdio khớp thứ tự với revelation (ghi thẳng ra fd 1).
-        bytes({0x50});                    // push rax (kết quả)
-        bytes({0x48, 0x89, 0xE0});        // mov rax, rsp
-        bytes({0x48, 0x83, 0xE4, 0xF0});  // and rsp, -16
-        bytes({0x48, 0x83, 0xEC, 0x08});  // sub rsp, 8
-        bytes({0x50});                    // push rax (rsp gốc)
-        bytes({0x31, 0xFF});              // xor edi, edi
-        bytes({0x31, 0xC0});              // xor eax, eax
-        a_.call_iat(kFflushSlot);
-        bytes({0x48, 0x8B, 0x24, 0x24});  // mov rsp, [rsp]
-        bytes({0x58});                    // pop rax (kết quả)
+        // fflush(NULL) sau mỗi lời gọi C
+        if (target_ == Target::WindowsX64) {
+            bytes({0x50});  // push rax (kết quả)
+            emit_win_fflush();
+            bytes({0x58});  // pop rax (kết quả)
+        } else {
+            bytes({0x50});                    // push rax (kết quả)
+            bytes({0x48, 0x89, 0xE0});        // mov rax, rsp
+            bytes({0x48, 0x83, 0xE4, 0xF0});  // and rsp, -16
+            bytes({0x48, 0x83, 0xEC, 0x08});  // sub rsp, 8
+            bytes({0x50});                    // push rax (rsp gốc)
+            bytes({0x31, 0xFF});              // xor edi, edi
+            bytes({0x31, 0xC0});              // xor eax, eax
+            a_.call_iat(fflush_slot_);
+            bytes({0x48, 0x8B, 0x24, 0x24});  // mov rsp, [rsp]
+            bytes({0x58});                    // pop rax (kết quả)
+        }
         const std::string& rt = ex.ret;
         if (rt == "origin_integer32") bytes({0x48, 0x63, 0xC0});  // movsxd rax, eax
         else if (rt == "origin_unsigned32") bytes({0x89, 0xC0});  // mov eax, eax
@@ -5248,13 +5345,20 @@ void compile_to_elf(ast::ProgramNode* program, const std::filesystem::path& out_
     gen.enable_ffi_if_declared();
     std::vector<std::uint8_t> code = gen.run();
     if (target == Target::WindowsX64) {
-        // Hàm lấy từ kernel32; thứ tự phải khớp với slot trong emit_win_io().
-        static const std::vector<std::string> kKernel32 = {"GetStdHandle", "WriteFile", "ReadFile",
-                                                           "ExitProcess", "VirtualAlloc", "VirtualFree",
-                                                           "CreateFileA", "CloseHandle", "SetFilePointerEx",
-                                                           "GetCommandLineA"};
-        std::vector<std::uint8_t> pe = vel::native::build_pe_x64(code, gen.ext_refs(), "kernel32.dll", kKernel32,
-                                                                 0, static_cast<std::size_t>(gen.bss_size()));
+        // Slot 0..9 là kernel32 (runtime); slot sau đó là hàm FFI, tra DLL trong kWinFfi.
+        const auto& names = gen.import_names();
+        std::vector<vel::native::PeImport> imports;
+        for (std::size_t k = 0; k < names.size(); ++k) {
+            if (k < win_kernel32().size()) {
+                imports.push_back({"kernel32.dll", names[k]});
+                continue;
+            }
+            const WinFfiFn* f = find_win_ffi(names[k]);
+            if (f == nullptr) throw std::runtime_error("FFI Windows: không có '" + names[k] + "' trong bảng");
+            imports.push_back({f->dll, f->export_name});
+        }
+        std::vector<std::uint8_t> pe = vel::native::build_pe_x64(code, gen.ext_refs(), imports, 0,
+                                                                 static_cast<std::size_t>(gen.bss_size()));
         vel::native::write_executable(out_path, pe);
         return;
     }

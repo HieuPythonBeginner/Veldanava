@@ -23,6 +23,8 @@ sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = Path(__file__).resolve().parent.parent
 NATIVE_DIR = ROOT / "tests" / "native"
+FFI_WIN_DIR = ROOT / "tests" / "native_ffi_windows"
+FFI_WIN_ERR_DIR = ROOT / "tests" / "native_ffi_windows_errors"
 ERROR_DIR = ROOT / "tests" / "native_errors"
 FILE_TESTS = [ROOT / "tests" / "positive" / "test_io_stdlib.veldanava"]
 ARGV_TESTS = [ROOT / "tests" / "positive" / "test_argv_bytes.veldanava"]
@@ -91,6 +93,34 @@ def main():
                                 % (src.name, code, len(out), len(want), out[:90], want[:90], err[:120]))
             elif code != 0:
                 failures.append("%s: mã thoát %s, cần 0" % (src.name, code))
+            else:
+                passed += 1
+
+        # FFI Windows (DLL thật: kernel32/ucrtbase/ws2_32): stdout khớp, putchar xen revelation đúng thứ tự.
+        for src in sorted(FFI_WIN_DIR.glob("*.veldanava")):
+            exp_path = src.with_suffix(".expected")
+            exe = Path(tmp) / (src.stem + ".exe")
+            p = compile_win(veldanc, src, exe)
+            if p.returncode != 0:
+                failures.append("%s: không biên dịch được: %s" % (src.name, (p.stdout + p.stderr).strip()[-200:]))
+                continue
+            out, err, code = run_exe(exe, b"")
+            if out != read_lf(exp_path):
+                failures.append("%s: stdout khác *.expected (mã %s; ra %r; stderr %r)" % (src.name, code, out[:90], err[:120]))
+            elif code != 0:
+                failures.append("%s: mã thoát %s, cần 0" % (src.name, code))
+            else:
+                passed += 1
+
+        # Foreign ngoài bảng FFI Windows: biên dịch phải bị từ chối với thông báo rõ ràng.
+        for src in sorted(FFI_WIN_ERR_DIR.glob("*.veldanava")):
+            exe = Path(tmp) / (src.stem + ".exe")
+            p = compile_win(veldanc, src, exe)
+            msg = p.stdout + p.stderr
+            if isinstance(msg, bytes):
+                msg = msg.decode("utf-8", "replace")
+            if p.returncode == 0 or "chưa có trong bảng FFI của Windows" not in msg:
+                failures.append("%s: cần từ chối biên dịch với thông báo bảng FFI (rc=%s)" % (src.name, p.returncode))
             else:
                 passed += 1
 

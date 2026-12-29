@@ -1,0 +1,23 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+    invoke;
+    foreign;
+;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    Sanc_invoke sqrt();
+    establish;
+;
+
+Omniversal_Providence foreign invoke sqrt(x: origin_integer64) -> origin_integer64;
+
+Omniversal_Providence invoke main():
+    revelation(sqrt(16));
+;

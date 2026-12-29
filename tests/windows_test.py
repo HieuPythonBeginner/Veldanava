@@ -3,7 +3,10 @@
 
 - Bảng import kernel32 được điền bằng stub Python (GetStdHandle, WriteFile, ReadFile, ExitProcess,
   VirtualAlloc, VirtualFree, CreateFileA, CloseHandle, SetFilePointerEx, GetCommandLineA) theo ABI
-  Windows x64, đóng vai trò của loader.
+  Windows x64, đóng vai trò của loader. Bảng FFI (abs, labs, llabs, putchar, rand, srand, fflush, getpid,
+  htonl) nằm trong ucrtbase.dll và ws2_32.dll; mô phỏng đọc mọi descriptor và kiểm DLL của từng hàm.
+- tests/native_ffi_windows/*.veldanava: FFI Windows, stdout phải khớp (fflush sau mỗi lời gọi C).
+  tests/native_ffi_windows_errors: foreign ngoài bảng phải bị từ chối khi biên dịch.
 - tests/native/*.veldanava có *.expected: stdout phải khớp từng byte, mã thoát phải là 0.
   Ca lỗi lúc chạy (tests/native_errors) phải có mã thoát 1 và thông báo khớp.
 - Builtin file và đối số dòng lệnh chạy được trên windows-x64 (ca có *.args, *.exitcode).
@@ -21,6 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 NATIVE_DIR = ROOT / "tests" / "native"
+FFI_WIN_DIR = ROOT / "tests" / "native_ffi_windows"
+FFI_WIN_ERR_DIR = ROOT / "tests" / "native_ffi_windows_errors"
 ERROR_DIR = ROOT / "tests" / "native_errors"
 # Ca đọc/ghi tệp thật (không nằm trong tests/native): phải khớp .expected.
 FILE_TESTS = [ROOT / "tests" / "positive" / "test_io_stdlib.veldanava"]
@@ -37,8 +42,14 @@ from unicorn.x86_const import UC_X86_REG_RSP, UC_X86_REG_RIP, UC_X86_REG_RAX, UC
 
 PAGE = 0x1000
 STUB = 0x70000000
-STUB_FUNCS = ['GetStdHandle', 'WriteFile', 'ReadFile', 'ExitProcess', 'VirtualAlloc', 'VirtualFree',
-              'CreateFileA', 'CloseHandle', 'SetFilePointerEx', 'GetCommandLineA']
+KERNEL32_FUNCS = ['GetStdHandle', 'WriteFile', 'ReadFile', 'ExitProcess', 'VirtualAlloc', 'VirtualFree',
+                  'CreateFileA', 'CloseHandle', 'SetFilePointerEx', 'GetCommandLineA']
+# Hàm FFI (bảng kWinFfi trong native_codegen.cpp) và DLL tương ứng.
+FFI_FUNCS = {'abs': 'ucrtbase.dll', 'labs': 'ucrtbase.dll', 'llabs': 'ucrtbase.dll', 'putchar': 'ucrtbase.dll',
+             'rand': 'ucrtbase.dll', 'srand': 'ucrtbase.dll', 'fflush': 'ucrtbase.dll', '_getpid': 'ucrtbase.dll',
+             'htonl': 'ws2_32.dll'}
+STUB_FUNCS = KERNEL32_FUNCS + list(FFI_FUNCS)
+DLL_OF = {**{f: 'kernel32.dll' for f in KERNEL32_FUNCS}, **FFI_FUNCS}
 CMD_BASE = 0x60000000  # chuỗi dòng lệnh do GetCommandLineA trả về
 INVALID_HANDLE = 0xFFFFFFFFFFFFFFFF
 STDIN_H, STDOUT_H, STDERR_H = 0x11, 0x12, 0x13
@@ -79,24 +90,34 @@ def run(path, stdin=b'', max_insn=200_000_000, cmdline=b''):
         mu.mem_write(image_base + vaddr, data[rawptr:rawptr + n])
     mu.mem_write(image_base, data[:0x200])
     # Bảng import: IDT -> ILT/IAT. Điền IAT bằng địa chỉ stub (đóng vai loader).
-    idt = image_base + imp_rva
-    oft, _, _, name_rva, first_thunk = struct.unpack('<IIIII', bytes(mu.mem_read(idt, 20)))
+    # Mọi descriptor trong IDT (kernel32 trước, rồi DLL FFI); IDT kết thúc bằng descriptor rỗng.
     imported = {}
-    k = 0
+    dlls_seen = []
+    d = 0
     while True:
-        thunk = image_base + first_thunk + 8 * k
-        val = struct.unpack('<Q', bytes(mu.mem_read(thunk, 8)))[0]
-        if val == 0:
+        idt = image_base + imp_rva + 20 * d
+        oft, _, _, name_rva, first_thunk = struct.unpack('<IIIII', bytes(mu.mem_read(idt, 20)))
+        if oft == 0 and name_rva == 0 and first_thunk == 0:
             break
-        hn = image_base + (val & 0x7FFFFFFF)
-        fname = bytes(mu.mem_read(hn + 2, 64)).split(b'\0')[0].decode()
-        assert fname in STUB_FUNCS, 'hàm import lạ: ' + fname
-        stub = STUB + 16 * STUB_FUNCS.index(fname)
-        mu.mem_write(thunk, struct.pack('<Q', stub))
-        imported[fname] = stub
-        k += 1
-    dll = bytes(mu.mem_read(image_base + name_rva, 32)).split(b'\0')[0].decode()
-    assert dll.lower() == 'kernel32.dll', 'DLL lạ: ' + dll
+        dll = bytes(mu.mem_read(image_base + name_rva, 32)).split(b'\0')[0].decode().lower()
+        dlls_seen.append(dll)
+        k = 0
+        while True:
+            thunk = image_base + first_thunk + 8 * k
+            val = struct.unpack('<Q', bytes(mu.mem_read(thunk, 8)))[0]
+            if val == 0:
+                break
+            hn = image_base + (val & 0x7FFFFFFF)
+            fname = bytes(mu.mem_read(hn + 2, 64)).split(b'\0')[0].decode()
+            assert fname in DLL_OF, 'hàm import lạ: ' + fname
+            assert DLL_OF[fname] == dll, 'hàm %s nằm trong %s, không phải %s' % (fname, DLL_OF[fname], dll)
+            stub = STUB + 16 * STUB_FUNCS.index(fname)
+            mu.mem_write(thunk, struct.pack('<Q', stub))
+            imported[fname] = stub
+            k += 1
+        d += 1
+    assert dlls_seen and dlls_seen[0] == 'kernel32.dll', 'DLL lạ: ' + str(dlls_seen)
+    assert set(dlls_seen) <= {'kernel32.dll', 'ucrtbase.dll', 'ws2_32.dll'}, 'DLL lạ: ' + str(dlls_seen)
 
     mu.mem_map(STUB, PAGE, UC_PROT_ALL)
     mu.mem_write(STUB, b'\xC3' * PAGE)
@@ -108,7 +129,7 @@ def run(path, stdin=b'', max_insn=200_000_000, cmdline=b''):
     out = bytearray()
     inq = bytearray(stdin)
     st = {'va': VA_NEXT, 'written_bytes': 0, 'calls': {}, 'unsupported': None, 'exit': None,
-          'files': {}, 'next_h': 0x100}
+          'files': {}, 'next_h': 0x100, 'crt': bytearray(), 'rand': 1}
 
     def read_cstr(uc, addr):
         out_b = bytearray()
@@ -208,7 +229,37 @@ def run(path, stdin=b'', max_insn=200_000_000, cmdline=b''):
             if pr:
                 uc.mem_write(pr, struct.pack('<I', len(chunk)))
             ret(uc, 1)  # EOF: TRUE với 0 byte, như đường ống/tệp
+        elif name in FFI_FUNCS:
+            # CRT: stdout của CRT được đệm (putchar vào bộ đệm, chỉ ra khi fflush), như ucrtbase khi không phải console.
+            a0 = arg(uc, 0)
+            if name == 'abs' or name == 'labs':
+                v = a0 & 0xFFFFFFFF
+                v = v - (1 << 32) if v >= (1 << 31) else v
+                ret(uc, abs(v) & 0xFFFFFFFF)
+            elif name == 'llabs':
+                v = a0 if a0 < (1 << 63) else a0 - (1 << 64)
+                ret(uc, abs(v) & 0xFFFFFFFFFFFFFFFF)
+            elif name == 'putchar':
+                st['crt'].append(a0 & 0xFF)
+                ret(uc, a0 & 0xFF)
+            elif name == 'fflush':
+                out.extend(st['crt'])
+                st['crt'].clear()
+                ret(uc, 0)
+            elif name == 'srand':
+                st['rand'] = a0 & 0xFFFFFFFF
+                ret(uc, 0)
+            elif name == 'rand':
+                st['rand'] = (st['rand'] * 214013 + 2531011) & 0xFFFFFFFF
+                ret(uc, (st['rand'] >> 16) & 0x7FFF)
+            elif name == '_getpid':
+                ret(uc, 4242)
+            elif name == 'htonl':
+                ret(uc, int.from_bytes((a0 & 0xFFFFFFFF).to_bytes(4, 'little'), 'big'))
         elif name == 'ExitProcess':
+            if st['crt']:
+                # ExitProcess không đẩy bộ đệm CRT ra: dữ liệu còn lại sẽ mất trên máy thật.
+                st['unsupported'] = 'thoát khi còn %d byte CRT chưa fflush' % len(st['crt'])
             st['exit'] = arg(uc, 0) & 0xFFFFFFFF
             uc.emu_stop()
         elif name == 'VirtualAlloc' and (arg(uc, 2) & 0xFFFFFFFF) == 0x80000:
@@ -377,6 +428,35 @@ def main():
                 failures.append("%s: stdout khác *.expected" % src.name)
             elif r["exit"] != 0:
                 failures.append("%s: mã thoát %s, cần 0" % (src.name, r["exit"]))
+            else:
+                passed += 1
+
+        # FFI Windows: hàm trong bảng, stdout khớp (putchar xen revelation phải đúng thứ tự nhờ fflush).
+        for src in sorted(FFI_WIN_DIR.glob("*.veldanava")):
+            exp_path = src.with_suffix(".expected")
+            exe = Path(tmp) / (src.stem + ".exe")
+            p = compile_win(veldanc, src, exe)
+            if p.returncode != 0:
+                failures.append("%s: không biên dịch được: %s" % (src.name, (p.stdout + p.stderr).strip()[-200:]))
+                continue
+            check_pe_structure(exe)
+            r = run(exe, b"")
+            if r["err"] or r["unsupported"]:
+                failures.append("%s: mô phỏng lỗi (%s %s)" % (src.name, r["err"], r["unsupported"]))
+            elif r["out"] != exp_path.read_bytes():
+                failures.append("%s: stdout khác *.expected: %r" % (src.name, r["out"][:120]))
+            elif r["exit"] != 0:
+                failures.append("%s: mã thoát %s, cần 0" % (src.name, r["exit"]))
+            else:
+                passed += 1
+
+        # Foreign ngoài bảng FFI Windows: biên dịch phải thất bại, thông báo nêu bảng hỗ trợ.
+        for src in sorted(FFI_WIN_ERR_DIR.glob("*.veldanava")):
+            exe = Path(tmp) / (src.stem + ".exe")
+            p = compile_win(veldanc, src, exe)
+            msg = p.stdout + p.stderr
+            if p.returncode == 0 or "chưa có trong bảng FFI của Windows" not in msg:
+                failures.append("%s: cần từ chối biên dịch với thông báo bảng FFI (rc=%s)" % (src.name, p.returncode))
             else:
                 passed += 1
 
