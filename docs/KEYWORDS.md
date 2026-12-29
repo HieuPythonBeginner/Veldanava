@@ -1075,6 +1075,8 @@ FFI chỉ hỗ trợ các kiểu: `origin_integer32`, `origin_integer64`, `origi
 
 Trên Windows x64, `foreign` chỉ dùng được cho hàm trong bảng nội bộ: `abs`, `labs`, `llabs`, `putchar`, `rand`, `srand`, `fflush`, `getpid` (là `_getpid` trong ucrtbase.dll), `htonl` (ws2_32.dll). Hàm khác báo `foreign '…' chưa có trong bảng FFI của Windows`. Khai báo DLL trong cú pháp `foreign` chưa có.
 
+Trên Windows, `putchar` và các hàm stdio khác của CRT đi qua chế độ text của CRT: byte `10` ra thành `\r\n`, như C. `revelation` ghi thẳng `\n`. Cùng một chương trình in khác nhau ở ký tự xuống dòng khi gọi `putchar(10)`.
+
 ---
 
 ## 12. Hàm dựng sẵn (builtin)

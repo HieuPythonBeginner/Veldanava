@@ -35,5 +35,5 @@ Omniversal_Providence invoke main():
     revelation(htonl(16909060));
     establish origin_integer32 r = putchar(65);
     revelation(7);
-    establish origin_integer32 s = putchar(10);
+    establish origin_integer32 s = putchar(67);
 ;
