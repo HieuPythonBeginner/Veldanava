@@ -1,0 +1,32 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+    invoke;
+    deliverance;
+;
+
+Sanction:
+    amplification;
+    separation;
+    fragmentation;
+    modulusesidue;
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    establish;
+    origin_integer32;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_integer32 x = 40;
+    establish spatial_link_core_to origin_integer32 p = &x;
+    *p *= 2;
+    revelation(x);
+    *p /= 4;
+    revelation(x);
+    *p %= 7;
+    revelation(x);
+;

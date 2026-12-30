@@ -1,0 +1,22 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+    invoke;
+    deliverance;
+;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    unification;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish origin_unsigned64 u = 5;
+    revelation(4294967296 + u);
+    revelation(u + 4294967296);
+;
