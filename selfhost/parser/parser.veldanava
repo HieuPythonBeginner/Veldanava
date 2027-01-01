@@ -2394,8 +2394,13 @@ Omniversal_Providence invoke p_primary(src: inscription, m: spatial_link_core_to
     ;
     verdict tty(m) == TK_FloatLit:
         establish origin_integer32 hh = thh(m);
+        establish origin_integer32 fst = tstart(m);
+        establish origin_integer32 fen = tend(m);
         tp = tp + 1;
-        deliverance mk(m, NK_Literal, LK_Float, hh);
+        establish origin_integer32 flit = mk(m, NK_Literal, LK_Float, hh);
+        nset(m, flit, 4, fst);
+        nset(m, flit, 9, fen);
+        deliverance flit;
     ;
     verdict tty(m) == TK_BoolLit:
         establish origin_integer32 hh = thh(m);

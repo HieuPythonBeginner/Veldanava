@@ -1,0 +1,686 @@
+// Số thực (astral_float32 / astral_float64) cho bộ sinh mã tự chủ.
+// Port của phần số thực trong C++ (native_codegen.cpp: is_flt, is_float_lit, conv_lit, emit_f32_lit,
+// float_arith, print_float, unary '-' trên số thực). Mã máy phải giống hệt C++ từng byte.
+//
+// Literal thập phân -> bit đúng làm tròn (như strtod/strtof): số nguyên lớn (bignum) với limb 16 bit
+// nằm trong vùng FLX_B của m (ô i32, không đụng vùng CG_* và HO_*). Không có phép chia số lớn:
+// M = floor(P/Q) tìm theo từng bit (p+1 bit), rồi làm tròn nửa chẵn theo R = P - Q*M.
+// Hằng số dùng cặp (lo, hi) i32 của bit pattern, cùng cách với cg_imm64.
+
+// Số bit của 2^k, 0 <= k < 16.
+Omniversal_Providence invoke flx_pow2(k: origin_integer32) -> origin_integer32:
+    establish origin_integer32 r = 1;
+    establish origin_integer32 i = 0;
+    endure i < k:
+        r = r * 2;
+        i = i + 1;
+    ;
+    deliverance r;
+;
+
+// a = 0
+Omniversal_Providence invoke flx_zero(m: spatial_link_core_to origin_integer32, a: origin_integer32):
+    establish origin_integer32 i = 0;
+    endure i < FLX_NL:
+        *(m + FLX_B + a + i) = 0;
+        i = i + 1;
+    ;
+;
+
+// a = 1
+Omniversal_Providence invoke flx_one(m: spatial_link_core_to origin_integer32, a: origin_integer32):
+    flx_zero(m, a);
+    *(m + FLX_B + a) = 1;
+;
+
+// dst = src
+Omniversal_Providence invoke flx_copy(m: spatial_link_core_to origin_integer32, dst: origin_integer32, src: origin_integer32):
+    establish origin_integer32 i = 0;
+    endure i < FLX_NL:
+        *(m + FLX_B + dst + i) = *(m + FLX_B + src + i);
+        i = i + 1;
+    ;
+;
+
+// a = a * k, 1 <= k <= 65536
+Omniversal_Providence invoke flx_mul(m: spatial_link_core_to origin_integer32, a: origin_integer32, k: origin_integer32):
+    establish origin_integer64 c = 0;
+    establish origin_integer32 i = 0;
+    endure i < FLX_NL:
+        establish origin_integer64 t = *(m + FLX_B + a + i);
+        t = t * k + c;
+        *(m + FLX_B + a + i) = t % 65536;
+        c = t / 65536;
+        i = i + 1;
+    ;
+;
+
+// a = a + k, 0 <= k < 65536
+Omniversal_Providence invoke flx_add(m: spatial_link_core_to origin_integer32, a: origin_integer32, k: origin_integer32):
+    establish origin_integer64 c = k;
+    establish origin_integer32 i = 0;
+    endure c > 0 conjunction i < FLX_NL:
+        establish origin_integer64 t = *(m + FLX_B + a + i);
+        t = t + c;
+        *(m + FLX_B + a + i) = t % 65536;
+        c = t / 65536;
+        i = i + 1;
+    ;
+;
+
+// a = a * 2^e (e >= 0)
+Omniversal_Providence invoke flx_mul_pow2(m: spatial_link_core_to origin_integer32, a: origin_integer32, e: origin_integer32):
+    establish origin_integer32 r = e;
+    endure r >= 16:
+        flx_mul(m, a, 65536);
+        r = r - 16;
+    ;
+    verdict r > 0:
+        establish origin_integer32 pw = flx_pow2(r);
+        flx_mul(m, a, pw);
+    ;
+;
+
+// a = a * 10^e (e >= 0)
+Omniversal_Providence invoke flx_mul_pow10(m: spatial_link_core_to origin_integer32, a: origin_integer32, e: origin_integer32):
+    establish origin_integer32 r = e;
+    endure r >= 4:
+        flx_mul(m, a, 10000);
+        r = r - 4;
+    ;
+    endure r > 0:
+        flx_mul(m, a, 10);
+        r = r - 1;
+    ;
+;
+
+// So sánh a và b: 1 nếu a > b, -1 nếu a < b, 0 nếu bằng.
+Omniversal_Providence invoke flx_cmp(m: spatial_link_core_to origin_integer32, a: origin_integer32, b: origin_integer32) -> origin_integer32:
+    establish origin_integer32 i = FLX_NL - 1;
+    endure i >= 0:
+        verdict *(m + FLX_B + a + i) != *(m + FLX_B + b + i):
+            verdict *(m + FLX_B + a + i) > *(m + FLX_B + b + i):
+                deliverance 1;
+            ;
+            deliverance 0 - 1;
+        ;
+        i = i - 1;
+    ;
+    deliverance 0;
+;
+
+// a = a - b (yêu cầu a >= b)
+Omniversal_Providence invoke flx_sub(m: spatial_link_core_to origin_integer32, a: origin_integer32, b: origin_integer32):
+    establish origin_integer32 br = 0;
+    establish origin_integer32 i = 0;
+    endure i < FLX_NL:
+        establish origin_integer32 v = *(m + FLX_B + a + i) - *(m + FLX_B + b + i) - br;
+        br = 0;
+        verdict v < 0:
+            v = v + 65536;
+            br = 1;
+        ;
+        *(m + FLX_B + a + i) = v;
+        i = i + 1;
+    ;
+;
+
+// Số bit của n limb 16 bit đầu tại base (0 nếu bằng 0).
+Omniversal_Providence invoke flx_bitlen(m: spatial_link_core_to origin_integer32, base: origin_integer32, n: origin_integer32) -> origin_integer32:
+    establish origin_integer32 i = n - 1;
+    endure i >= 0:
+        verdict *(m + FLX_B + base + i) != 0:
+            establish origin_integer32 v = *(m + FLX_B + base + i);
+            establish origin_integer32 bl = 0;
+            endure v > 0:
+                v = v / 2;
+                bl = bl + 1;
+            ;
+            deliverance 16 * i + bl;
+        ;
+        i = i - 1;
+    ;
+    deliverance 0;
+;
+
+// Đặt bit b của M (4 limb).
+Omniversal_Providence invoke flx_set_bit(m: spatial_link_core_to origin_integer32, b: origin_integer32):
+    establish origin_integer32 limb = b / 16;
+    establish origin_integer32 pw = flx_pow2(b - 16 * limb);
+    *(m + FLX_B + FLX_M + limb) = *(m + FLX_B + FLX_M + limb) + pw;
+;
+
+// Xóa bit b của M (bit đó phải đang bằng 1).
+Omniversal_Providence invoke flx_clear_bit(m: spatial_link_core_to origin_integer32, b: origin_integer32):
+    establish origin_integer32 limb = b / 16;
+    establish origin_integer32 pw = flx_pow2(b - 16 * limb);
+    *(m + FLX_B + FLX_M + limb) = *(m + FLX_B + FLX_M + limb) - pw;
+;
+
+// M = M + 1 (có nhớ qua 4 limb)
+Omniversal_Providence invoke flx_mant_inc(m: spatial_link_core_to origin_integer32):
+    establish origin_integer64 c = 1;
+    establish origin_integer32 i = 0;
+    endure c > 0 conjunction i < 4:
+        establish origin_integer64 t = *(m + FLX_B + FLX_M + i);
+        t = t + c;
+        *(m + FLX_B + FLX_M + i) = t % 65536;
+        c = t / 65536;
+        i = i + 1;
+    ;
+;
+
+// T = Q * M (M là 4 limb 16 bit tại FLX_M; tích không vượt FLX_NL limb).
+Omniversal_Providence invoke flx_mul_mant(m: spatial_link_core_to origin_integer32, dst: origin_integer32, q: origin_integer32):
+    flx_zero(m, dst);
+    establish origin_integer32 i = 0;
+    endure i < 4:
+        establish origin_integer32 mi = *(m + FLX_B + FLX_M + i);
+        verdict mi != 0:
+            establish origin_integer64 c = 0;
+            establish origin_integer32 j = 0;
+            endure j < FLX_NL - i:
+                establish origin_integer64 t = *(m + FLX_B + dst + i + j);
+                establish origin_integer64 qj = *(m + FLX_B + q + j);
+                t = t + qj * mi + c;
+                *(m + FLX_B + dst + i + j) = t % 65536;
+                c = t / 65536;
+                j = j + 1;
+            ;
+        ;
+        i = i + 1;
+    ;
+;
+
+// M = floor(P / Q), xét p+1 bit (0..p) từ cao xuống: giữ bit nếu Q * M' <= P.
+Omniversal_Providence invoke flx_search(m: spatial_link_core_to origin_integer32, p: origin_integer32):
+    establish origin_integer32 i = 0;
+    endure i < 4:
+        *(m + FLX_B + FLX_M + i) = 0;
+        i = i + 1;
+    ;
+    establish origin_integer32 b = p;
+    endure b >= 0:
+        flx_set_bit(m, b);
+        flx_mul_mant(m, FLX_T, FLX_Q);
+        verdict flx_cmp(m, FLX_T, FLX_P) > 0:
+            flx_clear_bit(m, b);
+        ;
+        b = b - 1;
+    ;
+;
+
+// Ghi chữ số của literal src[s..e) vào FLX_N, f = số chữ số sau dấu chấm, rồi đổi sang bit.
+// is64 = 1: astral_float64 (p = 53); is64 = 0: astral_float32 (p = 24). Làm tròn nửa chẵn.
+// Kết quả: FLX_OUT = lo (bit 0..31), FLX_OUT+1 = hi (bit 32..63). Trả về 0 nếu vượt dải.
+Omniversal_Providence invoke flx_lit_bits(m: spatial_link_core_to origin_integer32, src: inscription, s: origin_integer32, e: origin_integer32, is64: origin_integer32) -> origin_integer32:
+    flx_zero(m, FLX_N);
+    establish origin_integer32 f = 0;
+    establish origin_integer32 nd = 0;
+    establish origin_integer32 dot = 0;
+    establish origin_integer32 i = s;
+    endure i < e:
+        establish origin_integer32 c = chain<->rune_at(src, i);
+        verdict c == 46:
+            dot = 1;
+        ;
+        verdict c != 46:
+            nd = nd + 1;
+            flx_mul(m, FLX_N, 10);
+            flx_add(m, FLX_N, c - 48);
+            verdict dot == 1:
+                f = f + 1;
+            ;
+        ;
+        i = i + 1;
+    ;
+    *(m + FLX_B + FLX_OUT) = 0;
+    *(m + FLX_B + FLX_OUT + 1) = 0;
+    verdict nd > FLX_MAXDIG:
+        deliverance 0;
+    ;
+    verdict flx_bitlen(m, FLX_N, FLX_NL) == 0:
+        deliverance 1;
+    ;
+    flx_one(m, FLX_D);
+    flx_mul_pow10(m, FLX_D, f);
+    establish origin_integer32 p = 24;
+    establish origin_integer32 minq = 0 - 149;
+    verdict is64 == 1:
+        p = 53;
+        minq = 0 - 1074;
+    ;
+    establish origin_integer32 q = flx_bitlen(m, FLX_N, FLX_NL) - flx_bitlen(m, FLX_D, FLX_NL) - p;
+    verdict q < minq:
+        q = minq;
+    ;
+    establish origin_integer32 done = 0;
+    establish origin_integer32 guard = 0;
+    endure done == 0:
+        guard = guard + 1;
+        verdict guard > 8:
+            deliverance 0;
+        ;
+        establish origin_integer32 sp = 0 - q;
+        verdict sp < 0:
+            sp = 0;
+        ;
+        flx_copy(m, FLX_P, FLX_N);
+        flx_mul_pow2(m, FLX_P, sp);
+        establish origin_integer32 sq = q;
+        verdict sq < 0:
+            sq = 0;
+        ;
+        flx_copy(m, FLX_Q, FLX_D);
+        flx_mul_pow2(m, FLX_Q, sq);
+        flx_search(m, p);
+        establish origin_integer32 mb = flx_bitlen(m, FLX_M, 4);
+        done = 1;
+        verdict mb > p:
+            q = q + 1;
+            done = 0;
+        ;
+        verdict mb < p conjunction q > minq:
+            q = q - 1;
+            done = 0;
+        ;
+    ;
+    // Làm tròn: R = P - Q*M; tăng M nếu 2R > Q, hoặc 2R = Q và M lẻ.
+    flx_mul_mant(m, FLX_T, FLX_Q);
+    flx_copy(m, FLX_R, FLX_P);
+    flx_sub(m, FLX_R, FLX_T);
+    flx_mul(m, FLX_R, 2);
+    establish origin_integer32 cr = flx_cmp(m, FLX_R, FLX_Q);
+    establish origin_integer32 m0 = *(m + FLX_B + FLX_M);
+    establish origin_integer32 odd = m0 - (m0 / 2) * 2;
+    verdict cr > 0:
+        flx_mant_inc(m);
+    ;
+    verdict cr == 0 conjunction odd == 1:
+        flx_mant_inc(m);
+    ;
+    // M == 2^p sau khi làm tròn: đưa về 2^(p-1) và tăng mũ.
+    verdict flx_bitlen(m, FLX_M, 4) > p:
+        establish origin_integer32 z = 0;
+        endure z < 4:
+            *(m + FLX_B + FLX_M + z) = 0;
+            z = z + 1;
+        ;
+        flx_set_bit(m, p - 1);
+        q = q + 1;
+    ;
+    establish origin_integer32 mbits = flx_bitlen(m, FLX_M, 4);
+    verdict mbits == 0:
+        deliverance 1;
+    ;
+    establish origin_integer32 biased = 0;
+    verdict mbits == p:
+        // số chuẩn: bỏ bit ẩn p-1, mũ lệch theo bias
+        verdict is64 == 1:
+            biased = q + 52 + 1023;
+            verdict biased >= 2047:
+                deliverance 0;
+            ;
+        ;
+        verdict is64 == 0:
+            biased = q + 23 + 127;
+            verdict biased >= 255:
+                deliverance 0;
+            ;
+        ;
+        flx_clear_bit(m, p - 1);
+    ;
+    verdict is64 == 1:
+        establish origin_integer32 m0b = *(m + FLX_B + FLX_M);
+        establish origin_integer32 m1b = *(m + FLX_B + FLX_M + 1);
+        establish origin_integer32 m2b = *(m + FLX_B + FLX_M + 2);
+        establish origin_integer32 m3b = *(m + FLX_B + FLX_M + 3);
+        establish origin_integer32 hi = biased * 1048576 + m3b * 65536 + m2b;
+        establish origin_integer32 lo = m1b * 65536 + m0b;
+        verdict m1b >= 32768:
+            lo = (m1b - 65536) * 65536 + m0b;
+        ;
+        *(m + FLX_B + FLX_OUT) = lo;
+        *(m + FLX_B + FLX_OUT + 1) = hi;
+    ;
+    verdict is64 == 0:
+        establish origin_integer32 n0 = *(m + FLX_B + FLX_M);
+        establish origin_integer32 n1 = *(m + FLX_B + FLX_M + 1);
+        *(m + FLX_B + FLX_OUT) = biased * 8388608 + n1 * 65536 + n0;
+        *(m + FLX_B + FLX_OUT + 1) = 0;
+    ;
+    deliverance 1;
+;
+
+// Đúng khi nút là literal số thực (kể cả có dấu trừ phía trước): C++ is_float_lit.
+Omniversal_Providence invoke flx_is_lit_plain(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+    verdict nget(m, n, 0) == NK_Literal conjunction nget(m, n, 1) == LK_Float:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+Omniversal_Providence invoke flx_is_lit(m: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+    verdict nget(m, n, 0) == NK_UnaryExpr conjunction nget(m, n, 1) == UO_Neg:
+        deliverance flx_is_lit_plain(m, nget(m, n, 5));
+    ;
+    deliverance flx_is_lit_plain(m, n);
+;
+
+// Nạp literal số thực vào rax (reg 0) hoặc rcx (reg 1) dưới dạng astral_float32 (C++: emit_f32_lit).
+Omniversal_Providence invoke flx_emit_f32_lit(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32, reg: origin_integer32):
+    establish origin_integer32 neg = 0;
+    establish origin_integer32 node = n;
+    verdict nget(m, n, 0) == NK_UnaryExpr:
+        neg = 1;
+        node = nget(m, n, 5);
+    ;
+    establish origin_integer32 ok = flx_lit_bits(m, src, nget(m, node, 4), nget(m, node, 9), 0);
+    verdict ok == 0:
+        cg_fail(m, chain<->rune_fusion("literal '", chain<->rune_fusion(cg_lit_text(src, nget(m, node, 4), nget(m, node, 9)), "' vượt quá dải astral_float32")));
+    ;
+    establish origin_integer32 bits = *(m + FLX_B + FLX_OUT);
+    verdict neg == 1:
+        establish origin_integer32 pos = 0;
+        verdict bits >= 0:
+            pos = 1;
+        ;
+        verdict pos == 1:
+            bits = bits - 2147483647 - 1;
+        ;
+        verdict pos == 0:
+            bits = bits + 2147483647 + 1;
+        ;
+    ;
+    verdict reg == 0:
+        cg_b(m, 184);
+    ;
+    verdict reg != 0:
+        cg_b(m, 185);
+    ;
+    cg_imm32(m, bits);
+;
+
+// Nạp bit 64 bit (lo, hi) vào rax, cùng quy tắc với mov_rax_imm của C++.
+Omniversal_Providence invoke flx_mov_rax(m: spatial_link_core_to origin_integer32, lo: origin_integer32, hi: origin_integer32):
+    establish origin_integer32 small = 0;
+    verdict hi == 0 conjunction lo >= 0:
+        small = 1;
+    ;
+    verdict hi == 0 - 1 conjunction lo < 0:
+        small = 1;
+    ;
+    verdict small == 1:
+        cg_b(m, 72); cg_b(m, 199); cg_b(m, 192);   // mov rax, simm32
+        cg_imm32(m, lo);
+    ;
+    verdict small == 0:
+        cg_b(m, 72); cg_b(m, 184);                 // movabs rax, imm64
+        cg_imm64(m, lo, hi);
+    ;
+;
+
+// Chuỗi dữ liệu không trùng (C++ dedup theo nội dung): trả về offset trong vùng dữ liệu.
+Omniversal_Providence invoke flx_same(m: spatial_link_core_to origin_integer32, t: origin_integer32, s: inscription) -> origin_integer32:
+    verdict tx_slen(m, t) != chain<->cardinality(s):
+        deliverance 0;
+    ;
+    establish origin_integer32 k = 0;
+    endure k < chain<->cardinality(s):
+        verdict tx_ch(m, t, k) != chain<->rune_at(s, k):
+            deliverance 0;
+        ;
+        k = k + 1;
+    ;
+    deliverance 1;
+;
+
+Omniversal_Providence invoke flx_strd(m: spatial_link_core_to origin_integer32, s: inscription) -> origin_integer32:
+    establish origin_integer32 i = 0;
+    endure i < cg_ds_n:
+        verdict flx_same(m, *(m + CG_DS + 3 * i), s) == 1:
+            deliverance *(m + CG_DS + 3 * i + 1);
+        ;
+        i = i + 1;
+    ;
+    establish origin_integer32 id = tx_lit(m, s);
+    deliverance cg_data_string(m, id);
+;
+
+// write(1, s, len) với s là chuỗi dữ liệu không trùng (C++: write_data).
+Omniversal_Providence invoke flx_wdata(m: spatial_link_core_to origin_integer32, s: inscription):
+    cg_lea_rsi_data(m, flx_strd(m, s));
+    cg_b(m, 186); cg_imm32(m, chain<->cardinality(s));   // mov edx, len
+    cg_b(m, 191); cg_imm32(m, 1);                        // mov edi, 1
+    cg_b(m, 184); cg_imm32(m, 1);                        // mov eax, 1 (write)
+    cg_b(m, 15); cg_b(m, 5);                             // syscall
+;
+
+// write(1, rax, rdx) (C++: write_regs).
+Omniversal_Providence invoke flx_wregs(m: spatial_link_core_to origin_integer32):
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 198);             // mov rsi, rax
+    cg_b(m, 191); cg_imm32(m, 1);                        // mov edi, 1
+    cg_b(m, 184); cg_imm32(m, 1);                        // mov eax, 1 (write)
+    cg_b(m, 15); cg_b(m, 5);                             // syscall
+;
+
+// Thông báo lỗi lúc chạy (C++: die_with): in msg + xuống dòng rồi thoát.
+Omniversal_Providence invoke flx_die(m: spatial_link_core_to origin_integer32, msg: inscription):
+    establish inscription full = chain<->rune_fusion(msg, tc_chr(10));
+    cg_lea_rsi_data(m, flx_strd(m, full));
+    cg_b(m, 186); cg_imm32(m, chain<->cardinality(full));
+    cg_jmp(m, L_die);
+;
+
+// In số thực: cố định 6 chữ số thập phân, làm tròn nửa ra xa 0 (C++: print_float).
+// rax = bit pattern của t (f32 ở 32 bit thấp). Mã sinh đúng như C++.
+Omniversal_Providence invoke flx_print(m: spatial_link_core_to origin_integer32, t: origin_integer32):
+    establish origin_integer32 L_nan = cg_new_label(m);
+    establish origin_integer32 L_inf = cg_new_label(m);
+    establish origin_integer32 L_pinf = cg_new_label(m);
+    establish origin_integer32 L_nomin = cg_new_label(m);
+    establish origin_integer32 L_ok = cg_new_label(m);
+    establish origin_integer32 L_end = cg_new_label(m);
+    establish origin_integer32 L_nocarry = cg_new_label(m);
+    verdict t == T_F32:
+        cg_b(m, 102); cg_b(m, 15); cg_b(m, 110); cg_b(m, 192);              // movd xmm0, eax
+        cg_b(m, 243); cg_b(m, 15); cg_b(m, 90); cg_b(m, 192);               // cvtss2sd xmm0, xmm0
+        cg_b(m, 102); cg_b(m, 72); cg_b(m, 15); cg_b(m, 126); cg_b(m, 192); // movq rax, xmm0
+    ;
+    cg_b(m, 73); cg_b(m, 137); cg_b(m, 192);                                // mov r8, rax
+    cg_b(m, 73); cg_b(m, 193); cg_b(m, 232); cg_b(m, 63);                   // shr r8, 63
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);                                // mov rcx, rax
+    cg_b(m, 72); cg_b(m, 15); cg_b(m, 186); cg_b(m, 241); cg_b(m, 63);      // btr rcx, 63
+    cg_b(m, 72); cg_b(m, 186); cg_imm64(m, 0, 2146435072);                  // movabs rdx, +inf
+    cg_b(m, 72); cg_b(m, 57); cg_b(m, 209);                                 // cmp rcx, rdx
+    cg_jcc(m, 135, L_nan);                                                  // ja
+    cg_jcc(m, 132, L_inf);                                                  // je
+    cg_b(m, 72); cg_b(m, 186); cg_imm64(m, 0, 1138753536);                  // movabs rdx, 2^63
+    cg_b(m, 72); cg_b(m, 57); cg_b(m, 209);                                 // cmp rcx, rdx
+    cg_jcc(m, 130, L_ok);                                                   // jb
+    flx_die(m, "runtime error: số thực ngoài dải khi in (|x| >= 2^63)");
+    cg_bind(m, L_ok);
+    // P = trunc(|x|) (rax); phần lẻ = |x| - P (xmm0), trong [0, 1)
+    cg_b(m, 102); cg_b(m, 72); cg_b(m, 15); cg_b(m, 110); cg_b(m, 193);     // movq xmm0, rcx
+    cg_b(m, 242); cg_b(m, 72); cg_b(m, 15); cg_b(m, 44); cg_b(m, 192);      // cvttsd2si rax, xmm0
+    cg_b(m, 242); cg_b(m, 72); cg_b(m, 15); cg_b(m, 42); cg_b(m, 200);      // cvtsi2sd xmm1, rax
+    cg_b(m, 242); cg_b(m, 15); cg_b(m, 92); cg_b(m, 193);                   // subsd xmm0, xmm1
+    // F = trunc(phần lẻ * 10^6 + 0.5) (rcx), trong [0, 10^6]
+    cg_b(m, 72); cg_b(m, 186); cg_imm64(m, 0, 1093567616);                  // movabs rdx, 1e6
+    cg_b(m, 102); cg_b(m, 72); cg_b(m, 15); cg_b(m, 110); cg_b(m, 202);     // movq xmm1, rdx
+    cg_b(m, 242); cg_b(m, 15); cg_b(m, 89); cg_b(m, 193);                   // mulsd xmm0, xmm1
+    cg_b(m, 72); cg_b(m, 186); cg_imm64(m, 0, 1071644672);                  // movabs rdx, 0.5
+    cg_b(m, 102); cg_b(m, 72); cg_b(m, 15); cg_b(m, 110); cg_b(m, 202);     // movq xmm1, rdx
+    cg_b(m, 242); cg_b(m, 15); cg_b(m, 88); cg_b(m, 193);                   // addsd xmm0, xmm1
+    cg_b(m, 242); cg_b(m, 72); cg_b(m, 15); cg_b(m, 44); cg_b(m, 200);      // cvttsd2si rcx, xmm0
+    // F == 10^6: nhớ vào P
+    cg_b(m, 72); cg_b(m, 129); cg_b(m, 249); cg_imm32(m, 1000000);          // cmp rcx, 10^6
+    cg_jcc(m, 133, L_nocarry);                                              // jne
+    cg_b(m, 49); cg_b(m, 201);                                              // xor ecx, ecx
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 192);                                // inc rax
+    cg_bind(m, L_nocarry);
+    // In dấu khi bit dấu = 1 và (P, F) khác 0
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 194);                                // mov rdx, rax
+    cg_b(m, 72); cg_b(m, 9); cg_b(m, 202);                                  // or rdx, rcx
+    cg_b(m, 15); cg_b(m, 149); cg_b(m, 194);                                // setnz dl
+    cg_b(m, 72); cg_b(m, 15); cg_b(m, 182); cg_b(m, 210);                   // movzx rdx, dl
+    cg_b(m, 73); cg_b(m, 33); cg_b(m, 208);                                 // and r8, rdx
+    cg_b(m, 81);                                                            // push rcx (F)
+    cg_b(m, 80);                                                            // push rax (P)
+    cg_b(m, 77); cg_b(m, 133); cg_b(m, 192);                                // test r8, r8
+    cg_jcc(m, 132, L_nomin);
+    flx_wdata(m, "-");
+    cg_bind(m, L_nomin);
+    cg_b(m, 88);                                                            // pop rax (P)
+    cg_call(m, L_int_to_str);                                               // rax = địa chỉ, rdx = độ dài
+    flx_wregs(m);
+    flx_wdata(m, ".");
+    cg_b(m, 88);                                                            // pop rax (F)
+    cg_b(m, 72); cg_b(m, 5); cg_imm32(m, 1000000);                          // add rax, 10^6
+    cg_call(m, L_int_to_str);
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 192);                                // inc rax
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 202);                                // dec rdx
+    flx_wregs(m);
+    cg_jmp(m, L_end);
+    cg_bind(m, L_nan);
+    flx_wdata(m, "nan");
+    cg_jmp(m, L_end);
+    cg_bind(m, L_inf);
+    cg_b(m, 77); cg_b(m, 133); cg_b(m, 192);                                // test r8, r8
+    cg_jcc(m, 132, L_pinf);
+    flx_wdata(m, "-inf");
+    cg_jmp(m, L_end);
+    cg_bind(m, L_pinf);
+    flx_wdata(m, "inf");
+    cg_bind(m, L_end);
+;
+
+// Lệnh so sánh số thực: ucomiss/ucomisd xmm0, xmm1 (swap = 1: xmm1, xmm0).
+Omniversal_Providence invoke flx_ucomi(m: spatial_link_core_to origin_integer32, f32: origin_integer32, swap: origin_integer32):
+    establish origin_integer32 modrm = 193;
+    verdict swap == 1:
+        modrm = 200;
+    ;
+    verdict f32 == 1:
+        cg_b(m, 15); cg_b(m, 46); cg_b(m, modrm);
+    ;
+    verdict f32 == 0:
+        cg_b(m, 102); cg_b(m, 15); cg_b(m, 46); cg_b(m, modrm);
+    ;
+;
+
+// Hai vế số thực: rax = lhs, rcx = rhs (C++: float_arith). b là nút nhị phân hoặc gán ghép.
+// Literal bên còn lại được nạp lại thành astral_float32 khi vế kia là f32.
+Omniversal_Providence invoke flx_binop(m: spatial_link_core_to origin_integer32, src: inscription, b: origin_integer32, op: origin_integer32, lt: origin_integer32, rt: origin_integer32) -> origin_integer32:
+    establish origin_integer32 left = nget(m, b, 5);
+    establish origin_integer32 right = nget(m, left, 7);
+    establish origin_integer32 lt2 = lt;
+    establish origin_integer32 conv = 0;
+    verdict lt != rt:
+        verdict lt == T_F64 conjunction rt == T_F32 conjunction flx_is_lit(m, left) == 1:
+            flx_emit_f32_lit(m, src, left, 0);
+            lt2 = rt;
+            conv = 1;
+        ;
+        verdict conv == 0 conjunction lt == T_F32 conjunction rt == T_F64 conjunction flx_is_lit(m, right) == 1:
+            flx_emit_f32_lit(m, src, right, 1);
+            conv = 1;
+        ;
+        verdict conv == 0:
+            cg_fail(m, chain<->rune_fusion("toán hạng số thực phải cùng kiểu, nhận '", chain<->rune_fusion(tc_s(m, lt), chain<->rune_fusion("' và '", chain<->rune_fusion(tc_s(m, rt), "'")))));
+            deliverance T_JUDG;
+        ;
+    ;
+    establish origin_integer32 f32 = 0;
+    verdict lt2 == T_F32:
+        f32 = 1;
+    ;
+    // xmm0 = rax, xmm1 = rcx
+    verdict f32 == 1:
+        cg_b(m, 102); cg_b(m, 15); cg_b(m, 110); cg_b(m, 192);              // movd xmm0, eax
+        cg_b(m, 102); cg_b(m, 15); cg_b(m, 110); cg_b(m, 201);              // movd xmm1, ecx
+    ;
+    verdict f32 == 0:
+        cg_b(m, 102); cg_b(m, 72); cg_b(m, 15); cg_b(m, 110); cg_b(m, 192); // movq xmm0, rax
+        cg_b(m, 102); cg_b(m, 72); cg_b(m, 15); cg_b(m, 110); cg_b(m, 201); // movq xmm1, rcx
+    ;
+    verdict op == BO_Add alternity op == BO_Sub alternity op == BO_Mul alternity op == BO_Div:
+        establish origin_integer32 opc = 88;
+        verdict op == BO_Sub:
+            opc = 92;
+        ;
+        verdict op == BO_Mul:
+            opc = 89;
+        ;
+        verdict op == BO_Div:
+            opc = 94;
+        ;
+        verdict f32 == 1:
+            cg_b(m, 243); cg_b(m, 15); cg_b(m, opc); cg_b(m, 193);          // add/sub/mul/divss xmm0, xmm1
+            cg_b(m, 102); cg_b(m, 15); cg_b(m, 126); cg_b(m, 192);          // movd eax, xmm0
+        ;
+        verdict f32 == 0:
+            cg_b(m, 242); cg_b(m, 15); cg_b(m, opc); cg_b(m, 193);          // add/sub/mul/divsd xmm0, xmm1
+            cg_b(m, 102); cg_b(m, 72); cg_b(m, 15); cg_b(m, 126); cg_b(m, 192); // movq rax, xmm0
+        ;
+        deliverance lt2;
+    ;
+    establish origin_integer32 cmpd = 0;
+    verdict op == BO_Lt alternity op == BO_Le:
+        flx_ucomi(m, f32, 1);
+        cmpd = 1;
+        verdict op == BO_Lt:
+            cg_b(m, 15); cg_b(m, 151); cg_b(m, 192);                        // seta al
+        ;
+        verdict op == BO_Le:
+            cg_b(m, 15); cg_b(m, 147); cg_b(m, 192);                        // setae al
+        ;
+    ;
+    verdict op == BO_Gt alternity op == BO_Ge:
+        flx_ucomi(m, f32, 0);
+        cmpd = 1;
+        verdict op == BO_Gt:
+            cg_b(m, 15); cg_b(m, 151); cg_b(m, 192);                        // seta al
+        ;
+        verdict op == BO_Ge:
+            cg_b(m, 15); cg_b(m, 147); cg_b(m, 192);                        // setae al
+        ;
+    ;
+    verdict op == BO_Eq:
+        flx_ucomi(m, f32, 0);
+        cmpd = 1;
+        cg_b(m, 15); cg_b(m, 148); cg_b(m, 192);                            // sete al
+        cg_b(m, 15); cg_b(m, 155); cg_b(m, 193);                            // setnp cl (NaN: ZF=1 nhưng PF=1)
+        cg_b(m, 32); cg_b(m, 200);                                          // and al, cl
+    ;
+    verdict op == BO_Ne:
+        flx_ucomi(m, f32, 0);
+        cmpd = 1;
+        cg_b(m, 15); cg_b(m, 149); cg_b(m, 192);                            // setne al
+        cg_b(m, 15); cg_b(m, 154); cg_b(m, 193);                            // setp cl
+        cg_b(m, 8); cg_b(m, 200);                                           // or al, cl
+    ;
+    verdict cmpd == 0:
+        cg_fail(m, "toán tử này chưa hỗ trợ cho số thực khi biên dịch native (chỉ + - * / và so sánh)");
+        deliverance T_JUDG;
+    ;
+    cg_b(m, 15); cg_b(m, 182); cg_b(m, 192);                                // movzx eax, al
+    deliverance T_JUDG;
+;
+
+// Kiểu số thực (astral_float32 / astral_float64).
+Omniversal_Providence invoke cg_is_flt(t: origin_integer32) -> origin_integer32:
+    verdict t == T_F32 alternity t == T_F64:
+        deliverance 1;
+    ;
+    deliverance 0;
+;
+
+// Literal số thực đặt vào đích astral_float32 (C++: conv_lit). Trả về 1 nếu đã nạp bit f32.
+Omniversal_Providence invoke flx_conv_lit(m: spatial_link_core_to origin_integer32, src: inscription, n: origin_integer32, to: origin_integer32, from: origin_integer32) -> origin_integer32:
+    verdict to == T_F32 conjunction from == T_F64 conjunction flx_is_lit(m, n) == 1:
+        flx_emit_f32_lit(m, src, n, 0);
+        deliverance 1;
+    ;
+    deliverance 0;
+;

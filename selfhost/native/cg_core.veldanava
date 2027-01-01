@@ -23,6 +23,7 @@ establish origin_integer32 cg_toplevel_node = -1;
 establish origin_integer32 cg_fn_n = 0;
 establish origin_integer32 cg_frame_max = 0;
 establish origin_integer32 CT_REV = 0;
+establish origin_integer32 CT_AKASHIC = 0;   // akashic_record: như revelation nhưng không xuống dòng (C++: call)
 establish origin_integer32 CT_PANIC = 0;   // cataclysm_of_fatality (C++: panic trong call)
 establish origin_integer32 CT_FUSE = 0;   // rune_fusion không đủ điều kiện (f-string)
 establish origin_integer32 CT_MAIN = 0;
@@ -84,6 +85,7 @@ Omniversal_Providence invoke cg_qual(a: inscription, b: inscription) -> origin_i
 Omniversal_Providence invoke cg_init(m: spatial_link_core_to origin_integer32):
     cg_ret_dst_off = 0 - 1;
     CT_REV = tx_lit(m, "revelation");
+    CT_AKASHIC = tx_lit(m, "akashic_record");
     CT_PANIC = tx_lit(m, "cataclysm_of_fatality");
     CT_FUSE = hlit("rune_fusion");       // băm như parser (không phải id văn bản)
     CT_MAIN = tx_lit(m, "main");
@@ -515,6 +517,14 @@ Omniversal_Providence invoke cg_expr(m: spatial_link_core_to origin_integer32, s
             cg_mov_rax_imm(m, cg_decode_char(src, nget(m, n, 4) + 1, nget(m, n, 9) - 1));
             deliverance T_RUNE;
         ;
+        verdict nget(m, n, 1) == LK_Float:
+            establish origin_integer32 okf = flx_lit_bits(m, src, nget(m, n, 4), nget(m, n, 9), 1);
+            verdict okf == 0:
+                cg_fail(m, chain<->rune_fusion("literal '", chain<->rune_fusion(cg_lit_text(src, nget(m, n, 4), nget(m, n, 9)), "' vượt quá dải astral_float64")));
+            ;
+            flx_mov_rax(m, *(m + FLX_B + FLX_OUT), *(m + FLX_B + FLX_OUT + 1));
+            deliverance T_F64;
+        ;
         cg_fail(m, "biểu thức literal này chưa được hỗ trợ khi biên dịch native");
         deliverance T_I32;
     ;
@@ -618,6 +628,9 @@ Omniversal_Providence invoke cg_binary(m: spatial_link_core_to origin_integer32,
     ;
     cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);             // mov rcx, rax
     cg_b(m, 88);                                         // pop rax
+    verdict cg_is_flt(lt) == 1 alternity cg_is_flt(rt) == 1:
+        deliverance flx_binop(m, src, b, op, lt, rt);
+    ;
     verdict cg_is_ptr(lt) == 1:
         cg_b(m, 65); cg_b(m, 88);                        // pop r8: mô tả của vế trái
         verdict op == BO_Sub:
@@ -714,6 +727,14 @@ Omniversal_Providence invoke cg_unary(m: spatial_link_core_to origin_integer32, 
             deliverance T_I32;
         ;
         establish origin_integer32 t = cg_expr(m, src, operand);
+        verdict t == T_F64:
+            cg_b(m, 72); cg_b(m, 15); cg_b(m, 186); cg_b(m, 248); cg_b(m, 63);  // btc rax, 63
+            deliverance t;
+        ;
+        verdict t == T_F32:
+            cg_b(m, 15); cg_b(m, 186); cg_b(m, 248); cg_b(m, 31);               // btc eax, 31
+            deliverance t;
+        ;
         verdict cg_is_int(t) == 0:
             cg_fail(m, "toán tử '-' cần số nguyên");
             deliverance T_I32;
@@ -879,7 +900,7 @@ Omniversal_Providence invoke cg_check_type(m: spatial_link_core_to origin_intege
     verdict cg_cls_find(m, t) >= 0:
         ok = 1;
     ;
-    verdict t == T_I32 alternity t == T_I64 alternity t == T_JUDG alternity t == T_RUNE alternity t == T_U32 alternity t == T_U64 alternity t == T_INS alternity t == T_HEAP alternity t == CT_PTR:
+    verdict t == T_I32 alternity t == T_I64 alternity t == T_JUDG alternity t == T_RUNE alternity t == T_U32 alternity t == T_U64 alternity t == T_INS alternity t == T_HEAP alternity t == CT_PTR alternity t == T_F32 alternity t == T_F64:
         ok = 1;
     ;
     verdict cg_is_opt(m, t) == 1 conjunction cg_opt_ints_ok(m, t) == 1:
@@ -1355,7 +1376,7 @@ Omniversal_Providence invoke cg_call_expr(m: spatial_link_core_to origin_integer
     verdict cg_option_builtin(m, src, c) == 1:
         deliverance cg_call_t;
     ;
-    verdict name == CT_REV:
+    verdict name == CT_REV alternity (name == CT_AKASHIC conjunction nget(m, c, 1) != 1):
         establish origin_integer32 a = nget(m, c, 5);
         establish origin_integer32 first = 1;
         endure a >= 0:
@@ -1371,7 +1392,9 @@ Omniversal_Providence invoke cg_call_expr(m: spatial_link_core_to origin_integer
             ;
             a = nget(m, a, 7);
         ;
-        cg_write_stdout(m, cg_data_string(m, cg_newline_text(m)), 1);   // ghi xuống dòng thật (một byte 10)
+        verdict name == CT_REV:
+            cg_write_stdout(m, cg_data_string(m, cg_newline_text(m)), 1);   // ghi xuống dòng thật (một byte 10)
+        ;
         cg_b(m, 49); cg_b(m, 192);                       // xor eax, eax
         deliverance T_NIH;
     ;
@@ -1485,7 +1508,10 @@ Omniversal_Providence invoke cg_print_value(m: spatial_link_core_to origin_integ
         cg_b(m, 184); cg_imm32(m, 1);                    // mov eax, 1
         cg_b(m, 15); cg_b(m, 5);                         // syscall
     ;
-    verdict t != T_INS:
+    verdict cg_is_flt(t) == 1:
+        flx_print(m, t);
+    ;
+    verdict t != T_INS conjunction cg_is_flt(t) == 0:
         verdict cg_is_scalar(t) == 0 conjunction cg_is_ptr(t) == 0:
             cg_fail(m, "revelation() không hỗ trợ kiểu này khi biên dịch native");
         ;
@@ -1618,7 +1644,12 @@ Omniversal_Providence invoke cg_stmt(m: spatial_link_core_to origin_integer32, s
                         cg_fail(m, "không được trả về con trỏ tới biến cục bộ hoặc phần tử mảng cục bộ");
                     ;
                 ;
-                cg_expr(m, src, nget(m, n, 5));
+                establish origin_integer32 rrt = cg_expr(m, src, nget(m, n, 5));
+                verdict cg_is_flt(cg_cur_ret) == 1 alternity cg_is_flt(rrt) == 1:
+                    verdict flx_conv_lit(m, src, nget(m, n, 5), cg_cur_ret, rrt) == 0 conjunction cg_cur_ret != rrt:
+                        cg_fail(m, chain<->rune_fusion("trả về '", chain<->rune_fusion(tc_s(m, rrt), chain<->rune_fusion("' từ hàm kiểu '", chain<->rune_fusion(tc_s(m, cg_cur_ret), "'")))));
+                    ;
+                ;
             ;
             verdict nget(m, n, 5) < 0:
                 cg_b(m, 49); cg_b(m, 192);                   // xor eax, eax
@@ -1710,7 +1741,7 @@ Omniversal_Providence invoke cg_function(m: spatial_link_core_to origin_integer3
         ;
         verdict arr == 0 conjunction ci0 < 0:
             cg_check_type(m, pt);
-            verdict cg_is_scalar(pt) == 0:
+            verdict cg_is_scalar(pt) == 0 conjunction cg_is_flt(pt) == 0:
                 verdict pair == 0:
                     cg_fail(m, "tham số kiểu này chưa được hỗ trợ khi biên dịch native");
                 ;
@@ -2205,7 +2236,7 @@ Omniversal_Providence invoke cg_extern_call(m: spatial_link_core_to origin_integ
     endure j < np:
         establish origin_integer32 pt = tc_ntype(m, p2);
         establish origin_integer32 t = cg_expr(m, src, a2);
-        verdict cg_assignable(m, pt, t) == 0:
+        verdict flx_conv_lit(m, src, a2, pt, t) == 0 conjunction cg_assignable(m, pt, t) == 0:
             cg_fail(m, chain<->rune_fusion("đối số ", chain<->rune_fusion(tc_num(j + 1), chain<->rune_fusion(" của '", chain<->rune_fusion(cg_callee_text(m, src, c), chain<->rune_fusion("' cần '", chain<->rune_fusion(tc_s(m, pt), chain<->rune_fusion("', nhận '", chain<->rune_fusion(tc_s(m, t), "'")))))))));
         ;
         cg_push_val(m, t);
@@ -2578,7 +2609,7 @@ Omniversal_Providence invoke cg_vardecl(m: spatial_link_core_to origin_integer32
                 cg_movsxd_eax(m);  // u32 → i32: cắt về 32 bit có dấu
             ;
         ;
-        verdict cg_assignable(m, vt2, t) == 0:
+        verdict flx_conv_lit(m, src, init, vt2, t) == 0 conjunction cg_assignable(m, vt2, t) == 0:
             cg_fail(m, cg_assign_msg(m, src, name_at, vt2, t, init));
         ;
         verdict scoped < 0 conjunction cg_is_arr_type(vt2) == 0:
@@ -2771,7 +2802,7 @@ Omniversal_Providence invoke cg_assign(m: spatial_link_core_to origin_integer32,
     verdict lt == T_I32 conjunction rt == T_U32:
         cg_movsxd_eax(m);  // u32 → i32: cắt về 32 bit có dấu
     ;
-    verdict cg_assignable(m, lt, rt) == 0:
+    verdict flx_conv_lit(m, src, rhs, lt, rt) == 0 conjunction cg_assignable(m, lt, rt) == 0:
         cg_fail(m, cg_assign_msg(m, src, nget(m, lhs, 4), lt, rt, rhs));
     ;
     verdict rd >= 0:
@@ -3060,7 +3091,13 @@ Omniversal_Providence invoke cg_compound(m: spatial_link_core_to origin_integer3
     verdict cg_is_pair(m, lt) == 1:
         cg_b(m, 90);                                     // pop rdx
     ;
-    establish origin_integer32 res = cg_arith(m, base, lt, rt);
+    establish origin_integer32 res = 0;
+    verdict cg_is_flt(lt) == 1 alternity cg_is_flt(rt) == 1:
+        res = flx_binop(m, src, b, base, lt, rt);
+    ;
+    verdict cg_is_flt(lt) == 0 conjunction cg_is_flt(rt) == 0:
+        res = cg_arith(m, base, lt, rt);
+    ;
     verdict cg_assignable(m, lt, res) == 0:
         cg_fail(m, chain<->rune_fusion("kết quả '", chain<->rune_fusion(tc_s(m, res), chain<->rune_fusion("' không gán được cho '", chain<->rune_fusion(tc_s(m, tc_name_at(m, src, nget(m, lhs, 4))), "'")))));
     ;
@@ -5507,7 +5544,7 @@ Omniversal_Providence invoke cg_global_scalar(m: spatial_link_core_to origin_int
             ty = T_I32;
         ;
     ;
-    verdict cg_is_int(ty) == 0:
+    verdict cg_is_int(ty) == 0 conjunction cg_is_flt(ty) == 0:
         cg_fail(m, "biến toàn cục kiểu này chưa được hỗ trợ khi biên dịch native");
     ;
     establish origin_integer32 off = cg_bss_next;
@@ -5815,7 +5852,7 @@ Omniversal_Providence invoke cg_push_one(m: spatial_link_core_to origin_integer3
         verdict cg_is_arr_type(pty) == 0:
             cg_check_u32_lit(m, src, a, pty);
             establish origin_integer32 t = cg_expr(m, src, a);
-            verdict cg_assignable(m, pty, t) == 0:
+            verdict flx_conv_lit(m, src, a, pty, t) == 0 conjunction cg_assignable(m, pty, t) == 0:
                 cg_fail(m, chain<->rune_fusion("đối số ", chain<->rune_fusion(tc_num(ai + 1 + meth), chain<->rune_fusion(" của '", chain<->rune_fusion(fname, chain<->rune_fusion("' cần '", chain<->rune_fusion(tc_s(m, pty), chain<->rune_fusion("', nhận '", chain<->rune_fusion(tc_s(m, t), "'")))))))));
             ;
             cg_push_val(m, t);

@@ -27,6 +27,7 @@ PARTS = [
     "native/cg_asm.veldanava",
     "native/cg_rt.veldanava",
     "native/cg_core.veldanava",
+    "native/cg_float.veldanava",
 ]
 MAIN_FILE = os.environ.get("CG_MAIN", "native/cg_main.veldanava")  # giữ nguyên hàm main của trình biên dịch
 EXTRA_SANC = ["revelation();", "revelation<->inscribe_heap();", "revelation<->read_archive();",

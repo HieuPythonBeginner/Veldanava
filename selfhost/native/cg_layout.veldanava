@@ -69,3 +69,16 @@ establish origin_integer32 cg_dy_rela = 0;
 establish origin_integer32 cg_dy_dyn = 0;
 establish origin_integer32 cg_dy_dsz = 0;
 establish origin_integer32 cg_dy_total = 0;
+// Số thực (cg_float.veldanava): vùng số lớn và kết quả bit. Cùng bố cục với CG_*, ô i32.
+establish origin_integer32 FLX_B = 6250000;     // vùng số lớn: ô i32, nằm sau CG_UM và trước HO_B
+establish origin_integer32 FLX_NL = 320;        // số limb mỗi số lớn (5120 bit)
+establish origin_integer32 FLX_N = 0;           // N: các chữ số của literal (không có dấu chấm)
+establish origin_integer32 FLX_P = 320;         // P: tử số
+establish origin_integer32 FLX_Q = 640;         // Q: mẫu số
+establish origin_integer32 FLX_T = 960;         // T: tích Q * M
+establish origin_integer32 FLX_R = 1280;        // R: số dư
+establish origin_integer32 FLX_D = 1600;        // D: 10^f (giữ nguyên qua các lần thử q)
+establish origin_integer32 FLX_M = 1920;        // M: mantissa, 4 limb 16 bit
+establish origin_integer32 FLX_OUT = 1930;      // kết quả: ô 0 = lo (i32), ô 1 = hi (i32)
+establish origin_integer32 FLX_MAXDIG = 1000;   // số chữ số tối đa của literal (giới hạn bộ nhớ)
+

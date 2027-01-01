@@ -7,7 +7,7 @@ files=[]
 for d in ['tests/negative','tests/ownership','tests/native_errors','tests/positive','tests/native']:
     files+=sorted(glob.glob(os.path.join(ROOT,d,'*.veldanava')))
 
-KNOWN_GAPS={"float_basic", "float_single", "float_print", "runtime_float_range"}  # số thực (astral_float32/64) có trong C++, chưa có trong bộ sinh tự chủ
+KNOWN_GAPS=set()
 files=[f for f in files if os.path.splitext(os.path.basename(f))[0] not in KNOWN_GAPS]
 ok=bad=0; rows=[]
 for f in files:
