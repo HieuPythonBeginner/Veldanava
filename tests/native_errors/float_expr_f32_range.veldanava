@@ -1,0 +1,23 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    deliverance;
+    establish;
+    invoke;
+    endure;
+    verdict;
+;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    amplification;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    establish astral_float32 e = 400000000000000000000000000000000000000000.0 * 1.0;
+    revelation(e);
+;

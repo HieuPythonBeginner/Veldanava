@@ -26,6 +26,8 @@ ROOT = Path(__file__).resolve().parent.parent
 NATIVE_DIR = ROOT / "tests" / "native"
 FFI_WIN_DIR = ROOT / "tests" / "native_ffi_windows"
 FFI_WIN_ERR_DIR = ROOT / "tests" / "native_ffi_windows_errors"
+# Chỉ mô phỏng (Unicorn): ca có kết quả khác Windows thật (socket giả) không nằm trong tests/native_ffi_windows.
+FFI_WIN_MOCK_DIR = ROOT / "tests" / "native_ffi_windows_mock"
 ERROR_DIR = ROOT / "tests" / "native_errors"
 # Ca đọc/ghi tệp thật (không nằm trong tests/native): phải khớp .expected.
 FILE_TESTS = [ROOT / "tests" / "positive" / "test_io_stdlib.veldanava"]
@@ -47,7 +49,7 @@ KERNEL32_FUNCS = ['GetStdHandle', 'WriteFile', 'ReadFile', 'ExitProcess', 'Virtu
 # Hàm FFI (bảng kWinFfi trong native_codegen.cpp) và DLL tương ứng.
 FFI_FUNCS = {'abs': 'ucrtbase.dll', 'labs': 'ucrtbase.dll', 'llabs': 'ucrtbase.dll', 'putchar': 'ucrtbase.dll',
              'rand': 'ucrtbase.dll', 'srand': 'ucrtbase.dll', 'fflush': 'ucrtbase.dll', '_getpid': 'ucrtbase.dll',
-             'htonl': 'ws2_32.dll'}
+             'htonl': 'ws2_32.dll', 'setsockopt': 'ws2_32.dll', '_setmode': 'ucrtbase.dll'}
 STUB_FUNCS = KERNEL32_FUNCS + list(FFI_FUNCS)
 DLL_OF = {**{f: 'kernel32.dll' for f in KERNEL32_FUNCS}, **FFI_FUNCS}
 CMD_BASE = 0x60000000  # chuỗi dòng lệnh do GetCommandLineA trả về
@@ -240,8 +242,21 @@ def run(path, stdin=b'', max_insn=200_000_000, cmdline=b''):
                 v = a0 if a0 < (1 << 63) else a0 - (1 << 64)
                 ret(uc, abs(v) & 0xFFFFFFFFFFFFFFFF)
             elif name == 'putchar':
+                # Chế độ text của CRT (mặc định): '\n' thành '\r\n'; sau _setmode(1, _O_BINARY) thì ghi thẳng.
+                if (a0 & 0xFF) == 10 and not st.get('crt_binary'):
+                    st['crt'].append(13)
                 st['crt'].append(a0 & 0xFF)
                 ret(uc, a0 & 0xFF)
+            elif name == '_setmode':
+                st['crt_binary'] = (arg(uc, 1) & 0xFFFFFFFF) == 0x8000
+                ret(uc, 0x4000)  # mode trước đó: text
+            elif name == 'setsockopt':
+                # Socket giả 0x7FFFFFFF (chỉ tests/native_ffi_windows_mock): trả đối số 5 để kiểm vị trí [rsp+32].
+                # Socket khác: SOCKET_ERROR (-1), như Windows khi socket không hợp lệ.
+                if a0 == 0x7FFFFFFF:
+                    ret(uc, arg(uc, 4) & 0xFFFFFFFF)
+                else:
+                    ret(uc, 0xFFFFFFFF)
             elif name == 'fflush':
                 out.extend(st['crt'])
                 st['crt'].clear()
@@ -432,7 +447,7 @@ def main():
                 passed += 1
 
         # FFI Windows: hàm trong bảng, stdout khớp (putchar xen revelation phải đúng thứ tự nhờ fflush).
-        for src in sorted(FFI_WIN_DIR.glob("*.veldanava")):
+        for src in sorted(FFI_WIN_DIR.glob("*.veldanava")) + sorted(FFI_WIN_MOCK_DIR.glob("*.veldanava")):
             exp_path = src.with_suffix(".expected")
             exe = Path(tmp) / (src.stem + ".exe")
             p = compile_win(veldanc, src, exe)

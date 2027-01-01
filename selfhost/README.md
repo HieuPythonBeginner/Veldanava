@@ -124,12 +124,13 @@ Mảng `array[origin_integer64]` làm tham số đã được port (ca `tests/na
 Khoảng trống còn lại của bản tự host (đã biết, chưa làm):
 - FFI (`foreign`) đã có trong tự host: ELF động libc/libm (`elf_dyn_build`, GOT, DT_NEEDED), gọi SysV, `fflush(NULL)` trước mọi điểm thoát (`cg_exit_flush`). Khớp từng byte với C++ trên `tests/native_ffi`. Hàm foreign cùng tên với intrinsic io (`labs`, `invocation_*`) thì foreign thắng, như C++.
 - `cataclysm_of_fatality` (panic) chưa có trong tự host; C++ có (in `panic: <msg>`, thoát 1).
+- Số thực (`astral_float32`/`astral_float64`) ĐÃ CÓ trong tự host (`native/cg_float.veldanava`): literal đúng làm tròn (bignum, như strtod/strtof), `+ - * /`, so sánh (NaN đúng), `-x`, gán f32 từ biểu thức toàn literal, `revelation`/`akashic_record` in số thực, lỗi dải lúc chạy. Khớp từng byte với C++ trên toàn bộ `tests/native` (kể cả `float_*`, `runtime_float_range`).
 - File ELF do G2 ghi không có quyền thực thi (C++ đặt 0755). `bootstrap.sh` tự chmod; người dùng chạy G2 cần `chmod +x`.
 - Module người dùng (`modules/<tên>.veldanava` với thân realm thật) chưa được nạp trong G2; chỉ `math` được nạp. C++ thì đã nạp mọi hàm `proclaim` của module không đi kèm repo (khớp VM cũ), nên G2 và C++ khác nhau ở ca này.
 
 Thông điệp: parser tự host (`parser/parser.veldanava`) in đúng thông báo của C++ (`check_msgs.py` 34/34). Driver native `cg_main` (G2) thì không in thông báo lỗi, chỉ trả mã thoát; `errcmp` chỉ đối chiếu mã thoát cho các ca này.
 
-Số liệu trên đo lại khi cập nhật tài liệu (2026-12-24) với `build/veldanc` của repo và G2 từ `bootstrap.sh`.
+Số liệu trên đo lại khi cập nhật tài liệu (2026-12-17) với `build/veldanc` của repo và G2 từ `bootstrap.sh`.
 
 Trạng thái: giai đoạn 4 hoàn thành theo bộ đối chiếu trên (`check_gen` 44/44, `errcmp` 238/238, `check_usermod` 4/4).
 Phạm vi chưa được đối chiếu là các đường C++ không có trong `tests/` và không nằm trong các probe đã kiểm.

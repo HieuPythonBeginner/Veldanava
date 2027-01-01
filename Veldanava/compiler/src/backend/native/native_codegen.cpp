@@ -336,6 +336,7 @@ const WinFfiFn kWinFfi[] = {
     {"abs", "ucrtbase.dll", "abs"},         {"labs", "ucrtbase.dll", "labs"},       {"llabs", "ucrtbase.dll", "llabs"},
     {"putchar", "ucrtbase.dll", "putchar"}, {"rand", "ucrtbase.dll", "rand"},       {"srand", "ucrtbase.dll", "srand"},
     {"fflush", "ucrtbase.dll", "fflush"},   {"getpid", "ucrtbase.dll", "_getpid"},  {"htonl", "ws2_32.dll", "htonl"},
+    {"setsockopt", "ws2_32.dll", "setsockopt"},  // 5 đối số: đối số 5 ở [rsp+32] (kiểm bằng tests/native_ffi_windows_mock)
 };
 
 const WinFfiFn* find_win_ffi(const std::string& name) {
@@ -392,6 +393,11 @@ public:
         if (target_ == Target::WindowsX64) import_names_ = win_kernel32();  // slot 0..9 cho runtime
         fflush_slot_ = import_names_.size();
         if (ffi_) import_names_.push_back("fflush");
+        // Windows + foreign: stdout của CRT ở chế độ binary (_setmode(1, _O_BINARY)) để putchar(10) ra '\n' như revelation.
+        if (target_ == Target::WindowsX64 && ffi_) {
+            setmode_slot_ = import_names_.size();
+            import_names_.push_back("_setmode");
+        }
         // 1. Thu thập hàm; kiểm tra cấu trúc top-level.
         std::vector<ast::Node*> funcs;
         for (auto& stmt : prog_->statements) {
@@ -559,6 +565,17 @@ public:
             a_.rip_bss({0x48, 0x8D, 0x25}, static_cast<std::size_t>(bare_stack_top_));  // lea rsp, [stack_top]
         }
         a_.rip_bss({0x48, 0x89, 0x25}, static_cast<std::size_t>(entry_off_));  // mov [rip+entry], rsp
+        if (target_ == Target::WindowsX64 && ffi_) {
+            // _setmode(1, _O_BINARY) theo Win64: shadow 32 byte, rsp căn 16 tại call; giữ rsp qua [rsp+40].
+            bytes({0x49, 0x89, 0xE3});              // mov r11, rsp
+            bytes({0x48, 0x83, 0xE4, 0xF0});        // and rsp, -16
+            bytes({0x48, 0x83, 0xEC, 0x30});        // sub rsp, 48
+            bytes({0x4C, 0x89, 0x5C, 0x24, 0x28});  // mov [rsp+40], r11
+            bytes({0xB9, 0x01, 0x00, 0x00, 0x00});  // mov ecx, 1 (stdout)
+            bytes({0xBA, 0x00, 0x80, 0x00, 0x00});  // mov edx, 0x8000 (_O_BINARY)
+            a_.call_iat(setmode_slot_);
+            bytes({0x48, 0x8B, 0x64, 0x24, 0x28});  // mov rsp, [rsp+40]
+        }
         scopes_.assign(1, {});
         for (ast::Node* g : global_decls_) emit_global_init(g);
         scopes_.clear();
@@ -684,6 +701,7 @@ private:
     // ffi_: chương trình có khai báo foreign (Linux và Windows). Linux: slot 0 của GOT là fflush và mọi
     // điểm thoát gọi fflush(NULL) để không mất đầu ra đệm của stdio (printf/putchar của libc).
     bool ffi_ = false;
+    std::size_t setmode_slot_ = 0;  // Windows + foreign: slot IAT của _setmode (ucrtbase), gọi ở _start
     std::size_t fflush_slot_ = 0;  // slot GOT/IAT của fflush (Linux: 0; Windows: sau 10 slot kernel32)
     // Mảng cục bộ trả về theo giá trị: bên gọi cấp đích trong khung của nó, rồi đặt địa chỉ vào ô BSS ret_dst.
     struct PendingDst { bool set = false; bool slot = false; long disp = 0; };  // slot: đích lưu trong ô khung
@@ -1516,7 +1534,7 @@ private:
                 slots += 1;
                 continue;
             }
-            std::string t = expr(c->args[i].get());
+            std::string t = expr_to(c->args[i].get(), pt);
             if (!conv_lit(c->args[i].get(), pt, t) && !assignable(pt, t)) fail(c, "đối số " + std::to_string(i + 2) + " của '" + key + "' cần '" + pt + "', nhận '" + t + "'");
             push_val(t);
             slots += is_pair(pt) ? 2 : 1;
@@ -1651,7 +1669,7 @@ private:
                     if (is_ptr(cur_ret_) && stack_depth(r->value.get()) >= 0) {
                         fail(n, "không được trả về con trỏ tới biến cục bộ hoặc phần tử mảng cục bộ");
                     }
-                    std::string rt = expr(r->value.get());
+                    std::string rt = expr_to(r->value.get(), cur_ret_);
                     if ((is_flt(cur_ret_) || is_flt(rt)) && !conv_lit(r->value.get(), cur_ret_, rt) && cur_ret_ != rt)
                         fail(n, "trả về '" + rt + "' từ hàm kiểu '" + cur_ret_ + "'");
                 } else {
@@ -2120,7 +2138,7 @@ private:
         }
         std::string t = decl_type;
         if (init) {
-            std::string it = expr(init);
+            std::string it = expr_to(init, t.empty() ? std::string() : norm_type(t));
             check_u32_lit(init, t.empty() ? it : t);
             if (!t.empty() && norm_type(t) == "origin_integer32" && is_u32(it)) movsxd_eax();  // u32 → i32
             if (it == "nihility") fail(g, "không thể gán kết quả của hàm không trả về");
@@ -2419,7 +2437,7 @@ private:
         int sd = init ? stack_depth(init) : -1;
         if (init) {
             if (!t.empty() && norm_type(t) == "origin_integer64") check_i64_lit(init);
-            std::string it = expr(init);
+            std::string it = expr_to(init, t.empty() ? std::string() : norm_type(t));
             check_u32_lit(init, t.empty() ? it : t);
             if (!t.empty() && norm_type(t) == "origin_integer32" && is_u32(it)) movsxd_eax();  // u32 → i32
             if (it == "nihility") fail(n, "không thể gán kết quả của hàm không trả về");
@@ -2483,6 +2501,35 @@ private:
     // ------------------------------------------------------- biểu thức ----
 
     // Kết quả ở rax. Trả về kiểu của kết quả.
+    // Biểu thức chỉ gồm literal số thực, -x, + - * / (không biến, không lời gọi): khi đích là astral_float32
+    // thì tính trực tiếp bằng số học f32 (mỗi literal nạp như f32), thay vì f64 rồi làm tròn.
+    bool is_const_flt(ast::Node* n) {
+        if (!n) return false;
+        if (n->kind == ast::NodeKind::Literal) return static_cast<ast::LiteralNode*>(n)->kind == ast::LiteralKind::Float;
+        if (n->kind == ast::NodeKind::UnaryExpr) {
+            auto* u = static_cast<ast::UnaryExprNode*>(n);
+            return u->op == ast::UnaryOp::Neg && is_const_flt(u->operand.get());
+        }
+        if (n->kind == ast::NodeKind::BinaryExpr) {
+            auto* b = static_cast<ast::BinaryExprNode*>(n);
+            bool arith = b->op == ast::BinaryOp::Add || b->op == ast::BinaryOp::Sub ||
+                         b->op == ast::BinaryOp::Mul || b->op == ast::BinaryOp::Div;
+            return arith && is_const_flt(b->left.get()) && is_const_flt(b->right.get());
+        }
+        return false;
+    }
+    // Biểu thức có đích kiểu `target` (rỗng = không biết): chỉ đổi ngữ cảnh khi đích là astral_float32.
+    std::string expr_to(ast::Node* n, const std::string& target) {
+        if (target == "astral_float32" && is_const_flt(n)) {
+            bool save = f32_ctx_;
+            f32_ctx_ = true;
+            std::string t = expr(n);
+            f32_ctx_ = save;
+            return t;
+        }
+        return expr(n);
+    }
+
     std::string expr(ast::Node* n) {
         cur_line_ = n->line;
         switch (n->kind) {
@@ -2516,6 +2563,10 @@ private:
                     return "inscription";
                 }
                 if (lit->kind == ast::LiteralKind::Float) {
+                    if (f32_ctx_) {  // biểu thức toàn literal gán vào astral_float32: nạp như f32 (strtof)
+                        emit_f32_lit(n, 0);
+                        return std::string("astral_float32");
+                    }
                     double d = std::strtod(lit->value.c_str(), nullptr);
                     if (std::isinf(d)) fail(n, "literal '" + lit->value + "' vượt quá dải astral_float64");
                     std::uint64_t bits = 0;
@@ -2698,6 +2749,8 @@ private:
     // ------------------------------------------------------- số thực ----
     // Literal số thực không có kiểu cố định (mặc định astral_float64). Khi đích là astral_float32,
     // nạp lại đúng bit f32 của chuỗi (strtof, không làm tròn hai lần). Trả về true nếu đã nạp.
+    bool f32_ctx_ = false;  // đang tính biểu thức toàn literal cho đích astral_float32 (xem expr_to)
+
     bool conv_lit(ast::Node* n, const std::string& to, const std::string& from) {
         if (to != "astral_float32" || from != "astral_float64" || !is_float_lit(n)) return false;
         emit_f32_lit(n, 0);
@@ -2996,7 +3049,7 @@ private:
                         "hoặc con trỏ toàn cục khác (không sở hữu bộ nhớ)");
             }
             int rhs_depth = stack_depth(b->right.get());
-            std::string rt = expr(b->right.get());
+            std::string rt = expr_to(b->right.get(), lt);
             check_u32_lit(b->right.get(), lt);
             if (lt == "origin_integer32" && is_u32(rt)) movsxd_eax();  // u32 → i32
             if (!conv_lit(b->right.get(), lt, rt) && !assignable(lt, rt)) {
@@ -3279,7 +3332,7 @@ private:
                 continue;
             }
             check_u32_lit(c->args[i].get(), pt);
-            std::string t = expr(c->args[i].get());
+            std::string t = expr_to(c->args[i].get(), pt);
             if (!conv_lit(c->args[i].get(), pt, t) && !assignable(pt, t)) fail(c, "đối số " + std::to_string(i + 1) + " của '" + callee + "' cần '" + pt + "', nhận '" + t + "'");
             push_val(t);
         }
@@ -5351,6 +5404,10 @@ void compile_to_elf(ast::ProgramNode* program, const std::filesystem::path& out_
         for (std::size_t k = 0; k < names.size(); ++k) {
             if (k < win_kernel32().size()) {
                 imports.push_back({"kernel32.dll", names[k]});
+                continue;
+            }
+            if (names[k] == "_setmode") {  // runtime nội bộ (không phải foreign của người dùng)
+                imports.push_back({"ucrtbase.dll", "_setmode"});
                 continue;
             }
             const WinFfiFn* f = find_win_ffi(names[k]);
