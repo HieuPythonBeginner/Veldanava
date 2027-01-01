@@ -1,0 +1,580 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+// In số thực dạng ngắn nhất đọc lại đúng từng bit (round-trip, kiểu Ryu).
+// Thuật toán: Burger & Dybvig (free-format) với bignum cơ số 10000 trên bộ nhớ thô (bare_genesis).
+// Dùng:  Incorporate float_text;  rồi  float_text<->reveal_exact(x);  (f64)
+//        float_text<->reveal_exact32(x);  (f32)
+// Định dạng (như Java Double.toString): 10^-3 <= |x| < 10^7 in thập phân (luôn có ít nhất một chữ số sau dấu chấm),
+// ngoài khoảng đó in d.dddE±n. -0.0 in "-0.0". nan, inf, -inf in chữ (như revelation).
+//
+// Bố cục bộ nhớ (số nguyên 32 bit, mỗi bignum 128 limb): R 0, S 128, MP 256, MM 384, T 512,
+// chữ số 640..671, số mũ K 672, số chữ số n 673, phần tách f (cao, thấp) 674/675, e 676.
+
+Genesis:
+    deliverance;
+    invoke;
+    establish;
+    endure;
+    verdict;
+    absolute_severance;
+;
+
+
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    origin_integer32;
+    astral_float32;
+    astral_float64;
+    akashic_record();
+    bare_genesis();
+    primordial_release();
+    chain<->rune_from();
+    unification;
+    separation;
+    amplification;
+    fragmentation;
+    modulusesidue;
+    Sanc_invoke float_text<->ft_add();
+    Sanc_invoke float_text<->ft_cmp();
+    Sanc_invoke float_text<->ft_copy();
+    Sanc_invoke float_text<->ft_core();
+    Sanc_invoke float_text<->ft_decomp32();
+    Sanc_invoke float_text<->ft_decomp64();
+    Sanc_invoke float_text<->ft_digits();
+    Sanc_invoke float_text<->ft_from32();
+    Sanc_invoke float_text<->ft_int();
+    Sanc_invoke float_text<->ft_mul();
+    Sanc_invoke float_text<->ft_pow2();
+    Sanc_invoke float_text<->ft_put();
+    Sanc_invoke float_text<->ft_regular32();
+    Sanc_invoke float_text<->ft_regular64();
+    Sanc_invoke float_text<->ft_set();
+    Sanc_invoke float_text<->ft_special();
+    Sanc_invoke float_text<->ft_sub();
+    Sanc_invoke float_text<->ft_uint();
+    Sanc_invoke float_text<->ft_zero();
+;
+
+realm float_text:
+
+    // Đặt vùng [o, o+cnt) về 0.
+    Omniversal_Providence proclaim invoke ft_zero(b: spatial_link_core_to origin_integer32, o: origin_integer32, cnt: origin_integer32):
+        establish origin_integer32 i = 0;
+        endure i < cnt:
+            *(b + o + i) = 0;
+            i = i + 1;
+        ;
+    ;
+
+    // Bignum o := v (v >= 0, v < 2^31).
+    Omniversal_Providence proclaim invoke ft_from32(b: spatial_link_core_to origin_integer32, o: origin_integer32, v0: origin_integer32):
+        float_text<->ft_zero(b, o, 128);
+        establish origin_integer32 v = v0;
+        establish origin_integer32 i = 0;
+        endure v > 0:
+            establish origin_integer32 q = v / 10000;
+            *(b + o + i) = v - q * 10000;
+            v = q;
+            i = i + 1;
+        ;
+    ;
+
+    // Bignum o := 1 (hoặc 0 nếu v = 0), dùng cho lũy thừa 2.
+    Omniversal_Providence proclaim invoke ft_set(b: spatial_link_core_to origin_integer32, o: origin_integer32, v: origin_integer32):
+        float_text<->ft_from32(b, o, v);
+    ;
+
+    // o := o * c (0 < c <= 8192: limb * c + nhớ vẫn trong 32 bit).
+    Omniversal_Providence proclaim invoke ft_mul(b: spatial_link_core_to origin_integer32, o: origin_integer32, c: origin_integer32):
+        establish origin_integer32 i = 0;
+        establish origin_integer32 carry = 0;
+        endure i < 128:
+            establish origin_integer32 v = *(b + o + i) * c + carry;
+            establish origin_integer32 q = v / 10000;
+            *(b + o + i) = v - q * 10000;
+            carry = q;
+            i = i + 1;
+        ;
+    ;
+
+    // o := o * 2^n. Nhân theo khối 2^13 (limb * 8192 + nhớ vẫn trong 32 bit) để giảm số lượt quét.
+    Omniversal_Providence proclaim invoke ft_pow2(b: spatial_link_core_to origin_integer32, o: origin_integer32, n: origin_integer32):
+        establish origin_integer32 rest = n;
+        endure rest >= 13:
+            float_text<->ft_mul(b, o, 8192);
+            rest = rest - 13;
+        ;
+        establish origin_integer32 c = 1;
+        endure rest > 0:
+            c = c * 2;
+            rest = rest - 1;
+        ;
+        verdict c > 1:
+            float_text<->ft_mul(b, o, c);
+        ;
+    ;
+
+    // o_d := o_s (128 limb).
+    Omniversal_Providence proclaim invoke ft_copy(b: spatial_link_core_to origin_integer32, od: origin_integer32, os: origin_integer32):
+        establish origin_integer32 i = 0;
+        endure i < 128:
+            *(b + od + i) = *(b + os + i);
+            i = i + 1;
+        ;
+    ;
+
+    // o_a := o_a + o_b.
+    Omniversal_Providence proclaim invoke ft_add(b: spatial_link_core_to origin_integer32, oa: origin_integer32, ob: origin_integer32):
+        establish origin_integer32 i = 0;
+        establish origin_integer32 carry = 0;
+        endure i < 128:
+            establish origin_integer32 v = *(b + oa + i) + *(b + ob + i) + carry;
+            verdict v >= 10000:
+                *(b + oa + i) = v - 10000;
+                carry = 1;
+            ;
+            verdict v < 10000:
+                *(b + oa + i) = v;
+                carry = 0;
+            ;
+            i = i + 1;
+        ;
+    ;
+
+    // o_a := o_a - o_b (yêu cầu o_a >= o_b).
+    Omniversal_Providence proclaim invoke ft_sub(b: spatial_link_core_to origin_integer32, oa: origin_integer32, ob: origin_integer32):
+        establish origin_integer32 i = 0;
+        establish origin_integer32 borrow = 0;
+        endure i < 128:
+            establish origin_integer32 v = *(b + oa + i) - *(b + ob + i) - borrow;
+            verdict v < 0:
+                *(b + oa + i) = v + 10000;
+                borrow = 1;
+            ;
+            verdict v >= 0:
+                *(b + oa + i) = v;
+                borrow = 0;
+            ;
+            i = i + 1;
+        ;
+    ;
+
+    // So sánh o_a với o_b: -1, 0 hoặc 1 (từ limb cao xuống thấp).
+    Omniversal_Providence proclaim invoke ft_cmp(b: spatial_link_core_to origin_integer32, oa: origin_integer32, ob: origin_integer32) -> origin_integer32:
+        establish origin_integer32 i = 127;
+        endure i >= 0:
+            verdict *(b + oa + i) > *(b + ob + i):
+                deliverance 1;
+            ;
+            verdict *(b + oa + i) < *(b + ob + i):
+                deliverance 0 - 1;
+            ;
+            i = i - 1;
+        ;
+        deliverance 0;
+    ;
+
+    // Tách x = f * 2^e (f64, x > 0 hữu hạn): f = fhi * 2^26 + flo, f có 53 bit hoặc ít hơn (subnormal).
+    // Ghi fhi, flo, e vào b[674], b[675], b[676].
+    Omniversal_Providence proclaim invoke ft_decomp64(b: spatial_link_core_to origin_integer32, x: astral_float64):
+        establish astral_float64 y = x;
+        establish origin_integer32 k = 0;
+        endure y < 4503599627370496.0:
+            y = y * 2.0;
+            k = k + 1;
+        ;
+        endure y >= 9007199254740992.0:
+            y = y * 0.5;
+            k = k - 1;
+        ;
+        establish origin_integer32 e = 0 - k;
+        verdict k > 1074:
+            establish origin_integer32 j = k - 1074;
+            endure j > 0:
+                y = y * 0.5;
+                j = j - 1;
+            ;
+            e = 0 - 1074;
+        ;
+        establish origin_integer32 hi = to_integer32(y / 67108864.0);
+        establish origin_integer32 lo = to_integer32(y - to_float64(hi) * 67108864.0);
+        *(b + 674) = hi;
+        *(b + 675) = lo;
+        *(b + 676) = e;
+    ;
+
+    // Như ft_decomp64 cho f32 (f < 2^24, fhi = 0).
+    Omniversal_Providence proclaim invoke ft_decomp32(b: spatial_link_core_to origin_integer32, x: astral_float32):
+        establish astral_float32 y = x;
+        establish origin_integer32 k = 0;
+        endure y < 8388608.0:
+            y = y * 2.0;
+            k = k + 1;
+        ;
+        endure y >= 16777216.0:
+            y = y * 0.5;
+            k = k - 1;
+        ;
+        establish origin_integer32 e = 0 - k;
+        verdict k > 149:
+            establish origin_integer32 j = k - 149;
+            endure j > 0:
+                y = y * 0.5;
+                j = j - 1;
+            ;
+            e = 0 - 149;
+        ;
+        *(b + 674) = 0;
+        *(b + 675) = to_integer32(y);
+        *(b + 676) = e;
+    ;
+
+    // Burger & Dybvig: tìm chữ số ngắn nhất trong khoảng làm tròn của f * 2^e.
+    // fhi/flo: f = fhi*2^26 + flo; mine: số mũ tối thiểu; hbhi/hblo: f == 2^(p-1) (biên).
+    // Kết quả: chữ số ở b[640..], K (b[672]) và n (b[673]) với giá trị = 0.d1d2..dn * 10^K.
+    Omniversal_Providence proclaim invoke ft_core(b: spatial_link_core_to origin_integer32, fhi: origin_integer32, flo: origin_integer32, e: origin_integer32, mine: origin_integer32, hbhi: origin_integer32, hblo: origin_integer32):
+        establish origin_integer32 evn = 1;
+        verdict flo - (flo / 2) * 2 == 1:
+            evn = 0;
+        ;
+        establish origin_integer32 isb = 0;
+        verdict fhi == hbhi conjunction flo == hblo:
+            isb = 1;
+        ;
+        // R = f
+        float_text<->ft_from32(b, 0, fhi);
+        float_text<->ft_pow2(b, 0, 26);
+        float_text<->ft_from32(b, 512, flo);
+        float_text<->ft_add(b, 0, 512);
+        // S, MP (= m+), MM (= m-)
+        establish origin_integer32 nb = 0;
+        verdict e >= 0 conjunction isb == 0:
+            float_text<->ft_pow2(b, 0, e + 1);
+            float_text<->ft_set(b, 128, 2);
+            float_text<->ft_set(b, 384, 1);
+            float_text<->ft_pow2(b, 384, e);
+            float_text<->ft_copy(b, 256, 384);
+        ;
+        verdict e >= 0 conjunction isb == 1:
+            float_text<->ft_pow2(b, 0, e + 2);
+            float_text<->ft_set(b, 128, 4);
+            float_text<->ft_set(b, 384, 1);
+            float_text<->ft_pow2(b, 384, e);
+            float_text<->ft_set(b, 256, 1);
+            float_text<->ft_pow2(b, 256, e + 1);
+        ;
+        establish origin_integer32 nbd = 0;
+        verdict e == mine:
+            nbd = 1;
+        ;
+        verdict isb == 0:
+            nbd = 1;
+        ;
+        verdict e < 0 conjunction nbd == 1:
+            float_text<->ft_pow2(b, 0, 1);
+            float_text<->ft_set(b, 128, 1);
+            float_text<->ft_pow2(b, 128, 1 - e);
+            float_text<->ft_set(b, 256, 1);
+            float_text<->ft_set(b, 384, 1);
+        ;
+        verdict e < 0 conjunction e != mine conjunction isb == 1:
+            float_text<->ft_pow2(b, 0, 2);
+            float_text<->ft_set(b, 128, 1);
+            float_text<->ft_pow2(b, 128, 2 - e);
+            float_text<->ft_set(b, 256, 2);
+            float_text<->ft_set(b, 384, 1);
+        ;
+        // Hai trường hợp e < 0 ở trên phủ mọi trường hợp (đều có e == mine hoặc isb == 0 hoặc isb == 1).
+        establish origin_integer32 K = 0;
+        establish origin_integer32 go = 1;
+        // Tăng K cho đến khi (R + m+) < S (hoặc <= S nếu không nhận biên).
+        endure go == 1:
+            float_text<->ft_copy(b, 512, 0);
+            float_text<->ft_add(b, 512, 256);
+            establish origin_integer32 c = float_text<->ft_cmp(b, 512, 128);
+            establish origin_integer32 up = 0;
+            verdict evn == 1 conjunction c >= 0:
+                up = 1;
+            ;
+            verdict evn == 0 conjunction c > 0:
+                up = 1;
+            ;
+            verdict up == 1:
+                float_text<->ft_mul(b, 128, 10);
+                K = K + 1;
+            ;
+            verdict up == 0:
+                absolute_severance;
+            ;
+        ;
+        // Giảm K cho đến khi (R + m+) * 10 >= S (hoặc > S nếu không nhận biên).
+        endure go == 1:
+            float_text<->ft_copy(b, 512, 0);
+            float_text<->ft_add(b, 512, 256);
+            float_text<->ft_mul(b, 512, 10);
+            establish origin_integer32 c2 = float_text<->ft_cmp(b, 512, 128);
+            establish origin_integer32 down = 0;
+            verdict evn == 1 conjunction c2 < 0:
+                down = 1;
+            ;
+            verdict evn == 0 conjunction c2 <= 0:
+                down = 1;
+            ;
+            verdict down == 1:
+                float_text<->ft_mul(b, 0, 10);
+                float_text<->ft_mul(b, 256, 10);
+                float_text<->ft_mul(b, 384, 10);
+                K = K - 1;
+            ;
+            verdict down == 0:
+                absolute_severance;
+            ;
+        ;
+        // Sinh chữ số.
+        establish origin_integer32 n = 0;
+        endure go == 1:
+            float_text<->ft_mul(b, 0, 10);
+            float_text<->ft_mul(b, 256, 10);
+            float_text<->ft_mul(b, 384, 10);
+            establish origin_integer32 d = 0;
+            endure float_text<->ft_cmp(b, 0, 128) >= 0:
+                float_text<->ft_sub(b, 0, 128);
+                d = d + 1;
+            ;
+            establish origin_integer32 c3 = float_text<->ft_cmp(b, 0, 384);
+            establish origin_integer32 tc1 = 0;
+            verdict evn == 1 conjunction c3 <= 0:
+                tc1 = 1;
+            ;
+            verdict evn == 0 conjunction c3 < 0:
+                tc1 = 1;
+            ;
+            float_text<->ft_copy(b, 512, 0);
+            float_text<->ft_add(b, 512, 256);
+            establish origin_integer32 c4 = float_text<->ft_cmp(b, 512, 128);
+            establish origin_integer32 tc2 = 0;
+            verdict evn == 1 conjunction c4 >= 0:
+                tc2 = 1;
+            ;
+            verdict evn == 0 conjunction c4 > 0:
+                tc2 = 1;
+            ;
+            verdict tc1 == 0 conjunction tc2 == 0:
+                *(b + 640 + n) = d;
+                n = n + 1;
+            ;
+            verdict tc1 == 1 conjunction tc2 == 0:
+                *(b + 640 + n) = d;
+                n = n + 1;
+                absolute_severance;
+            ;
+            verdict tc1 == 0 conjunction tc2 == 1:
+                *(b + 640 + n) = d + 1;
+                n = n + 1;
+                absolute_severance;
+            ;
+            verdict tc1 == 1 conjunction tc2 == 1:
+                float_text<->ft_copy(b, 512, 0);
+                float_text<->ft_mul(b, 512, 2);
+                // Hòa chính xác (2r == s): chọn chữ số chẵn (nửa về chẵn, như dtoa của Python).
+                establish origin_integer32 tie = float_text<->ft_cmp(b, 512, 128);
+                verdict tie < 0:
+                    *(b + 640 + n) = d;
+                ;
+                verdict tie > 0:
+                    *(b + 640 + n) = d + 1;
+                ;
+                verdict tie == 0 conjunction d - (d / 2) * 2 == 0:
+                    *(b + 640 + n) = d;
+                ;
+                verdict tie == 0 conjunction d - (d / 2) * 2 == 1:
+                    *(b + 640 + n) = d + 1;
+                ;
+                n = n + 1;
+                absolute_severance;
+            ;
+        ;
+        *(b + 672) = K;
+        *(b + 673) = n;
+    ;
+
+    // In một chữ số thứ i của bộ đệm.
+    Omniversal_Providence proclaim invoke ft_digits(b: spatial_link_core_to origin_integer32, from: origin_integer32, to: origin_integer32):
+        establish origin_integer32 i = from;
+        endure i < to:
+            akashic_record(chain<->rune_from(48 + *(b + 640 + i)));
+            i = i + 1;
+        ;
+    ;
+
+    // In số nguyên không âm v dạng thập phân.
+    Omniversal_Providence proclaim invoke ft_uint(v: origin_integer32):
+        verdict v >= 10:
+            float_text<->ft_uint(v / 10);
+        ;
+        akashic_record(chain<->rune_from(48 + v - (v / 10) * 10));
+    ;
+
+    // In số nguyên có dấu.
+    Omniversal_Providence proclaim invoke ft_int(v: origin_integer32):
+        verdict v < 0:
+            akashic_record("-");
+            float_text<->ft_uint(0 - v);
+        ;
+        verdict v >= 0:
+            float_text<->ft_uint(v);
+        ;
+    ;
+
+    // In các chữ số và định dạng theo bộ đệm (đã có chữ số, K, n), rồi xuống dòng.
+    Omniversal_Providence proclaim invoke ft_put(b: spatial_link_core_to origin_integer32, neg: origin_integer32):
+        verdict neg == 1:
+            akashic_record("-");
+        ;
+        establish origin_integer32 n = *(b + 673);
+        establish origin_integer32 K = *(b + 672);
+        verdict K >= 0 - 2 conjunction K <= 7:
+            verdict K <= 0:
+                akashic_record("0.");
+                establish origin_integer32 z = 0 - K;
+                endure z > 0:
+                    akashic_record("0");
+                    z = z - 1;
+                ;
+                float_text<->ft_digits(b, 0, n);
+            ;
+            verdict K > 0 conjunction K >= n:
+                float_text<->ft_digits(b, 0, n);
+                establish origin_integer32 z2 = K - n;
+                endure z2 > 0:
+                    akashic_record("0");
+                    z2 = z2 - 1;
+                ;
+                akashic_record(".0");
+            ;
+            verdict K > 0 conjunction K < n:
+                float_text<->ft_digits(b, 0, K);
+                akashic_record(".");
+                float_text<->ft_digits(b, K, n);
+            ;
+        ;
+        verdict K < 0 - 2 alternity K > 7:
+            float_text<->ft_digits(b, 0, 1);
+            akashic_record(".");
+            verdict n > 1:
+                float_text<->ft_digits(b, 1, n);
+            ;
+            verdict n <= 1:
+                akashic_record("0");
+            ;
+            akashic_record("E");
+            float_text<->ft_int(K - 1);
+        ;
+        akashic_record(chain<->rune_from(10));
+    ;
+
+    // In nan, 0 (có dấu), inf (có dấu), kèm xuống dòng. kind: 1 nan, 2 zero, 3 inf.
+    Omniversal_Providence proclaim invoke ft_special(kind: origin_integer32, neg: origin_integer32):
+        verdict kind == 1:
+            akashic_record("nan");
+        ;
+        verdict kind == 2 conjunction neg == 1:
+            akashic_record("-0.0");
+        ;
+        verdict kind == 2 conjunction neg == 0:
+            akashic_record("0.0");
+        ;
+        verdict kind == 3 conjunction neg == 1:
+            akashic_record("-inf");
+        ;
+        verdict kind == 3 conjunction neg == 0:
+            akashic_record("inf");
+        ;
+        akashic_record(chain<->rune_from(10));
+    ;
+
+    // Số thực hữu hạn khác 0 (f64, ax > 0): tách, sinh chữ số, in.
+    Omniversal_Providence proclaim invoke ft_regular64(ax: astral_float64, neg: origin_integer32):
+        establish spatial_link_core_to origin_integer32 b = bare_genesis(680 * 4);
+        float_text<->ft_zero(b, 0, 680);
+        float_text<->ft_decomp64(b, ax);
+        float_text<->ft_core(b, *(b + 674), *(b + 675), *(b + 676), 0 - 1074, 67108864, 0);
+        float_text<->ft_put(b, neg);
+        primordial_release(b);
+    ;
+
+    // Như ft_regular64 cho f32 (f < 2^24 ở phần thấp).
+    Omniversal_Providence proclaim invoke ft_regular32(ax: astral_float32, neg: origin_integer32):
+        establish spatial_link_core_to origin_integer32 b = bare_genesis(680 * 4);
+        float_text<->ft_zero(b, 0, 680);
+        float_text<->ft_decomp32(b, ax);
+        float_text<->ft_core(b, *(b + 674), *(b + 675), *(b + 676), 0 - 149, 0, 8388608);
+        float_text<->ft_put(b, neg);
+        primordial_release(b);
+    ;
+
+    // In x (f64) dạng ngắn nhất đọc lại đúng, kèm xuống dòng.
+    Omniversal_Providence proclaim invoke reveal_exact(x: astral_float64):
+        establish origin_integer32 neg = 0;
+        verdict x < 0.0:
+            neg = 1;
+        ;
+        verdict x == 0.0 conjunction 1.0 / x < 0.0:
+            neg = 1;
+        ;
+        establish astral_float64 ax = x;
+        verdict x < 0.0:
+            ax = 0.0 - x;
+        ;
+        establish origin_integer32 kind = 0;
+        verdict x != x:
+            kind = 1;
+        ;
+        verdict kind == 0 conjunction ax == 0.0:
+            kind = 2;
+        ;
+        verdict kind == 0 conjunction ax * 2.0 == ax:
+            kind = 3;
+        ;
+        verdict kind == 0:
+            float_text<->ft_regular64(ax, neg);
+        ;
+        verdict kind != 0:
+            float_text<->ft_special(kind, neg);
+        ;
+    ;
+
+    // In x (f32) dạng ngắn nhất đọc lại đúng (theo độ chính xác f32), kèm xuống dòng.
+    Omniversal_Providence proclaim invoke reveal_exact32(x: astral_float32):
+        establish origin_integer32 neg = 0;
+        verdict x < 0.0:
+            neg = 1;
+        ;
+        verdict x == 0.0 conjunction 1.0 / x < 0.0:
+            neg = 1;
+        ;
+        establish astral_float32 ax = x;
+        verdict x < 0.0:
+            ax = 0.0 - x;
+        ;
+        establish origin_integer32 kind = 0;
+        verdict x != x:
+            kind = 1;
+        ;
+        verdict kind == 0 conjunction ax == 0.0:
+            kind = 2;
+        ;
+        verdict kind == 0 conjunction ax * 2.0 == ax:
+            kind = 3;
+        ;
+        verdict kind == 0:
+            float_text<->ft_regular32(ax, neg);
+        ;
+        verdict kind != 0:
+            float_text<->ft_special(kind, neg);
+        ;
+    ;
+;

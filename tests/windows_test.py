@@ -63,8 +63,8 @@ STACK_SIZE = 1 << 20
 VA_NEXT = 0x40000000
 
 
-# Ca nặng chỉ chạy native (Linux, Windows CI thật): 40 triệu vòng vượt ngân sách lệnh khi mô phỏng.
-EMU_SKIP_STEMS = {"heap_header_reuse_40m"}
+# Ca nặng chỉ chạy native (Linux, Windows CI thật): vượt ngân sách lệnh khi mô phỏng.
+EMU_SKIP_STEMS = {"heap_header_reuse_40m", "float_exact_print"}  # float_exact_print: ~5 triệu lệnh mỗi số, vượt ngân sách mô phỏng
 
 
 def run(path, stdin=b'', max_insn=200_000_000, cmdline=b''):

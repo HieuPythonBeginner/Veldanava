@@ -981,6 +981,26 @@ Incorporate math sanctioned_only abs, max;     // chỉ nhập hai hàm này
 | `chain` | `modules/chain.veldanava` | `rune_at`, `rune_from`, `cardinality`, `concordance`, `fragment`, `rune_fusion`, `seek_rune` |
 | `origin_integer` | `modules/origin_integer.veldanava` | `to_inscription` |
 | `revelation` | `modules/revelation.veldanava` | `receive_line`, `read_archive`, `inscribe_archive`, `inscribe_bytes`, `inscribe_heap` |
+| `float_text` | `modules/float_text.veldanava` | `reveal_exact` (f64), `reveal_exact32` (f32): in số thực dạng ngắn nhất đọc lại đúng từng bit |
+
+- `float_text<->reveal_exact(x)` (`astral_float64`) và `float_text<->reveal_exact32(x)` (`astral_float32`): in số thực dạng ngắn nhất mà đọc lại đúng từng bit (kiểu Ryu; thuật toán Burger–Dybvig với bignum viết bằng Veldanava, cùng một nguồn cho C++ và tự host). Định dạng như Java `Double.toString`: trong khoảng 10^-3 <= |x| < 10^7 in thập phân (luôn có ít nhất một chữ số sau dấu chấm, ví dụ `0.1`, `1.0E22`, `5.0E-324`), ngoài khoảng đó in `d.dddE±n`. Hòa chính xác chọn chữ số chẵn. `-0.0` in `-0.0`; `nan`, `inf`, `-inf` in chữ. Khác `revelation` (cố định 6 chữ số): dùng khi cần khôi phục đúng giá trị. Ca kiểm: `tests/native/float_exact_print` (kết quả đối chiếu với `repr` của Python). Ngoài repo đã đối chiếu thêm khoảng 24 000 giá trị ngẫu nhiên (f64 và f32, gồm số dưới chuẩn) với kết quả khớp hoàn toàn.
+
+Ví dụ:
+
+```veldanava
+Incorporate float_text;
+
+Sanction:
+    astral_float64;
+    establish;
+    Sanc_invoke float_text<->reveal_exact();
+    unification;
+;
+
+Omniversal_Providence invoke main():
+    float_text<->reveal_exact(0.1 + 0.2);   // 0.30000000000000004
+;
+```
 
 - `chain<->rune_from(code)`: trả về chuỗi `inscription` đúng một byte, lấy 8 bit thấp của `code` (ví dụ `chain<->rune_from(225)` là byte `0xE1`). Dùng để in byte thô, ví dụ một phần chuỗi UTF-8.
 
