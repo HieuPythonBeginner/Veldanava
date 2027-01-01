@@ -1,0 +1,251 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+// Arena có dồn mảnh (compaction) cho khối cấp qua handle.
+// Một arena là một khối bare_genesis. Mọi truy cập đi qua handle (chỉ số), nên khi dồn mảnh
+// các khối được dời và địa chỉ được tính lại: không con trỏ nào bị hỏng.
+// Giới hạn: con trỏ thô từ bare_genesis trực tiếp không được dời (mô hình con trỏ thô không theo dõi được),
+// nên chỉ các khối cấp qua compact_heap<->reserve được dồn.
+//
+// Bố cục arena (ô i32):
+//   [0] số ô của arena (N), [1] số handle (H), [2] số lần đọc/ghi sai (faults)
+//   [3 + 2h], [3 + 2h + 1]: vị trí đầu và độ dài khối của handle h (đầu = -1: đang trống)
+//   vùng dữ liệu từ D = 3 + 2H đến hết arena.
+//
+// Dùng:  Incorporate compact_heap;
+//        establish spatial_link_core_to origin_integer32 a = bare_genesis(200 * 4);
+//        compact_heap<->arena_init(a, 200, 8);     // a là tham số mượn: vẫn sở hữu ở người gọi
+//        establish origin_integer32 h = compact_heap<->reserve(a, 40);   // handle, hoặc -1 nếu hết chỗ
+//        compact_heap<->write(a, h, 0, 7);  compact_heap<->read(a, h, 0);
+//        compact_heap<->release(a, h);
+//        compact_heap<->compact(a);
+//        primordial_release(a);   // khi xong (người gọi sở hữu a)
+
+Genesis:
+    deliverance;
+    invoke;
+    establish;
+    endure;
+    verdict;
+    absolute_severance;
+    spatial_link_core_to;
+;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    origin_integer32;
+    bare_genesis();
+    primordial_release();
+    unification;
+    separation;
+    amplification;
+    fragmentation;
+    modulusesidue;
+    Sanc_invoke compact_heap<->cmh_gap();
+    Sanc_invoke compact_heap<->cmh_next();
+    Sanc_invoke compact_heap<->compact();
+    Sanc_invoke compact_heap<->faults();
+    Sanc_invoke compact_heap<->largest_gap();
+    Sanc_invoke compact_heap<->length();
+    Sanc_invoke compact_heap<->arena_init();
+    Sanc_invoke compact_heap<->read();
+    Sanc_invoke compact_heap<->release();
+    Sanc_invoke compact_heap<->reserve();
+    Sanc_invoke compact_heap<->write();
+;
+
+realm compact_heap:
+
+    // Khởi tạo arena trên vùng a có cells ô (cells*4 byte, do người gọi cấp và giải phóng).
+    Omniversal_Providence proclaim invoke arena_init(a: spatial_link_core_to origin_integer32, cells: origin_integer32, handles: origin_integer32):
+        establish origin_integer32 i = 0;
+        endure i < cells:
+            *(a + i) = 0;
+            i = i + 1;
+        ;
+        *(a + 0) = cells;
+        *(a + 1) = handles;
+        *(a + 2) = 0;
+        establish origin_integer32 h = 0;
+        endure h < handles:
+            *(a + 3 + 2 * h) = 0 - 1;
+            *(a + 3 + 2 * h + 1) = 0;
+            h = h + 1;
+        ;
+    ;
+
+    // Handle của khối có vị trí đầu nhỏ nhất >= p; -1 nếu không có.
+    Omniversal_Providence proclaim invoke cmh_next(a: spatial_link_core_to origin_integer32, p: origin_integer32) -> origin_integer32:
+        establish origin_integer32 best = 0 - 1;
+        establish origin_integer32 bests = *(a + 0) + 1;
+        establish origin_integer32 h = 0;
+        endure h < *(a + 1):
+            establish origin_integer32 s = *(a + 3 + 2 * h);
+            verdict s >= p conjunction s < bests:
+                best = h;
+                bests = s;
+            ;
+            h = h + 1;
+        ;
+        deliverance best;
+    ;
+
+    // Vị trí đầu của một khoảng trống đủ n ô (từ p trở đi theo thứ tự địa chỉ); -1 nếu không có.
+    Omniversal_Providence proclaim invoke cmh_gap(a: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+        establish origin_integer32 dstart = 3 + 2 * *(a + 1);
+        verdict n <= 0:
+            deliverance 0 - 1;
+        ;
+        establish origin_integer32 p = dstart;
+        establish origin_integer32 found = 0 - 1;
+        establish origin_integer32 go = 1;
+        endure go == 1:
+            establish origin_integer32 nx = compact_heap<->cmh_next(a, p);
+            verdict nx < 0:
+                verdict *(a + 0) - p >= n:
+                    found = p;
+                ;
+                absolute_severance;
+            ;
+            verdict nx >= 0:
+                establish origin_integer32 s = *(a + 3 + 2 * nx);
+                verdict s - p >= n:
+                    found = p;
+                    absolute_severance;
+                ;
+                p = s + *(a + 3 + 2 * nx + 1);
+            ;
+        ;
+        deliverance found;
+    ;
+
+    // Dồn các khối về đầu vùng dữ liệu theo thứ tự địa chỉ; khối được dời có dữ liệu giữ nguyên.
+    Omniversal_Providence proclaim invoke compact(a: spatial_link_core_to origin_integer32):
+        establish origin_integer32 p = 3 + 2 * *(a + 1);
+        establish origin_integer32 go = 1;
+        endure go == 1:
+            establish origin_integer32 h = compact_heap<->cmh_next(a, p);
+            verdict h < 0:
+                absolute_severance;
+            ;
+            establish origin_integer32 s = *(a + 3 + 2 * h);
+            establish origin_integer32 len = *(a + 3 + 2 * h + 1);
+            verdict s != p:
+                // p < s: sao chép tiến an toàn khi vùng đích nằm trước vùng nguồn
+                establish origin_integer32 k = 0;
+                endure k < len:
+                    *(a + p + k) = *(a + s + k);
+                    k = k + 1;
+                ;
+                *(a + 3 + 2 * h) = p;
+            ;
+            p = p + len;
+        ;
+    ;
+
+    // Đặt handle cho khối n ô. Trả về handle (>= 0), hoặc -1 nếu hết handle hoặc hết chỗ (đã thử dồn mảnh).
+    Omniversal_Providence proclaim invoke reserve(a: spatial_link_core_to origin_integer32, n: origin_integer32) -> origin_integer32:
+        establish origin_integer32 h = 0;
+        establish origin_integer32 free_h = 0 - 1;
+        endure h < *(a + 1) conjunction free_h < 0:
+            verdict *(a + 3 + 2 * h) < 0:
+                free_h = h;
+            ;
+            h = h + 1;
+        ;
+        verdict free_h < 0:
+            deliverance 0 - 1;
+        ;
+        establish origin_integer32 p = compact_heap<->cmh_gap(a, n);
+        verdict p < 0:
+            compact_heap<->compact(a);
+            p = compact_heap<->cmh_gap(a, n);
+        ;
+        verdict p < 0:
+            deliverance 0 - 1;
+        ;
+        *(a + 3 + 2 * free_h) = p;
+        *(a + 3 + 2 * free_h + 1) = n;
+        deliverance free_h;
+    ;
+
+    // Giải phóng handle h. Handle không hợp lệ hoặc đã trống thì tăng faults.
+    // (Dùng cờ live: các verdict liên tiếp chạy tuần tự, không được kiểm lại slot vừa giải phóng.)
+    Omniversal_Providence proclaim invoke release(a: spatial_link_core_to origin_integer32, h: origin_integer32):
+        establish origin_integer32 live = 0;
+        verdict h >= 0 conjunction h < *(a + 1):
+            verdict *(a + 3 + 2 * h) >= 0:
+                live = 1;
+            ;
+        ;
+        verdict live == 1:
+            *(a + 3 + 2 * h) = 0 - 1;
+            *(a + 3 + 2 * h + 1) = 0;
+        ;
+        verdict live == 0:
+            *(a + 2) = *(a + 2) + 1;
+        ;
+    ;
+
+    // Độ dài khối của handle h; -1 nếu h không hợp lệ hoặc đang trống.
+    Omniversal_Providence proclaim invoke length(a: spatial_link_core_to origin_integer32, h: origin_integer32) -> origin_integer32:
+        verdict h < 0 alternity h >= *(a + 1):
+            deliverance 0 - 1;
+        ;
+        verdict *(a + 3 + 2 * h) < 0:
+            deliverance 0 - 1;
+        ;
+        deliverance *(a + 3 + 2 * h + 1);
+    ;
+
+    // Đọc ô i của handle h. Sai (handle/chỉ số không hợp lệ) thì tăng faults và trả 0.
+    Omniversal_Providence proclaim invoke read(a: spatial_link_core_to origin_integer32, h: origin_integer32, i: origin_integer32) -> origin_integer32:
+        establish origin_integer32 len = compact_heap<->length(a, h);
+        verdict len < 0 alternity i < 0 alternity i >= len:
+            *(a + 2) = *(a + 2) + 1;
+            deliverance 0;
+        ;
+        deliverance *(a + *(a + 3 + 2 * h) + i);
+    ;
+
+    // Ghi ô i của handle h. Sai thì tăng faults và không ghi.
+    Omniversal_Providence proclaim invoke write(a: spatial_link_core_to origin_integer32, h: origin_integer32, i: origin_integer32, v: origin_integer32):
+        establish origin_integer32 len = compact_heap<->length(a, h);
+        verdict len < 0 alternity i < 0 alternity i >= len:
+            *(a + 2) = *(a + 2) + 1;
+        ;
+        verdict len >= 0 conjunction i >= 0 conjunction i < len:
+            *(a + *(a + 3 + 2 * h) + i) = v;
+        ;
+    ;
+
+    // Số lần đọc/ghi sai kể từ khi mở arena.
+    Omniversal_Providence proclaim invoke faults(a: spatial_link_core_to origin_integer32) -> origin_integer32:
+        deliverance *(a + 2);
+    ;
+
+    // Khoảng trống lớn nhất (số ô) trong vùng dữ liệu, tính theo bố cục hiện tại.
+    Omniversal_Providence proclaim invoke largest_gap(a: spatial_link_core_to origin_integer32) -> origin_integer32:
+        establish origin_integer32 p = 3 + 2 * *(a + 1);
+        establish origin_integer32 best = 0;
+        establish origin_integer32 go = 1;
+        endure go == 1:
+            establish origin_integer32 nx = compact_heap<->cmh_next(a, p);
+            verdict nx < 0:
+                verdict *(a + 0) - p > best:
+                    best = *(a + 0) - p;
+                ;
+                absolute_severance;
+            ;
+            verdict nx >= 0:
+                establish origin_integer32 s = *(a + 3 + 2 * nx);
+                verdict s - p > best:
+                    best = s - p;
+                ;
+                p = s + *(a + 3 + 2 * nx + 1);
+            ;
+        ;
+        deliverance best;
+    ;
+;

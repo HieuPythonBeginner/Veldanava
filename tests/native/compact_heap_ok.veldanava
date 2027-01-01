@@ -1,0 +1,62 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+    invoke;
+    deliverance;
+    verdict;
+    spatial_link_core_to;
+;
+
+Incorporate compact_heap;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    origin_integer32;
+    revelation();
+    bare_genesis();
+    primordial_release();
+    Sanc_invoke compact_heap<->arena_init();
+    Sanc_invoke compact_heap<->reserve();
+    Sanc_invoke compact_heap<->release();
+    Sanc_invoke compact_heap<->write();
+    Sanc_invoke compact_heap<->read();
+    Sanc_invoke compact_heap<->compact();
+    Sanc_invoke compact_heap<->largest_gap();
+    Sanc_invoke compact_heap<->faults();
+    Sanc_invoke compact_heap<->length();
+    unification;
+    separation;
+    amplification;
+    fragmentation;
+    establish;
+;
+
+Omniversal_Providence invoke main():
+    // arena 200 ô, 8 handle: vùng dữ liệu bắt đầu ở ô 19 (181 ô)
+    establish spatial_link_core_to origin_integer32 a = bare_genesis(200 * 4);
+    compact_heap<->arena_init(a, 200, 8);
+    establish origin_integer32 h0 = compact_heap<->reserve(a, 40);   // [19,59)
+    establish origin_integer32 h1 = compact_heap<->reserve(a, 40);   // [59,99)
+    establish origin_integer32 h2 = compact_heap<->reserve(a, 40);   // [99,139)
+    establish origin_integer32 h3 = compact_heap<->reserve(a, 40);   // [139,179)
+    compact_heap<->write(a, h2, 5, 777);
+    compact_heap<->write(a, h0, 0, 11);
+    compact_heap<->write(a, h3, 39, 333);
+    compact_heap<->release(a, h1);
+    compact_heap<->release(a, h3);
+    revelation(compact_heap<->largest_gap(a));                       // 61: đuôi [139,200)
+    establish origin_integer32 h4 = compact_heap<->reserve(a, 70);   // sau khi dồn mảnh: [99,169), handle 1
+    revelation(h4);                                                  // 1
+    revelation(compact_heap<->read(a, h2, 5));                       // 777 (dữ liệu giữ qua dồn mảnh)
+    revelation(compact_heap<->read(a, h0, 0));                       // 11
+    revelation(compact_heap<->read(a, h3, 0));                       // 0: handle đã giải phóng, tăng faults
+    revelation(compact_heap<->faults(a));                            // 1
+    revelation(compact_heap<->length(a, h2));                        // 40
+    revelation(compact_heap<->reserve(a, 0));                        // -1
+    revelation(compact_heap<->reserve(a, 1000));                     // -1: không đủ chỗ
+    revelation(compact_heap<->largest_gap(a));                       // 31: đuôi sau [99,169)
+    primordial_release(a);
+;
