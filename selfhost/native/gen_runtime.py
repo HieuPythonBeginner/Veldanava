@@ -34,6 +34,8 @@ def bss_const(name: str) -> str:
         return "CG_HEAP_HEAD"
     if name in LINUX_BSS:
         return "CG_" + name.upper()
+    if name.startswith("win_") and name[4:] in WIN_BSS:
+        return "cw_" + name[4:]  # khai báo trong cg_win.veldanava (cw_hdr_base = 16, ...)
     raise ValueError("ô BSS không biết: " + name)
 
 
@@ -53,13 +55,21 @@ def dec(tok: str) -> str:
 SYS_NR = {"Read": 0, "Write": 1, "Open": 2, "Close": 3, "Lseek": 8, "Mmap": 9, "Munmap": 11, "Madvise": 28, "Exit": 60}
 # Routine chỉ dành cho đích khác (bare-metal, Windows): không sinh vào cg_rt của ELF Linux.
 ROUTINES_SKIPPED = {"bare_io", "win_io", "win_argv"}
+# Ô BSS của runtime Windows (C++: win_hdr_base_ ... win_hfree_head_), đặt trong cg_win_bss.
+WIN_BSS = ["hdr_base", "hdr_ptr", "hdr_end", "data_ptr", "data_end", "free_head", "hfree_head"]
+# Routine có nhánh Windows riêng (raw_alloc, raw_free: heap; read_line: bỏ CR): sinh cả hai bản, chọn theo cg_win.
+DISPATCHED = {"raw_alloc", "raw_free", "read_line"}
 
 
 def select_linux(lines):
-    """Bỏ các khối `if (target_ == Target::X) {...}` theo đích Linux (đích sinh ra ELF ở đây là LinuxX64).
+    return select_target(lines, "LinuxX64")
 
-    Với Linux, mọi điều kiện `target_ == Target::BareMetalX64/WindowsX64` đều sai, nên chọn nhánh `else`
-    (nếu có) và bỏ phần còn lại. Câu lệnh đơn `if (target_ == ...) stmt;` bị bỏ. Đệ quy cho khối lồng nhau.
+
+def select_target(lines, target):
+    """Chọn nhánh theo đích `target` (LinuxX64 hoặc WindowsX64) trong các khối `if (target_ == Target::X) {...}`.
+
+    Nhánh có điều kiện đúng `target` nếu có; không thì nhánh `else`; không có thì bỏ khối. Câu lệnh đơn
+    `if (target_ == X) stmt;` chỉ giữ lại khi X == target. Đệ quy cho khối lồng nhau.
     """
     out = []
     i = 0
@@ -87,14 +97,17 @@ def select_linux(lines):
                 else:
                     branches[-1][1].append(l)
                 j += 1
-            # Nhánh đúng cho Linux: nhánh có điều kiện LinuxX64 nếu có, không thì nhánh else.
-            linux = [b for cond, b in branches if cond == "LinuxX64"]
-            chosen = linux or [b for cond, b in branches if cond is None]
+            # Nhánh đúng: nhánh có điều kiện == target nếu có, không thì nhánh else.
+            match = [b for cond, b in branches if cond == target]
+            chosen = match or [b for cond, b in branches if cond is None]
             if chosen:
-                out.extend(select_linux(chosen[0]))
+                out.extend(select_target(chosen[0], target))
             i = j + 1
             continue
-        if re.fullmatch(r"\s*if \(target_ == Target::\w+\) [^{]*;\s*", raw):
+        m1 = re.fullmatch(r"(\s*)if \(target_ == Target::(\w+)\) (.*;)\s*", raw)
+        if m1:
+            if m1.group(2) == target:
+                out.append(m1.group(1) + m1.group(3))
             i += 1
             continue
         out.append(raw)
@@ -182,7 +195,8 @@ def translate_stmt(code: str) -> str:
         return f"cg_b(m, 184); cg_imm32(m, {SYS_NR[m.group(1)]});"
     m = re.fullmatch(r"sys_insn\(Sys::(\w+)\);", c)
     if m and m.group(1) in SYS_NR:
-        return "cg_b(m, 15); cg_b(m, 5);"  # syscall (0F 05)
+        # Linux: 0F 05; Windows: lời gọi routine (cg_win.veldanava). Chọn theo cg_win lúc sinh mã.
+        return f"cg_sys_insn(m, {SYS_NR[m.group(1)]});"
     raise ValueError("câu lệnh không khớp mẫu: " + c)
 
 
@@ -246,20 +260,207 @@ def expand_inline(lines, defs, depth=0):
     return out
 
 
+# Hàm thành viên C++ dùng trong nhánh Windows của heap: khai triển tại chỗ (không có hàm trong Veldanava).
+HELPER_NAMES = ["pool_fit_scan", "pool_coalesce", "emit_gen_bump", "emit_gen_match", "emit_tag_rdx", "emit_hdr_mask"]
+OUT_WIN = HERE / "cg_rt_win.veldanava"
+_MEMBER_HEAD = re.compile(r"^    void (\w+)\((.*)\) \{$")
+_HELPER_CALL = re.compile(r"^(\s*)(" + "|".join(HELPER_NAMES) + r")\((.*)\);\s*(//.*)?$")
+_TERNARY_U8 = re.compile(r"static_cast<std::uint8_t>\((\w+) \? (0x[0-9A-Fa-f]+) : (0x[0-9A-Fa-f]+)\)")
+_CAST_U8 = re.compile(r"static_cast<std::uint8_t>\((0x[0-9A-Fa-f]+)\)")
+_member_counter = [0]
+
+
+def collect_helpers(lines):
+    """Lấy thân các hàm thành viên trong HELPER_NAMES (tên -> (tham số, dòng thân)) từ toàn bộ lớp Gen."""
+    helpers = {}
+    i = 0
+    while i < len(lines):
+        m = _MEMBER_HEAD.match(lines[i])
+        if m and m.group(1) in HELPER_NAMES:
+            params = [x.strip().split()[-1] for x in m.group(2).split(",") if x.strip()]
+            j = i + 1
+            inner = []
+            while lines[j] != "    }":
+                inner.append(lines[j])
+                j += 1
+            helpers[m.group(1)] = (params, inner)
+            i = j + 1
+            continue
+        i += 1
+    missing = set(HELPER_NAMES) - set(helpers)
+    if missing:
+        raise ValueError("không tìm thấy hàm thành viên: " + ", ".join(sorted(missing)))
+    return helpers
+
+
+def expand_members(lines, helpers, depth=0):
+    """Thay mỗi lời gọi hàm thành viên bằng thân của nó: thế tham số, đổi tên nhãn cục bộ (duy nhất theo lần gọi),
+    chọn nhánh `if (tham_số_bool)` / ternary theo đối số literal true/false."""
+    if depth > 8:
+        raise ValueError("hàm thành viên lồng quá sâu")
+    out = []
+    for raw in lines:
+        m = _HELPER_CALL.match(raw)
+        if not m:
+            out.append(raw)
+            continue
+        ind, name, argstr = m.group(1), m.group(2), m.group(3)
+        params, inner = helpers[name]
+        args = [a.strip() for a in argstr.split(",") if a.strip()]
+        if len(args) != len(params):
+            raise ValueError("sai số đối số cho " + name + ": " + raw)
+        _member_counter[0] += 1
+        k = _member_counter[0]
+        subs = dict(zip(params, args))
+        locals_ = set(re.findall(r"(\w+) = a_\.new_label\(\)", "\n".join(inner)))
+
+        def subst(text):
+            for p_, a_ in subs.items():
+                text = re.sub(r"\b" + re.escape(p_) + r"\b", a_, text)
+            for l_ in locals_:
+                text = re.sub(r"\b" + re.escape(l_) + r"\b", f"{l_}_m{k}", text)
+            return text
+
+        body = []
+        last = None  # kết quả `if (bool)` gần nhất, chờ nhánh else
+
+        def emit(code, cmt):
+            if code:
+                code = subst(code)
+            if code and cmt:
+                body.append(ind + code + "  " + cmt)
+            elif code:
+                body.append(ind + code)
+            elif cmt:
+                body.append(ind + cmt)
+
+        for line in inner:
+            code, cmt = split_comment(line.strip())
+            def pick(t):
+                v = subs.get(t.group(1))
+                if v not in ("true", "false"):
+                    raise ValueError("ternary không phải tham số bool: " + line)
+                return t.group(2) if v == "true" else t.group(3)
+            code = _TERNARY_U8.sub(pick, code)
+            code = _CAST_U8.sub(r"\1", code)
+            mi = re.fullmatch(r"if \((\w+)\) (.*)", code)
+            if mi and subs.get(mi.group(1)) in ("true", "false"):
+                last = subs[mi.group(1)] == "true"
+                if last:
+                    emit(mi.group(2), cmt)
+                continue
+            me = re.fullmatch(r"else (.*)", code)
+            if me:
+                if last is None:
+                    raise ValueError("else không có if trong " + name)
+                if not last:
+                    emit(me.group(1), cmt)
+                last = None
+                continue
+            if re.match(r"if \(", code):
+                raise ValueError("if không khai triển được trong " + name + ": " + line)
+            emit(code, cmt)
+        out.extend(expand_members(body, helpers, depth + 1))
+    return out
+
+
+_HEAD_WIN = [
+    "// Heap của runtime Windows (raw_alloc, raw_free), sinh tự động từ native_codegen.cpp bằng",
+    "// selfhost/native/gen_runtime.py (nhánh WindowsX64 của emit_raw_alloc/emit_raw_free; các hàm thành viên",
+    "// pool_fit_scan, pool_coalesce, emit_gen_bump/match, emit_tag_rdx, emit_hdr_mask được khai triển tại chỗ).",
+    "// KHÔNG sửa tay: sửa bộ sinh rồi chạy lại. Dùng các ô BSS cw_* (cg_win_bss) nên được ghép sau cg_win.veldanava.",
+    "",
+]
+
+
+def emit_routines(body, target):
+    """Dịch các hàm emit_* trong thân runtime sang Veldanava cho đích `target` ('linux' hoặc 'win').
+
+    Đích 'win' chỉ phát các routine trong DISPATCHED (heap); đích 'linux' phát mọi routine và đổi tên
+    routine heap thành *_linux (dispatcher trong cg_runtime_emit chọn theo cg_win lúc chạy).
+    """
+    out = []
+    i = 0
+    cur_fn = None
+    pending = []  # chú thích cấp đầu chờ hàm kế tiếp; bị bỏ nếu hàm đó không được sinh
+    while i < len(body):
+        raw = body[i]
+        s = raw.strip()
+        if s.startswith("void emit_") and s.endswith("() {"):
+            name = s[len("void emit_"):-len("() {")]
+            if name in ROUTINES_SKIPPED or (target == "win" and name not in DISPATCHED):
+                cur_fn = "__skip__"
+                pending = []
+                i += 1
+                continue
+            out.extend(pending)
+            pending = []
+            fname = name + ("_linux" if target == "linux" else "_win") if name in DISPATCHED else name
+            out.append(f"Omniversal_Providence invoke cg_emit_{fname}(m: spatial_link_core_to origin_integer32):")
+            cur_fn = name
+            i += 1
+            continue
+        if raw == "    }":
+            if cur_fn != "__skip__":
+                out.append(";")
+                out.append("")
+            cur_fn = None
+            i += 1
+            continue
+        if cur_fn == "__skip__":
+            i += 1
+            continue
+        if cur_fn is None and raw.startswith("    ") and not raw.startswith("     ") and s.endswith("{") \
+                and re.match(r"\w[\w:<>\* ]*\s+\w+\(.*\) \{$", s):
+            # Hàm trợ giúp khác của đích (ví dụ win_prologue): không thuộc runtime ELF Linux, bỏ qua.
+            cur_fn = "__skip__"
+            pending = []
+            i += 1
+            continue
+        if cur_fn is None:
+            if s == "":
+                i += 1
+                continue
+            if s.startswith("//"):
+                pending.append(s)
+                i += 1
+                continue
+            raise ValueError("dòng ngoài hàm: " + raw)
+        if s == "":
+            out.append("")
+            i += 1
+            continue
+        if s.startswith("//"):
+            out.append("    " + s)
+            i += 1
+            continue
+        code, comment = split_comment(s)
+        # câu lệnh có thể có nhiều phần, nhưng mỗi dòng C++ trong runtime là một câu lệnh
+        translated = re.sub(r"\bL_(\w+?)_\b", r"L_\1", translate_stmt(code))
+        if comment:
+            out.append("    " + translated + " " + comment)
+        else:
+            out.append("    " + translated)
+        i += 1
+    return out
+
+
 def main() -> None:
     lines = CPP.read_text(encoding="utf-8").split("\n")
     # Tìm đúng các hàm emit_* trong vùng runtime.
     start = next(i for i, l in enumerate(lines) if l.strip() == "// ------------------------------------------------------- runtime ----")
     end = next(i for i in range(start, len(lines)) if lines[i].startswith("};"))
-    body, inl_defs = take_inline_defs(lines[start + 1:end])
-    body = select_linux(body)
-    body = expand_inline(body, inl_defs)
+    body0, inl_defs = take_inline_defs(lines[start + 1:end])
+    helpers = collect_helpers(lines)
+    linux_body = expand_members(expand_inline(select_target(body0, "LinuxX64"), inl_defs), helpers)
+    win_body = expand_members(expand_inline(select_target(body0, "WindowsX64"), inl_defs), helpers)
 
     out = []
     out.append("// Các routine runtime, sinh tự động từ native_codegen.cpp (phần emit_*) bằng")
     out.append("// selfhost/native/gen_runtime.py. KHÔNG sửa tay: sửa bộ sinh rồi chạy lại.")
     out.append("//")
     out.append("// Cần tệp cg_layout.veldanava, cg_asm.veldanava và tc_text.veldanava (tx_*) được ghép trước.")
+    out.append("// Nhánh Windows của routine heap nằm trong cg_rt_win.veldanava (ghép sau cg_win.veldanava).")
     out.append("")
     out.append("establish origin_integer32 CG_HEAP_HEAD = 0;")
     for idx, name in enumerate(LINUX_BSS):
@@ -298,75 +499,26 @@ def main() -> None:
     out.append("")
     out.append("Omniversal_Providence invoke cg_runtime_emit(m: spatial_link_core_to origin_integer32):")
     for name in RUNTIME_ORDER:
-        out.append(f"    cg_emit_{name}(m);")
+        if name in DISPATCHED:
+            # Heap: chọn nhánh theo đích lúc chạy bộ sinh mã (cg_win do cg_main đặt).
+            out.append("    verdict cg_win == 1:")
+            out.append(f"        cg_emit_{name}_win(m);")
+            out.append("    ;")
+            out.append("    verdict cg_win == 0:")
+            out.append(f"        cg_emit_{name}_linux(m);")
+            out.append("    ;")
+        else:
+            out.append(f"    cg_emit_{name}(m);")
     out.append(";")
     out.append("")
+    out.extend(emit_routines(linux_body, "linux"))
 
-    i = 0
-    cur_fn = None
-    pending = []  # chú thích cấp đầu chờ hàm kế tiếp; bị bỏ nếu hàm đó không được sinh
-    while i < len(body):
-        raw = body[i]
-        s = raw.strip()
-        if s.startswith("void emit_") and s.endswith("() {"):
-            name = s[len("void emit_"):-len("() {")]
-            if name in ROUTINES_SKIPPED:
-                cur_fn = "__skip__"
-                pending = []
-                i += 1
-                continue
-            out.extend(pending)
-            pending = []
-            out.append(f"Omniversal_Providence invoke cg_emit_{name}(m: spatial_link_core_to origin_integer32):")
-            cur_fn = name
-            i += 1
-            continue
-        if raw == "    }":
-            if cur_fn != "__skip__":
-                out.append(";")
-                out.append("")
-            cur_fn = None
-            i += 1
-            continue
-        if cur_fn == "__skip__":
-            i += 1
-            continue
-        if cur_fn is None and raw.startswith("    ") and not raw.startswith("     ") and s.endswith("{") \
-                and re.match(r"\w[\w:<>\* ]*\s+\w+\(.*\) \{$", s):
-            # Hàm trợ giúp khác của đích (ví dụ win_prologue): không thuộc runtime ELF Linux, bỏ qua.
-            cur_fn = "__skip__"
-            pending = []
-            i += 1
-            continue
-        if cur_fn is None:
-            if s == "" :
-                i += 1
-                continue
-            if s.startswith("//"):
-                pending.append(s)
-                i += 1
-                continue
-            raise ValueError("dòng ngoài hàm: " + raw)
-        if s == "":
-            out.append("")
-            i += 1
-            continue
-        if s.startswith("//"):
-            out.append("    " + s)
-            i += 1
-            continue
-        code, comment = split_comment(s)
-        # câu lệnh có thể có nhiều phần, nhưng mỗi dòng C++ trong runtime là một câu lệnh
-        translated = re.sub(r"\bL_(\w+?)_\b", r"L_\1", translate_stmt(code))
-        if comment:
-            out.append("    " + translated + " " + comment)
-        else:
-            out.append("    " + translated)
-        i += 1
-
-    # Viết hàm tổng hợp cho runtime đã gọi trong cg_runtime (dựng sẵn ở trên).
     OUT.write_text("\n".join(out) + "\n", encoding="utf-8")
     print(f"wrote {OUT} ({len(out)} dòng)")
+
+    win = list(_HEAD_WIN) + emit_routines(win_body, "win")
+    OUT_WIN.write_text("\n".join(win) + "\n", encoding="utf-8")
+    print(f"wrote {OUT_WIN} ({len(win)} dòng)")
 
 
 if __name__ == "__main__":

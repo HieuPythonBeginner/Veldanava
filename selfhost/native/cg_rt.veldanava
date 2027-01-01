@@ -2,6 +2,7 @@
 // selfhost/native/gen_runtime.py. KHÔNG sửa tay: sửa bộ sinh rồi chạy lại.
 //
 // Cần tệp cg_layout.veldanava, cg_asm.veldanava và tc_text.veldanava (tx_*) được ghép trước.
+// Nhánh Windows của routine heap nằm trong cg_rt_win.veldanava (ghép sau cg_win.veldanava).
 
 establish origin_integer32 CG_HEAP_HEAD = 0;
 establish origin_integer32 CG_LINUX_HEAP_PTR = 8;
@@ -69,8 +70,18 @@ Omniversal_Providence invoke cg_runtime_labels(m: spatial_link_core_to origin_in
 Omniversal_Providence invoke cg_runtime_emit(m: spatial_link_core_to origin_integer32):
     cg_emit_print_int(m);
     cg_emit_print_uint(m);
-    cg_emit_raw_alloc(m);
-    cg_emit_raw_free(m);
+    verdict cg_win == 1:
+        cg_emit_raw_alloc_win(m);
+    ;
+    verdict cg_win == 0:
+        cg_emit_raw_alloc_linux(m);
+    ;
+    verdict cg_win == 1:
+        cg_emit_raw_free_win(m);
+    ;
+    verdict cg_win == 0:
+        cg_emit_raw_free_linux(m);
+    ;
     cg_emit_die(m);
     cg_emit_str_concat(m);
     cg_emit_int_to_str(m);
@@ -79,7 +90,12 @@ Omniversal_Providence invoke cg_runtime_emit(m: spatial_link_core_to origin_inte
     cg_emit_cstr(m);
     cg_emit_pack(m);
     cg_emit_write_all(m);
-    cg_emit_read_line(m);
+    verdict cg_win == 1:
+        cg_emit_read_line_win(m);
+    ;
+    verdict cg_win == 0:
+        cg_emit_read_line_linux(m);
+    ;
 ;
 
 // Helper (không phải routine): gen_runtime.py mở rộng inl_* tại chỗ gọi; imm64 ghi 8 byte little-endian.
@@ -198,7 +214,7 @@ Omniversal_Providence invoke cg_emit_print_uint(m: spatial_link_core_to origin_i
 // Header 32 byte: [0]=lo (đầu vùng người dùng), [8]=hi (lo + số byte yêu cầu),
 // [16]=tổng kích thước mmap (khi đã giải phóng: liên kết danh sách header trống), [24]=gen 16 bit (tăng mỗi lần cấp lại).
 // Con trỏ mang gen ở bit 48..63 của rdx (rdx = H | gen << 48). Người dùng bắt đầu tại +32.
-Omniversal_Providence invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_emit_raw_alloc_linux(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_raw_alloc);
     cg_test_rax(m);
     establish origin_integer32 bad = cg_new_label(m);
@@ -358,7 +374,7 @@ Omniversal_Providence invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_in
 // primordial_release: vào rax = địa chỉ người dùng, rdx = header (mô tả) từ bare_genesis. rax = 0 thì bỏ qua.
 // Header phải là khối còn sống trong danh sách và lo của nó phải bằng rax; ngược lại báo lỗi
 // (double free, con trỏ stack, con trỏ phần tử, ...).
-Omniversal_Providence invoke cg_emit_raw_free(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_emit_raw_free_linux(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_raw_free);
     establish origin_integer32 ret = cg_new_label(m);
     establish origin_integer32 bad = cg_new_label(m);
@@ -545,7 +561,7 @@ Omniversal_Providence invoke cg_emit_pack(m: spatial_link_core_to origin_integer
 // Giống std::getline của VM: bỏ '\n', giữ '\r', EOF không có dữ liệu thì trả chuỗi rỗng.
 // Ra: rax = địa chỉ, rdx = độ dài. Khung 48 byte: [0]=bộ đệm, [8]=độ dài, [16]=sức chứa,
 // [24]=byte vừa đọc, [32]=bộ đệm mới khi mở rộng. Mở rộng gấp đôi bằng bare_genesis + rep movsb.
-Omniversal_Providence invoke cg_emit_read_line(m: spatial_link_core_to origin_integer32):
+Omniversal_Providence invoke cg_emit_read_line_linux(m: spatial_link_core_to origin_integer32):
     cg_bind(m, L_read_line);
     establish origin_integer32 loop = cg_new_label(m); establish origin_integer32 eol = cg_new_label(m); establish origin_integer32 store = cg_new_label(m);
     cg_b(m, 72); cg_b(m, 131); cg_b(m, 236); cg_b(m, 48); // sub rsp, 48

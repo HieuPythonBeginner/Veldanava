@@ -5,7 +5,7 @@ Cách dùng (từ gốc repo, cần biến VELDANC trỏ tới veldanc đã biê
   python3 selfhost/native/build_gen.py <tệp ra .veldanava>
 
 Ghép: cg_layout, parser (trừ main), ownership thường và heap (trừ main), tc_text, các tệp typechecker
-(trừ main), cg_asm, elf_writer, cg_rt, cg_core, cg_main. Tự sinh khối Sanction (thêm Sanc_invoke cho mọi hàm, và lặp theo thông báo
+(trừ main), cg_asm, elf_writer, cg_rt, cg_core, cg_float, cg_win, cg_rt_win, cg_main. Tự sinh khối Sanction (thêm Sanc_invoke cho mọi hàm, và lặp theo thông báo
 "is not sanctioned" của veldanc). Kết quả nằm ở <tệp ra>.bin khi biên dịch thành công.
 """
 import os, re, subprocess, sys
@@ -30,6 +30,7 @@ PARTS = [
     "native/cg_core.veldanava",
     "native/cg_float.veldanava",
     "native/cg_win.veldanava",
+    "native/cg_rt_win.veldanava",
 ]
 MAIN_FILE = os.environ.get("CG_MAIN", "native/cg_main.veldanava")  # giữ nguyên hàm main của trình biên dịch
 EXTRA_SANC = ["revelation();", "revelation<->inscribe_heap();", "revelation<->read_archive();",
