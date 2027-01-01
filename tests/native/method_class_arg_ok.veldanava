@@ -1,0 +1,35 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    deliverance;
+    invoke;
+    establish;
+    genus;
+;
+
+Sanction:
+    unification;
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
+    revelation();
+    amplification;
+    addition;
+    Sanc_genus Point();
+    Sanc_invoke dot();
+;
+
+Omniversal_Providence genus Point:
+    Omniversal_Providence establish origin_integer32 x;
+    Omniversal_Providence establish origin_integer32 y;
+    Omniversal_Providence invoke dot(self: Point, o: Point) -> origin_integer32:
+        deliverance self.x * o.x + self.y * o.y;
+    ;
+;
+
+Omniversal_Providence invoke main():
+    establish Point p = Point(2, 3);
+    establish Point q = Point(4, 5);
+    revelation(p.dot(q));
+;

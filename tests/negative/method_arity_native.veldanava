@@ -1,0 +1,33 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    deliverance;
+    invoke;
+    establish;
+    genus;
+;
+
+Sanction:
+    unification;
+    establish;
+    origin_integer32;
+    Omniversal_Providence;
+    revelation();
+    amplification;
+    Sanc_genus Point();
+    Sanc_invoke scaled();
+;
+
+Omniversal_Providence genus Point:
+    Omniversal_Providence establish origin_integer32 x;
+    Omniversal_Providence establish origin_integer32 y;
+    Omniversal_Providence invoke scaled(self: Point, k: origin_integer32) -> origin_integer32:
+        deliverance self.x * k;
+    ;
+;
+
+Omniversal_Providence invoke main():
+    establish Point p = Point(2, 3);
+    revelation(p.scaled());
+;
