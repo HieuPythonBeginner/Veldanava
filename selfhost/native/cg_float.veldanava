@@ -453,7 +453,7 @@ Omniversal_Providence invoke flx_wdata(m: spatial_link_core_to origin_integer32,
     cg_b(m, 186); cg_imm32(m, chain<->cardinality(s));   // mov edx, len
     cg_b(m, 191); cg_imm32(m, 1);                        // mov edi, 1
     cg_b(m, 184); cg_imm32(m, 1);                        // mov eax, 1 (write)
-    cg_b(m, 15); cg_b(m, 5);                             // syscall
+    cg_sys_insn(m, 1);                             // syscall
 ;
 
 // write(1, rax, rdx) (C++: write_regs).
@@ -461,7 +461,7 @@ Omniversal_Providence invoke flx_wregs(m: spatial_link_core_to origin_integer32)
     cg_b(m, 72); cg_b(m, 137); cg_b(m, 198);             // mov rsi, rax
     cg_b(m, 191); cg_imm32(m, 1);                        // mov edi, 1
     cg_b(m, 184); cg_imm32(m, 1);                        // mov eax, 1 (write)
-    cg_b(m, 15); cg_b(m, 5);                             // syscall
+    cg_sys_insn(m, 1);                             // syscall
 ;
 
 // Thông báo lỗi lúc chạy (C++: die_with): in msg + xuống dòng rồi thoát.

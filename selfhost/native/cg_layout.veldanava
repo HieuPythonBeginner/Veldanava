@@ -7,6 +7,7 @@ Genesis:
     deliverance;
     invoke;
 ;
+establish origin_integer32 cg_win = 0;          // 1 khi đích windows-x64 (đặt trong main; khai báo ở đây để các phần sau thấy)
 establish origin_integer32 CG_CB = 4000000;
 establish origin_integer32 CG_CBMAX = 1000000;
 establish origin_integer32 CG_DB = 5000000;

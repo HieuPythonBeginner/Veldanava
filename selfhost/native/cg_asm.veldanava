@@ -139,8 +139,7 @@ Omniversal_Providence invoke cg_write_stdout(m: spatial_link_core_to origin_inte
         cg_imm32(m, len);
         cg_b(m, 184); cg_imm32(m, 1);
         cg_b(m, 191); cg_imm32(m, 1);
-        cg_b(m, 15);
-        cg_b(m, 5);
+        cg_sys_insn(m, 1);      // write (Linux: 0F 05; Windows: routine WriteFile)
     ;
 ;
 
@@ -154,13 +153,27 @@ Omniversal_Providence invoke cg_patch32(m: spatial_link_core_to origin_integer32
 
 // Ghép dữ liệu sau code và vá mọi tham chiếu (C++: finish). Thứ tự: nhãn, DR, BR, rồi ghép DB.
 Omniversal_Providence invoke cg_finish(m: spatial_link_core_to origin_integer32):
+    verdict cg_win == 1:
+        cg_finish_pad(m, 4096);     // C++: a_.finish(kPeCodePad)
+    ;
+    verdict cg_win == 0:
+        cg_finish_pad(m, 1);
+    ;
+;
+
+// C++ finish(pad_to): bss_base làm tròn lên bội pad_to (Windows dùng 0x1000 như kPeCodePad).
+Omniversal_Providence invoke cg_finish_pad(m: spatial_link_core_to origin_integer32, pad: origin_integer32):
     establish origin_integer32 data_base = cg_cb_n;
-    establish origin_integer32 bss_base = data_base + cg_db_n;
+    establish origin_integer32 dend = data_base + cg_db_n;
+    establish origin_integer32 bss_base = dend;
+    verdict pad > 1:
+        bss_base = ((dend + pad - 1) / pad) * pad;
+    ;
     verdict cg_im_n > 0:
         cg_dy_layout(m);
     ;
     establish origin_integer32 gi = 0;
-    endure gi < cg_ex_n:
+    endure gi < cg_ex_n conjunction cg_win == 0:
         establish origin_integer32 atx = *(m + CG_EX + 2 * gi);
         establish origin_integer32 gslot = *(m + CG_EX + 2 * gi + 1);
         cg_patch32(m, atx, cg_dy_got + 8 * gslot - (cg_dy_code + atx + 4));
@@ -190,5 +203,9 @@ Omniversal_Providence invoke cg_finish(m: spatial_link_core_to origin_integer32)
         *(m + CG_CB + cg_cb_n) = *(m + CG_DB + i);
         cg_cb_n = cg_cb_n + 1;
         i = i + 1;
+    ;
+    endure cg_cb_n < bss_base:
+        *(m + CG_CB + cg_cb_n) = 0;
+        cg_cb_n = cg_cb_n + 1;
     ;
 ;

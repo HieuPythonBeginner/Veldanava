@@ -149,6 +149,11 @@ Omniversal_Providence invoke cg_init(m: spatial_link_core_to origin_integer32):
     cg_entry_off = cg_bss_next;
     cg_bss_next = cg_bss_next + 8;
     cg_bss_size = cg_bss_next;
+    // Windows: BSS riêng (argv, heap, entry ở 72) và 10 import kernel32 (C++: Gen::run, nhánh WindowsX64).
+    verdict cg_win == 1:
+        cg_win_bss();
+        cg_win_imports(m);
+    ;
 ;
 
 // C++ emit_exit_flush: khi có FFI, fflush(NULL) trước mọi điểm thoát (giữ rdi là mã thoát).
@@ -1374,19 +1379,19 @@ Omniversal_Providence invoke cg_panic(m: spatial_link_core_to origin_integer32, 
             cg_lea_rsi_data(m, cg_data_string(m, tx_lit(m, "panic: ")));
             cg_b(m, 186); cg_imm32(m, 7);                                 // mov edx, 7
             cg_b(m, 191); cg_imm32(m, 2);                                 // mov edi, 2 (stderr)
-            cg_b(m, 184); cg_imm32(m, 1); cg_b(m, 15); cg_b(m, 5);        // write
+            cg_b(m, 184); cg_imm32(m, 1); cg_sys_insn(m, 1);        // write
             cg_b(m, 94);                                                  // pop rsi (địa chỉ chuỗi)
             cg_b(m, 90);                                                  // pop rdx (độ dài)
             cg_b(m, 191); cg_imm32(m, 2);                                 // mov edi, 2
-            cg_b(m, 184); cg_imm32(m, 1); cg_b(m, 15); cg_b(m, 5);        // write
+            cg_b(m, 184); cg_imm32(m, 1); cg_sys_insn(m, 1);        // write
             cg_lea_rsi_data(m, cg_data_string(m, cg_newline_text(m)));
             cg_b(m, 186); cg_imm32(m, 1);                                 // mov edx, 1
             cg_b(m, 191); cg_imm32(m, 2);                                 // mov edi, 2
-            cg_b(m, 184); cg_imm32(m, 1); cg_b(m, 15); cg_b(m, 5);        // write
+            cg_b(m, 184); cg_imm32(m, 1); cg_sys_insn(m, 1);        // write
             cg_exit_flush(m);
             cg_b(m, 184); cg_imm32(m, 60);                                // mov eax, 60 (exit)
             cg_b(m, 191); cg_imm32(m, 1);                                 // mov edi, 1
-            cg_b(m, 15); cg_b(m, 5);                                      // syscall
+            cg_sys_insn(m, 60);                                      // syscall
         ;
     ;
 ;
@@ -1651,7 +1656,7 @@ Omniversal_Providence invoke cg_print_value(m: spatial_link_core_to origin_integ
         cg_b(m, 72); cg_b(m, 137); cg_b(m, 198);         // mov rsi, rax
         cg_b(m, 191); cg_imm32(m, 1);                    // mov edi, 1
         cg_b(m, 184); cg_imm32(m, 1);                    // mov eax, 1
-        cg_b(m, 15); cg_b(m, 5);                         // syscall
+        cg_sys_insn(m, 1);                         // syscall
     ;
     verdict cg_is_flt(t) == 1:
         flx_print(m, t);
@@ -1685,7 +1690,7 @@ Omniversal_Providence invoke cg_stmt(m: spatial_link_core_to origin_integer32, s
         cg_b(m, 49); cg_b(m, 255);                          // xor edi, edi
         cg_exit_flush(m);
         cg_b(m, 184); cg_imm32(m, 60);                      // mov eax, 60
-        cg_b(m, 15); cg_b(m, 5);                            // syscall
+        cg_sys_insn(m, 60);                            // syscall
     ;
     // C++: khai báo Sanction trong thân không sinh mã (giống VM).
     verdict nget(m, n, 0) == NK_SanctionBlock:
@@ -1977,7 +1982,7 @@ Omniversal_Providence invoke cg_start(m: spatial_link_core_to origin_integer32, 
     ;
     cg_exit_flush(m);
     cg_b(m, 184); cg_imm32(m, 60);                       // mov eax, 60
-    cg_b(m, 15); cg_b(m, 5);                             // syscall
+    cg_sys_insn(m, 60);                             // syscall
 ;
 
 // Duyệt chương trình (C++: run, bước 1 và 3–4). root là nút Program; src là nguồn.
@@ -2274,6 +2279,9 @@ Omniversal_Providence invoke cg_ffi_register(m: spatial_link_core_to origin_inte
     endure s >= 0:
         verdict nget(m, s, 0) == NK_FuncDef conjunction nget(m, s, 1) % 2 == 1:
             cg_ffi = 1;
+            verdict cg_win == 1:
+                cg_fail(m, "FFI Windows (foreign) chưa được port sang bộ tự host");
+            ;
             establish origin_integer32 fname = cg_nname(m, src, s);
             establish origin_integer32 xi = cg_xt_find(m, fname);
             verdict xi < 0:
@@ -2592,6 +2600,9 @@ Omniversal_Providence invoke cg_program(m: spatial_link_core_to origin_integer32
 // Phần sau khi đã tìm thấy main: nhãn runtime, _start, thân hàm, runtime, ghép dữ liệu.
 Omniversal_Providence invoke cg_emit_all(m: spatial_link_core_to origin_integer32, src: inscription, mi: origin_integer32, root: origin_integer32, msrc: inscription):
     cg_runtime_labels(m);   // 13 nhãn runtime (C++: Gen::run, trước hàm người dùng)
+    verdict cg_win == 1:
+        cg_win_labels(m);
+    ;
     cg_start(m, src, root, *(m + CG_FN + 7 * mi + 1), *(m + CG_FN + 7 * mi + 2));
     establish origin_integer32 i = 0;
     endure i < cg_fn_n:
@@ -2607,6 +2618,10 @@ Omniversal_Providence invoke cg_emit_all(m: spatial_link_core_to origin_integer3
         i = i + 1;
     ;
     cg_runtime_emit(m);     // routine runtime (C++: Gen::run, sau hàm người dùng)
+    verdict cg_win == 1:
+        cg_win_io(m);       // C++: emit_win_io, emit_win_argv (sau runtime, trước finish)
+        cg_win_argv(m);
+    ;
     cg_finish(m);
 ;
 
@@ -4096,7 +4111,7 @@ Omniversal_Providence invoke cg_write_err(m: spatial_link_core_to origin_integer
     cg_b(m, 186); cg_imm32(m, tx_slen(m, t));              // mov edx, len
     cg_b(m, 184); cg_imm32(m, 1);                          // mov eax, 1 (write)
     cg_b(m, 191); cg_imm32(m, 2);                          // mov edi, 2 (stderr)
-    cg_b(m, 15); cg_b(m, 5);                               // syscall
+    cg_sys_insn(m, 1);                               // syscall
 ;
 
 // Thoát mã 1 với thông báo: prefix + rax + middle + rcx + "\n" (C++: die_index).
@@ -4111,7 +4126,7 @@ Omniversal_Providence invoke cg_die_index(m: spatial_link_core_to origin_integer
     cg_write_err(m, cg_newline_text(m));
     cg_b(m, 184); cg_imm32(m, 60);                         // mov eax, 60 (exit)
     cg_b(m, 191); cg_imm32(m, 1);                          // mov edi, 1
-    cg_b(m, 15); cg_b(m, 5);                               // syscall
+    cg_sys_insn(m, 60);                               // syscall
 ;
 
 // Lỗi runtime với văn bản (ID t): ghi t + xuống dòng ra stderr rồi thoát (C++: die_with).
@@ -4566,14 +4581,14 @@ Omniversal_Providence invoke cg_emit_open_write_x(m: spatial_link_core_to origin
     cg_b(m, 190); cg_imm32(m, 577);                     // mov esi, 0x241 (O_WRONLY|O_CREAT|O_TRUNC)
     cg_b(m, 186); cg_imm32(m, 420);                     // mov edx, 0644
     cg_b(m, 184); cg_imm32(m, 2);                       // mov eax, 2 (open)
-    cg_b(m, 15); cg_b(m, 5);                            // syscall
+    cg_sys_insn(m, 2);                            // syscall
     cg_b(m, 72); cg_b(m, 133); cg_b(m, 192);            // test rax, rax
     cg_jcc(m, 136, bad);                                // js
     cg_b(m, 73); cg_b(m, 137); cg_b(m, 192);            // mov r8, rax (fd)
     verdict exec == 1:
         cg_b(m, 190); cg_imm32(m, 493);                 // mov esi, 0755
         cg_b(m, 184); cg_imm32(m, 90);                  // mov eax, 90 (chmod); rdi vẫn là đường dẫn
-        cg_b(m, 15); cg_b(m, 5);                        // syscall
+        cg_sys_insn(m, 90);                        // syscall
     ;
     cg_b(m, 76); cg_b(m, 139); cg_b(m, 84); cg_b(m, 36); cg_b(m, 8);     // mov r10, [rsp+8] (buf)
     cg_b(m, 76); cg_b(m, 139); cg_b(m, 12); cg_b(m, 36);                 // mov r9, [rsp] (len)
@@ -4581,7 +4596,7 @@ Omniversal_Providence invoke cg_emit_open_write_x(m: spatial_link_core_to origin
     cg_b(m, 80);                                        // push rax
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 199);            // mov rdi, r8
     cg_b(m, 184); cg_imm32(m, 3);                       // mov eax, 3 (close)
-    cg_b(m, 15); cg_b(m, 5);                            // syscall
+    cg_sys_insn(m, 3);                            // syscall
     cg_b(m, 88);                                        // pop rax
     cg_b(m, 72); cg_b(m, 131); cg_b(m, 196); cg_b(m, 32);                // add rsp, 32
     cg_jmp(m, end);
@@ -4616,7 +4631,7 @@ Omniversal_Providence invoke cg_read_archive(m: spatial_link_core_to origin_inte
     cg_b(m, 49); cg_b(m, 246);                          // xor esi, esi (O_RDONLY)
     cg_b(m, 49); cg_b(m, 210);                          // xor edx, edx
     cg_b(m, 184); cg_imm32(m, 2);                       // mov eax, 2 (open)
-    cg_b(m, 15); cg_b(m, 5);
+    cg_sys_insn(m, 2);
     establish origin_integer32 nofile = cg_new_label(m);
     establish origin_integer32 sz_ok = cg_new_label(m);
     establish origin_integer32 loop = cg_new_label(m);
@@ -4629,13 +4644,13 @@ Omniversal_Providence invoke cg_read_archive(m: spatial_link_core_to origin_inte
     cg_b(m, 49); cg_b(m, 246);                          // xor esi, esi
     cg_b(m, 186); cg_imm32(m, 2);                       // mov edx, 2 (SEEK_END)
     cg_b(m, 184); cg_imm32(m, 8);                       // mov eax, 8 (lseek)
-    cg_b(m, 15); cg_b(m, 5);
+    cg_sys_insn(m, 8);
     cg_b(m, 73); cg_b(m, 137); cg_b(m, 193);            // mov r9, rax (kích thước)
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 199);            // mov rdi, r8
     cg_b(m, 49); cg_b(m, 246);                          // xor esi, esi
     cg_b(m, 49); cg_b(m, 210);                          // xor edx, edx (SEEK_SET)
     cg_b(m, 184); cg_imm32(m, 8);                       // mov eax, 8 (lseek)
-    cg_b(m, 15); cg_b(m, 5);
+    cg_sys_insn(m, 8);
     cg_b(m, 77); cg_b(m, 133); cg_b(m, 201);            // test r9, r9
     cg_jcc(m, 137, sz_ok);                              // jns
     cg_b(m, 69); cg_b(m, 49); cg_b(m, 201);             // xor r9d, r9d
@@ -4656,7 +4671,7 @@ Omniversal_Providence invoke cg_read_archive(m: spatial_link_core_to origin_inte
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 214);            // mov rsi, r10
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 202);            // mov rdx, r9
     cg_b(m, 49); cg_b(m, 192);                          // xor eax, eax (read)
-    cg_b(m, 15); cg_b(m, 5);
+    cg_sys_insn(m, 0);
     cg_b(m, 72); cg_b(m, 133); cg_b(m, 192);            // test rax, rax
     cg_jcc(m, 142, rd_done);                            // jle: EOF hoặc lỗi
     cg_b(m, 73); cg_b(m, 1); cg_b(m, 194);              // add r10, rax
@@ -4670,7 +4685,7 @@ Omniversal_Providence invoke cg_read_archive(m: spatial_link_core_to origin_inte
     cg_b(m, 80); cg_b(m, 82);                           // push rax; push rdx
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 199);            // mov rdi, r8
     cg_b(m, 184); cg_imm32(m, 3);                       // mov eax, 3 (close)
-    cg_b(m, 15); cg_b(m, 5);
+    cg_sys_insn(m, 3);
     cg_b(m, 90); cg_b(m, 88);                           // pop rdx; pop rax
     cg_jmp(m, after);
     cg_bind(m, nofile);

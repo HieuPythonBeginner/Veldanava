@@ -5,6 +5,21 @@
 // Cần ghép bằng build_gen.py (có parser, ownership, typechecker, cg_*).
 
 // Đuôi tệp phải là .veldanava (C++ main: "veldanc requires .veldanava extension").
+// So sánh chuỗi đúng từng ký tự: 1 nếu bằng nhau.
+Omniversal_Providence invoke cg_str_eq(a: inscription, b: inscription) -> origin_integer32:
+    verdict chain<->cardinality(a) != chain<->cardinality(b):
+        deliverance 0;
+    ;
+    establish origin_integer32 si = 0;
+    endure si < chain<->cardinality(a):
+        verdict chain<->rune_at(a, si) != chain<->rune_at(b, si):
+            deliverance 0;
+        ;
+        si = si + 1;
+    ;
+    deliverance 1;
+;
+
 Omniversal_Providence invoke cg_ext_ok(p: inscription) -> origin_integer32:
     establish origin_integer32 pn = chain<->cardinality(p);
     verdict pn < 10:
@@ -39,6 +54,51 @@ Omniversal_Providence invoke cg_pd_first(src: inscription) -> origin_integer32:
 
 Omniversal_Providence invoke main() -> origin_integer32:
     diag_stderr = 1;                           // thông báo lỗi ra stderr như C++ (std::cerr)
+    // Cú pháp: <src> <out> (cũ, giữ nguyên) hoặc <src> --native [--target T] -o <out> (như veldanc C++).
+    establish inscription outp = "";
+    establish inscription tgt = "";
+    establish origin_integer32 nargs = invocation_count();
+    establish origin_integer32 ai = 1;
+    establish origin_integer32 hadnative = 0;
+    endure ai < nargs:
+        establish inscription ca = invocation_arguments(ai);
+        establish origin_integer32 hd = 0;
+        verdict cg_str_eq(ca, "--native") == 1:
+            hadnative = 1;
+            hd = 1;
+            ai = ai + 1;
+        ;
+        verdict hd == 0 conjunction cg_str_eq(ca, "--target") == 1 conjunction ai + 1 < nargs:
+            tgt = invocation_arguments(ai + 1);
+            hd = 1;
+            ai = ai + 2;
+        ;
+        verdict hd == 0 conjunction cg_str_eq(ca, "-o") == 1 conjunction ai + 1 < nargs:
+            outp = invocation_arguments(ai + 1);
+            hd = 1;
+            ai = ai + 2;
+        ;
+        verdict hd == 0:
+            outp = ca;
+            hd = 1;
+            ai = ai + 1;
+        ;
+    ;
+    verdict chain<->cardinality(tgt) > 0 conjunction hadnative == 0:
+        diag_out("Error: --target chỉ dùng cùng --native");
+        deliverance 1;
+    ;
+    verdict chain<->cardinality(outp) == 0:
+        diag_out("Error: --native cần -o <file thực thi>");
+        deliverance 1;
+    ;
+    verdict cg_str_eq(tgt, "windows-x64") == 1:
+        cg_win = 1;
+    ;
+    verdict cg_str_eq(tgt, "linux-x64") == 0 conjunction cg_str_eq(tgt, "windows-x64") == 0 conjunction chain<->cardinality(tgt) > 0:
+        diag_out(chain<->rune_fusion("Error: hệ đích không hợp lệ hoặc chưa port sang tự host '", chain<->rune_fusion(tgt, "'")));
+        deliverance 1;
+    ;
     verdict cg_ext_ok(invocation_arguments(0)) == 0:
         diag_out("Error: veldanc requires .veldanava extension");
         deliverance 1;
@@ -175,15 +235,18 @@ Omniversal_Providence invoke main() -> origin_integer32:
         primordial_release(m);
         deliverance 1;
     ;
-    cg_write_elf(m, invocation_arguments(1));
-    revelation(chain<->rune_fusion("[OK] native executable written to ", invocation_arguments(1)));
+    cg_write_elf(m, outp);
+    revelation(chain<->rune_fusion("[OK] native executable written to ", outp));
     primordial_release(m);
     deliverance 0;
 ;
 
 // Ghi tệp ELF: tĩnh khi không có import; ELF động (libc qua GOT) khi có FFI (C++: compile_to_elf).
 Omniversal_Providence invoke cg_write_elf(m: spatial_link_core_to origin_integer32, path: inscription):
-    verdict cg_im_n == 0:
+    verdict cg_win == 1:
+        pe_build(m, path, cg_bss_size);     // C++: build_pe_x64 + write_executable
+    ;
+    verdict cg_win == 0 conjunction cg_im_n == 0:
         establish heap h = genesis_memory(120 + cg_cb_n);
         elf_header(h, cg_cb_n, 4194304, cg_bss_size);
         establish origin_integer32 i = 0;
@@ -193,7 +256,7 @@ Omniversal_Providence invoke cg_write_elf(m: spatial_link_core_to origin_integer
         ;
         revelation<->inscribe_executable(path, h);
     ;
-    verdict cg_im_n > 0:
+    verdict cg_win == 0 conjunction cg_im_n > 0:
         establish heap hd = genesis_memory(cg_dy_code + cg_cb_n);
         elf_dyn_build(hd, m, cg_bss_size);
         revelation<->inscribe_executable(path, hd);

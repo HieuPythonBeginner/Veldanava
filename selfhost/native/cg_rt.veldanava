@@ -119,7 +119,7 @@ Omniversal_Providence invoke cg_emit_print_int(m: spatial_link_core_to origin_in
     cg_b(m, 72); cg_b(m, 41); cg_b(m, 242); // sub rdx, rsi
     cg_b(m, 184); cg_imm32(m, 1); // mov eax, 1
     cg_b(m, 191); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov edi, 1
-    cg_b(m, 15); cg_b(m, 5); // syscall
+    cg_sys_insn(m, 1); // syscall
     cg_b(m, 72); cg_b(m, 129); cg_b(m, 196); // add rsp, 32
     cg_imm32(m, 32);
     cg_b(m, 195);
@@ -157,7 +157,7 @@ Omniversal_Providence invoke cg_emit_print_int(m: spatial_link_core_to origin_in
     cg_b(m, 72); cg_b(m, 41); cg_b(m, 242); // sub rdx, rsi
     cg_b(m, 184); cg_imm32(m, 1); // mov eax, 1
     cg_b(m, 191); cg_b(m, 2); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov edi, 2
-    cg_b(m, 15); cg_b(m, 5); // syscall
+    cg_sys_insn(m, 1); // syscall
     cg_b(m, 72); cg_b(m, 129); cg_b(m, 196); // add rsp, 32
     cg_imm32(m, 32);
     cg_b(m, 195);
@@ -188,7 +188,7 @@ Omniversal_Providence invoke cg_emit_print_uint(m: spatial_link_core_to origin_i
     cg_b(m, 72); cg_b(m, 41); cg_b(m, 242); // sub rdx, rsi
     cg_b(m, 184); cg_imm32(m, 1); // mov eax, 1
     cg_b(m, 191); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov edi, 1
-    cg_b(m, 15); cg_b(m, 5); // syscall
+    cg_sys_insn(m, 1); // syscall
     cg_b(m, 72); cg_b(m, 129); cg_b(m, 196); // add rsp, 32
     cg_imm32(m, 32);
     cg_b(m, 195);
@@ -267,7 +267,7 @@ Omniversal_Providence invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_in
     cg_imm32(m, -1);
     cg_b(m, 69); cg_b(m, 49); cg_b(m, 201); // xor r9d, r9d
     cg_b(m, 184); cg_imm32(m, 9);
-    cg_b(m, 15); cg_b(m, 5);
+    cg_sys_insn(m, 9);
     cg_b(m, 72); cg_b(m, 61); // cmp rax, -4095
     cg_imm32(m, -4095);
     cg_jcc(m, 131, oom); // jae: lỗi mmap
@@ -287,7 +287,7 @@ Omniversal_Providence invoke cg_emit_raw_alloc(m: spatial_link_core_to origin_in
     cg_imm32(m, -1);
     cg_b(m, 69); cg_b(m, 49); cg_b(m, 201); // xor r9d, r9d
     cg_b(m, 184); cg_imm32(m, 9);
-    cg_b(m, 15); cg_b(m, 5);
+    cg_sys_insn(m, 9);
     cg_b(m, 72); cg_b(m, 61); // cmp rax, -4095
     cg_imm32(m, -4095);
     cg_jcc(m, 131, oom); // jae: lỗi mmap
@@ -406,7 +406,7 @@ Omniversal_Providence invoke cg_emit_raw_free(m: spatial_link_core_to origin_int
     cg_imm32(m, 4);
     cg_b(m, 184); // mov eax, 28 (SYS_madvise)
     cg_imm32(m, 28);
-    cg_b(m, 15); cg_b(m, 5);
+    cg_sys_insn(m, 28);
     cg_bind(m, dec_skip);
     cg_b(m, 90); // pop rdx
     cg_b(m, 88); // pop rax
@@ -562,7 +562,7 @@ Omniversal_Providence invoke cg_emit_read_line(m: spatial_link_core_to origin_in
     cg_b(m, 72); cg_b(m, 141); cg_b(m, 116); cg_b(m, 36); cg_b(m, 24); // lea rsi, [rsp+24]
     cg_b(m, 186); cg_b(m, 1); cg_b(m, 0); cg_b(m, 0); cg_b(m, 0); // mov edx, 1
     cg_b(m, 49); cg_b(m, 192); // xor eax, eax        (read)
-    cg_b(m, 15); cg_b(m, 5); // syscall
+    cg_sys_insn(m, 0); // syscall
     cg_b(m, 72); cg_b(m, 133); cg_b(m, 192); // test rax, rax
     cg_jcc(m, 142, eol); // jle: EOF hoặc lỗi
     cg_b(m, 128); cg_b(m, 124); cg_b(m, 36); cg_b(m, 24); cg_b(m, 10); // cmp byte [rsp+24], 10
@@ -606,7 +606,7 @@ Omniversal_Providence invoke cg_emit_write_all(m: spatial_link_core_to origin_in
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 214); // mov rsi, r10
     cg_b(m, 76); cg_b(m, 137); cg_b(m, 202); // mov rdx, r9
     cg_b(m, 184); cg_imm32(m, 1); // mov eax, 1 (write)
-    cg_b(m, 15); cg_b(m, 5);
+    cg_sys_insn(m, 1);
     cg_b(m, 72); cg_b(m, 133); cg_b(m, 192); // test rax, rax
     cg_jcc(m, 142, bad); // jle
     cg_b(m, 73); cg_b(m, 1); cg_b(m, 194); // add r10, rax
@@ -715,11 +715,11 @@ Omniversal_Providence invoke cg_emit_die(m: spatial_link_core_to origin_integer3
     cg_b(m, 184); cg_imm32(m, 1); // mov eax, 1 (write)
     cg_b(m, 191); // mov edi, 2 (stderr)
     cg_imm32(m, 2);
-    cg_b(m, 15); cg_b(m, 5);
+    cg_sys_insn(m, 1);
     cg_exit_flush(m);
     cg_b(m, 184); cg_imm32(m, 60); // mov eax, 60 (exit)
     cg_b(m, 191); // mov edi, 1
     cg_imm32(m, 1);
-    cg_b(m, 15); cg_b(m, 5);
+    cg_sys_insn(m, 60);
 ;
 

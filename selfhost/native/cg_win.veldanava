@@ -1,0 +1,407 @@
+// Runtime Windows x64 cho bộ sinh mã tự chủ (port của native_codegen.cpp: win_prologue, win_epilogue,
+// win_io_call, emit_win_io, emit_win_argv). Chỉ dùng khi cg_win == 1 (đích windows-x64).
+//
+// Nguyên tắc (giống C++): mọi syscall của Linux được thay bằng lời gọi routine Windows (kernel32 qua IAT).
+// `mov eax, N` trước syscall vẫn được phát như C++ (sys_nr không phụ thuộc đích); cg_sys_insn(m, N)
+// chỉ thay lệnh `syscall` bằng lời gọi routine theo N (1 write, 0 read, 60 exit, 9 mmap, 11 munmap,
+// 28 madvise, 2 open, 3 close, 8 lseek).
+//
+// Slot IAT (thứ tự trong cg_win_imports): 0 GetStdHandle, 1 WriteFile, 2 ReadFile, 3 ExitProcess,
+// 4 VirtualAlloc, 5 VirtualFree, 6 CreateFileA, 7 CloseHandle, 8 SetFilePointerEx, 9 GetCommandLineA.
+//
+// Tệp này là thư viện: bộ sinh mã gọi cg_win_emit_runtime(m). Chạy độc lập không có ý nghĩa.
+
+Genesis:
+    establish;
+    verdict;
+    endure;
+    deliverance;
+    invoke;
+;
+
+establish origin_integer32 CW_WRITE = 0;        // nhãn các routine (cấp trong cg_win_labels)
+establish origin_integer32 CW_READ = 0;
+establish origin_integer32 CW_EXIT = 0;
+establish origin_integer32 CW_MMAP = 0;
+establish origin_integer32 CW_MUNMAP = 0;
+establish origin_integer32 CW_MADVISE = 0;
+establish origin_integer32 CW_OPEN = 0;
+establish origin_integer32 CW_CLOSE = 0;
+establish origin_integer32 CW_LSEEK = 0;
+establish origin_integer32 CW_ARGV = 0;         // L_win_argv: tách GetCommandLineA lần gọi đầu
+
+// Đăng ký 10 import kernel32 của runtime theo thứ tự win_kernel32() (C++: import_names_ luôn có 10 slot).
+Omniversal_Providence invoke cg_win_imports(m: spatial_link_core_to origin_integer32):
+    cg_pi_n = 0;
+    cg_pi_add(m, "kernel32.dll", "GetStdHandle");
+    cg_pi_add(m, "kernel32.dll", "WriteFile");
+    cg_pi_add(m, "kernel32.dll", "ReadFile");
+    cg_pi_add(m, "kernel32.dll", "ExitProcess");
+    cg_pi_add(m, "kernel32.dll", "VirtualAlloc");
+    cg_pi_add(m, "kernel32.dll", "VirtualFree");
+    cg_pi_add(m, "kernel32.dll", "CreateFileA");
+    cg_pi_add(m, "kernel32.dll", "CloseHandle");
+    cg_pi_add(m, "kernel32.dll", "SetFilePointerEx");
+    cg_pi_add(m, "kernel32.dll", "GetCommandLineA");
+;
+
+// Thêm một slot import vào CG_PI: 5 ô [ID DLL, ID tên export, nhóm (pe_build ghi), hn_off, RVA IAT].
+Omniversal_Providence invoke cg_pi_add(m: spatial_link_core_to origin_integer32, dll: inscription, name: inscription):
+    *(m + CG_PI + 5 * cg_pi_n) = tx_lit(m, dll);
+    *(m + CG_PI + 5 * cg_pi_n + 1) = tx_lit(m, name);
+    *(m + CG_PI + 5 * cg_pi_n + 2) = 0;
+    cg_pi_n = cg_pi_n + 1;
+;
+
+// Cấp nhãn cho mọi routine Windows (C++: constructor của run, nhánh WindowsX64).
+Omniversal_Providence invoke cg_win_labels(m: spatial_link_core_to origin_integer32):
+    CW_ARGV = cg_new_label(m);
+    CW_WRITE = cg_new_label(m);
+    CW_READ = cg_new_label(m);
+    CW_EXIT = cg_new_label(m);
+    CW_MMAP = cg_new_label(m);
+    CW_MUNMAP = cg_new_label(m);
+    CW_MADVISE = cg_new_label(m);
+    CW_OPEN = cg_new_label(m);
+    CW_CLOSE = cg_new_label(m);
+    CW_LSEEK = cg_new_label(m);
+;
+
+// Thay lệnh syscall của Linux theo số hiệu nr. Đích Linux: 0F 05. Đích Windows: lời gọi routine.
+Omniversal_Providence invoke cg_sys_insn(m: spatial_link_core_to origin_integer32, nr: origin_integer32):
+    verdict cg_win == 0:
+        cg_b(m, 15); cg_b(m, 5);
+    ;
+    verdict cg_win == 1:
+        verdict nr == 1:
+            cg_call(m, CW_WRITE);
+        ;
+        verdict nr == 0:
+            cg_call(m, CW_READ);
+        ;
+        verdict nr == 60:
+            cg_call(m, CW_EXIT);
+        ;
+        verdict nr == 9:
+            cg_call(m, CW_MMAP);
+        ;
+        verdict nr == 11:
+            cg_call(m, CW_MUNMAP);
+        ;
+        verdict nr == 28:
+            cg_call(m, CW_MADVISE);
+        ;
+        verdict nr == 2:
+            cg_call(m, CW_OPEN);
+        ;
+        verdict nr == 3:
+            cg_call(m, CW_CLOSE);
+        ;
+        verdict nr == 8:
+            cg_call(m, CW_LSEEK);
+        ;
+        verdict nr != 1 conjunction nr != 0 conjunction nr != 60 conjunction nr != 9 conjunction nr != 11 conjunction nr != 28 conjunction nr != 2 conjunction nr != 3 conjunction nr != 8:
+            cg_b(m, 15); cg_b(m, 11);                    // ud2 (không tới được: builtin đã bị từ chối)
+        ;
+    ;
+;
+
+// Khung gọi: lưu rdi, rsi, rdx, r8, r9, r10; căn rsp 16; cấp frame byte (C++: win_prologue).
+Omniversal_Providence invoke cg_win_prologue(m: spatial_link_core_to origin_integer32, frame: origin_integer32):
+    cg_b(m, 85); cg_b(m, 72); cg_b(m, 137); cg_b(m, 229);         // push rbp; mov rbp, rsp
+    cg_b(m, 87); cg_b(m, 86); cg_b(m, 82);                        // push rdi; push rsi; push rdx
+    cg_b(m, 65); cg_b(m, 80); cg_b(m, 65); cg_b(m, 81); cg_b(m, 65); cg_b(m, 82);   // push r8; push r9; push r10
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 228); cg_b(m, 240);        // and rsp, -16
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 236); cg_b(m, frame);      // sub rsp, frame
+;
+
+Omniversal_Providence invoke cg_win_epilogue(m: spatial_link_core_to origin_integer32):
+    cg_b(m, 72); cg_b(m, 141); cg_b(m, 101); cg_b(m, 208);        // lea rsp, [rbp-48]
+    cg_b(m, 65); cg_b(m, 90); cg_b(m, 65); cg_b(m, 89); cg_b(m, 65); cg_b(m, 88);   // pop r10; pop r9; pop r8
+    cg_b(m, 90); cg_b(m, 94); cg_b(m, 95); cg_b(m, 93); cg_b(m, 195);               // pop rdx; pop rsi; pop rdi; pop rbp; ret
+;
+
+// ReadFile/WriteFile với rcx = handle (đã nạp), rdx = buf [rbp-16], r8 = len [rbp-24]; số byte ở [rsp+40].
+Omniversal_Providence invoke cg_win_io_call(m: spatial_link_core_to origin_integer32, slot: origin_integer32):
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 85); cg_b(m, 240);         // mov rdx, [rbp-16]
+    cg_b(m, 76); cg_b(m, 139); cg_b(m, 69); cg_b(m, 232);         // mov r8, [rbp-24]
+    cg_b(m, 76); cg_b(m, 141); cg_b(m, 76); cg_b(m, 36); cg_b(m, 40);   // lea r9, [rsp+40]
+    cg_b(m, 199); cg_b(m, 68); cg_b(m, 36); cg_b(m, 40); cg_imm32(m, 0);   // mov dword [rsp+40], 0
+    cg_b(m, 72); cg_b(m, 199); cg_b(m, 68); cg_b(m, 36); cg_b(m, 32); cg_imm32(m, 0);  // mov qword [rsp+32], 0
+    cg_call_ext(m, slot);
+    cg_b(m, 139); cg_b(m, 68); cg_b(m, 36); cg_b(m, 40);          // mov eax, [rsp+40]
+;
+
+// Routine I/O và hệ điều hành của Windows: write, read, exit, mmap, munmap, madvise, open, close, lseek.
+Omniversal_Providence invoke cg_win_io(m: spatial_link_core_to origin_integer32):
+    // write(fd=rdi, buf=rsi, len=rdx): fd 1 -> STD_OUTPUT, fd 2 -> STD_ERROR, khác -> HANDLE tệp.
+    cg_bind(m, CW_WRITE);
+    establish origin_integer32 notout = cg_new_label(m);
+    establish origin_integer32 hnd = cg_new_label(m);
+    establish origin_integer32 getstd = cg_new_label(m);
+    establish origin_integer32 have = cg_new_label(m);
+    cg_win_prologue(m, 48);
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 69); cg_b(m, 248);         // mov rax, [rbp-8]   (fd)
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 248); cg_b(m, 1);          // cmp rax, 1
+    cg_jcc(m, 133, notout);                                       // jne
+    cg_b(m, 185); cg_imm32(m, 0 - 11);                            // mov ecx, -11 (STD_OUTPUT_HANDLE)
+    cg_jmp(m, getstd);
+    cg_bind(m, notout);
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 248); cg_b(m, 2);          // cmp rax, 2
+    cg_jcc(m, 133, hnd);                                          // jne
+    cg_b(m, 185); cg_imm32(m, 0 - 12);                            // mov ecx, -12 (STD_ERROR_HANDLE)
+    cg_jmp(m, getstd);
+    cg_bind(m, hnd);
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);                      // mov rcx, rax (HANDLE tệp)
+    cg_jmp(m, have);
+    cg_bind(m, getstd);
+    cg_call_ext(m, 0);                                            // rax = GetStdHandle(rcx)
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);                      // mov rcx, rax
+    cg_bind(m, have);
+    cg_win_io_call(m, 1);                                         // WriteFile
+    cg_win_epilogue(m);
+
+    // read(fd=rdi, buf=rsi, len=rdx): fd 0 -> STD_INPUT, khác -> HANDLE tệp.
+    cg_bind(m, CW_READ);
+    establish origin_integer32 rhnd = cg_new_label(m);
+    establish origin_integer32 rhave = cg_new_label(m);
+    cg_win_prologue(m, 48);
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 77); cg_b(m, 248);         // mov rcx, [rbp-8]   (fd)
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 201);                      // test rcx, rcx
+    cg_jcc(m, 133, rhnd);                                         // jnz: HANDLE tệp
+    cg_b(m, 185); cg_imm32(m, 0 - 10);                            // mov ecx, -10 (STD_INPUT_HANDLE)
+    cg_call_ext(m, 0);                                            // GetStdHandle
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 193);                      // mov rcx, rax
+    cg_jmp(m, rhave);
+    cg_bind(m, rhnd);
+    cg_bind(m, rhave);
+    cg_win_io_call(m, 2);                                         // ReadFile
+    cg_win_epilogue(m);
+
+    // exit(code=rdi): ExitProcess, không trở về.
+    cg_bind(m, CW_EXIT);
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 249);                      // mov rcx, rdi
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 228); cg_b(m, 240);        // and rsp, -16
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 236); cg_b(m, 32);         // sub rsp, 32
+    cg_call_ext(m, 3);                                            // ExitProcess
+    cg_b(m, 15); cg_b(m, 11);                                     // ud2
+
+    // mmap(rsi=độ dài) -> VirtualAlloc(NULL, rsi, MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE)
+    cg_bind(m, CW_MMAP);
+    cg_win_prologue(m, 48);
+    cg_b(m, 49); cg_b(m, 201);                                    // xor ecx, ecx
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 85); cg_b(m, 240);         // mov rdx, [rbp-16]  (độ dài)
+    cg_b(m, 65); cg_b(m, 184); cg_imm32(m, 12288);                // mov r8d, 0x3000
+    cg_b(m, 65); cg_b(m, 185); cg_imm32(m, 4);                    // mov r9d, 4
+    cg_call_ext(m, 4);
+    cg_win_epilogue(m);
+
+    // munmap(rdi=địa chỉ, rsi=độ dài) -> VirtualFree(địa chỉ, 0, MEM_RELEASE)
+    cg_bind(m, CW_MUNMAP);
+    cg_win_prologue(m, 48);
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 77); cg_b(m, 248);         // mov rcx, [rbp-8]   (địa chỉ)
+    cg_b(m, 49); cg_b(m, 210);                                    // xor edx, edx
+    cg_b(m, 65); cg_b(m, 184); cg_imm32(m, 32768);                // mov r8d, 0x8000 (MEM_RELEASE)
+    cg_call_ext(m, 5);                                            // VirtualFree
+    cg_win_epilogue(m);
+
+    // madvise(rdi=địa chỉ, rsi=độ dài, rdx bỏ qua) -> VirtualAlloc(địa chỉ, độ dài, MEM_RESET, PAGE_READWRITE)
+    cg_bind(m, CW_MADVISE);
+    cg_win_prologue(m, 48);
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 77); cg_b(m, 248);         // mov rcx, [rbp-8]   (địa chỉ)
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 85); cg_b(m, 240);         // mov rdx, [rbp-16]  (độ dài)
+    cg_b(m, 65); cg_b(m, 184); cg_imm32(m, 524288);               // mov r8d, 0x80000 (MEM_RESET)
+    cg_b(m, 65); cg_b(m, 185); cg_imm32(m, 4);                    // mov r9d, 4 (PAGE_READWRITE)
+    cg_call_ext(m, 4);                                            // VirtualAlloc
+    cg_win_epilogue(m);
+
+    // open(path=rdi, flags=rsi, mode=rdx) -> CreateFileA; HANDLE hoặc -1.
+    cg_bind(m, CW_OPEN);
+    establish origin_integer32 no_r = cg_new_label(m);
+    establish origin_integer32 no_w = cg_new_label(m);
+    establish origin_integer32 not_creat = cg_new_label(m);
+    establish origin_integer32 disp_done = cg_new_label(m);
+    cg_win_prologue(m, 64);
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 77); cg_b(m, 248);         // mov rcx, [rbp-8]   (đường dẫn)
+    cg_b(m, 139); cg_b(m, 69); cg_b(m, 240);                      // mov eax, [rbp-16]  (flags)
+    cg_b(m, 131); cg_b(m, 224); cg_b(m, 3);                       // and eax, 3
+    cg_b(m, 69); cg_b(m, 49); cg_b(m, 192);                       // xor r8d, r8d
+    cg_b(m, 131); cg_b(m, 248); cg_b(m, 1);                       // cmp eax, 1
+    cg_jcc(m, 132, no_r);                                         // je: không phải O_WRONLY
+    cg_b(m, 65); cg_b(m, 184); cg_imm32(m, 0 - 2147483647 - 1);   // mov r8d, 0x80000000 (GENERIC_READ)
+    cg_bind(m, no_r);
+    cg_b(m, 131); cg_b(m, 248); cg_b(m, 0);                       // cmp eax, 0
+    cg_jcc(m, 132, no_w);                                         // je: O_RDONLY
+    cg_b(m, 65); cg_b(m, 129); cg_b(m, 200); cg_imm32(m, 1073741824);   // or r8d, 0x40000000 (GENERIC_WRITE)
+    cg_bind(m, no_w);
+    cg_b(m, 68); cg_b(m, 137); cg_b(m, 194);                      // mov edx, r8d       (dwDesiredAccess)
+    cg_b(m, 139); cg_b(m, 69); cg_b(m, 240);                      // mov eax, [rbp-16]  (flags, nạp lại)
+    cg_b(m, 65); cg_b(m, 186); cg_imm32(m, 3);                    // mov r10d, 3 (OPEN_EXISTING)
+    cg_b(m, 169); cg_imm32(m, 64);                                // test eax, 0x40 (O_CREAT)
+    cg_jcc(m, 132, not_creat);
+    cg_b(m, 65); cg_b(m, 186); cg_imm32(m, 4);                    // mov r10d, 4 (OPEN_ALWAYS)
+    cg_b(m, 169); cg_imm32(m, 512);                               // test eax, 0x200 (O_TRUNC)
+    cg_jcc(m, 132, disp_done);
+    cg_b(m, 65); cg_b(m, 186); cg_imm32(m, 2);                    // mov r10d, 2 (CREATE_ALWAYS)
+    cg_jmp(m, disp_done);
+    cg_bind(m, not_creat);
+    cg_b(m, 169); cg_imm32(m, 512);                               // test eax, 0x200 (O_TRUNC)
+    cg_jcc(m, 132, disp_done);
+    cg_b(m, 65); cg_b(m, 186); cg_imm32(m, 5);                    // mov r10d, 5 (TRUNCATE_EXISTING)
+    cg_bind(m, disp_done);
+    cg_b(m, 68); cg_b(m, 137); cg_b(m, 84); cg_b(m, 36); cg_b(m, 32);   // mov [rsp+32], r10d
+    cg_b(m, 65); cg_b(m, 184); cg_imm32(m, 3);                    // mov r8d, 3 (FILE_SHARE_READ|WRITE)
+    cg_b(m, 69); cg_b(m, 49); cg_b(m, 201);                       // xor r9d, r9d
+    cg_b(m, 199); cg_b(m, 68); cg_b(m, 36); cg_b(m, 40); cg_imm32(m, 128);   // mov dword [rsp+40], 0x80
+    cg_b(m, 72); cg_b(m, 199); cg_b(m, 68); cg_b(m, 36); cg_b(m, 48); cg_imm32(m, 0);   // mov qword [rsp+48], 0
+    cg_call_ext(m, 6);                                            // CreateFileA
+    cg_win_epilogue(m);
+
+    // close(fd=rdi) -> CloseHandle; 0 nếu được, -1 nếu lỗi.
+    cg_bind(m, CW_CLOSE);
+    establish origin_integer32 cfail = cg_new_label(m);
+    establish origin_integer32 cdone = cg_new_label(m);
+    cg_win_prologue(m, 48);
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 77); cg_b(m, 248);         // mov rcx, [rbp-8]
+    cg_call_ext(m, 7);                                            // CloseHandle
+    cg_b(m, 133); cg_b(m, 192);                                   // test eax, eax
+    cg_jcc(m, 132, cfail);                                        // je: lỗi
+    cg_b(m, 49); cg_b(m, 192);                                    // xor eax, eax
+    cg_jmp(m, cdone);
+    cg_bind(m, cfail);
+    cg_b(m, 72); cg_b(m, 199); cg_b(m, 192); cg_imm32(m, 0 - 1);  // mov rax, -1
+    cg_bind(m, cdone);
+    cg_win_epilogue(m);
+
+    // lseek(fd=rdi, offset=rsi, whence=rdx) -> SetFilePointerEx; vị trí mới hoặc -1.
+    cg_bind(m, CW_LSEEK);
+    establish origin_integer32 lfail = cg_new_label(m);
+    establish origin_integer32 ldone = cg_new_label(m);
+    cg_win_prologue(m, 48);
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 77); cg_b(m, 248);         // mov rcx, [rbp-8]   (HANDLE)
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 85); cg_b(m, 240);         // mov rdx, [rbp-16]  (liDistanceToMove)
+    cg_b(m, 76); cg_b(m, 141); cg_b(m, 68); cg_b(m, 36); cg_b(m, 40);     // lea r8, [rsp+40]
+    cg_b(m, 72); cg_b(m, 199); cg_b(m, 68); cg_b(m, 36); cg_b(m, 40); cg_imm32(m, 0);   // mov qword [rsp+40], 0
+    cg_b(m, 76); cg_b(m, 139); cg_b(m, 77); cg_b(m, 232);         // mov r9, [rbp-24]   (dwMoveMethod)
+    cg_call_ext(m, 8);                                            // SetFilePointerEx
+    cg_b(m, 133); cg_b(m, 192);                                   // test eax, eax
+    cg_jcc(m, 132, lfail);
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 68); cg_b(m, 36); cg_b(m, 40);    // mov rax, [rsp+40]
+    cg_jmp(m, ldone);
+    cg_bind(m, lfail);
+    cg_b(m, 72); cg_b(m, 199); cg_b(m, 192); cg_imm32(m, 0 - 1);  // mov rax, -1
+    cg_bind(m, ldone);
+    cg_win_epilogue(m);
+;
+
+// Offset BSS của Windows (C++: cấp theo thứ tự argv_flag, hdr_base, hdr_ptr, hdr_end, data_ptr, data_end,
+// free_head, hfree_head, rồi entry). Các ô này nằm từ 8; entry ở 72; kích thước BSS 80.
+establish origin_integer32 cw_argv_flag = 8;
+establish origin_integer32 cw_hdr_base = 16;
+establish origin_integer32 cw_hdr_ptr = 24;
+establish origin_integer32 cw_hdr_end = 32;
+establish origin_integer32 cw_data_ptr = 40;
+establish origin_integer32 cw_data_end = 48;
+establish origin_integer32 cw_free_head = 56;
+establish origin_integer32 cw_hfree_head = 64;
+
+// Thay vùng BSS mặc định (Linux) bằng bố cục Windows (C++: run(), nhánh WindowsX64).
+Omniversal_Providence invoke cg_win_bss():
+    cg_entry_off = 72;
+    cg_bss_next = 80;
+    cg_bss_size = 80;
+;
+
+// Tách GetCommandLineA thành khối kiểu argv (C++: emit_win_argv). Lần gọi đầu; cờ ở cw_argv_flag.
+Omniversal_Providence invoke cg_win_argv(m: spatial_link_core_to origin_integer32):
+    cg_bind(m, CW_ARGV);
+    establish origin_integer32 done = cg_new_label(m);
+    establish origin_integer32 skip = cg_new_label(m);
+    establish origin_integer32 adv = cg_new_label(m);
+    establish origin_integer32 tok = cg_new_label(m);
+    establish origin_integer32 ch = cg_new_label(m);
+    establish origin_integer32 notq = cg_new_label(m);
+    establish origin_integer32 copy = cg_new_label(m);
+    establish origin_integer32 tokend = cg_new_label(m);
+    establish origin_integer32 end = cg_new_label(m);
+    establish origin_integer32 scan = cg_new_label(m);
+    establish origin_integer32 scan_done = cg_new_label(m);
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 5); cg_bss_ref(m, cw_argv_flag);     // mov rax, [flag]
+    cg_b(m, 72); cg_b(m, 133); cg_b(m, 192);                                // test rax, rax
+    cg_jcc(m, 133, done);                                                   // jnz: đã tách
+    cg_win_prologue(m, 64);
+    cg_call_ext(m, 9);                                                      // rax = GetCommandLineA()
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 68); cg_b(m, 36); cg_b(m, 40);      // mov [rsp+40], rax
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 198);                                // mov rsi, rax
+    cg_b(m, 49); cg_b(m, 210);                                              // xor edx, edx
+    cg_bind(m, scan);
+    cg_b(m, 128); cg_b(m, 60); cg_b(m, 22); cg_b(m, 0);                     // cmp byte [rsi+rdx], 0
+    cg_jcc(m, 132, scan_done);
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 194);                                // inc rdx
+    cg_jmp(m, scan);
+    cg_bind(m, scan_done);
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 84); cg_b(m, 36); cg_b(m, 48);      // mov [rsp+48], rdx (độ dài)
+    cg_b(m, 72); cg_b(m, 107); cg_b(m, 194); cg_b(m, 11);                   // imul rax, rdx, 11
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 192); cg_b(m, 32);                   // add rax, 32
+    cg_call(m, L_raw_alloc);                                                // rax = khối mới (zero)
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 68); cg_b(m, 36); cg_b(m, 32);      // mov [rsp+32], rax
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 124); cg_b(m, 36); cg_b(m, 32);     // mov rdi, [rsp+32]
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 68); cg_b(m, 36); cg_b(m, 48);      // mov rax, [rsp+48]
+    cg_b(m, 72); cg_b(m, 131); cg_b(m, 192); cg_b(m, 3);                    // add rax, 3
+    cg_b(m, 72); cg_b(m, 193); cg_b(m, 224); cg_b(m, 3);                    // shl rax, 3
+    cg_b(m, 72); cg_b(m, 1); cg_b(m, 199);                                  // add rdi, rax (dst)
+    cg_b(m, 76); cg_b(m, 139); cg_b(m, 84); cg_b(m, 36); cg_b(m, 32);      // mov r10, [rsp+32]
+    cg_b(m, 73); cg_b(m, 131); cg_b(m, 194); cg_b(m, 8);                    // add r10, 8 (argv[0])
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 116); cg_b(m, 36); cg_b(m, 40);     // mov rsi, [rsp+40] (src)
+    cg_b(m, 69); cg_b(m, 49); cg_b(m, 219);                                 // xor r11d, r11d (n)
+    cg_bind(m, skip);
+    cg_b(m, 15); cg_b(m, 182); cg_b(m, 14);                                 // movzx ecx, byte [rsi]
+    cg_b(m, 128); cg_b(m, 249); cg_b(m, 0);                                 // cmp cl, 0
+    cg_jcc(m, 132, end);
+    cg_b(m, 128); cg_b(m, 249); cg_b(m, 32);                                // cmp cl, ' '
+    cg_jcc(m, 132, adv);
+    cg_b(m, 128); cg_b(m, 249); cg_b(m, 9);                                 // cmp cl, '\t'
+    cg_jcc(m, 133, tok);
+    cg_bind(m, adv);
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 198);                                // inc rsi
+    cg_jmp(m, skip);
+    cg_bind(m, tok);
+    cg_b(m, 75); cg_b(m, 137); cg_b(m, 60); cg_b(m, 218);                   // mov [r10+r11*8], rdi
+    cg_b(m, 73); cg_b(m, 255); cg_b(m, 195);                                // inc r11
+    cg_b(m, 69); cg_b(m, 49); cg_b(m, 201);                                 // xor r9d, r9d (inq)
+    cg_bind(m, ch);
+    cg_b(m, 15); cg_b(m, 182); cg_b(m, 14);                                 // movzx ecx, byte [rsi]
+    cg_b(m, 132); cg_b(m, 201);                                             // test cl, cl
+    cg_jcc(m, 132, tokend);
+    cg_b(m, 128); cg_b(m, 249); cg_b(m, 34);                                // cmp cl, '"'
+    cg_jcc(m, 133, notq);
+    cg_b(m, 73); cg_b(m, 131); cg_b(m, 241); cg_b(m, 1);                    // xor r9, 1
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 198);                                // inc rsi
+    cg_jmp(m, ch);
+    cg_bind(m, notq);
+    cg_b(m, 77); cg_b(m, 133); cg_b(m, 201);                                // test r9, r9
+    cg_jcc(m, 133, copy);                                                   // trong nháy kép: chép cả khoảng trắng
+    cg_b(m, 128); cg_b(m, 249); cg_b(m, 32);                                // cmp cl, ' '
+    cg_jcc(m, 132, tokend);
+    cg_b(m, 128); cg_b(m, 249); cg_b(m, 9);                                 // cmp cl, '\t'
+    cg_jcc(m, 132, tokend);
+    cg_bind(m, copy);
+    cg_b(m, 136); cg_b(m, 15);                                              // mov [rdi], cl
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 199);                                // inc rdi
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 198);                                // inc rsi
+    cg_jmp(m, ch);
+    cg_bind(m, tokend);
+    cg_b(m, 198); cg_b(m, 7); cg_b(m, 0);                                   // mov byte [rdi], 0
+    cg_b(m, 72); cg_b(m, 255); cg_b(m, 199);                                // inc rdi
+    cg_jmp(m, skip);
+    cg_bind(m, end);
+    cg_b(m, 75); cg_b(m, 199); cg_b(m, 4); cg_b(m, 218); cg_imm32(m, 0);    // mov qword [r10+r11*8], 0
+    cg_b(m, 72); cg_b(m, 139); cg_b(m, 68); cg_b(m, 36); cg_b(m, 32);      // mov rax, [rsp+32]
+    cg_b(m, 76); cg_b(m, 137); cg_b(m, 24);                                 // mov [rax], r11 (argc)
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 5); cg_bss_ref(m, cg_entry_off);    // mov [entry], rax
+    cg_b(m, 72); cg_b(m, 199); cg_b(m, 192); cg_imm32(m, 1);                // mov rax, 1
+    cg_b(m, 72); cg_b(m, 137); cg_b(m, 5); cg_bss_ref(m, cw_argv_flag);    // mov [flag], rax
+    cg_win_epilogue(m);
+    cg_bind(m, done);
+    cg_b(m, 195);                                                           // ret
+;
