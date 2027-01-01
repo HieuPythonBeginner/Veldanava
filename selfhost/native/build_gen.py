@@ -24,6 +24,7 @@ PARTS = [
     "typechecker/tc_check.veldanava",
     "typechecker/tc_gen.veldanava",
     "native/elf_writer.veldanava",
+    "native/pe_writer.veldanava",
     "native/cg_asm.veldanava",
     "native/cg_rt.veldanava",
     "native/cg_core.veldanava",

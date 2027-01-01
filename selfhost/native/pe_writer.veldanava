@@ -1,0 +1,262 @@
+// Bộ ghi PE32+ (Windows x64) cho bộ sinh mã tự chủ (port của native/include/vel/native/x64_pe.h, build_pe_x64).
+//
+// Bố cục giống C++: section .idata (RW) tại RVA 0x1000, .text (RX) ngay sau, .bss (RW) ngay sau code.
+// Đầu vào nằm trong m (bộ sinh mã điền trước khi gọi pe_build):
+//   - mã máy: CG_CB, cg_cb_n ô (đã đệm tới bội 0x1000 như C++ kPeCodePad);
+//   - tham chiếu IAT: CG_EX, cg_ex_n cặp (vị trí disp32, slot) như ext_refs_;
+//   - import: cg_pi_n slot, mỗi slot 5 ô ở CG_PI: [ID DLL, ID tên export, nhóm DLL, (ghi ra) hn_off, (ghi ra) RVA ô IAT];
+//   - BSS: tham số bss.
+// Ô i32 chỉ giữ giá trị có dấu; pe_put ghi byte little-endian đúng cả cho số âm (ví dụ đặc tính 0xC0000040).
+//
+// Tệp này là thư viện: bộ sinh mã gọi pe_build(m, path, bss). Chạy độc lập không có ý nghĩa.
+
+Genesis:
+    establish;
+    verdict;
+    endure;
+    deliverance;
+    invoke;
+;
+
+// Bảng import PE: 5 ô mỗi slot tại CG_PI (tối đa 64 slot); 5 ô mỗi nhóm DLL tại CG_PG (tối đa 16 nhóm).
+// Nhóm: [ID tên DLL, ilt_off, iat_off, name_off, số hàm]. Vùng này nằm trong phần trống của bố cục CG_*.
+establish origin_integer32 CG_PI = 6252500;
+establish origin_integer32 CG_PG = 6252900;
+establish origin_integer32 cg_pi_n = 0;
+
+// Ghi giá trị v thành n byte little-endian tại off (v có dấu: số âm ghi bù hai).
+Omniversal_Providence invoke pe_put(h: heap, off: origin_integer32, v: origin_integer32, nbytes: origin_integer32):
+    establish origin_integer32 x = v;
+    establish origin_integer32 i = 0;
+    endure i < nbytes:
+        establish origin_integer32 b = x % 256;
+        verdict b < 0:
+            b = b + 256;
+        ;
+        akashic_write(h, off + i, b);
+        x = (x - b) / 256;
+        i = i + 1;
+    ;
+;
+
+// So sánh hai văn bản (ID) theo nội dung: 1 nếu bằng nhau.
+Omniversal_Providence invoke pe_txeq(m: spatial_link_core_to origin_integer32, a: origin_integer32, b: origin_integer32) -> origin_integer32:
+    verdict tx_slen(m, a) != tx_slen(m, b):
+        deliverance 0;
+    ;
+    establish origin_integer32 k = 0;
+    endure k < tx_slen(m, a):
+        verdict tx_ch(m, a, k) != tx_ch(m, b, k):
+            deliverance 0;
+        ;
+        k = k + 1;
+    ;
+    deliverance 1;
+;
+
+// Ghi tệp PE32+ ra path (C++: build_pe_x64 + write_executable). bss là kích thước BSS.
+Omniversal_Providence invoke pe_build(m: spatial_link_core_to origin_integer32, path: inscription, bss: origin_integer32):
+    establish origin_integer32 n = cg_pi_n;
+    establish origin_integer32 S = 4096;
+    establish origin_integer32 k = 0;
+    // 1. nhóm theo DLL, theo thứ tự xuất hiện đầu tiên
+    establish origin_integer32 ng = 0;
+    endure k < n:
+        establish origin_integer32 g = 0;
+        establish origin_integer32 found = 0;
+        endure g < ng conjunction found == 0:
+            verdict pe_txeq(m, *(m + CG_PI + 5 * k), *(m + CG_PG + 5 * g)) == 1:
+                found = 1;
+            ;
+            verdict found == 0:
+                g = g + 1;
+            ;
+        ;
+        verdict found == 0:
+            *(m + CG_PG + 5 * ng) = *(m + CG_PI + 5 * k);
+            *(m + CG_PG + 5 * ng + 4) = 0;
+            g = ng;
+            ng = ng + 1;
+        ;
+        *(m + CG_PI + 5 * k + 2) = g;
+        *(m + CG_PG + 5 * g + 4) = *(m + CG_PG + 5 * g + 4) + 1;
+        k = k + 1;
+    ;
+    // 2. bố cục bảng import: IDT, rồi ILT/IAT mỗi nhóm, tên hàm, tên DLL
+    establish origin_integer32 cur = 20 * (ng + 1);
+    establish origin_integer32 g = 0;
+    endure g < ng:
+        cur = ((cur + 7) / 8) * 8;
+        *(m + CG_PG + 5 * g + 1) = cur;
+        cur = cur + 8 * (*(m + CG_PG + 5 * g + 4) + 1);
+        *(m + CG_PG + 5 * g + 2) = cur;
+        cur = cur + 8 * (*(m + CG_PG + 5 * g + 4) + 1);
+        g = g + 1;
+    ;
+    g = 0;
+    endure g < ng:
+        k = 0;
+        endure k < n:
+            verdict *(m + CG_PI + 5 * k + 2) == g:
+                *(m + CG_PI + 5 * k + 3) = cur;
+                cur = cur + 2 + tx_slen(m, *(m + CG_PI + 5 * k + 1)) + 1;
+                verdict cur % 2 == 1:
+                    cur = cur + 1;
+                ;
+            ;
+            k = k + 1;
+        ;
+        g = g + 1;
+    ;
+    g = 0;
+    endure g < ng:
+        *(m + CG_PG + 5 * g + 3) = cur;
+        cur = cur + tx_slen(m, *(m + CG_PG + 5 * g)) + 1;
+        g = g + 1;
+    ;
+    establish origin_integer32 import_size = ((cur + 15) / 16) * 16;
+    // RVA ô IAT của mỗi slot (thứ tự trong nhóm theo slot)
+    g = 0;
+    endure g < ng:
+        establish origin_integer32 j = 0;
+        k = 0;
+        endure k < n:
+            verdict *(m + CG_PI + 5 * k + 2) == g:
+                *(m + CG_PI + 5 * k + 4) = S + *(m + CG_PG + 5 * g + 2) + 8 * j;
+                j = j + 1;
+            ;
+            k = k + 1;
+        ;
+        g = g + 1;
+    ;
+    // 3. mã: sao chép vào heap tạm rồi vá tham chiếu IAT (disp32 = đích - (vị trí + 4))
+    establish origin_integer32 cbn = cg_cb_n;
+    establish origin_integer32 text_rva = S + ((import_size + 4095) / 4096) * 4096;
+    establish heap hc = genesis_memory(cbn);
+    establish origin_integer32 i = 0;
+    endure i < cbn:
+        akashic_write(hc, i, *(m + CG_CB + i));
+        i = i + 1;
+    ;
+    establish origin_integer32 r = 0;
+    endure r < cg_ex_n:
+        establish origin_integer32 at = *(m + CG_EX + 2 * r);
+        establish origin_integer32 slot = *(m + CG_EX + 2 * r + 1);
+        establish origin_integer32 target = *(m + CG_PI + 5 * slot + 4);
+        establish origin_integer32 field = text_rva + at;
+        pe_put(hc, at, target - (field + 4), 4);
+        r = r + 1;
+    ;
+    // Phần đuôi toàn 0 không lưu trong tệp (loader điền 0).
+    establish origin_integer32 raw = cbn;
+    endure raw > 0 conjunction akashic_read(hc, raw - 1) == 0:
+        raw = raw - 1;
+    ;
+    establish origin_integer32 idata_raw = ((import_size + 511) / 512) * 512;
+    establish origin_integer32 text_raw = ((raw + 511) / 512) * 512;
+    establish origin_integer32 bss_rva = text_rva + cbn;
+    establish origin_integer32 image_size = ((bss_rva + bss + 4095) / 4096) * 4096;
+    establish origin_integer32 text_off = 512 + idata_raw;
+    establish origin_integer32 total = text_off + text_raw;
+    establish heap h = genesis_memory(total);
+    // 4. header DOS, PE, optional header PE32+ (C++: build_pe_x64)
+    pe_put(h, 0, 23117, 2);                   // 'MZ'
+    pe_put(h, 60, 64, 4);                     // e_lfanew = 0x40
+    pe_put(h, 64, 17744, 4);                  // 'PE\0\0'
+    pe_put(h, 68, 34404, 2);                  // Machine = AMD64
+    pe_put(h, 70, 3, 2);                      // NumberOfSections: .idata, .text, .bss
+    pe_put(h, 84, 240, 2);                    // SizeOfOptionalHeader
+    pe_put(h, 86, 35, 2);                     // EXECUTABLE_IMAGE | RELOCS_STRIPPED | LARGE_ADDRESS_AWARE
+    pe_put(h, 88, 523, 2);                    // Magic PE32+
+    akashic_write(h, 90, 1);                  // MajorLinkerVersion
+    pe_put(h, 92, text_raw, 4);               // SizeOfCode
+    pe_put(h, 96, idata_raw, 4);              // SizeOfInitializedData
+    pe_put(h, 100, bss, 4);                   // SizeOfUninitializedData
+    pe_put(h, 104, text_rva, 4);              // AddressOfEntryPoint (entry_off = 0)
+    pe_put(h, 108, text_rva, 4);              // BaseOfCode
+    pe_put(h, 112, 1073741824, 4);            // ImageBase = 0x140000000 (lo)
+    pe_put(h, 116, 1, 4);                     // ImageBase (hi)
+    pe_put(h, 120, 4096, 4);                  // SectionAlignment
+    pe_put(h, 124, 512, 4);                   // FileAlignment
+    pe_put(h, 128, 6, 2);                     // MajorOperatingSystemVersion
+    pe_put(h, 136, 6, 2);                     // MajorSubsystemVersion
+    pe_put(h, 144, image_size, 4);            // SizeOfImage
+    pe_put(h, 148, 512, 4);                   // SizeOfHeaders
+    pe_put(h, 156, 3, 2);                     // Subsystem = WINDOWS_CUI
+    pe_put(h, 158, 33024, 2);                 // NX_COMPAT | TERMINAL_SERVER_AWARE
+    pe_put(h, 160, 1048576, 4);               // SizeOfStackReserve (8 byte)
+    pe_put(h, 164, 0, 4);
+    pe_put(h, 168, 4096, 4);                  // SizeOfStackCommit
+    pe_put(h, 172, 0, 4);
+    pe_put(h, 176, 1048576, 4);               // SizeOfHeapReserve
+    pe_put(h, 180, 0, 4);
+    pe_put(h, 184, 4096, 4);                  // SizeOfHeapCommit
+    pe_put(h, 188, 0, 4);
+    pe_put(h, 196, 16, 4);                    // NumberOfRvaAndSizes
+    pe_put(h, 208, S, 4);                     // Import Table RVA (dd[1])
+    pe_put(h, 212, 20 * (ng + 1), 4);         // Import Table size
+    pe_put(h, 296, S + *(m + CG_PG + 2), 4);  // IAT RVA (dd[12]) của nhóm đầu tiên
+    pe_put(h, 300, 8 * (*(m + CG_PG + 4) + 1), 4);  // IAT size
+    // 5. bảng section (ngay sau optional header, tại 328)
+    establish origin_integer32 sh = 328;
+    akashic_write(h, sh, 46);  akashic_write(h, sh + 1, 105);  akashic_write(h, sh + 2, 100);  // ".idata"
+    akashic_write(h, sh + 3, 97);  akashic_write(h, sh + 4, 116);  akashic_write(h, sh + 5, 97);
+    pe_put(h, sh + 8, import_size, 4);
+    pe_put(h, sh + 12, S, 4);
+    pe_put(h, sh + 16, idata_raw, 4);
+    pe_put(h, sh + 20, 512, 4);
+    pe_put(h, sh + 36, 0 - 1073741760, 4);    // INITIALIZED_DATA | READ | WRITE = 0xC0000040
+    akashic_write(h, sh + 40, 46);  akashic_write(h, sh + 41, 116);  akashic_write(h, sh + 42, 101);  // ".text"
+    akashic_write(h, sh + 43, 120);  akashic_write(h, sh + 44, 116);
+    pe_put(h, sh + 40 + 8, cbn, 4);
+    pe_put(h, sh + 40 + 12, text_rva, 4);
+    pe_put(h, sh + 40 + 16, text_raw, 4);
+    pe_put(h, sh + 40 + 20, text_off, 4);
+    pe_put(h, sh + 40 + 36, 1610612768, 4);   // CODE | EXECUTE | READ = 0x60000020
+    akashic_write(h, sh + 80, 46);  akashic_write(h, sh + 81, 98);  akashic_write(h, sh + 82, 115);  // ".bss"
+    akashic_write(h, sh + 83, 115);
+    pe_put(h, sh + 80 + 8, bss, 4);
+    pe_put(h, sh + 80 + 12, bss_rva, 4);
+    pe_put(h, sh + 80 + 36, 0 - 1073741696, 4);  // UNINITIALIZED_DATA | READ | WRITE = 0xC0000080
+    // 6. bảng import: IDT, ILT/IAT, tên hàm, tên DLL (tại file offset 512 + RVA - 0x1000)
+    g = 0;
+    endure g < ng:
+        establish origin_integer32 d = 512 + 20 * g;
+        pe_put(h, d, S + *(m + CG_PG + 5 * g + 1), 4);
+        pe_put(h, d + 4, 0, 4);
+        pe_put(h, d + 8, 0, 4);
+        pe_put(h, d + 12, S + *(m + CG_PG + 5 * g + 3), 4);
+        pe_put(h, d + 16, S + *(m + CG_PG + 5 * g + 2), 4);
+        i = 0;
+        endure i < tx_slen(m, *(m + CG_PG + 5 * g)):
+            akashic_write(h, 512 + *(m + CG_PG + 5 * g + 3) + i, tx_ch(m, *(m + CG_PG + 5 * g), i));
+            i = i + 1;
+        ;
+        g = g + 1;
+    ;
+    k = 0;
+    endure k < n:
+        establish origin_integer32 gk = *(m + CG_PI + 5 * k + 2);
+        establish origin_integer32 iat_rel = *(m + CG_PI + 5 * k + 4) - S - *(m + CG_PG + 5 * gk + 2);
+        establish origin_integer32 ilt_pos = 512 + *(m + CG_PG + 5 * gk + 1) + iat_rel;
+        establish origin_integer32 iat_pos = 512 + *(m + CG_PG + 5 * gk + 2) + iat_rel;
+        pe_put(h, ilt_pos, S + *(m + CG_PI + 5 * k + 3), 4);
+        pe_put(h, ilt_pos + 4, 0, 4);
+        pe_put(h, iat_pos, S + *(m + CG_PI + 5 * k + 3), 4);
+        pe_put(h, iat_pos + 4, 0, 4);
+        establish origin_integer32 hn = 512 + *(m + CG_PI + 5 * k + 3);
+        establish origin_integer32 c = 0;
+        endure c < tx_slen(m, *(m + CG_PI + 5 * k + 1)):
+            akashic_write(h, hn + 2 + c, tx_ch(m, *(m + CG_PI + 5 * k + 1), c));
+            c = c + 1;
+        ;
+        k = k + 1;
+    ;
+    // 7. mã đã vá vào tệp
+    i = 0;
+    endure i < raw:
+        akashic_write(h, text_off + i, akashic_read(hc, i));
+        i = i + 1;
+    ;
+    revelation<->inscribe_executable(path, h);
+;
