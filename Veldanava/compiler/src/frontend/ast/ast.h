@@ -222,6 +222,8 @@ struct FuncDefNode : Node {
     bool is_exported = false;
     // foreign: khai báo hàm C-ABI (không có thân), gọi qua dlsym.
     bool is_extern = false;
+    // foreign "tên.dll": thư viện nguồn (DLL trên Windows, DT_NEEDED trên Linux). Rỗng = mặc định.
+    std::string extern_lib;
     FuncDefNode() : Node(NodeKind::FuncDef) {}
 };
 

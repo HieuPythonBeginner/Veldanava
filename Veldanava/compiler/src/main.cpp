@@ -180,6 +180,10 @@ int main(int argc, char** argv) {
             typechecker::register_native_function("akashic_record", "nihility", 1, true, true);
             typechecker::register_native_function("domain_span", "origin_integer32", 1, true, false, {"origin_integer32", "origin_integer32"});
             typechecker::register_native_function("cardinality", "origin_integer32", 1, false, false, {"array"});
+            typechecker::register_native_function("to_float64", "astral_float64", 1, false, true);
+            typechecker::register_native_function("to_float32", "astral_float32", 1, false, true);
+            typechecker::register_native_function("to_integer32", "origin_integer32", 1, false, true);
+            typechecker::register_native_function("to_integer64", "origin_integer64", 1, false, true);
             typechecker::register_native_function("cataclysm_of_fatality", "nihility", 1, false, false, {"inscription"});
             typechecker::register_native_function("math<->sqrt", "origin_integer32", 1, false, false, {"origin_integer32"});
             typechecker::register_native_function("math<->abs", "origin_integer32", 1, false, false, {"origin_integer32"});

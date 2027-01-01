@@ -296,6 +296,10 @@ Omniversal_Providence invoke tc_init_natives(m: spatial_link_core_to origin_inte
     tc_nat_param(m, tx_lit(m, "origin_integer32"));
     tc_nat_begin(m, tx_lit(m, "cardinality"), tx_lit(m, "origin_integer32"), 1, 0, 0);
     tc_nat_param(m, tx_lit(m, "array"));
+    tc_nat_begin(m, tx_lit(m, "to_float64"), tx_lit(m, "astral_float64"), 1, 0, 1);
+    tc_nat_begin(m, tx_lit(m, "to_float32"), tx_lit(m, "astral_float32"), 1, 0, 1);
+    tc_nat_begin(m, tx_lit(m, "to_integer32"), tx_lit(m, "origin_integer32"), 1, 0, 1);
+    tc_nat_begin(m, tx_lit(m, "to_integer64"), tx_lit(m, "origin_integer64"), 1, 0, 1);
     tc_nat_begin(m, tx_lit(m, "cataclysm_of_fatality"), tx_lit(m, "nihility"), 1, 0, 0);
     tc_nat_param(m, tx_lit(m, "inscription"));
     tc_nat_begin(m, tx_lit(m, "math<->sqrt"), tx_lit(m, "origin_integer32"), 1, 0, 0);
@@ -375,7 +379,7 @@ Omniversal_Providence invoke tc_init_natives(m: spatial_link_core_to origin_inte
     tc_nat_begin(m, tx_lit(m, "spatial_measure"), tx_lit(m, "origin_integer32"), 1, 0, 0);
     tc_nat_param(m, tx_lit(m, "heap"));
 ;
-// 37 native.
+// 41 native.
 
 // Chữ ký hàm module (ModuleLoader). Sinh từ modules/*.veldanava bởi gen_tables.py: không sửa tay.
 Omniversal_Providence invoke tc_init_modules(m: spatial_link_core_to origin_integer32):

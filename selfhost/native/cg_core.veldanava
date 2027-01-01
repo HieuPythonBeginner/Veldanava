@@ -41,6 +41,10 @@ establish origin_integer32 CT_ARR = 0;
 establish origin_integer32 CT_ARR64 = 0;   // "array[origin_integer64]" (chỉ mảng cục bộ literal)
 establish origin_integer32 cg_allow64 = 0; // C++ allow64_: cho phép index_addr trên mảng i64 (đọc/ghi đơn giản)
 establish origin_integer32 CT_CARD = 0;
+establish origin_integer32 CT_TOF64 = 0;
+establish origin_integer32 CT_TOF32 = 0;
+establish origin_integer32 CT_TOI32 = 0;
+establish origin_integer32 CT_TOI64 = 0;
 establish origin_integer32 CT_PTR = 0;
 establish origin_integer32 CT_BOND = 0;
 establish origin_integer32 CT_UNC = 0;     // "uncertainty<"
@@ -94,6 +98,10 @@ Omniversal_Providence invoke cg_init(m: spatial_link_core_to origin_integer32):
     CT_ARR = tx_lit(m, "array[origin_integer32]");
     CT_ARR64 = tx_lit(m, "array[origin_integer64]");
     CT_CARD = tx_lit(m, "cardinality");
+    CT_TOF64 = tx_lit(m, "to_float64");
+    CT_TOF32 = tx_lit(m, "to_float32");
+    CT_TOI32 = tx_lit(m, "to_integer32");
+    CT_TOI64 = tx_lit(m, "to_integer64");
     CT_PTR = tx_lit(m, "spatial_link_core_to origin_integer32");
     CT_BOND = tx_lit(m, "bond origin_integer32");
     CT_UNC = tx_lit(m, "uncertainty<");
@@ -1383,6 +1391,95 @@ Omniversal_Providence invoke cg_panic(m: spatial_link_core_to origin_integer32, 
     ;
 ;
 
+// Mã ép kiểu: 1 to_float64, 2 to_float32, 3 to_integer32, 4 to_integer64, 0 không phải ép kiểu.
+Omniversal_Providence invoke cg_conv_mode(name: origin_integer32) -> origin_integer32:
+    verdict name == CT_TOF64:
+        deliverance 1;
+    ;
+    verdict name == CT_TOF32:
+        deliverance 2;
+    ;
+    verdict name == CT_TOI32:
+        deliverance 3;
+    ;
+    verdict name == CT_TOI64:
+        deliverance 4;
+    ;
+    deliverance 0;
+;
+// Sinh mã ép kiểu (C++: conv_builtin). Số thực trong rax dạng bit (f32: 32 bit thấp). Trả kiểu kết quả.
+Omniversal_Providence invoke cg_conv_go(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32, mode: origin_integer32) -> origin_integer32:
+    establish inscription fname = "to_integer64";
+    verdict mode == 1:
+        fname = "to_float64";
+    ;
+    verdict mode == 2:
+        fname = "to_float32";
+    ;
+    verdict mode == 3:
+        fname = "to_integer32";
+    ;
+    verdict cg_count_args(m, c) != 1:
+        cg_fail(m, chain<->rune_fusion("'", chain<->rune_fusion(fname, chain<->rune_fusion("' cần 1 đối số, nhận ", tc_num(cg_count_args(m, c))))));
+        deliverance T_I32;
+    ;
+    establish origin_integer32 t = cg_expr(m, src, cg_first_arg(m, c));
+    verdict mode <= 2:
+        verdict t != T_I32 conjunction t != T_I64:
+            cg_fail(m, chain<->rune_fusion("'", chain<->rune_fusion(fname, chain<->rune_fusion("' cần số nguyên (origin_integer32 hoặc origin_integer64), nhận '", chain<->rune_fusion(tc_s(m, t), "'")))));
+            deliverance T_F64;
+        ;
+        verdict t == T_I32:
+            cg_b(m, 72); cg_b(m, 99); cg_b(m, 192);              // movsxd rax, eax
+        ;
+        verdict mode == 1:
+            cg_b(m, 242); cg_b(m, 72); cg_b(m, 15); cg_b(m, 42); cg_b(m, 192);   // cvtsi2sd xmm0, rax
+            cg_b(m, 102); cg_b(m, 72); cg_b(m, 15); cg_b(m, 126); cg_b(m, 192);  // movq rax, xmm0
+            deliverance T_F64;
+        ;
+        cg_b(m, 243); cg_b(m, 72); cg_b(m, 15); cg_b(m, 42); cg_b(m, 192);       // cvtsi2ss xmm0, rax
+        cg_b(m, 102); cg_b(m, 15); cg_b(m, 126); cg_b(m, 192);                   // movd eax, xmm0 (xóa 32 bit cao)
+        deliverance T_F32;
+    ;
+    verdict t != T_F32 conjunction t != T_F64:
+        cg_fail(m, chain<->rune_fusion("'", chain<->rune_fusion(fname, chain<->rune_fusion("' cần số thực (astral_float32 hoặc astral_float64), nhận '", chain<->rune_fusion(tc_s(m, t), "'")))));
+        deliverance T_I32;
+    ;
+    verdict t == T_F32:
+        cg_b(m, 102); cg_b(m, 15); cg_b(m, 110); cg_b(m, 192);                   // movd xmm0, eax
+        cg_b(m, 243); cg_b(m, 15); cg_b(m, 90); cg_b(m, 192);                    // cvtss2sd xmm0, xmm0 (f32 -> f64, chính xác)
+    ;
+    verdict t == T_F64:
+        cg_b(m, 102); cg_b(m, 72); cg_b(m, 15); cg_b(m, 110); cg_b(m, 192);      // movq xmm0, rax
+    ;
+    establish origin_integer32 ok = cg_new_label(m);
+    verdict mode == 3:
+        cg_b(m, 242); cg_b(m, 72); cg_b(m, 15); cg_b(m, 44); cg_b(m, 192);       // cvttsd2si rax, xmm0 (NaN/ngoài dải -> 0x8000...)
+        cg_b(m, 72); cg_b(m, 99); cg_b(m, 200);                                  // movsxd rcx, eax
+        cg_b(m, 72); cg_b(m, 57); cg_b(m, 193);                                  // cmp rcx, rax
+        cg_jcc(m, 132, ok);                                                      // je: giá trị khớp i32
+        cg_die_with(m, "runtime error: số thực ngoài dải origin_integer32 khi ép kiểu (hoặc NaN)");
+        cg_bind(m, ok);
+        deliverance T_I32;
+    ;
+    // to_integer64: -2^63 <= x < 2^63 (NaN bị loại ở so sánh đầu vì ucomisd đặt CF=1)
+    cg_b(m, 72); cg_b(m, 185); cg_imm64(m, 0, -1008730112);                       // movabs rcx, bits(-2^63)
+    cg_b(m, 102); cg_b(m, 72); cg_b(m, 15); cg_b(m, 110); cg_b(m, 201);         // movq xmm1, rcx
+    cg_b(m, 102); cg_b(m, 15); cg_b(m, 46); cg_b(m, 193);                        // ucomisd xmm0, xmm1
+    cg_jcc(m, 131, ok);                                                          // jae: x >= -2^63
+    cg_die_with(m, "runtime error: số thực ngoài dải origin_integer64 khi ép kiểu (hoặc NaN)");
+    cg_bind(m, ok);
+    establish origin_integer32 ok2 = cg_new_label(m);
+    cg_b(m, 72); cg_b(m, 185); cg_imm64(m, 0, 1138753536);                       // movabs rcx, bits(2^63)
+    cg_b(m, 102); cg_b(m, 72); cg_b(m, 15); cg_b(m, 110); cg_b(m, 201);         // movq xmm1, rcx
+    cg_b(m, 102); cg_b(m, 15); cg_b(m, 46); cg_b(m, 193);                        // ucomisd xmm0, xmm1
+    cg_jcc(m, 130, ok2);                                                         // jb: x < 2^63
+    cg_die_with(m, "runtime error: số thực ngoài dải origin_integer64 khi ép kiểu (hoặc NaN)");
+    cg_bind(m, ok2);
+    cg_b(m, 242); cg_b(m, 72); cg_b(m, 15); cg_b(m, 44); cg_b(m, 192);          // cvttsd2si rax, xmm0
+    deliverance T_I64;
+;
+
 Omniversal_Providence invoke cg_call_expr(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32) -> origin_integer32:
     establish origin_integer32 name = cg_nname(m, src, c);
     // f-string: parser đặt băm tên ở slot 2 (hlit) và không đặt vị trí ở slot 4, nên so băm trực tiếp.
@@ -1439,6 +1536,12 @@ Omniversal_Providence invoke cg_call_expr(m: spatial_link_core_to origin_integer
         ;
         cg_b(m, 49); cg_b(m, 192);                       // xor eax, eax
         deliverance T_NIH;
+    ;
+    // Ép kiểu dựng sẵn (C++: conv_builtin, dispatch trước cardinality).
+    establish origin_integer32 cv = cg_conv_mode(name);
+    verdict cv > 0 conjunction nget(m, c, 3) == 0:
+        cg_call_t = cg_conv_go(m, src, c, cv);
+        deliverance cg_call_t;
     ;
     verdict name == CT_CARD:
         verdict nget(m, c, 3) == 0:
@@ -2248,6 +2351,44 @@ Omniversal_Providence invoke cg_call_many(m: spatial_link_core_to origin_integer
     cg_imm32(m, 8 * n);
 ;
 
+// Thư viện DT_NEEDED mặc định (C++: compile_to_elf): libc.so.6, libm.so.6.
+Omniversal_Providence invoke cg_need_ensure(m: spatial_link_core_to origin_integer32):
+    verdict cg_need_n == 0:
+        *(m + CG_NEED) = tx_lit(m, "libc.so.6");
+        *(m + CG_NEED + 1) = tx_lit(m, "libm.so.6");
+        cg_need_n = 2;
+    ;
+;
+
+// Thêm thư viện (ID văn bản) vào CG_NEED nếu chưa có (giữ thứ tự dùng đầu tiên, như C++ import_dll_).
+Omniversal_Providence invoke cg_need_add(m: spatial_link_core_to origin_integer32, lid: origin_integer32):
+    cg_need_ensure(m);
+    establish origin_integer32 i = 0;
+    establish origin_integer32 found = 0;
+    endure i < cg_need_n:
+        verdict *(m + CG_NEED + i) == lid:
+            found = 1;
+        ;
+        i = i + 1;
+    ;
+    verdict found == 0 conjunction cg_need_n < CG_NEEDMAX:
+        *(m + CG_NEED + cg_need_n) = lid;
+        cg_need_n = cg_need_n + 1;
+    ;
+;
+
+// Khi hàm foreign được dùng lần đầu: nếu khai báo foreign "tên" thì thêm tên đó (tra bảng XLB của parser, intern lúc sinh mã).
+Omniversal_Providence invoke cg_need_lib(m: spatial_link_core_to origin_integer32, src: inscription, node: origin_integer32):
+    establish origin_integer32 k = 0;
+    endure k < xlb_n:
+        verdict *(m + XLB + 3 * k) == node:
+            establish origin_integer32 ls = *(m + XLB + 3 * k + 1);
+            cg_need_add(m, tx_src(m, src, ls, ls + *(m + XLB + 3 * k + 2)));
+        ;
+        k = k + 1;
+    ;
+;
+
 // Lời gọi hàm C theo SysV (C++: extern_call): đối số vào rdi,rsi,rdx,rcx,r8,r9; call [GOT]; fflush(NULL) sau đó.
 Omniversal_Providence invoke cg_extern_call(m: spatial_link_core_to origin_integer32, src: inscription, c: origin_integer32, xi: origin_integer32) -> origin_integer32:
     establish origin_integer32 xb = CG_XT + 6 * xi;
@@ -2268,6 +2409,7 @@ Omniversal_Providence invoke cg_extern_call(m: spatial_link_core_to origin_integ
     verdict *(m + xb + 3) == 0:
         *(m + xb + 3) = 1;
         *(m + xb + 4) = cg_im_n;
+        cg_need_lib(m, src, xnode);
         *(m + CG_IM + cg_im_n) = xname;
         cg_im_n = cg_im_n + 1;
     ;

@@ -390,13 +390,16 @@ public:
     }
 
     std::vector<std::uint8_t> run() {
-        if (target_ == Target::WindowsX64) import_names_ = win_kernel32();  // slot 0..9 cho runtime
+        if (target_ == Target::WindowsX64) {
+            import_names_ = win_kernel32();  // slot 0..9 cho runtime
+            import_dll_.assign(import_names_.size(), "");
+        }
         fflush_slot_ = import_names_.size();
-        if (ffi_) import_names_.push_back("fflush");
+        if (ffi_) add_import("fflush", "");
         // Windows + foreign: stdout của CRT ở chế độ binary (_setmode(1, _O_BINARY)) để putchar(10) ra '\n' như revelation.
         if (target_ == Target::WindowsX64 && ffi_) {
             setmode_slot_ = import_names_.size();
-            import_names_.push_back("_setmode");
+            add_import("_setmode", "ucrtbase.dll");
         }
         // 1. Thu thập hàm; kiểm tra cấu trúc top-level.
         std::vector<ast::Node*> funcs;
@@ -623,6 +626,7 @@ public:
     const std::vector<vel::native::PeExtRef>& ext_refs() const { return a_.ext_refs_; }
     // Tên symbol C cần import (ELF động); chỉ các hàm extern thực sự được gọi.
     const std::vector<std::string>& import_names() const { return import_names_; }
+    const std::vector<std::string>& import_dlls() const { return import_dll_; }
 
 private:
     struct Local {
@@ -693,11 +697,17 @@ private:
         std::string name;
         std::vector<std::pair<std::string, std::string>> params;
         std::string ret;
+        std::string lib;  // foreign "tên": thư viện khai báo (rỗng = mặc định theo đích)
         std::size_t slot = 0;
         bool used = false;
     };
     std::map<std::string, ExternFn> externs_;
     std::vector<std::string> import_names_;
+    std::vector<std::string> import_dll_;  // song song với import_names_: DLL khai báo (rỗng = mặc định)
+    void add_import(const std::string& name, const std::string& dll) {
+        import_names_.push_back(name);
+        import_dll_.push_back(dll);
+    }
     // ffi_: chương trình có khai báo foreign (Linux và Windows). Linux: slot 0 của GOT là fflush và mọi
     // điểm thoát gọi fflush(NULL) để không mất đầu ra đệm của stdio (printf/putchar của libc).
     bool ffi_ = false;
@@ -869,11 +879,13 @@ private:
     }
 
     void register_extern(ast::FuncDefNode* f) {
-        if (target_ == Target::WindowsX64 && find_win_ffi(f->name) == nullptr) {
-            fail(f, "foreign '" + f->name + "' chưa có trong bảng FFI của Windows (hỗ trợ: " + win_ffi_names() + ")");
+        if (target_ == Target::WindowsX64 && f->extern_lib.empty() && find_win_ffi(f->name) == nullptr) {
+            fail(f, "foreign '" + f->name + "' chưa có trong bảng FFI của Windows (hỗ trợ: " + win_ffi_names() +
+                        "; hoặc khai báo DLL: foreign \"tên.dll\")");
         }
         ExternFn ex;
         ex.name = f->name;
+        ex.lib = f->extern_lib;
         ex.params = f->params;
         for (const auto& pr : f->params) {
             if (!is_ffi_type(norm_type(pr.second))) {
@@ -966,6 +978,71 @@ private:
         a_.imm32(static_cast<std::int32_t>(8 * n));
     }
 
+    // Ép kiểu dựng sẵn. to_float64/to_float32: từ origin_integer32/origin_integer64 (làm tròn theo FPU, chế độ
+    // mặc định round-to-nearest). to_integer32/to_integer64: từ astral_float32/astral_float64, cắt về 0;
+    // NaN hoặc ngoài dải đích báo lỗi lúc chạy. Số thực trong rax dạng bit (f32: 32 bit thấp).
+    static std::uint64_t f64_bits(double d) {
+        std::uint64_t b = 0;
+        std::memcpy(&b, &d, sizeof b);
+        return b;
+    }
+    std::string conv_builtin(ast::FuncCallNode* c) {
+        if (c->args.size() != 1) {
+            fail(c, "'" + c->name + "' cần 1 đối số, nhận " + std::to_string(c->args.size()));
+        }
+        const std::string& fn = c->name;
+        std::string t = expr(c->args[0].get());
+        if (fn == "to_float64" || fn == "to_float32") {
+            if (t != "origin_integer32" && t != "origin_integer64") {
+                fail(c, "'" + fn + "' cần số nguyên (origin_integer32 hoặc origin_integer64), nhận '" + t + "'");
+            }
+            if (t == "origin_integer32") bytes({0x48, 0x63, 0xC0});  // movsxd rax, eax
+            if (fn == "to_float64") {
+                bytes({0xF2, 0x48, 0x0F, 0x2A, 0xC0});  // cvtsi2sd xmm0, rax
+                bytes({0x66, 0x48, 0x0F, 0x7E, 0xC0});  // movq rax, xmm0
+                return "astral_float64";
+            }
+            bytes({0xF3, 0x48, 0x0F, 0x2A, 0xC0});  // cvtsi2ss xmm0, rax
+            bytes({0x66, 0x0F, 0x7E, 0xC0});        // movd eax, xmm0 (xóa 32 bit cao)
+            return "astral_float32";
+        }
+        if (t != "astral_float32" && t != "astral_float64") {
+            fail(c, "'" + fn + "' cần số thực (astral_float32 hoặc astral_float64), nhận '" + t + "'");
+        }
+        if (t == "astral_float32") {
+            bytes({0x66, 0x0F, 0x6E, 0xC0});  // movd xmm0, eax
+            bytes({0xF3, 0x0F, 0x5A, 0xC0});  // cvtss2sd xmm0, xmm0 (f32 -> f64, chính xác)
+        } else {
+            bytes({0x66, 0x48, 0x0F, 0x6E, 0xC0});  // movq xmm0, rax
+        }
+        const int L_ok = a_.new_label();
+        if (fn == "to_integer32") {
+            bytes({0xF2, 0x48, 0x0F, 0x2C, 0xC0});  // cvttsd2si rax, xmm0 (NaN/ngoài dải -> 0x8000...)
+            bytes({0x48, 0x63, 0xC8});              // movsxd rcx, eax
+            bytes({0x48, 0x39, 0xC1});              // cmp rcx, rax
+            a_.jcc(0x84, L_ok);                     // je: giá trị khớp i32
+            die_with("runtime error: số thực ngoài dải origin_integer32 khi ép kiểu (hoặc NaN)");
+            a_.bind(L_ok);
+            return "origin_integer32";
+        }
+        // to_integer64: lo <= x < 2^63 (NaN bị loại ở so sánh đầu vì ucomisd đặt CF=1)
+        bytes({0x48, 0xB9}); a_.imm64(static_cast<std::int64_t>(f64_bits(-9223372036854775808.0)));
+        bytes({0x66, 0x48, 0x0F, 0x6E, 0xC9});  // movq xmm1, rcx
+        bytes({0x66, 0x0F, 0x2E, 0xC1});        // ucomisd xmm0, xmm1
+        a_.jcc(0x83, L_ok);                     // jae: x >= -2^63
+        die_with("runtime error: số thực ngoài dải origin_integer64 khi ép kiểu (hoặc NaN)");
+        a_.bind(L_ok);
+        const int L_ok2 = a_.new_label();
+        bytes({0x48, 0xB9}); a_.imm64(static_cast<std::int64_t>(f64_bits(9223372036854775808.0)));
+        bytes({0x66, 0x48, 0x0F, 0x6E, 0xC9});  // movq xmm1, rcx
+        bytes({0x66, 0x0F, 0x2E, 0xC1});        // ucomisd xmm0, xmm1
+        a_.jcc(0x82, L_ok2);                    // jb: x < 2^63
+        die_with("runtime error: số thực ngoài dải origin_integer64 khi ép kiểu (hoặc NaN)");
+        a_.bind(L_ok2);
+        bytes({0xF2, 0x48, 0x0F, 0x2C, 0xC0});  // cvttsd2si rax, xmm0
+        return "origin_integer64";
+    }
+
     // Gọi hàm C theo SysV ABI: đối số ở rdi,rsi,rdx,rcx,r8,r9; rsp căn 16 tại lệnh call.
     std::string extern_call(ast::FuncCallNode* c, const std::string& callee) {
         ExternFn& ex = externs_[callee];
@@ -976,7 +1053,7 @@ private:
         if (!ex.used) {
             ex.used = true;
             ex.slot = import_names_.size();
-            import_names_.push_back(callee);
+            add_import(callee, ex.lib);
         }
         const std::size_t n = c->args.size();
         for (std::size_t i = 0; i < n; ++i) {
@@ -3260,6 +3337,10 @@ private:
             bytes({0x5A});  // pop rdx (độ dài)
             return "inscription";
         }
+        if ((c->name == "to_float64" || c->name == "to_float32" || c->name == "to_integer32" ||
+             c->name == "to_integer64") && c->qualified_name.empty()) {
+            return conv_builtin(c);
+        }
         if (c->name == "cardinality" && c->qualified_name.empty()) {
             if (c->args.size() == 1 && c->args[0]->kind == ast::NodeKind::FuncCall) {
                 eval_array_call(c->args[0].get());
@@ -4021,7 +4102,7 @@ private:
         bytes({0x48, 0x39, 0xD1});              // cmp rcx, rdx
         a_.jcc(0x87, L_nan);                    // ja: |x| > inf (NaN)
         a_.jcc(0x84, L_inf);                    // je: |x| == inf
-        bytes({0x48, 0xBA}); a_.imm64(dbits(9223372036854775808.0));  // 2^63
+        bytes({0x48, 0xBA}); a_.imm64(f64_bits(9223372036854775808.0));  // 2^63
         bytes({0x48, 0x39, 0xD1});              // cmp rcx, rdx
         a_.jcc(0x82, L_ok);                     // jb: |x| < 2^63
         die_with("runtime error: số thực ngoài dải khi in (|x| >= 2^63)");
@@ -5400,6 +5481,7 @@ void compile_to_elf(ast::ProgramNode* program, const std::filesystem::path& out_
     if (target == Target::WindowsX64) {
         // Slot 0..9 là kernel32 (runtime); slot sau đó là hàm FFI, tra DLL trong kWinFfi.
         const auto& names = gen.import_names();
+        const auto& dlls = gen.import_dlls();
         std::vector<vel::native::PeImport> imports;
         for (std::size_t k = 0; k < names.size(); ++k) {
             if (k < win_kernel32().size()) {
@@ -5408,6 +5490,10 @@ void compile_to_elf(ast::ProgramNode* program, const std::filesystem::path& out_
             }
             if (names[k] == "_setmode") {  // runtime nội bộ (không phải foreign của người dùng)
                 imports.push_back({"ucrtbase.dll", "_setmode"});
+                continue;
+            }
+            if (!dlls[k].empty()) {  // foreign "tên.dll": import đúng DLL khai báo, tên export = tên foreign
+                imports.push_back({dlls[k], names[k]});
                 continue;
             }
             const WinFfiFn* f = find_win_ffi(names[k]);
@@ -5422,9 +5508,13 @@ void compile_to_elf(ast::ProgramNode* program, const std::filesystem::path& out_
     if (!gen.import_names().empty()) {
         std::vector<std::pair<std::size_t, std::size_t>> calls;
         for (const auto& r : gen.ext_refs()) calls.push_back({r.at, r.slot});
+        // Thư viện mặc định + thư viện khai báo qua foreign "tên" (không trùng, giữ thứ tự khai báo).
+        std::vector<std::string> needed = {"libc.so.6", "libm.so.6"};
+        for (const auto& d : gen.import_dlls()) {
+            if (!d.empty() && std::find(needed.begin(), needed.end(), d) == needed.end()) needed.push_back(d);
+        }
         std::vector<std::uint8_t> image = vel::native::build_elf_x64_dyn(
-            code, 0x400000, static_cast<std::size_t>(gen.bss_size()), calls, gen.import_names(),
-            {"libc.so.6", "libm.so.6"});
+            code, 0x400000, static_cast<std::size_t>(gen.bss_size()), calls, gen.import_names(), needed);
         vel::native::write_executable(out_path, image);
         return;
     }

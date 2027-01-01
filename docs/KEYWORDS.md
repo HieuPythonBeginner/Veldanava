@@ -1073,7 +1073,11 @@ Omniversal_Providence invoke main():
 
 FFI chỉ hỗ trợ các kiểu: `origin_integer32`, `origin_integer64`, `origin_unsigned32`, `origin_unsigned64`, `judgment`. Dùng kiểu khác sẽ báo lỗi `foreign '…': parameter '…' has type …; FFI supports only …`.
 
-Trên Windows x64, `foreign` chỉ dùng được cho hàm trong bảng nội bộ: `abs`, `labs`, `llabs`, `putchar`, `rand`, `srand`, `fflush`, `getpid` (là `_getpid` trong ucrtbase.dll), `htonl` (ws2_32.dll). Hàm khác báo `foreign '…' chưa có trong bảng FFI của Windows`. Khai báo DLL trong cú pháp `foreign` chưa có.
+Khai báo DLL: thêm chuỗi tên thư viện ngay sau `foreign`, ví dụ `Omniversal_Providence foreign "libc.so.6" invoke labs(v: origin_integer32) -> origin_integer32;`. Không có chuỗi thì dùng bảng mặc định như trước. Chuỗi rỗng `""` báo lỗi cú pháp. Trên Linux, thư viện khai báo được thêm vào DT_NEEDED sau `libc.so.6` và `libm.so.6` (không trùng lặp). Kiểm: `tests/native_ffi/ffi_dll_syntax`, `tests/native_ffi/ffi_outside_table`.
+
+Trên Windows x64, `foreign` không khai báo DLL chỉ dùng được cho hàm trong bảng nội bộ: `abs`, `labs`, `llabs`, `putchar`, `rand`, `srand`, `fflush`, `getpid` (là `_getpid` trong ucrtbase.dll), `htonl` (ws2_32.dll), `setsockopt` (ws2_32.dll). Hàm khác báo `foreign '…' chưa có trong bảng FFI của Windows (… hoặc khai báo DLL: foreign "tên.dll")`. Với `foreign "tên.dll"`, hàm được import trực tiếp từ DLL đó trong PE (ví dụ `foreign "ucrtbase.dll" invoke toupper(...)`, `foreign "msvcrt.dll" invoke tolower(...)`; `tests/native_ffi_windows/ffi_win_outside_table`, `ffi_win_dll_syntax`).
+
+Ép kiểu số (dựng sẵn, không cần khai báo): `to_float64(x)` và `to_float32(x)` nhận số nguyên `origin_integer32` hoặc `origin_integer64`; `to_integer32(x)` và `to_integer64(x)` nhận `astral_float32` hoặc `astral_float64` và cắt về 0. Nếu số thực là NaN hoặc ngoài dải đích, chương trình báo lỗi lúc chạy. Gán trực tiếp giữa số thực và số nguyên vẫn bị từ chối, chỉ dùng các hàm trên.
 
 Trên Windows, `putchar` và các hàm stdio khác của CRT đi qua chế độ text của CRT: byte `10` ra thành `\r\n`, như C. `revelation` ghi thẳng `\n`. Cùng một chương trình in khác nhau ở ký tự xuống dòng khi gọi `putchar(10)`.
 

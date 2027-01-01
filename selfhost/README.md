@@ -122,8 +122,9 @@ Mảng `array[origin_integer64]` làm tham số đã được port (ca `tests/na
 Đã port thêm: hàm trong `realm` cùng file (`ns<->f`, gọi qua Sanc_invoke `ns<->f();`); parser kiểm Sanction của hàm realm như C++.
 
 Khoảng trống còn lại của bản tự host (đã biết, chưa làm):
-- FFI (`foreign`) đã có trong tự host: ELF động libc/libm (`elf_dyn_build`, GOT, DT_NEEDED), gọi SysV, `fflush(NULL)` trước mọi điểm thoát (`cg_exit_flush`). Khớp từng byte với C++ trên `tests/native_ffi`. Hàm foreign cùng tên với intrinsic io (`labs`, `invocation_*`) thì foreign thắng, như C++.
+- FFI (`foreign`) đã có trong tự host: ELF động libc/libm (`elf_dyn_build`, GOT, DT_NEEDED), gọi SysV, `fflush(NULL)` trước mọi điểm thoát (`cg_exit_flush`). Cú pháp `foreign "tên.so"` ĐÃ CÓ: tên thư viện lưu trong bảng XLB của parser, DT_NEEDED sinh động (`cg_need_lib`, `cg_dy_layout`). Khớp từng byte với C++ trên `tests/native_ffi` (gồm `ffi_dll_syntax`, `ffi_outside_table`). Hàm foreign cùng tên với intrinsic io (`labs`, `invocation_*`) thì foreign thắng, như C++.
 - `cataclysm_of_fatality` (panic) chưa có trong tự host; C++ có (in `panic: <msg>`, thoát 1).
+- Ép kiểu `to_float64`/`to_float32`/`to_integer32`/`to_integer64` ĐÃ CÓ trong tự host (`cg_conv_go` trong `cg_core.veldanava`, khớp C++ từng byte trên `tests/native/cast_int_float_ok`; lỗi dải và kiểu đối số qua `errcmp`).
 - Số thực (`astral_float32`/`astral_float64`) ĐÃ CÓ trong tự host (`native/cg_float.veldanava`): literal đúng làm tròn (bignum, như strtod/strtof), `+ - * /`, so sánh (NaN đúng), `-x`, gán f32 từ biểu thức toàn literal, `revelation`/`akashic_record` in số thực, lỗi dải lúc chạy. Khớp từng byte với C++ trên toàn bộ `tests/native` (kể cả `float_*`, `runtime_float_range`).
 - File ELF do G2 ghi không có quyền thực thi (C++ đặt 0755). `bootstrap.sh` tự chmod; người dùng chạy G2 cần `chmod +x`.
 - Module người dùng (`modules/<tên>.veldanava` với thân realm thật) chưa được nạp trong G2; chỉ `math` được nạp. C++ thì đã nạp mọi hàm `proclaim` của module không đi kèm repo (khớp VM cũ), nên G2 và C++ khác nhau ở ca này.

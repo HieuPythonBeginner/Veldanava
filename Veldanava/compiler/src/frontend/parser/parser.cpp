@@ -341,12 +341,19 @@ std::string Parser::parse_type_name() {
 std::unique_ptr<ast::Node> Parser::genesis_declaration() {
     ast::Visibility vis = parse_visibility_opt();
     bool is_extern = match(lexer::TokenType::Extern);
+    // foreign "tên.dll": tên thư viện (chỉ với foreign), không được rỗng.
+    std::string extern_lib;
+    if (is_extern && match(lexer::TokenType::StringLit)) {
+        extern_lib = prev().lexeme;
+        if (extern_lib.empty()) unexpected();  // như selfhost: lỗi cú pháp tại token kế tiếp
+    }
     bool exported = match(lexer::TokenType::Export);
     if (is_extern && !check(lexer::TokenType::Func)) unexpected();
     if (match(lexer::TokenType::Func)) {
         auto func = std::make_unique<ast::FuncDefNode>();
         func->is_exported = exported;
         func->is_extern = is_extern;
+        func->extern_lib = extern_lib;
         if (!check(lexer::TokenType::Ident)) {
             throw std::runtime_error("genesis_declaration(func): expected ident");
         }

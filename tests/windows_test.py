@@ -49,9 +49,12 @@ KERNEL32_FUNCS = ['GetStdHandle', 'WriteFile', 'ReadFile', 'ExitProcess', 'Virtu
 # Hàm FFI (bảng kWinFfi trong native_codegen.cpp) và DLL tương ứng.
 FFI_FUNCS = {'abs': 'ucrtbase.dll', 'labs': 'ucrtbase.dll', 'llabs': 'ucrtbase.dll', 'putchar': 'ucrtbase.dll',
              'rand': 'ucrtbase.dll', 'srand': 'ucrtbase.dll', 'fflush': 'ucrtbase.dll', '_getpid': 'ucrtbase.dll',
-             'htonl': 'ws2_32.dll', 'setsockopt': 'ws2_32.dll', '_setmode': 'ucrtbase.dll'}
-STUB_FUNCS = KERNEL32_FUNCS + list(FFI_FUNCS)
-DLL_OF = {**{f: 'kernel32.dll' for f in KERNEL32_FUNCS}, **FFI_FUNCS}
+             'htonl': 'ws2_32.dll', 'setsockopt': 'ws2_32.dll', '_setmode': 'ucrtbase.dll',
+             'MulDiv': 'kernel32.dll'}  # MulDiv: foreign "kernel32.dll" (khai báo DLL, không trong bảng kWinFfi)
+# Hàm ngoài bảng FFI, khai báo bằng foreign "tên.dll" (mỗi DLL một hàm; không nằm trong kWinFfi).
+OUTSIDE_FUNCS = {'toupper': 'ucrtbase.dll', 'tolower': 'msvcrt.dll'}
+STUB_FUNCS = KERNEL32_FUNCS + list(FFI_FUNCS) + list(OUTSIDE_FUNCS)
+DLL_OF = {**{f: 'kernel32.dll' for f in KERNEL32_FUNCS}, **FFI_FUNCS, **OUTSIDE_FUNCS}
 CMD_BASE = 0x60000000  # chuỗi dòng lệnh do GetCommandLineA trả về
 INVALID_HANDLE = 0xFFFFFFFFFFFFFFFF
 STDIN_H, STDOUT_H, STDERR_H = 0x11, 0x12, 0x13
@@ -119,7 +122,7 @@ def run(path, stdin=b'', max_insn=200_000_000, cmdline=b''):
             k += 1
         d += 1
     assert dlls_seen and dlls_seen[0] == 'kernel32.dll', 'DLL lạ: ' + str(dlls_seen)
-    assert set(dlls_seen) <= {'kernel32.dll', 'ucrtbase.dll', 'ws2_32.dll'}, 'DLL lạ: ' + str(dlls_seen)
+    assert set(dlls_seen) <= {'kernel32.dll', 'ucrtbase.dll', 'ws2_32.dll', 'msvcrt.dll'}, 'DLL lạ: ' + str(dlls_seen)
 
     mu.mem_map(STUB, PAGE, UC_PROT_ALL)
     mu.mem_write(STUB, b'\xC3' * PAGE)
@@ -231,7 +234,7 @@ def run(path, stdin=b'', max_insn=200_000_000, cmdline=b''):
             if pr:
                 uc.mem_write(pr, struct.pack('<I', len(chunk)))
             ret(uc, 1)  # EOF: TRUE với 0 byte, như đường ống/tệp
-        elif name in FFI_FUNCS:
+        elif name in FFI_FUNCS or name in OUTSIDE_FUNCS:
             # CRT: stdout của CRT được đệm (putchar vào bộ đệm, chỉ ra khi fflush), như ucrtbase khi không phải console.
             a0 = arg(uc, 0)
             if name == 'abs' or name == 'labs':
@@ -250,6 +253,13 @@ def run(path, stdin=b'', max_insn=200_000_000, cmdline=b''):
             elif name == '_setmode':
                 st['crt_binary'] = (arg(uc, 1) & 0xFFFFFFFF) == 0x8000
                 ret(uc, 0x4000)  # mode trước đó: text
+            elif name == 'MulDiv':
+                # Kết quả int32 nằm ở eax; phần trên của rax để rác (0xDEAD...) để kiểm mở rộng dấu của codegen.
+                def s32(v):
+                    v &= 0xFFFFFFFF
+                    return v - (1 << 32) if v >= (1 << 31) else v
+                r = s32(arg(uc, 0)) * s32(arg(uc, 1)) // s32(arg(uc, 2))
+                ret(uc, 0xDEAD00000000 | (r & 0xFFFFFFFF))
             elif name == 'setsockopt':
                 # Socket giả 0x7FFFFFFF (chỉ tests/native_ffi_windows_mock): trả đối số 5 để kiểm vị trí [rsp+32].
                 # Socket khác: SOCKET_ERROR (-1), như Windows khi socket không hợp lệ.
@@ -271,6 +281,12 @@ def run(path, stdin=b'', max_insn=200_000_000, cmdline=b''):
                 ret(uc, 4242)
             elif name == 'htonl':
                 ret(uc, int.from_bytes((a0 & 0xFFFFFFFF).to_bytes(4, 'little'), 'big'))
+            elif name == 'toupper':
+                c = a0 & 0xFFFFFFFF
+                ret(uc, c - 32 if 97 <= c <= 122 else c)
+            elif name == 'tolower':
+                c = a0 & 0xFFFFFFFF
+                ret(uc, c + 32 if 65 <= c <= 90 else c)
         elif name == 'ExitProcess':
             if st['crt']:
                 # ExitProcess không đẩy bộ đệm CRT ra: dữ liệu còn lại sẽ mất trên máy thật.

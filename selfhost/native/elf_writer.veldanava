@@ -108,7 +108,13 @@ Omniversal_Providence invoke cg_dy_layout(m: spatial_link_core_to origin_integer
     establish origin_integer32 nimp = cg_im_n;
     establish origin_integer32 nsym = nimp + 1;
     // dynstr: "\0" + "libc.so.6\0" + "libm.so.6\0" + tên import, mỗi tên kèm NUL
-    establish origin_integer32 dsz = 21;
+    cg_need_ensure(m);
+    establish origin_integer32 dsz = 1;
+    establish origin_integer32 jn = 0;
+    endure jn < cg_need_n:
+        dsz = dsz + tx_slen(m, *(m + CG_NEED + jn)) + 1;
+        jn = jn + 1;
+    ;
     establish origin_integer32 i = 0;
     endure i < nimp:
         dsz = dsz + tx_slen(m, *(m + CG_IM + i)) + 1;
@@ -121,7 +127,7 @@ Omniversal_Providence invoke cg_dy_layout(m: spatial_link_core_to origin_integer
     cg_dy_hash = ((cg_dy_dynstr + dsz + 7) / 8) * 8;
     cg_dy_rela = ((cg_dy_hash + 4 * (3 + nsym) + 7) / 8) * 8;
     cg_dy_dyn = ((cg_dy_rela + 24 * nimp + 7) / 8) * 8;
-    cg_dy_got = ((cg_dy_dyn + 176 + 7) / 8) * 8;
+    cg_dy_got = ((cg_dy_dyn + 16 * (cg_need_n + 9) + 7) / 8) * 8;
     cg_dy_code = ((cg_dy_got + 8 * nimp + 15) / 16) * 16;
 ;
 
@@ -149,15 +155,21 @@ Omniversal_Providence invoke elf_dyn_build(h: heap, m: spatial_link_core_to orig
     elf_put(h, 58, 64, 2);
     elf_phdr(h, base, 0, 3, 4, 288, isz, isz, 1);                   // PT_INTERP
     elf_phdr(h, base, 1, 1, 7, 0, total, total + bss, 4096);        // PT_LOAD RWX
-    elf_phdr(h, base, 2, 2, 6, cg_dy_dyn, 176, 176, 8);             // PT_DYNAMIC
+    elf_phdr(h, base, 2, 2, 6, cg_dy_dyn, 16 * (cg_need_n + 9), 16 * (cg_need_n + 9), 8);  // PT_DYNAMIC
     elf_phdr(h, base, 3, 1685382481, 6, 0, 0, 0, 16);               // PT_GNU_STACK
     elf_put_str(h, m, 288, tx_lit(m, "/lib64/ld-linux-x86-64.so.2"));
-    establish origin_integer32 libc = tx_lit(m, "libc.so.6");
-    establish origin_integer32 libm = tx_lit(m, "libm.so.6");
-    elf_put_str(h, m, cg_dy_dynstr + 1, libc);
-    elf_put_str(h, m, cg_dy_dynstr + 11, libm);
-    // .dynsym (mục 0 là null, đã là 0) và .dynstr của tên import (offset tích lũy từ 21)
-    establish origin_integer32 noff = 21;
+    cg_need_ensure(m);
+    // .dynstr: tên thư viện DT_NEEDED (offset từ 1), rồi tên import
+    establish origin_integer32 loff = 1;
+    establish origin_integer32 jn = 0;
+    endure jn < cg_need_n:
+        establish origin_integer32 lid = *(m + CG_NEED + jn);
+        elf_put_str(h, m, cg_dy_dynstr + loff, lid);
+        loff = loff + tx_slen(m, lid) + 1;
+        jn = jn + 1;
+    ;
+    // .dynsym (mục 0 là null, đã là 0) và .dynstr của tên import (offset tích lũy sau thư viện)
+    establish origin_integer32 noff = loff;
     establish origin_integer32 i = 0;
     endure i < nimp:
         establish origin_integer32 nid = *(m + CG_IM + i);
@@ -182,16 +194,22 @@ Omniversal_Providence invoke elf_dyn_build(h: heap, m: spatial_link_core_to orig
     ;
     // .dynamic: DT_NEEDED libc, libm, rồi các mục tiêu chuẩn (DT_NULL là ô 0)
     establish origin_integer32 d = cg_dy_dyn;
-    elf_dent(h, d, 1, 1);
-    elf_dent(h, d + 16, 1, 11);
-    elf_dent(h, d + 32, 4, base + cg_dy_hash);
-    elf_dent(h, d + 48, 5, base + cg_dy_dynstr);
-    elf_dent(h, d + 64, 6, base + cg_dy_dynsym);
-    elf_dent(h, d + 80, 10, cg_dy_dsz);
-    elf_dent(h, d + 96, 11, 24);
-    elf_dent(h, d + 112, 7, base + cg_dy_rela);
-    elf_dent(h, d + 128, 8, 24 * nimp);
-    elf_dent(h, d + 144, 9, 24);
+    establish origin_integer32 dn = cg_need_n;
+    establish origin_integer32 joff = 1;
+    establish origin_integer32 jd = 0;
+    endure jd < dn:
+        elf_dent(h, d + 16 * jd, 1, joff);  // DT_NEEDED
+        joff = joff + tx_slen(m, *(m + CG_NEED + jd)) + 1;
+        jd = jd + 1;
+    ;
+    elf_dent(h, d + 16 * dn, 4, base + cg_dy_hash);
+    elf_dent(h, d + 16 * dn + 16, 5, base + cg_dy_dynstr);
+    elf_dent(h, d + 16 * dn + 32, 6, base + cg_dy_dynsym);
+    elf_dent(h, d + 16 * dn + 48, 10, cg_dy_dsz);
+    elf_dent(h, d + 16 * dn + 64, 11, 24);
+    elf_dent(h, d + 16 * dn + 80, 7, base + cg_dy_rela);
+    elf_dent(h, d + 16 * dn + 96, 8, 24 * nimp);
+    elf_dent(h, d + 16 * dn + 112, 9, 24);
     // Mã và dữ liệu (đã vá tham chiếu GOT trong cg_finish)
     i = 0;
     endure i < cg_cb_n:

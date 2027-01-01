@@ -1,0 +1,27 @@
+#Pre_Descent Primordial_Regalia
+#Beginning_Eden
+
+Genesis:
+    establish;
+    invoke;
+    foreign;
+;
+
+Sanction:
+    Existential_Archetype;
+    Omniversal_Providence;
+    revelation();
+    Sanc_invoke toupper();
+    Sanc_invoke tolower();
+    establish;
+;
+
+// Hai DLL khác nhau, hàm không nằm trong bảng FFI: import PE theo đúng DLL khai báo.
+Omniversal_Providence foreign "ucrtbase.dll" invoke toupper(c: origin_integer32) -> origin_integer32;
+Omniversal_Providence foreign "msvcrt.dll" invoke tolower(c: origin_integer32) -> origin_integer32;
+
+Omniversal_Providence invoke main():
+    revelation(toupper(97));
+    revelation(tolower(90));
+    revelation(toupper(50));
+;
