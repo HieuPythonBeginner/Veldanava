@@ -83,6 +83,12 @@ Các bước:
 
 Kết quả đo: G1 == G2, G2 == G3 (từng byte). G2 khớp 44/44 `check_gen` (gồm 3 ca FFI, không còn ca bỏ qua) và 236/236 `errcmp` (bad 0).
 
+Đích Windows x64 (`--target windows-x64`): bản tự host có heap Windows (`cg_rt_win.veldanava`), FFI Windows
+(bảng `kWinFfi`, `foreign "tên.dll"`, `_setmode` trong `_start`, `fflush` trước mọi lời gọi C và lúc thoát) và argv Windows.
+Kiểm: `CHECK_TARGET=windows-x64 check_gen.py <G2>` so PE từng byte với C++ (165/165, chạy trong `bootstrap.sh`);
+`tests/windows_test.py` với `VELDANC=<G2>`: 91 ca đạt. `tests/test_runner.py` với G2 chưa chạy được: chế độ chạy mặc định
+cần tạo tiến trình (bản tự host chỉ có `--native -o`).
+
 Ghi chú:
 - `veldanc` (C++) vẫn cần để dựng G1 từ đầu. Sau đó, việc biên dịch trình biên dịch không còn cần C++.
 - Phải chạy từ gốc repo (hoặc qua script): `Incorporate` nạp `modules/<tên>.veldanava` theo đường dẫn tương đối cwd. Chạy từ thư mục khác cho lỗi `Method call on non-class type module<chain>` không liên quan đến mã.

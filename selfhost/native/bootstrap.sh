@@ -8,7 +8,7 @@
 #   2. G1 biên dịch chính cg.veldanava ra G2 (trình biên dịch tự dịch chính nó).
 #   3. G2 biên dịch cg.veldanava ra G3.
 #   4. Kiểm: G1 == G2 (từng byte) và G2 == G3 (điểm cố định).
-#   5. check_gen.py và errcmp.py chạy với G2 thay cho bản C++.
+#   5. check_gen.py (Linux, và đích windows-x64 so byte PE) và errcmp.py chạy với G2 thay cho bản C++.
 #
 # Phải chạy từ gốc repo hoặc qua script này: Incorporate nạp modules/ theo đường dẫn tương đối cwd.
 set -euo pipefail
@@ -39,6 +39,7 @@ cmp "$W/g2.elf" "$W/g3.elf" && echo "G2 == G3 (điểm cố định)"
 
 echo "== 5. đối chiếu với C++ bằng G2"
 VELDANC="$VELDANC" python3 selfhost/native/check_gen.py "$W/g2.elf"
+CHECK_TARGET=windows-x64 VELDANC="$VELDANC" python3 selfhost/native/check_gen.py "$W/g2.elf"
 VELDANC="$VELDANC" GEN="$W/g2.elf" python3 selfhost/native/errcmp.py
 VELDANC="$VELDANC" GEN="$W/g2.elf" python3 selfhost/native/check_usermod.py
 VELDANC="$VELDANC" GEN="$W/g2.elf" SHOW=20 python3 selfhost/native/check_diag.py
